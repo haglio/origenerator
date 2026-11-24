@@ -3,12 +3,14 @@ from __future__ import annotations
 from datetime import datetime
 
 import pytest
+from app_support.threading_utils import wait_until
 from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, Qt
 from PySide6.QtGui import QColor, QDropEvent, QFocusEvent, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QAbstractSlider,
     QApplication,
+    QComboBox,
     QFormLayout,
     QLabel,
     QPushButton,
@@ -40,7 +42,7 @@ from origenerator.gui.collapsible_section import CollapsibleSection
 from origenerator.gui.drop_zone import DropZone
 from origenerator.gui.eliding import ElidingLabel
 from origenerator.gui.generation_drag import generation_mime
-from origenerator.gui.param_fields import NO_TRAITS, FormHelpers, WorkflowTraits
+from origenerator.gui.param_fields import NO_TRAITS, FormHelpers, WorkflowRow, WorkflowTraits
 from origenerator.gui.param_form import (
     AUDIO_OFF_HELP,
     BOTH_STRENGTHS_ONE_HELP,
@@ -220,17 +222,95 @@ def test_a_form_hands_its_own_heights_on_to_its_prompt_fields(qtbot):
     assert PROMPT_HEIGHTS.height("positive_prompt") != 260
 
 
-def test_plain_scalar_and_single_line_fields_get_no_copy_button(qtbot):
-    form = ParamForm([
-        ParamDef("steps", "Steps", "int", 20),
-        ParamDef("cfg", "CFG", "float", 7.0),
-        ParamDef("name", "Name", "str", ""),
-        ParamDef("input_image", "Input Image", "image", ""),
-    ])
+@pytest.mark.parametrize(("pd", "value", "copied"), [
+    (ParamDef("steps", "Steps", "int", 20), 30, "30"),
+    (ParamDef("cfg", "CFG", "float", 7.0), 4.5, "4.50"),
+    (ParamDef("name", "Name", "str", ""), "sample name", "sample name"),
+    (ParamDef("sampler", "Sampler", "dropdown", "euler", options=["euler", "dpm"]), "dpm", "dpm"),
+    (ParamDef("fps", "Frame rate", "int", 16, step=1.0, options=[16, 24], unit="fps"), 24,
+     "24 fps"),
+])
+def test_every_field_copies_the_words_it_shows(qtbot, pd, value, copied):
+    QApplication.clipboard().clear()
+    form = ParamForm([pd])
     qtbot.addWidget(form)
-    assert form._copy_buttons == {}, (
-        "copy buttons go on the fields worth lifting whole, the prompts and the seeds; a field "
-        "of one line can be retyped")
+    form.set_values({pd.key: value})
+
+    form._copy_buttons[pd.key].click()
+
+    assert QApplication.clipboard().text() == copied
+
+
+def test_a_dropdown_copies_the_title_it_shows_rather_than_the_file_behind_it(qtbot, monkeypatch):
+    monkeypatch.setattr("origenerator.gui.param_fields.option_title",
+                        lambda option: {"sample_model.safetensors": "Sample Model 1.0"}.get(option, option))
+    QApplication.clipboard().clear()
+    form = ParamForm([ParamDef("ckpt", "Model", "dropdown", "sample_model.safetensors",
+                               options=["sample_model.safetensors"])])
+    qtbot.addWidget(form)
+
+    form._copy_buttons["ckpt"].click()
+
+    assert QApplication.clipboard().text() == "Sample Model 1.0"
+
+
+def test_a_source_image_copies_the_name_of_the_item_it_holds(qtbot):
+    QApplication.clipboard().clear()
+    form = ParamForm([ParamDef("input_image", "Image", "image", "")], helpers=FormHelpers(items=_Lends()))
+    qtbot.addWidget(form)
+    _let_go(form._widgets["input_image"], "image1")
+
+    form._copy_buttons["input_image"].click()
+
+    assert QApplication.clipboard().text() == "AB12CD34 001"
+
+
+def _hover(widget, entering: bool) -> None:
+    QApplication.sendEvent(widget, QEvent(QEvent.Type.Enter if entering else QEvent.Type.Leave))
+
+
+@pytest.mark.parametrize("over", ["field", "label"])
+def test_a_copy_button_shows_only_while_the_pointer_is_over_its_row(qtbot, over):
+    form = ParamForm([ParamDef("steps", "Steps", "int", 20)])
+    qtbot.addWidget(form)
+    copy = form._copy_buttons["steps"]
+    row = copy.parentWidget() if over == "field" else _label_cell(form, "steps")
+    assert copy.isHidden()
+
+    _hover(row, entering=True)
+    assert not copy.isHidden()
+
+    _hover(row, entering=False)
+    wait_until(copy.isHidden, pump=QApplication.processEvents)
+
+
+def test_a_hidden_copy_button_keeps_its_place_so_nothing_moves_when_it_shows(qtbot):
+    form = ParamForm([ParamDef("steps", "Steps", "int", 20)])
+    qtbot.addWidget(form)
+
+    assert form._copy_buttons["steps"].sizePolicy().retainSizeWhenHidden()
+
+
+def test_the_workflow_row_copies_the_workflow_it_shows(qtbot):
+    QApplication.clipboard().clear()
+    form = ParamForm([])
+    qtbot.addWidget(form)
+    dropdown = QComboBox()
+    dropdown.addItems(["Sample T2I", "Sample I2V"])
+    dropdown.setCurrentIndex(1)
+    form.host_the_workflow_row(WorkflowRow(QWidget(), dropdown))
+
+    form._copy_buttons["workflow"].click()
+
+    assert QApplication.clipboard().text() == "Sample I2V"
+
+
+def test_checkboxes_and_switches_have_nothing_to_copy(qtbot):
+    form = ParamForm([ParamDef("loop", "Loop", "bool", False),
+                      ParamDef("audio", "Enable audio", "bool", False, switch=True)])
+    qtbot.addWidget(form)
+
+    assert form._copy_buttons == {}
 
 
 def test_seed_keeps_its_random_tick_beside_the_copy_button(qtbot):
@@ -291,8 +371,9 @@ def _field_cell_of(form, key):
     for fl in form.findChildren(QFormLayout):
         for r in range(fl.rowCount()):
             item = fl.itemAt(r, QFormLayout.ItemRole.FieldRole)
-            if item is not None and item.layout() is not None and item.layout().indexOf(field) != -1:
-                return item.layout()
+            cell = item.widget().layout() if item is not None and item.widget() is not None else None
+            if cell is not None and cell.indexOf(field) != -1:
+                return cell
     return None
 
 
@@ -818,6 +899,10 @@ def test_swapping_dimensions_emits_changed(qtbot):
         "an edit by hand does")
 
 
+def _in_the_size_section(form, widget) -> QRect:
+    return QRect(widget.mapTo(form._sections["Size"].content(), QPoint(0, 0)), widget.size())
+
+
 def test_swap_button_sits_between_the_rows_and_left_of_the_labels(qtbot):
     form = ParamForm([
         ParamDef("prompt", "Positive prompt", "str", "", multiline=True),
@@ -831,8 +916,8 @@ def test_swap_button_sits_between_the_rows_and_left_of_the_labels(qtbot):
         form.show()
 
     btn = form._swap_dimensions_btn.geometry()
-    width = form._widgets["width"].geometry()
-    height = form._widgets["height"].geometry()
+    width = _in_the_size_section(form, form._widgets["width"])
+    height = _in_the_size_section(form, form._widgets["height"])
 
     assert width.center().y() < btn.center().y() < height.center().y()
     assert btn.right() <= width.left()
@@ -931,8 +1016,8 @@ def test_unlock_toggle_sits_between_the_rows_and_clears_the_labels(qtbot):
         form.show()
 
     btn = form._unlock_btn.geometry()
-    top = form._dim_stacks["width"].geometry()
-    lower = form._dim_stacks["height"].geometry()
+    top = _in_the_size_section(form, form._dim_stacks["width"])
+    lower = _in_the_size_section(form, form._dim_stacks["height"])
     assert top.center().y() < btn.center().y() < lower.center().y()
 
     assert btn.right() <= _label_cell(form, "width").geometry().left()
@@ -2962,8 +3047,8 @@ def test_the_swap_button_sits_between_the_rows_when_size_is_opened_after_the_for
     qtbot.waitUntil(form._widgets["width"].isVisible)
 
     btn = form._swap_dimensions_btn.geometry()
-    width = form._widgets["width"].geometry()
-    height = form._widgets["height"].geometry()
+    width = _in_the_size_section(form, form._widgets["width"])
+    height = _in_the_size_section(form, form._widgets["height"])
     assert width.center().y() < btn.center().y() < height.center().y()
     assert btn.right() <= width.left()
 

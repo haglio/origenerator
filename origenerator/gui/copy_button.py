@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QApplication, QPushButton
+from PySide6.QtWidgets import QApplication, QPushButton, QWidget
 from shared_ui.colors import TEXT_SECONDARY
 from shared_ui.icons import CANVAS, icon_pixmap
 from shared_ui.spacing import BUTTON_ICON_INSET, BUTTON_PAD_H_TIGHT
+
+HIDE_AFTER_LEAVING_MS = 150
 
 
 class IconButton(QPushButton):
@@ -29,6 +31,42 @@ class CopyButton(IconButton):
     def _copy(self):
         text = self._source() if callable(self._source) else self._source
         QApplication.clipboard().setText(text)
+
+
+class _ShownWhileHovered(QObject):
+    def __init__(self, button: QWidget, areas: tuple[QWidget, ...]):
+        super().__init__(button)
+        self._button = button
+        self._hovered: set[int] = set()
+        self._hide_soon = QTimer(self)
+        self._hide_soon.setSingleShot(True)
+        self._hide_soon.setInterval(HIDE_AFTER_LEAVING_MS)
+        self._hide_soon.timeout.connect(self._hide_unless_hovered)
+        policy = button.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        button.setSizePolicy(policy)
+        button.hide()
+        for area in areas:
+            area.installEventFilter(self)
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.Enter:
+            self._hovered.add(id(watched))
+            self._hide_soon.stop()
+            self._button.show()
+        elif event.type() == QEvent.Type.Leave:
+            self._hovered.discard(id(watched))
+            if not self._hovered:
+                self._hide_soon.start()
+        return False
+
+    def _hide_unless_hovered(self):
+        if not self._hovered:
+            self._button.hide()
+
+
+def shown_while_hovered(button: QWidget, *areas: QWidget) -> None:
+    _ShownWhileHovered(button, areas)
 
 
 def _copy_icon() -> QIcon:

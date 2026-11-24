@@ -159,6 +159,7 @@ class OnItsOwnFunestra(QObject):
         super().__init__(parent)
         self._program = program
         self._genau = genau
+        self.window = 0
         self._mode = MainMode.KINO
         self._actions = actions
         self._motion = wiring.motion
@@ -362,7 +363,8 @@ class OnItsOwnFunestra(QObject):
             return
         self._player.heard(fields)
         if fields.get("window"):
-            self._note.stay_above(int(fields["window"]))
+            self.window = int(fields["window"])
+            self._note.stay_above(self.window)
         status = parse_status(fields)
         volume = VolumeHud(volume=int(fields.get("volume") or 0), muted=fields.get("muted") == "1")
         if self._tuner is not None:

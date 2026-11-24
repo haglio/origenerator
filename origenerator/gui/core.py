@@ -46,6 +46,7 @@ from origenerator.gui.taskbar_identity import TaskbarIdentity
 from origenerator.gui.toasts import Toasts
 from origenerator.gui.two_screens import TwoScreens
 from origenerator.gui.window_monitor import GEOMETRY_KEY, the_window_on
+from origenerator.gui.windows_together import WindowsTogether
 from origenerator.win32 import (
     bring_back_into_sight,
     keep_out_of_sight,
@@ -195,6 +196,9 @@ class Core(QMainWindow):
                                                        app_title=self._title),
                                          the_rest_later=satellites_first is not None)
         self.setCentralWidget(self._gallery_view)
+        self._together = WindowsTogether(self._window_number, self._slideshow_windows, parent=self)
+        if fun_time is None:
+            self._together.start()
         self._bridge: FunTimeBridge | None = None
         if fun_time is not None:
             self._bridge = FunTimeBridge(fun_time, self._gallery_view, parent=self,
@@ -208,6 +212,12 @@ class Core(QMainWindow):
             self._build_the_rest()
         else:
             self._serve_the_satellites_first(satellites_first)
+
+    def _window_number(self) -> int:
+        return int(self.winId()) if self.testAttribute(Qt.WidgetAttribute.WA_WState_Created) else 0
+
+    def _slideshow_windows(self) -> list[int]:
+        return self._gallery_view.slideshows.standalone_windows()
 
     def _serve_the_satellites_first(self, serving: SatellitesServedFirst) -> None:
         self._restore(_THE_SATELLITES_LISTS_NEED)
@@ -363,6 +373,7 @@ class Core(QMainWindow):
         self._persist_session()
         self._found = (self.saveGeometry(), ui_scale.active_scale(), self.isMinimized())
         self._fun_time = session
+        self._together.stop()
         self._sides.on_top.stand_alone(False)
         if self._taskbar is not None and session.taskbar_identity:
             self._taskbar.join(session.taskbar_identity)
@@ -431,6 +442,7 @@ class Core(QMainWindow):
         self._gallery_view.set_mic_enabled(self._app_state.get("mic_enabled"))
         self._stand_where_found(*self._found)
         self._fill_its_monitor()
+        self._together.start()
         self.handed_back.emit()
 
     def _stand_where_found(self, geometry: QByteArray, scale: float, minimized: bool) -> None:
@@ -477,6 +489,7 @@ class Core(QMainWindow):
             event.ignore()
             return
         _run_on_its_own(self._leave_work_for_while_closed)
+        self._together.stop()
         self._persist_session()
         self._gallery_view.close()
         close_the_windows_it_opened(self)

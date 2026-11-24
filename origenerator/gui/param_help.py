@@ -234,6 +234,12 @@ PARAM_HELP: dict[str, str] = {
         "depth, or the skeleton of the people in it."
     ),
     "controlnet": "The model that holds the result to the structure image (a ControlNet).",
+    "pose_unet_high": ("WAN's pose model for the first pass (high noise), which draws where "
+                       "things are while following the structure image. It runs in place of "
+                       "the usual model."),
+    "pose_unet_low": ("WAN's pose model for the second pass (low noise), which finishes the "
+                      "detail while following the structure image. It runs in place of the "
+                      "usual model."),
     "controlnet_strength": (
         "How firmly the output is held to the structure image. Lower lets the prompt "
         "reshape things; higher traces the source closely."

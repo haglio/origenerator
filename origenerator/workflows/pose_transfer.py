@@ -8,7 +8,8 @@ from origenerator.workflows.base import ParamDef, ParamType
 POSE_TRANSFER = "pose_transfer"
 STRUCTURE_IMAGE = "structure_image"
 DEPTH, POSE = "depth", "pose"
-STRUCTURE_ROWS = ("control_mode", "controlnet", "controlnet_strength", "controlnet_end")
+STRUCTURE_MODEL_KEYS = ("controlnet", "pose_unet_high", "pose_unet_low")
+STRUCTURE_ROWS = ("control_mode", *STRUCTURE_MODEL_KEYS, "controlnet_strength", "controlnet_end")
 HIDDEN_KEYS = ("depth_model", "pose_bbox_detector", "pose_estimator")
 SWITCHED_KEYS = (STRUCTURE_IMAGE, *STRUCTURE_ROWS, *HIDDEN_KEYS)
 SWITCHED_ROWS = (STRUCTURE_IMAGE, *STRUCTURE_ROWS)
@@ -18,17 +19,17 @@ _READ_AT_MEGAPIXELS = 1.0
 
 @dataclass(frozen=True)
 class StructureModel:
-    row: ParamDef
+    rows: tuple[ParamDef, ...]
     from_choices: tuple[str, ...] = (DEPTH, POSE)
     idle: dict[str, str] | None = None
 
 
-def pose_transfer_defaults(structure_model: str, *, control_mode: str = DEPTH) -> dict:
+def pose_transfer_defaults(structure_models: dict[str, str], *, control_mode: str = DEPTH) -> dict:
     return {
         POSE_TRANSFER: False,
         STRUCTURE_IMAGE: "",
         "control_mode": control_mode,
-        "controlnet": structure_model,
+        **structure_models,
         "controlnet_strength": 0.8,
         "controlnet_end": 1.0,
         "depth_model": "depth_anything_v2_vitl_fp32.safetensors",
@@ -46,7 +47,7 @@ def pose_transfer_rows(defaults: dict, model: StructureModel) -> list[ParamDef]:
                  browse_dir=CUSTOM_POSES_DIR),
         ParamDef("control_mode", "Structure from", ParamType.DROPDOWN, defaults["control_mode"],
                  options=list(model.from_choices), idle_because=idle.get("control_mode", "")),
-        model.row,
+        *model.rows,
         ParamDef("controlnet_strength", "Structure strength", ParamType.FLOAT,
                  defaults["controlnet_strength"], min_val=0.0, max_val=2.0, step=0.05,
                  good=(0.5, 0.9), idle_because=idle.get("controlnet_strength", "")),
@@ -84,7 +85,7 @@ def _pose_nodes(params: dict, image_ref: list) -> tuple[dict, list]:
                 "pose_estimator": params["pose_estimator"],
                 # xinsir's SDXL ControlNets (ComfyUI loads them) are trained on thicker skeleton sticks.
                 "scale_stick_for_xinsr_cn": (
-                    "enable" if "xinsir" in params["controlnet"].lower() else "disable"),
+                    "enable" if "xinsir" in params.get("controlnet", "").lower() else "disable"),
             },
         },
     }, ["pose_skeleton", 0]

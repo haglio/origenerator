@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from app_support.gallery_rows import source_of
+from funestra.first_frames import first_frame_of
 from PIL import Image
 
 from origenerator import config
@@ -16,7 +17,7 @@ from origenerator.gallery.output import frame_names_of, output_file_path, parse_
 from origenerator.gallery.source_image import keeps_its_own_starting_frame, starting_frame_name
 from origenerator.generation_state import GenerationSource, GenerationStatus
 from origenerator.media import MediaType
-from origenerator.thumbnail import first_frame_of, generate_thumbnail
+from origenerator.thumbnail import generate_thumbnail
 
 FRAME_PIXELS = 2_000_000
 

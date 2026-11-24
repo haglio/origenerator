@@ -5,6 +5,7 @@ from collections.abc import Callable
 from io import BytesIO
 from pathlib import Path
 
+from funestra.first_frames import first_frame_of
 from PIL import Image, ImageStat
 from shared_ui.palette import BG_BUTTON
 
@@ -50,17 +51,6 @@ def _saved_thumbnail(img: Image.Image, thumb_dir: Path, name: str) -> Path:
 
 def still_thumbnail_path(thumb_dir: Path, name: str) -> Path:
     return thumb_dir / f"{name}.jpg"
-
-
-def first_frame_of(path: Path) -> Image.Image | None:
-    import cv2  # noqa: PLC0415 (heavy; only a video needs it)
-    cap = cv2.VideoCapture(str(path))
-    ret, frame = cap.read()
-    cap.release()
-    if not ret:
-        return None
-    frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    return Image.fromarray(frame_rgb)
 
 
 FRAME_MS = 140

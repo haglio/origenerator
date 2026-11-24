@@ -10,12 +10,12 @@ from app_support.gallery_rows import VideoRows
 from app_support.json_store import read_json
 from app_support.logging_utils import configure_logging, install_exception_logging
 from app_support.watch_weights import add_counts
+from funestra.first_frames import first_frame_of
 
 from origenerator import config
 from origenerator.db import Database
 from origenerator.db_generations import watch_columns_of
 from origenerator.outside_videos import Places, places_here, take_record
-from origenerator.thumbnail import first_frame_of
 from origenerator.warm_gun_records import PhoneRecords
 
 logger = logging.getLogger(__name__)

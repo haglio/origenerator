@@ -389,8 +389,8 @@ class FunestraSlideshow(QObject):
                      if str(version.path) == self._on_funestra.file), 0)
 
     @property
-    def has_other_versions(self) -> bool:
-        return len(self._versions_of_the_slide()) > 1
+    def other_versions(self) -> int:
+        return max(0, len(self._versions_of_the_slide()) - 1)
 
     def slideshow_step_version(self, delta: int) -> None:
         versions = self._versions_of_the_slide()
@@ -909,9 +909,13 @@ class FunestraSlideshow(QObject):
         self._read_the_next_script_ahead()
         return target
 
-    def _read_the_next_script_ahead(self) -> None:
+    @property
+    def following(self):
         in_play = rotated_onto(self._set.playlist.in_play_order(), self._set.playlist.current())
-        following = in_play[1] if len(in_play) > 1 else None
+        return in_play[1] if len(in_play) > 1 else None
+
+    def _read_the_next_script_ahead(self) -> None:
+        following = self.following
         if (following is not None and not following.is_live
                 and following.media_type == MediaType.VIDEO):
             read_the_script_ahead(str(following.path), self._off_the_window, owner=self)

@@ -700,3 +700,26 @@ class TestTheButtonsOnTheHud:
 
         assert window.is_up()
         assert asked == ["the room's pause"] * 2
+
+
+def test_the_nav_maps_next_item_is_the_one_the_slideshow_plays_after_this(qtbot):
+    window = _window()
+
+    next_up = slideshow_hud_model("portrait", window.slideshow).next_up
+
+    assert next_up.path.endswith("scene two.png")
+
+
+def test_the_next_item_waits_while_the_slideshow_is_locked(qtbot):
+    window = _window()
+    before = slideshow_hud_model("portrait", window.slideshow).next_up_waits
+
+    window.slideshow.set_locked(True)
+
+    assert (before, slideshow_hud_model("portrait", window.slideshow).next_up_waits) == (False, True)
+
+
+def test_a_slideshow_of_one_item_has_nothing_next(qtbot):
+    window = _window([("scene one.png", "image")])
+
+    assert slideshow_hud_model("portrait", window.slideshow).next_up is None

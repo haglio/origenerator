@@ -59,7 +59,7 @@ def slideshow_hud_model(orientation: str, slideshow, placement: HudPlacement = U
         media=slideshow.hud_media,
         plays_portrait=portrait, plays_landscape=landscape,
         hosted=placement.hosted,
-        has_other_versions=slideshow.has_other_versions, clip_seconds=slideshow.clip_seconds,
+        other_versions=slideshow.other_versions, clip_seconds=slideshow.clip_seconds,
         has_osr2=placement.drives_the_osr2 or slideshow.transport.has_osr2,
         **slideshow.transport.row_facts())
     return HudModel(
@@ -82,4 +82,6 @@ def slideshow_hud_model(orientation: str, slideshow, placement: HudPlacement = U
         action_count=len(shown.column) + 1,
         playing=shown.playing,
         active_loop=shown.loop,
+        next_up=None if slideshow.following is None else _cell(slideshow.following, slideshow),
+        next_up_waits=facts.locked or bool(shown.loop),
     )

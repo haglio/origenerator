@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import json
 from functools import lru_cache
+from types import MappingProxyType
 
 from origenerator.workflows.derived_size import measure_derived_size
 from origenerator.workflows.pose_transfer import POSE_TRANSFER, STRUCTURE_IMAGE
 
 _POSE_TRANSFER_WORKFLOW = "sdxl_pose_transfer"
 _POSE_TRANSFER_READS_AS = ("sdxl_t2i", "v004")
+RETIRED_WORKFLOWS = MappingProxyType({_POSE_TRANSFER_WORKFLOW: _POSE_TRANSFER_READS_AS[0]})
 _POSE_TRANSFER_MEGAPIXELS = 1.0
 
 

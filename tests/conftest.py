@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 import shiboken6
 from app_support import win32 as windows_api
+from app_support.testing import StandInWindows
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, Signal, qInstallMessageHandler
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
@@ -47,6 +48,7 @@ from origenerator.gui import (
     two_screens,
     viewport,
     voice_router,
+    windows_together,
 )
 from origenerator.gui.combine_controller import CombineController
 from origenerator.gui.funestra_asks import AsksFromTheFunestra
@@ -360,6 +362,23 @@ def _each_funestras_files_in_this_tests_own_folder(_this_tests_own_folder):
 @pytest.fixture(autouse=True)
 def _real_databases_in_this_tests_own_folder(monkeypatch, _this_tests_own_folder):
     monkeypatch.setattr(real_db, "THIS_TESTS_FOLDER", _this_tests_own_folder)
+
+
+class _NoDesktopWatch:
+    def __init__(self, _on_foreground) -> None:
+        pass
+
+    def start(self) -> None:
+        pass
+
+    def stop(self) -> None:
+        pass
+
+
+@pytest.fixture(autouse=True)
+def _never_watch_or_restyle_his_windows(monkeypatch):
+    monkeypatch.setattr(windows_together, "watch_the_foreground", _NoDesktopWatch)
+    monkeypatch.setattr(windows_together, "Win32Windows", StandInWindows)
 
 
 @pytest.fixture(autouse=True)

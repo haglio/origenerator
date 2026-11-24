@@ -349,6 +349,11 @@ class SlideshowDirector:
     def _window_up(self):
         return _still_up(self._slideshow)
 
+    def standalone_windows(self) -> list[int]:
+        up = self._window_up() if self._fun_time is None else None
+        window = getattr(up.shown, "window", 0) if up is not None else 0
+        return [window] if window else []
+
     @cached_property
     def _what_can_play(self) -> WhatCanPlay:
         return WhatCanPlay(lambda row: gallery.resolve_preview(row, OUTPUT_PLACES))

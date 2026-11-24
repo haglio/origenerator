@@ -43,11 +43,14 @@ class DropZones(QWidget):
     def reaches(self) -> tuple[DropZone, ...]:
         return tuple(zone for zone in self._zones if not zone.isHidden())
 
+    def catches(self) -> tuple[DropZone, ...]:
+        return self.reaches()
+
     def _landing(self, mime) -> dict[DropZone, str]:
         dropped = dragged_generation(mime)
         if dropped is None:
             return {}
-        lent = {zone: zone.lent_by(dropped) for zone in self.reaches()}
+        lent = {zone: zone.lent_by(dropped) for zone in self.catches()}
         return {zone: held for zone, held in lent.items() if held is not None}
 
     def _aim(self, event):

@@ -226,8 +226,7 @@ PARAM_HELP: dict[str, str] = {
         "Off, it is drawn from the prompts alone."
     ),
     "structure_image": (
-        "The image whose pose, or whole layout, the new image copies. It keeps its own "
-        "shape and is fitted inside Width and Height, with black around it."
+        "The image whose pose, or whole layout, the new image copies."
     ),
     "control_mode": (
         "Which structure is lifted out of the structure image and held onto: its "

@@ -305,3 +305,69 @@ def test_a_structure_image_is_asked_for_only_while_pose_transfer_is_on():
 
     assert wf.missing_inputs(params) == []
     assert wf.missing_inputs({**params, "pose_transfer": True}) == ["Structure image"]
+
+
+def _wan_posed(**changed) -> tuple[dict, dict]:
+    wf = WORKFLOW_REGISTRY["wan22_t2i"]
+    params = {**wf.default_params(), "positive_prompt": "a skater mid-turn",
+              "pose_transfer": True, "structure_image": "pose_source.png",
+              "pose_unet_high": "a_high_pose_model.safetensors",
+              "pose_unet_low": "a_low_pose_model.safetensors", **changed}
+    return params, wf.build_api_payload(params)
+
+
+def test_t2i_wan_with_pose_transfer_runs_its_pose_models_on_the_fitted_structure_map():
+    params, payload = _wan_posed(control_mode="pose")
+
+    loaded = {node["inputs"]["unet_name"] for node in _nodes_of(payload, "UNETLoader")}
+    assert loaded == {params["pose_unet_high"], params["pose_unet_low"]}
+    fitted_id = _node_id(payload, "ResizeAndPadImage")
+    assert payload[fitted_id]["inputs"]["image"] == [_node_id(payload, "DWPreprocessor"), 0]
+    control_id = _node_id(payload, "Wan22FunControlToVideo")
+    control = payload[control_id]["inputs"]
+    assert control["control_video"] == [fitted_id, 0]
+    assert (control["width"], control["height"]) == (params["width"], params["height"])
+    assert _find_node(payload, "EmptyHunyuanLatentVideo") is None
+    for sampler in _nodes_of(payload, "KSamplerAdvanced"):
+        assert (sampler["inputs"]["positive"], sampler["inputs"]["negative"]) == (
+            [control_id, 0], [control_id, 1])
+
+
+def test_with_pose_transfer_off_t2i_wan_draws_with_its_usual_models_and_no_control():
+    params, payload = _wan_posed(pose_transfer=False)
+
+    loaded = {node["inputs"]["unet_name"] for node in _nodes_of(payload, "UNETLoader")}
+    assert loaded == {params["unet_high"], params["unet_low"]}
+    assert _find_node(payload, "Wan22FunControlToVideo") is None
+
+
+def test_an_enhance_of_a_posed_wan_image_resamples_with_the_usual_second_pass_model():
+    params, payload = _wan_posed(enhance=True)
+
+    enhancing = _find_node(payload, "UltimateSDUpscale") or next(
+        node for nid, node in payload.items()
+        if node["class_type"] == "KSampler")
+    model_id = enhancing["inputs"]["model"][0]
+    sampling = payload[model_id]["inputs"]
+    assert payload[sampling["model"][0]]["inputs"]["unet_name"] == params["unet_low"]
+
+
+def test_on_wan_the_rows_its_pose_models_have_no_use_for_are_grayed_and_say_why(qtbot):
+    form = _form(qtbot, "wan22_t2i")
+    form._widgets["pose_transfer"].setChecked(True)
+
+    for key in ("controlnet_strength", "controlnet_end"):
+        assert not form._widgets[key].isEnabled()
+        assert "WAN" in form._widgets[key].toolTip()
+    for key in ("control_mode", "pose_unet_high", "pose_unet_low"):
+        assert form._widgets[key].isEnabled()
+
+
+def test_t2i_wan_starts_on_the_installed_pose_models_of_each_pass(installed_models):
+    installed_models.add("diffusion_models", "a_pose_high_noise.safetensors", arch="wan_fun_control")
+    installed_models.add("diffusion_models", "a_pose_low_noise.safetensors", arch="wan_fun_control")
+
+    defaults = WORKFLOW_REGISTRY["wan22_t2i"].default_params()
+
+    assert (defaults["pose_unet_high"], defaults["pose_unet_low"]) == (
+        "a_pose_high_noise.safetensors", "a_pose_low_noise.safetensors")

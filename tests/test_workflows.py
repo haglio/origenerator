@@ -989,9 +989,12 @@ def test_a_form_that_decodes_with_the_sdxl_vae_offers_no_sd15_checkpoint(install
             checkpoint.options) == {"an_xl_model.safetensors"}, workflow
 
 
+WAN_ARCHES = ("wan", "wan_t2v", "wan_fun_control")
+
+
 def test_every_wan_expert_slot_rejects_the_other_half(installed_models):
     for category in ("diffusion_models", "loras"):
-        for arch in ("wan", "wan_t2v"):
+        for arch in WAN_ARCHES:
             for half in ("high", "low"):
                 installed_models.add(
                     category, f"{arch}_{half}_noise.safetensors",
@@ -1006,9 +1009,9 @@ def test_every_wan_expert_slot_rejects_the_other_half(installed_models):
             for half, other in (("high", "low"), ("low", "high")):
                 if not pd.key.endswith(f"_{half}"):
                     continue
-                assert {f"wan_{half}_noise.safetensors", f"wan_t2v_{half}_noise.safetensors"} & set(
+                assert {f"{arch}_{half}_noise.safetensors" for arch in WAN_ARCHES} & set(
                     pd.options), f"{name}.{pd.key}"
-                assert not {f"wan_{other}_noise.safetensors", f"wan_t2v_{other}_noise.safetensors"} & set(
+                assert not {f"{arch}_{other}_noise.safetensors" for arch in WAN_ARCHES} & set(
                     pd.options), f"{name}.{pd.key}"
                 checked += 1
     assert checked, "no high/low slots were exercised"

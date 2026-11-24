@@ -57,7 +57,7 @@ class SdxlT2iWorkflow(WorkflowTemplate):
             "denoise": 1.0,
             "checkpoint": "reapony_v80.safetensors",
             **lora_defaults(LORA_KEYS),
-            **pose_transfer_defaults("xinsir_controlnet_union_sdxl_promax.safetensors"),
+            **pose_transfer_defaults({"controlnet": "xinsir_controlnet_union_sdxl_promax.safetensors"}),
             "vae": "sdxl_vae.safetensors",
             "enhance": False,
             "upscale_model": "4xUltrasharp_4xUltrasharpV10.pt",
@@ -75,9 +75,9 @@ class SdxlT2iWorkflow(WorkflowTemplate):
             model_dropdown("checkpoint", "Model", defaults["checkpoint"], "checkpoints",
                          accepts=(SDXL,)),
             *lora_rows(defaults, LORA_KEYS, accepts=(SDXL,)),
-            *pose_transfer_rows(defaults, StructureModel(model_dropdown(
+            *pose_transfer_rows(defaults, StructureModel((model_dropdown(
                 "controlnet", "Structure model", defaults["controlnet"], "controlnet",
-                accepts=(SDXL,)))),
+                accepts=(SDXL,)),))),
             ParamDef("seed", "Seed", ParamType.SEED, defaults["seed"]),
             ParamDef("width", "Width", ParamType.INT, defaults["width"], min_val=64, max_val=4096, step=64),
             ParamDef("height", "Height", ParamType.INT, defaults["height"], min_val=64, max_val=4096, step=64),

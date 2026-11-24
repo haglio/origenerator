@@ -65,7 +65,7 @@ from origenerator.speech import CUSTOM_VOICE
 from origenerator.workflows.base import ParamDef, ParamType
 from origenerator.workflows.derived_size import override_size
 from origenerator.workflows.lora_rows import lora_key_of, strength_without_its_lora
-from origenerator.workflows.pose_transfer import POSE_TRANSFER, SWITCHED_ROWS
+from origenerator.workflows.pose_transfer import POSE_TRANSFER, STRUCTURE_IMAGE, SWITCHED_ROWS
 
 _SEED_MAX = (1 << 63) - 1
 _OPPOSING_PROMPTS = (("positive_prompt", "negative_prompt"),
@@ -640,6 +640,10 @@ class ParamForm(QWidget):
 
     def drop_zones(self) -> tuple[DropZone, ...]:
         return tuple(w for w in self._widgets.values() if isinstance(w, DropZone))
+
+    def drop_zones_for_the_whole_tab(self) -> tuple[DropZone, ...]:
+        return tuple(w for key, w in self._widgets.items()
+                     if isinstance(w, DropZone) and key != STRUCTURE_IMAGE)
 
     def _has_param(self, key: str) -> bool:
         return key in self._defs

@@ -1249,6 +1249,14 @@ def test_an_image_let_go_on_settings_with_no_image_box_is_turned_away(tab):
     assert not drops.let_go_over(tab._workflow_dropdown, "img1").isAccepted()
 
 
+def test_an_image_let_go_beside_the_structure_image_box_is_turned_away(tab):
+    tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "sdxl_t2i"))
+    _image_row(tab._db)
+
+    assert not drops.let_go_over(tab._workflow_dropdown, "img1").isAccepted()
+    assert tab._param_form.get_values()["structure_image"] == ""
+
+
 def test_a_video_let_go_anywhere_on_the_tab_fills_every_box_it_lends_something(
         qtbot, tmp_path, monkeypatch):
     tab, db, _start_image = _start_image_tab(qtbot, tmp_path, monkeypatch)
@@ -4827,7 +4835,7 @@ def test_a_structure_image_of_another_shape_shows_its_warning(tab, tmp_path, mon
                                 "width": 1280, "height": 720})
 
     assert not mark.isHidden()
-    assert "1080 × 1920" in mark.toolTip()
+    assert "The Structure image is taller than the image you are making" in mark.toolTip()
 
 
 def test_a_settings_tooltip_says_the_range_its_models_page_holds_it_to(blank_panel, recommended):

@@ -1798,14 +1798,16 @@ class TestVersions:
 
         assert _sent(slideshow) == []
 
-    def test_the_band_lights_its_versions_button_only_where_there_are_some(
+    def test_the_slideshow_counts_the_versions_besides_the_one_on_screen(
             self, qtbot, tmp_path):
         slideshow = _slideshow_with_the_funestra_on(qtbot, tmp_path, video="one.png")
-        assert slideshow.has_other_versions is False
+        assert slideshow.other_versions == 0
 
         slideshow.set_versions(_VERSIONS)
+        assert slideshow.other_versions == 1
 
-        assert slideshow.has_other_versions is True
+        slideshow.set_versions(_TWO_ENHANCEMENTS)
+        assert slideshow.other_versions == 2
 
     def test_moving_to_another_item_forgets_the_versions_and_starts_that_ones_from_the_top(
             self, qtbot, tmp_path):

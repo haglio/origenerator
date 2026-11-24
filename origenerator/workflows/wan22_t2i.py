@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import MappingProxyType
+
 from origenerator.media import MediaType
 from origenerator.workflows.base import (
     GENTLE_ENHANCE_DENOISE,
@@ -9,9 +11,30 @@ from origenerator.workflows.base import (
     WorkflowTemplate,
     prompt_conditioning,
 )
+from origenerator.workflows.model_arch import WAN_FUN_CONTROL
+from origenerator.workflows.model_dropdowns import model_dropdown
+from origenerator.workflows.model_files import list_model_files
 from origenerator.workflows.parts import NodeRefs
+from origenerator.workflows.pose_transfer import (
+    POSE_TRANSFER,
+    SWITCHED_KEYS,
+    StructureModel,
+    is_on,
+    pose_transfer_defaults,
+    pose_transfer_rows,
+    structure_map_nodes,
+)
 from origenerator.workflows.prompt_readers import UMT5
 from origenerator.workflows.wan_experts import wan_expert_shift_param
+
+
+def _installed_pose_model(expert: str) -> str:
+    installed = list_model_files("diffusion_models", [], accepts=(WAN_FUN_CONTROL,), expert=expert)
+    return installed[0] if installed else ""
+
+
+_FOLLOWED_THROUGHOUT = ("WAN's pose models follow the Structure image fully for the whole "
+                        "drawing, so {row} does nothing here.")
 
 
 class Wan22T2iWorkflow(WorkflowTemplate):
@@ -21,6 +44,8 @@ class Wan22T2iWorkflow(WorkflowTemplate):
     output_type = MediaType.IMAGE
     model_keys = ("unet_high", "unet_low")
     text_reader = UMT5
+    keyed_only_when_on = (POSE_TRANSFER,)
+    keyed_with_its_switch = MappingProxyType({POSE_TRANSFER: SWITCHED_KEYS})
     extra_enhance_keys = ("upscale_model",)
     redraw_model_key = "unet_low"
     redraw_keys = ("unet_low", "shift_low", "clip_name", "vae_name", "cfg", "sampler_name", "scheduler")
@@ -53,6 +78,10 @@ class Wan22T2iWorkflow(WorkflowTemplate):
             "vae_name": "wan_2.1_vae.safetensors",
             "unet_high": "wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors",
             "unet_low": "wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
+            **pose_transfer_defaults({
+                "pose_unet_high": _installed_pose_model("high"),
+                "pose_unet_low": _installed_pose_model("low"),
+            }),
         }
 
     def param_definitions(self) -> list[ParamDef]:
@@ -60,6 +89,15 @@ class Wan22T2iWorkflow(WorkflowTemplate):
         return [
             ParamDef("positive_prompt", "Positive prompt", ParamType.STR, defaults["positive_prompt"], multiline=True),
             ParamDef("negative_prompt", "Negative prompt", ParamType.STR, defaults["negative_prompt"], multiline=True),
+            *pose_transfer_rows(defaults, StructureModel(
+                (model_dropdown("pose_unet_high", "Structure model (first pass)",
+                                defaults["pose_unet_high"], "diffusion_models",
+                                accepts=(WAN_FUN_CONTROL,), expert="high"),
+                 model_dropdown("pose_unet_low", "Structure model (second pass)",
+                                defaults["pose_unet_low"], "diffusion_models",
+                                accepts=(WAN_FUN_CONTROL,), expert="low")),
+                idle={"controlnet_strength": _FOLLOWED_THROUGHOUT.format(row="Structure strength"),
+                      "controlnet_end": _FOLLOWED_THROUGHOUT.format(row="Structure hold")})),
             ParamDef("noise_seed", "Seed", ParamType.SEED, defaults["noise_seed"]),
             ParamDef("width", "Width", ParamType.INT, defaults["width"], min_val=64, max_val=2048, step=16),
             ParamDef("height", "Height", ParamType.INT, defaults["height"], min_val=64, max_val=2048, step=16),
@@ -111,22 +149,76 @@ class Wan22T2iWorkflow(WorkflowTemplate):
         }, NodeRefs(image=image_ref, model=[f"{prefix}6", 0], positive=[positive_id, 0],
                     negative=[negative_id, 0], vae=[f"{prefix}2", 0], clip_ref=clip_ref)
 
+    @staticmethod
+    def _drawn_with(params: dict) -> dict:
+        if not is_on(params):
+            return params
+        return {**params, "unet_high": params["pose_unet_high"],
+                "unet_low": params["pose_unet_low"]}
+
+    @staticmethod
+    def _latent_and_prompts(params: dict) -> tuple[dict, list, list, list]:
+        if not is_on(params):
+            return {
+                "9": {
+                    "class_type": "EmptyHunyuanLatentVideo",
+                    "inputs": {
+                        "width": params["width"],
+                        "height": params["height"],
+                        "length": params["length"],
+                        "batch_size": params["batch_size"],
+                    },
+                },
+            }, ["9", 0], ["7", 0], ["8", 0]
+        structure, map_ref = structure_map_nodes(params, params["width"], params["height"])
+        return {
+            **structure,
+            "9": {
+                "class_type": "Wan22FunControlToVideo",
+                "inputs": {
+                    "positive": ["7", 0],
+                    "negative": ["8", 0],
+                    "vae": ["2", 0],
+                    "width": params["width"],
+                    "height": params["height"],
+                    "length": params["length"],
+                    "batch_size": params["batch_size"],
+                    "control_video": map_ref,
+                },
+            },
+        }, ["9", 2], ["9", 0], ["9", 1]
+
+    def _enhance_tail(self, params: dict) -> tuple[dict, list]:
+        if not params.get("enhance"):
+            return {}, ["13", 0]
+        resampler: dict = {}
+        model_ref = ["6", 0]
+        if is_on(params):
+            # WAN's pose models read the structure map with every step, and an enhance has none.
+            resampler = {
+                "enhance_unet": {"class_type": "UNETLoader", "inputs": {
+                    "unet_name": params["unet_low"], "weight_dtype": "default"}},
+                "enhance_sampling": {"class_type": "ModelSamplingSD3", "inputs": {
+                    "model": ["enhance_unet", 0], "shift": params["shift_low"]}},
+            }
+            model_ref = ["enhance_sampling", 0]
+        tail = self.enhance_image_nodes(
+            NodeRefs(image=["13", 0], model=model_ref, positive=["7", 0],
+                     negative=["8", 0], vae=["2", 0]),
+            params,
+        )
+        return {**resampler, **tail.nodes}, tail.image
+
     def build_api_payload(self, params: dict) -> dict:
         half_steps = params["steps"] // 2
-        enhance_nodes: dict = {}
-        enhanced_ref = ["13", 0]
-        if params.get("enhance"):
-            tail = self.enhance_image_nodes(
-                NodeRefs(image=["13", 0], model=["6", 0], positive=["7", 0],
-                         negative=["8", 0], vae=["2", 0]),
-                params,
-            )
-            enhance_nodes, enhanced_ref = tail.nodes, tail.image
+        drawn = self._drawn_with(params)
+        latent_nodes, latent_ref, positive, negative = self._latent_and_prompts(params)
+        enhance_nodes, enhanced_ref = self._enhance_tail(params)
         return {
-            **self._low_noise_nodes(params),
+            **self._low_noise_nodes(drawn),
             "3": {
                 "class_type": "UNETLoader",
-                "inputs": {"unet_name": params["unet_high"], "weight_dtype": "default"},
+                "inputs": {"unet_name": drawn["unet_high"], "weight_dtype": "default"},
             },
             "5": {
                 "class_type": "ModelSamplingSD3",
@@ -140,24 +232,16 @@ class Wan22T2iWorkflow(WorkflowTemplate):
                 "class_type": "CLIPTextEncode",
                 "inputs": {"clip": ["1", 0], "text": params["negative_prompt"]},
             },
-            "9": {
-                "class_type": "EmptyHunyuanLatentVideo",
-                "inputs": {
-                    "width": params["width"],
-                    "height": params["height"],
-                    "length": params["length"],
-                    "batch_size": params["batch_size"],
-                },
-            },
+            **latent_nodes,
             # WAN 2.2's high-noise expert has to run the stage that adds the noise and its low-noise
             # expert the stage after it: swapped, the render is ruined.
             "10": {
                 "class_type": "KSamplerAdvanced",
                 "inputs": {
                     "model": ["5", 0],
-                    "positive": ["7", 0],
-                    "negative": ["8", 0],
-                    "latent_image": ["9", 0],
+                    "positive": positive,
+                    "negative": negative,
+                    "latent_image": latent_ref,
                     "add_noise": "enable",
                     "noise_seed": params["noise_seed"],
                     "steps": params["steps"],
@@ -173,8 +257,8 @@ class Wan22T2iWorkflow(WorkflowTemplate):
                 "class_type": "KSamplerAdvanced",
                 "inputs": {
                     "model": ["6", 0],
-                    "positive": ["7", 0],
-                    "negative": ["8", 0],
+                    "positive": positive,
+                    "negative": negative,
                     "latent_image": ["10", 0],
                     "add_noise": "disable",
                     "noise_seed": params["seed"],

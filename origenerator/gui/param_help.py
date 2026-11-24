@@ -94,9 +94,9 @@ PARAM_HELP: dict[str, str] = {
         "its own, and a new scene starts with the one before it."
     ),
     "input_image": (
-        "The image this run is built from: the start frame for a video, or the "
-        "structure to re-skin. Drop an image from the gallery on it, click it to "
-        "browse to any file, or copy an item's name and right-click it to paste it."
+        "The image this run is built from: the start frame for a video. Drop an "
+        "image from the gallery on it, click it to browse to any file, or copy an "
+        "item's name and right-click it to paste it."
     ),
     "video": (
         "The video of the library whose moves the person in the image performs: "
@@ -221,6 +221,14 @@ PARAM_HELP: dict[str, str] = {
         "ones makes a different version."
     ),
 
+    "pose_transfer": (
+        "On, the image takes its pose, or its whole layout, from the Structure image. "
+        "Off, it is drawn from the prompts alone."
+    ),
+    "structure_image": (
+        "The image whose pose, or whole layout, the new image copies. It keeps its own "
+        "shape and is fitted inside Width and Height, with black around it."
+    ),
     "control_mode": (
         "Which structure is lifted out of the structure image and held onto: its "
         "depth, or the skeleton of the people in it."

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from origenerator.workflows.lora_rows import LORA_KEYS, keys_with_strengths
+from origenerator.workflows.pose_transfer import SECTION_KEYS
 from origenerator.workflows.wan_experts import FIRST_PASS_LORA_KEYS, SECOND_PASS_LORA_KEYS
 
 
@@ -15,6 +16,7 @@ class Section:
 
 WORKFLOW_TITLE = "Workflow, models & LoRAs"
 PROMPTS_TITLE = "Prompts & seed"
+POSE_TRANSFER_TITLE = "Pose transfer"
 
 SECTIONS: tuple[Section, ...] = (
     Section(PROMPTS_TITLE, ("positive_prompt", "scene_frames", "scene_lines",
@@ -23,11 +25,11 @@ SECTIONS: tuple[Section, ...] = (
             collapsed=False),
     Section(WORKFLOW_TITLE, (
         "checkpoint", "unet", *keys_with_strengths(LORA_KEYS), "unet_high", "unet_low", "unet_s2v",
-        "control_mode", "controlnet", "controlnet_strength", "controlnet_end",
         *keys_with_strengths(FIRST_PASS_LORA_KEYS),
         *keys_with_strengths(SECOND_PASS_LORA_KEYS),
         "upscale_model", "model", "style",
     ), collapsed=False),
+    Section(POSE_TRANSFER_TITLE, SECTION_KEYS, collapsed=True),
     Section("Calibration", (
         "steps", "split_step", "cfg", "cfg_high", "cfg_low",
         "guidance", "sampler_name", "scheduler",

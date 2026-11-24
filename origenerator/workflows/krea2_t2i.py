@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import os
+from types import MappingProxyType
+
 from origenerator.media import MediaType
 from origenerator.workflows.base import (
     GENTLE_ENHANCE_DENOISE,
@@ -18,7 +21,18 @@ from origenerator.workflows.lora_rows import (
 )
 from origenerator.workflows.model_arch import KREA2
 from origenerator.workflows.model_dropdowns import model_dropdown
+from origenerator.workflows.model_files import POSE_LORA_FOLDER, list_pose_lora_files
 from origenerator.workflows.parts import NodeRefs
+from origenerator.workflows.pose_transfer import (
+    POSE,
+    POSE_TRANSFER,
+    SWITCHED_KEYS,
+    StructureModel,
+    is_on,
+    pose_transfer_defaults,
+    pose_transfer_rows,
+    structure_map_nodes,
+)
 from origenerator.workflows.prompt_readers import QWEN3VL
 
 
@@ -30,6 +44,18 @@ def _negative_conditioning(negative_prompt: str) -> dict:
     if negative_prompt:
         return {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": negative_prompt}}
     return _nothing_to_avoid(["5", 0])
+
+
+_POSE_LORA = os.path.join(POSE_LORA_FOLDER, "krea2_turbo_openpose_controlnet.safetensors")
+_POSE_ONLY = "Krea 2's pose model reads only a pose, so Structure from is always pose here."
+_HELD_THROUGHOUT = ("Krea 2's pose model holds the pose for the whole drawing, so Structure hold "
+                    "does nothing here.")
+
+
+def _reference_method(conditioning_ref: list) -> dict:
+    return {"class_type": "FluxKontextMultiReferenceLatentMethod",
+            "inputs": {"conditioning": conditioning_ref,
+                       "reference_latents_method": "index_timestep_zero"}}
 
 
 def _diffusion_model_loader(unet: str) -> dict:
@@ -48,6 +74,8 @@ class Krea2T2iWorkflow(WorkflowTemplate):
     text_reader = QWEN3VL
     prompts_take_weights = False
     loras_keyed_only_when_named = LORA_KEYS[1:]
+    keyed_only_when_on = (POSE_TRANSFER,)
+    keyed_with_its_switch = MappingProxyType({POSE_TRANSFER: SWITCHED_KEYS})
     extra_enhance_keys = ("upscale_model",)
     redraw_model_key = "unet"
     redraw_keys = ("unet", "clip_name", "vae", "cfg", "sampler_name", "scheduler", *LORA_KEYS,
@@ -70,6 +98,7 @@ class Krea2T2iWorkflow(WorkflowTemplate):
             "scheduler": "simple",
             "unet": "krea2_turbo_fp8_scaled.safetensors",
             **lora_defaults(LORA_KEYS),
+            **pose_transfer_defaults(_POSE_LORA, control_mode=POSE),
             "clip_name": "qwen3vl_4b_fp8_scaled.safetensors",
             "vae": "qwen_image_vae.safetensors",
             "enhance": False,
@@ -88,6 +117,12 @@ class Krea2T2iWorkflow(WorkflowTemplate):
             model_dropdown("unet", "Model", defaults["unet"], "diffusion_models",
                          accepts=(KREA2,)),
             *lora_rows(defaults, LORA_KEYS, accepts=(KREA2,), beside_model="unet"),
+            *pose_transfer_rows(defaults, StructureModel(
+                ParamDef("controlnet", "Structure model", ParamType.DROPDOWN, defaults["controlnet"],
+                         options=list_pose_lora_files([defaults["controlnet"]], accepts=(KREA2,)),
+                         folder="loras"),
+                from_choices=(POSE,),
+                idle={"control_mode": _POSE_ONLY, "controlnet_end": _HELD_THROUGHOUT})),
             ParamDef("seed", "Seed", ParamType.SEED, defaults["seed"]),
             ParamDef("width", "Width", ParamType.INT, defaults["width"], min_val=512, max_val=2048, step=16),
             ParamDef("height", "Height", ParamType.INT, defaults["height"], min_val=512, max_val=2048, step=16),
@@ -102,9 +137,21 @@ class Krea2T2iWorkflow(WorkflowTemplate):
         ]
 
     def _model_nodes(self, params: dict, prefix: str = "") -> tuple[dict, list]:
+        posed: dict = {}
+        model_ref = [f"{prefix}1", 0]
+        if is_on(params):
+            posed = {
+                f"{prefix}pose_patch": {"class_type": "Krea2OstrisEditModelPatch",
+                                        "inputs": {"model": model_ref, "kv_cache": False}},
+                f"{prefix}pose_lora": {"class_type": "LoraLoaderModelOnly", "inputs": {
+                    "model": [f"{prefix}pose_patch", 0], "lora_name": params["controlnet"],
+                    "strength_model": params["controlnet_strength"]}},
+            }
+            model_ref = [f"{prefix}pose_lora", 0]
         # A Krea 2 LoRA trains the diffusion model alone and leaves its prompt reader as it is.
-        loras = self.lora_chain(f"{prefix}4", [f"{prefix}1", 0], picked_loras(params, LORA_KEYS))
+        loras = self.lora_chain(f"{prefix}4", model_ref, picked_loras(params, LORA_KEYS))
         return {
+            **posed,
             f"{prefix}1": _diffusion_model_loader(params["unet"]),
             f"{prefix}2": {
                 "class_type": "CLIPLoader",
@@ -120,7 +167,7 @@ class Krea2T2iWorkflow(WorkflowTemplate):
     def redraw_refs(self, params: dict, image_ref: list, positive: str,
                     negative: str) -> tuple[dict, NodeRefs]:
         prefix = SOURCE_MODEL_PREFIX
-        nodes, model_ref = self._model_nodes(params, prefix)
+        nodes, model_ref = self._model_nodes({**params, POSE_TRANSFER: False}, prefix)
         clip_ref = [f"{prefix}2", 0]
         positive_ref = [f"{prefix}positive", 0]
         negative_id = f"{prefix}negative"
@@ -132,24 +179,46 @@ class Krea2T2iWorkflow(WorkflowTemplate):
         }, NodeRefs(image=image_ref, model=model_ref, positive=positive_ref,
                     negative=[negative_id, 0], vae=[f"{prefix}3", 0], clip_ref=clip_ref)
 
+    @staticmethod
+    def _prompted(params: dict) -> tuple[dict, list, list]:
+        if not is_on(params):
+            return {
+                "5": {"class_type": "CLIPTextEncode",
+                      "inputs": {"clip": ["2", 0], "text": params["positive_prompt"]}},
+                "6": _negative_conditioning(params["negative_prompt"]),
+            }, ["5", 0], ["6", 0]
+        structure, map_ref = structure_map_nodes(
+            {**params, "control_mode": POSE}, params["width"], params["height"])
+
+        def encoded(node_id: str, text: str) -> dict:
+            return {node_id: {"class_type": "TextEncodeKrea2OstrisEdit", "inputs": {
+                "clip": ["2", 0], "prompt": text, "vae": ["3", 0], "image1": map_ref}}}
+
+        negative = (encoded("6", params["negative_prompt"]) if params["negative_prompt"]
+                    else {"6": _nothing_to_avoid(["5", 0])})
+        return {
+            **structure,
+            **encoded("5", params["positive_prompt"]),
+            **negative,
+            "pose_positive": _reference_method(["5", 0]),
+            "pose_negative": _reference_method(["6", 0]),
+        }, ["pose_positive", 0], ["pose_negative", 0]
+
     def build_api_payload(self, params: dict) -> dict:
         model_nodes, model_ref = self._model_nodes(params)
+        prompted, positive, negative = self._prompted(params)
         tail: dict = {}
         saved_ref = ["9", 0]
         if params.get("enhance"):
             enhanced = self.enhance_image_nodes(
-                NodeRefs(image=["9", 0], model=model_ref, positive=["5", 0],
-                         negative=["6", 0], vae=["3", 0]),
+                NodeRefs(image=["9", 0], model=model_ref, positive=positive,
+                         negative=negative, vae=["3", 0]),
                 params,
             )
             tail, saved_ref = enhanced.nodes, enhanced.image
         return {
             **model_nodes,
-            "5": {
-                "class_type": "CLIPTextEncode",
-                "inputs": {"clip": ["2", 0], "text": params["positive_prompt"]},
-            },
-            "6": _negative_conditioning(params["negative_prompt"]),
+            **prompted,
             "7": {
                 "class_type": "EmptyLatentImage",
                 "inputs": {
@@ -162,8 +231,8 @@ class Krea2T2iWorkflow(WorkflowTemplate):
                 "class_type": "KSampler",
                 "inputs": {
                     "model": model_ref,
-                    "positive": ["5", 0],
-                    "negative": ["6", 0],
+                    "positive": positive,
+                    "negative": negative,
                     "latent_image": ["7", 0],
                     "seed": params["seed"],
                     "steps": params["steps"],

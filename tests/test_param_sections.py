@@ -9,7 +9,7 @@ from origenerator.workflows import WORKFLOW_REGISTRY
 def test_sections_are_in_the_canonical_display_order():
     titles = [s.title for s in ps.SECTIONS]
     assert titles == [
-        "Prompts & seed", "Workflow, models & LoRAs", "Calibration",
+        "Prompts & seed", "Workflow, models & LoRAs", "Pose transfer", "Calibration",
         "Size", "Video", "Audio",
     ]
 

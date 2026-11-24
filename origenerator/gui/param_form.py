@@ -65,6 +65,7 @@ from origenerator.speech import CUSTOM_VOICE
 from origenerator.workflows.base import ParamDef, ParamType
 from origenerator.workflows.derived_size import override_size
 from origenerator.workflows.lora_rows import lora_key_of, strength_without_its_lora
+from origenerator.workflows.pose_transfer import POSE_TRANSFER, SWITCHED_ROWS
 
 _SEED_MAX = (1 << 63) - 1
 _OPPOSING_PROMPTS = (("positive_prompt", "negative_prompt"),
@@ -95,6 +96,8 @@ EVERY_SCENE_SPEAKS_HELP = ("Every scene has a line, so the audio is her speaking
 
 
 AUDIO_OFF_HELP = "Enable audio is off, so this is not used. Turn on Enable audio to use it."
+POSE_TRANSFER_OFF_HELP = ("Enable pose transfer is off, so this is not used. "
+                          "Turn on Enable pose transfer to use it.")
 
 
 def _audio_on(values) -> bool:
@@ -123,6 +126,8 @@ _IN_USE_WHILE = {
     "audio_prompt": _AUDIO_PROMPT_IN_USE,
     "audio_negative_prompt": _AUDIO_PROMPT_IN_USE,
     **dict.fromkeys(("scene_lines", "audio_seed", "voice", "voice_sample", "voice_sample_text"), _WITH_AUDIO_ON),
+    **dict.fromkeys(SWITCHED_ROWS, (lambda values: bool(values.get(POSE_TRANSFER, True)),
+                                    lambda values: POSE_TRANSFER_OFF_HELP)),
 }
 
 _DIMENSION_MAX = 8192
@@ -261,10 +266,12 @@ class ParamForm(QWidget):
         for row, (in_use, shut_down_help) in _IN_USE_WHILE.items():
             if row not in self._widgets:
                 continue
-            if in_use(values):
-                self._shut_down.pop(row, None)
+            unused_because = (shut_down_help(values) if not in_use(values)
+                              else self._defs[row].idle_because)
+            if unused_because:
+                self._shut_down[row] = unused_because
             else:
-                self._shut_down[row] = shut_down_help(values)
+                self._shut_down.pop(row, None)
             if self._widgets[row] is not self._scenes:
                 self._explain(row)
         if self._scenes is not None:

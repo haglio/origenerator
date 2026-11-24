@@ -96,7 +96,8 @@ def canonical_settings(workflow_name: str | None, params: dict) -> dict:
             settings.pop(strength_key_of(key), None)
     for key in wf.keyed_only_when_on:
         if not settings.get(key):
-            settings.pop(key, None)
+            for switched in (key, *wf.keyed_with_its_switch.get(key, ())):
+                settings.pop(switched, None)
     if "scene_frames" in settings and len(settings["scene_frames"] or []) <= 1:
         settings["scene_frames"] = [settings.get("frame_count", params.get("frame_count"))]
     return {**settings, **wf.kept_apart_by(params)}

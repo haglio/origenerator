@@ -14,6 +14,7 @@ from app_support.gallery_records import PLACES, recorded_block
 from app_support.gallery_rows import VideoRows, made_here, source_of
 from app_support.video_names import stem_as_made
 from app_support.win32 import mutex_name
+from funestra.first_frames import first_frame_of
 from funestra.video_families import seed_group_and_seed
 
 from origenerator import config
@@ -30,11 +31,7 @@ from origenerator.one_look import looking_once, stat_of
 from origenerator.output_files import library_paths_in
 from origenerator.reorganized_homes import enhanced_and_made_by_a_model
 from origenerator.starting_frames import FrameFolders, filed_frame
-from origenerator.thumbnail import (
-    first_frame_of,
-    generate_animated_thumbnail,
-    generate_thumbnail,
-)
+from origenerator.thumbnail import generate_animated_thumbnail, generate_thumbnail
 from origenerator.workflows.outside import VideoKind, outside_source, outside_workflow
 
 VIDEOS_PER_WRITE = 100

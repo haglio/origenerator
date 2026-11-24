@@ -206,7 +206,7 @@ def test_the_line_between_the_preview_and_the_settings_is_a_drag_handle(tab):
     assert split.sizes()[0] > split.sizes()[1]
 
 
-def test_a_narrow_pane_squeezes_the_fields_instead_of_scrolling_sideways(tab):
+def test_a_narrow_pane_squeezes_the_fields_instead_of_scrolling_sideways(app_chrome, tab):
     for section in tab._param_form._sections.values():
         section.set_collapsed(False)
     tab.show()

@@ -1,14 +1,23 @@
 from __future__ import annotations
 
+import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QWheelEvent
-from PySide6.QtWidgets import QComboBox
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QHBoxLayout,
+    QStyle,
+    QStyleOptionSpinBox,
+    QWidget,
+)
 
 from origenerator.gui.no_wheel import (
     NoWheelDoubleSpinBox,
     NoWheelDropdown,
     NoWheelSpinBox,
 )
+from origenerator.gui.stylesheet import build_stylesheet
 
 _MODELS = [
     "split_files/diffusion_models/example_i2v_high_noise_14B_fp8.safetensors",
@@ -140,3 +149,32 @@ def test_it_still_asks_for_its_longest_item(qtbot):
 
     assert w.sizeHint() == stock.sizeHint()
     assert w.display_text(w.sizeHint().width()) == "Newest first"
+
+
+@pytest.mark.parametrize("make", [NoWheelSpinBox, NoWheelDoubleSpinBox])
+def test_a_spinner_squeezed_to_its_floor_still_shows_its_longest_value_clear_of_its_arrows(
+        qtbot, sheet_put_back_for_later_tests, make):
+    sheet_put_back_for_later_tests.setStyleSheet(build_stylesheet())
+    host = QWidget()
+    row = QHBoxLayout(host)
+    spinner = make()
+    spinner.setMaximum(8192)
+    spinner.setValue(8192)
+    row.addWidget(spinner)
+    row.addStretch(1)
+    qtbot.addWidget(host)
+    host.show()
+    spinner.setFixedWidth(spinner.minimumSizeHint().width())
+    QApplication.processEvents()
+
+    edit = spinner.lineEdit()
+    edit.setCursorPosition(len(edit.text()))
+    text_ends = edit.mapTo(spinner, QPoint(edit.cursorRect().right(), 0)).x()
+    option = QStyleOptionSpinBox()
+    spinner.initStyleOption(option)
+    arrows_start = spinner.style().subControlRect(
+        QStyle.ComplexControl.CC_SpinBox, option, QStyle.SubControl.SC_SpinBoxUp, spinner).left()
+
+    assert 0 < arrows_start - text_ends <= 12, (
+        "the floor is the room its longest value needs beside its arrows, and no wider")
+

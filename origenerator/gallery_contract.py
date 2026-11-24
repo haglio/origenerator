@@ -87,14 +87,20 @@ def declaration() -> dict:
         "generated_fps_by_workflow": {name: workflow.native_fps
                                       for name, workflow in sorted(WORKFLOW_REGISTRY.items())
                                       if workflow.output_type == MediaType.VIDEO},
-        "item_type_by_workflow": {name: str(workflow.item_type)
-                                  for name, workflow in sorted(WORKFLOW_REGISTRY.items())},
+        "item_type_by_workflow": _item_type_by_workflow(WORKFLOW_REGISTRY),
         "downtime_command": list(DOWNTIME_COMMAND),
         "outside_video_entries_command": list(OUTSIDE_VIDEO_ENTRIES_COMMAND),
         "records_command": list(RECORDS_COMMAND),
         "phones_file_command": [*RECORDS_COMMAND, "phones_file"],
         "outside_workflow_prefixes": published_prefixes(),
     }
+
+
+def _item_type_by_workflow(registry) -> dict[str, str]:
+    from origenerator.workflows.retired import RETIRED_WORKFLOWS  # noqa: PLC0415
+
+    named = {**registry, **{old: registry[new] for old, new in RETIRED_WORKFLOWS.items()}}
+    return {name: str(workflow.item_type) for name, workflow in sorted(named.items())}
 
 
 def published_text() -> str:

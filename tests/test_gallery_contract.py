@@ -12,6 +12,7 @@ from origenerator.media import MediaType
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.frame_rate import NATIVE_FPS
 from origenerator.workflows.outside import VideoKind, outside_workflow
+from origenerator.workflows.retired import RETIRED_WORKFLOWS
 from tests.children import run_python
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -137,4 +138,10 @@ def test_the_document_says_which_type_of_item_each_workflow_makes():
 
     assert (said["sdxl_t2i"], said["wan22_i2v"], said["wan22_flf2v_loop"]) == (
         "image", "video", "flick")
-    assert set(said) == set(WORKFLOW_REGISTRY)
+    assert set(said) == set(WORKFLOW_REGISTRY) | set(RETIRED_WORKFLOWS)
+
+
+def test_a_retired_workflows_items_keep_the_type_of_the_workflow_they_read_as():
+    said = _document()["item_type_by_workflow"]
+
+    assert said["sdxl_pose_transfer"] == said["sdxl_t2i"] == "image"

@@ -80,13 +80,16 @@ def created_item(file: dict, fallback: str = "", *,
 
 def metadata_facts(row: dict, upscale: Path | None = None, *,
                   name: str = "") -> MetadataFacts | None:
-    listed = {version.file.get("filename")
-              for version in gallery.displayed_versions(row, upscale)}
+    versions = gallery.displayed_versions(row, upscale)
+    listed = {version.file.get("filename") for version in versions if not version.is_original}
+    originals = [version.file for version in versions if version.is_original]
     files = [f for f in gallery.row_output_files(row)
-             if f.get("filename") and f.get("filename") not in listed]
+             if f.get("filename") and f.get("filename") not in listed
+             and f not in originals]
     items = [MetadataItem("Name", name, copy=name)] if name else []
+    held = row.get("days_in_trash")
+    items += [file_item(f, held_days=held) for f in originals]
     if files:
-        held = row.get("days_in_trash")
         items += [file_item(f, held_days=held) for f in files]
         items.append(MetadataItem("Created", when_words(row.get("created_at") or "")))
     items += _frame_items(row)

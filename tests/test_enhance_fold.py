@@ -330,7 +330,7 @@ def test_original_files_survives_capture_and_restore(tmp_path):
     assert db.get_generation("src")["original_files"] == row["original_files"]
 
 
-def test_each_version_carries_its_own_file_row(tmp_path):
+def test_each_version_has_its_file_and_the_metadata_names_the_original(tmp_path):
     db = Database(tmp_path / "t.db")
     _add_source(db)
     fold_enhancement(db, _add_enhance(db, "e1", "image/sdxl_t2i_src.png [output]",
@@ -341,7 +341,8 @@ def test_each_version_carries_its_own_file_row(tmp_path):
         ("Enhancement 1/1", "image/image_enhance_00001_.png"),
         ("Original", "image/sdxl_t2i_src.png"),
     ]
-    assert metadata_facts(row) is None
+    assert [(item.label, item.value) for item in metadata_facts(row).items] == [
+        ("File", "image/sdxl_t2i_src.png")]
 
 
 class _EnhanceLook(NamedTuple):

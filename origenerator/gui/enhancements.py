@@ -52,6 +52,7 @@ _RE_ENHANCE_TIP = ("Make a new enhancement with the same settings and seed, "
 _REDO = "Redo"
 _REDO_TIP = ("Make a new enhancement with the same settings and seed as this one, "
              "whose fixes are individually removable. This one stays as it is.")
+_TRASH_COLUMN = 3
 # The app's global QWidget background paints every label opaque over the row's fill.
 _ROW_CSS = "#versionRow QLabel { background-color: transparent; }"
 _SELECTED_ROW_CSS = (
@@ -80,6 +81,10 @@ def params_from_mime(mime) -> dict | None:
     except (UnicodeDecodeError, json.JSONDecodeError):
         return None
     return params if isinstance(params, dict) else None
+
+
+def _links(label: QLabel) -> bool:
+    return label.textFormat() == Qt.TextFormat.RichText
 
 
 def _pass_mouse_through(widget) -> None:
@@ -202,13 +207,11 @@ class _Row(QWidget):
                    beside_copy: QWidget | None = None) -> int:
         key_width = _fact_label_width()
         for at, item in enumerate(items, start=line):
-            label, value, copy, reveal = metadata_cells(item, key_width)
-            beside = (beside_copy,) if beside_copy is not None and copy is not None else ()
-            if copy is not None:
-                shown_while_hovered(copy, self)
-            for column, widget in enumerate((label, value, copy, *beside, reveal)):
-                if widget is None:
-                    continue
+            label, value, copy = metadata_cells(item, key_width)
+            beside = (beside_copy,) if beside_copy is not None and item.reveal is not None else ()
+            shown_while_hovered(copy, self)
+            self._facts.setColumnMinimumWidth(_TRASH_COLUMN, copy.sizeHint().width())
+            for column, widget in enumerate((label, value, copy, *beside)):
                 if column == _VALUE_COLUMN:
                     self._facts.addWidget(widget, at, column)
                 else:
@@ -242,7 +245,8 @@ class _Row(QWidget):
     def _keep_fact(self, widget: QWidget) -> None:
         self._fact_cells.append(widget)
         if isinstance(widget, QLabel):
-            _pass_mouse_through(widget)
+            if not _links(widget):
+                _pass_mouse_through(widget)
             self._resting_ink[widget] = widget.styleSheet()
 
     def _show_thumbnail(self, pixmap: QPixmap) -> None:
@@ -320,8 +324,8 @@ class _VersionRow(_Row):
         if self.fix_list is not None:
             self.fix_list.changed.connect(
                 lambda part, what, to: self.fix_changed.emit(self._position, part, what, to))
-        self._add_facts([file_item(version.file, held_days=dating.held_days),
-                         created_item(version.file, dating.created_fallback)],
+        files = [] if version.is_original else [file_item(version.file, held_days=dating.held_days)]
+        self._add_facts([*files, created_item(version.file, dating.created_fallback)],
                         line, beside_copy=trash)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)

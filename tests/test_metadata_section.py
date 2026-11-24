@@ -91,8 +91,8 @@ def test_a_long_unbroken_value_is_given_places_to_wrap(block):
 
 def test_the_name_lines_copy_button_copies_the_items_name(block):
     block.show_row(_row(), name="AB12CD34 007")
-    name_copy, _file_copy = [b for b in block.findChildren(QPushButton)
-                             if b.objectName() == "copyButton"]
+    name_copy, *_rest = [b for b in block.findChildren(QPushButton)
+                         if b.objectName() == "copyButton"]
 
     name_copy.click()
 
@@ -115,8 +115,7 @@ def test_the_name_it_already_shows_leaves_the_block_alone(block):
 
 def test_a_lines_copy_button_shows_only_while_the_pointer_is_over_that_line(block):
     block.show_row(_row(), name="AB12CD34 007")
-    name_copy, file_copy = [b for b in block.findChildren(QPushButton)
-                            if b.objectName() == "copyButton"]
+    name_copy, file_copy, *_rest = _copy_buttons(block)
     assert (name_copy.isHidden(), file_copy.isHidden()) == (True, True)
 
     QApplication.sendEvent(name_copy.parentWidget(), QEvent(QEvent.Type.Enter))
@@ -124,43 +123,75 @@ def test_a_lines_copy_button_shows_only_while_the_pointer_is_over_that_line(bloc
     assert (name_copy.isHidden(), file_copy.isHidden()) == (False, True)
 
 
-def test_copy_button_copies_just_the_filename(block):
-    block.show_row(_row())
-    copy_btns = [b for b in block.findChildren(QPushButton)
-                 if b.objectName() == "copyButton"]
-    assert len(copy_btns) == 1
-    copy_btns[0].click()
+def _copy_buttons(block):
+    return [b for b in block.findChildren(QPushButton) if b.objectName() == "copyButton"]
+
+
+def test_the_file_lines_copy_button_copies_just_the_filename(block):
+    block.show_row(_row(output_files=json.dumps([{"filename": "out.mp4", "subfolder": "video"}])))
+    (file_value,) = [label for label in block.findChildren(QLabel)
+                     if "out.mp4" in label.text().replace("\u200b", "")]
+
+    file_value.parentWidget().findChild(QPushButton, "copyButton").click()
+
     assert QApplication.clipboard().text() == "out.mp4"
 
 
-def _reveal_btns(block):
-    return [b for b in block.findChildren(QPushButton)
-            if b.objectName() == "revealButton"]
+def test_every_line_has_a_copy_button_that_copies_the_words_it_shows(block):
+    block.show_row(_row(
+        workflow_name="sdxl_t2i",
+        output_files=json.dumps([{"filename": "out.png", "subfolder": "image"}]),
+        provenance=json.dumps({WORKFLOW: "sdxl_t2i", WORKFLOW_VERSION: "v004",
+                               "app_commit": None, "app_dirty": None,
+                               BASIS: "recorded"})))
+    (version_value,) = [label for label in block.findChildren(QLabel)
+                        if label.text().replace("\u200b", "") == "v004"]
+
+    version_value.parentWidget().findChild(QPushButton, "copyButton").click()
+
+    assert QApplication.clipboard().text() == "v004"
 
 
-def test_file_row_reveals_the_output_file_in_explorer(block, monkeypatch, tmp_path):
+def test_a_line_added_by_the_tab_has_a_copy_button_too(block):
+    estimate = QLabel("about 2 minutes")
+    block.add_line("Typical time", estimate)
+
+    estimate.parentWidget().findChild(QPushButton, "copyButton").click()
+
+    assert QApplication.clipboard().text() == "about 2 minutes"
+
+
+def _file_value(block, name):
+    (value,) = [label for label in block.findChildren(QLabel)
+                if name in label.text().replace("\u200b", "")]
+    return value
+
+
+def test_a_files_name_is_a_link_that_shows_the_file_in_explorer(block, monkeypatch, tmp_path):
     monkeypatch.setattr(config, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path))
     (tmp_path / "out.mp4").write_bytes(b"x")
     revealed = []
     monkeypatch.setattr(metadata_section_module, "show_in_explorer", revealed.append)
-
     block.show_row(_row(output_files=json.dumps(
         [{"filename": "out.mp4", "subfolder": ""}])))
-    btns = _reveal_btns(block)
-    assert len(btns) == 1
-    btns[0].click()
-    assert revealed == [tmp_path / "out.mp4"]
+
+    value = _file_value(block, "out.mp4")
+    value.linkActivated.emit("file")
+
+    assert (revealed, [b.objectName() for b in block.findChildren(QPushButton)
+                       if b.objectName() == "revealButton"]) == ([tmp_path / "out.mp4"], [])
 
 
-def test_reveal_button_is_disabled_when_the_output_is_gone(block, monkeypatch, tmp_path):
+def test_a_file_that_is_gone_is_named_without_a_link(block, monkeypatch, tmp_path):
     monkeypatch.setattr(config, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path))
     block.show_row(_row(output_files=json.dumps(
         [{"filename": "gone.mp4", "subfolder": ""}])))
-    btns = _reveal_btns(block)
-    assert len(btns) == 1
-    assert btns[0].isEnabled() is False, (
+
+    value = _file_value(block, "gone.mp4")
+
+    assert ("<a " in value.text(), value.toolTip()) == (False, "File not found on disk"), (
         "Explorer handed a file that is gone ignores the selection and opens a default place "
-        "instead, so the button is grayed for one")
+        "instead, so a file that is gone is not a link")
 
 
 def test_show_row_replaces_the_previous_render(block):
@@ -173,10 +204,11 @@ def test_show_row_replaces_the_previous_render(block):
     assert "first.mp4" not in texts
 
 
-def test_an_image_renders_no_facts(block):
+def test_an_images_original_file_is_named_in_the_metadata(block):
     shown = block.show_row(_row(workflow_name="sdxl_t2i", output_files=json.dumps(
         [{"filename": "out.png", "subfolder": "image"}])))
-    assert (shown, [text for text in _texts(block) if text]) == (False, [])
+
+    assert (shown, "image/out.png" in _texts(block)) == (True, True)
 
 
 def test_an_image_with_a_recorded_workflow_version_shows_that_line(block):
@@ -189,16 +221,6 @@ def test_an_image_with_a_recorded_workflow_version_shows_that_line(block):
 
     assert (shown, "Workflow version" in _texts(block), "v004" in _texts(block)) == (
         True, True, True)
-
-
-def test_the_reveal_button_does_not_hold_the_pane_open(block):
-    block.show_row(_row(output_files=json.dumps(
-        [{"filename": "out.mp4", "subfolder": ""}])))
-    btn, = _reveal_btns(block)
-
-    whole = btn.fontMetrics().horizontalAdvance("Show in Explorer")
-    assert btn.minimumSizeHint().width() < whole
-    assert btn.display_text(whole // 3).endswith("…")
 
 
 def test_a_facts_value_is_plain_text_in_the_muted_gray_typical_time_wears(block):

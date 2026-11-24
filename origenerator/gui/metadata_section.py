@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -25,6 +26,7 @@ from origenerator.gui.collapsible_section import CollapsibleSection
 from origenerator.gui.copy_button import CopyButton, shown_while_hovered
 from origenerator.gui.eliding import ElidingButton, ElidingLabel
 from origenerator.gui.label_cells import LabelCell, LabelForm
+from origenerator.gui.link_tip import link
 from origenerator.gui.text_color import color_text
 from origenerator.gui.warning_mark import WarningMark
 from origenerator.reveal import show_in_explorer
@@ -46,21 +48,24 @@ class MetadataSection(QWidget):
         self._block = CollapsibleSection(METADATA_TITLE)
         outer.addWidget(self._block)
         self._fact_rows = 0
+        self._rows_of_lines: dict[QWidget, QWidget] = {}
 
     def form(self) -> LabelForm:
         return self._block.content_form()
 
-    def add_line(self, label: str, field: QWidget) -> None:
+    def add_line(self, label: str, field: QLabel) -> None:
         form = self.form()
-        form.addRow(LabelCell(WarningMark(), ElidingLabel(label), form.label_column), field)
-        form.setRowVisible(field, False)
+        label_cell = LabelCell(WarningMark(), ElidingLabel(label), form.label_column)
+        form.addRow(label_cell, _value_with(field, [CopyButton(field.text)], label_cell))
+        self._rows_of_lines[field] = label_cell
+        form.setRowVisible(label_cell, False)
 
     def add_note(self, note: QWidget) -> None:
         self.form().addRow(note)
         self.form().setRowVisible(note, False)
 
     def show_line(self, field: QWidget, shown: bool) -> None:
-        self.form().setRowVisible(field, shown)
+        self.form().setRowVisible(self._rows_of_lines.get(field, field), shown)
 
     def show_row(self, row: dict, upscale=None, name: str = "") -> bool:
         self._shown = (row, upscale, name)
@@ -124,13 +129,8 @@ def label_column_width(items: list[MetadataItem]) -> int:
 def metadata_cells(item: MetadataItem, label_width: int = 0) -> tuple:
     label, value = _label_widget(item.label, label_width), _value_widget(item)
     for widget in (label, value):
-        widget.setToolTip(item.tooltip)
-    return (
-        label,
-        value,
-        CopyButton(item.copy) if item.copy is not None else None,
-        _reveal_button(item.reveal) if item.reveal is not None else None,
-    )
+        widget.setToolTip(item.tooltip or widget.toolTip())
+    return label, value, CopyButton(item.copy if item.copy is not None else item.value)
 
 
 def _dressed(btn: QPushButton, name: str) -> QPushButton:
@@ -144,15 +144,6 @@ def reveal_button() -> QPushButton:
     return _dressed(ElidingButton("Show in Explorer"), "revealButton")
 
 
-def _reveal_button(target: str) -> QPushButton:
-    btn = reveal_button()
-    exists = Path(target).exists()
-    btn.setEnabled(exists)
-    btn.setToolTip("Show this file in Explorer" if exists else "File not found on disk")
-    btn.clicked.connect(lambda _checked=False: show_in_explorer(Path(target)))
-    return btn
-
-
 def _label_widget(text: str, width: int) -> QLabel:
     label = ElidingLabel(text, preferred_width=width)
     label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
@@ -161,10 +152,22 @@ def _label_widget(text: str, width: int) -> QLabel:
 
 def _value_widget(item: MetadataItem) -> QLabel:
     value = QLabel(wrappable(item.value))
+    if item.reveal is not None:
+        _link_to_the_file(value, Path(item.reveal))
     value.setTextInteractionFlags(_SELECTABLE)
     value.setWordWrap(True)
     color_text(value, TEXT_MUTED)
     return value
+
+
+def _link_to_the_file(value: QLabel, target: Path) -> None:
+    if not target.exists():
+        value.setToolTip("File not found on disk")
+        return
+    value.setTextFormat(Qt.TextFormat.RichText)
+    value.setText(link("file", html.escape(value.text())))
+    value.setToolTip("Show this file in Explorer")
+    value.linkActivated.connect(lambda _href: show_in_explorer(target))
 
 
 _BREAK_AFTER = "\\/_-."

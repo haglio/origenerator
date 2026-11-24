@@ -15,9 +15,15 @@ from origenerator.trigger_words import (
     with_trigger_words_swapped,
 )
 from origenerator.workflows.base import SAMPLER_OPTIONS, SCHEDULER_OPTIONS, ParamDef, ParamType
+from origenerator.workflows.derived_size import (
+    measure_image_size,
+    override_size,
+    scale_to_total_pixels,
+)
 from origenerator.workflows.duration import seconds_for_frames
 from origenerator.workflows.lora_rows import LORA_KEYS, strength_key_of
 from origenerator.workflows.model_files import NO_LORA, is_installed, is_no_lora
+from origenerator.workflows.pose_transfer import STRUCTURE_IMAGE, is_on
 from origenerator.workflows.wan_experts import FIRST_PASS_LORA_KEYS, SECOND_PASS_LORA_KEYS
 
 GOOD_STEP_SPACING = {
@@ -121,6 +127,66 @@ class MissingTriggerWords(NamedTuple):
 
     def fixed(self, prompt: str) -> str:
         return with_trigger_word(prompt, self.words, in_scenes=self.in_scenes)
+
+
+_SHAPES_FAR_APART = 1.25
+
+
+class _SetTo(NamedTuple):
+    writes: str
+    fix: int
+
+    follow_up = None
+
+    def fixed(self, _held) -> int:
+        return self.fix
+
+
+class StructureShape(NamedTuple):
+    structure: tuple[int, int]
+    size: tuple[int, int]
+    fit: tuple[int, int]
+
+    writes = "width"
+
+    @property
+    def value_shown(self) -> str:
+        return _size_shown(self.structure)
+
+    @property
+    def said(self) -> str:
+        return (f"Width and Height make a {_size_shown(self.size)} image, another shape from the "
+                f"Structure image's {_size_shown(self.structure)}, so the pose is drawn smaller "
+                f"with black around it. Click to use {_size_shown(self.fit)}.")
+
+    def fixed(self, _held) -> int:
+        return self.fit[0]
+
+    @property
+    def follow_up(self) -> _SetTo:
+        return _SetTo("height", self.fit[1])
+
+
+def _size_shown(size: tuple[int, int]) -> str:
+    return f"{size[0]} × {size[1]}"
+
+
+def _shapes_far_apart(one: tuple[int, int], other: tuple[int, int]) -> bool:
+    ratio = (one[0] / one[1]) / (other[0] / other[1])
+    return max(ratio, 1 / ratio) > _SHAPES_FAR_APART
+
+
+def structure_shape_advice(params: dict, definitions) -> dict[str, StructureShape]:
+    if not is_on(params):
+        return {}
+    structure = measure_image_size(params[STRUCTURE_IMAGE])
+    size = override_size(params)
+    if structure is None or size is None or not _shapes_far_apart(structure, size):
+        return {}
+    width_row = next(pd for pd in definitions if pd.key == "width")
+    fit = scale_to_total_pixels(*structure, megapixels=size[0] * size[1] / (1024 * 1024),
+                                steps=int(width_row.step or 16))
+    return {STRUCTURE_IMAGE: StructureShape(structure, size, fit)}
 
 
 def _lora_trained_elsewhere(fix: str, trained: str) -> str:

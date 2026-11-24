@@ -95,12 +95,25 @@ def list_model_files(
     return _listing(category, fallback, accepts, expert, want_lora=False)
 
 
+POSE_LORA_FOLDER = "pose_transfer"
+
+
+def is_a_pose_lora(value) -> bool:
+    return Path(str(value)).parent.name == POSE_LORA_FOLDER
+
+
 def list_lora_files(
     fallback: list[str], *, accepts, expert: str | None = None, fix: str | None = "",
 ) -> list[str]:
     listing = _listing("loras", fallback, accepts, expert, want_lora=True)
-    return [NO_LORA, *(name for name in listing if not is_no_lora(name)
+    return [NO_LORA, *(name for name in listing if not is_no_lora(name) and not is_a_pose_lora(name)
                        and (fix is None or not is_a_fixs_lora(name) or fix_of(name) == fix))]
+
+
+def list_pose_lora_files(fallback: list[str], *, accepts) -> list[str]:
+    offered = [name for name in _listing("loras", [], accepts, None, want_lora=True)
+               if is_a_pose_lora(name)]
+    return offered or list(fallback)
 
 
 def list_detector_files() -> list[str]:

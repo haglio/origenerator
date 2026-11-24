@@ -10,7 +10,7 @@ import origenerator.workflows.derived_size as ds
 import origenerator.workflows.detail_parts as detail_module
 import origenerator.workflows.lora_rows as lora_rows_module
 import origenerator.workflows.model_dropdowns as dropdowns
-from origenerator import config, points_of_interest
+from origenerator import points_of_interest
 from origenerator.box_breaks import BOX_BREAK
 from origenerator.comfy_graph import dual_sampler_model_files, graph_model_params, texts_read
 from origenerator.gui.param_fields import clamped_number
@@ -48,7 +48,6 @@ from origenerator.workflows.image_enhance import ImageEnhanceWorkflow
 from origenerator.workflows.krea2_t2i import Krea2T2iWorkflow
 from origenerator.workflows.model_files import NO_LORA
 from origenerator.workflows.outside import VideoKind, outside_workflow
-from origenerator.workflows.sdxl_pose_transfer import SdxlPoseTransferWorkflow
 from origenerator.workflows.sdxl_t2i import SdxlT2iWorkflow
 from origenerator.workflows.wan22_flf2v_loop import Wan22Flf2vLoopWorkflow
 from origenerator.workflows.wan22_i2v import Wan22I2vWorkflow
@@ -277,7 +276,7 @@ def test_sdxl_t2i_build_api_payload_structure():
     assert payload["7"]["class_type"] == "SaveImage"
 
 
-@pytest.mark.parametrize("name", ["sdxl_t2i", "sdxl_pose_transfer", "krea2_t2i"])
+@pytest.mark.parametrize("name", ["sdxl_t2i", "krea2_t2i"])
 def test_an_image_drawn_from_nothing_is_always_drawn_fully(name):
     wf = WORKFLOW_REGISTRY[name]
     payload = wf.build_api_payload(dict(wf.default_params(), input_image="x.png", denoise=0.4))
@@ -305,7 +304,7 @@ def test_sdxl_t2i_extract_output_info():
     assert files[0]["filename"] == "sdxl_t2i_00001_.png"
 
 
-_ENHANCE_TOGGLE_WORKFLOWS = ("sdxl_t2i", "sdxl_pose_transfer",
+_ENHANCE_TOGGLE_WORKFLOWS = ("sdxl_t2i",
                              "flux_t2i_upscaled", "wan22_t2i", "krea2_t2i")
 
 
@@ -843,7 +842,7 @@ def test_the_detail_passs_setting_is_defined_with_the_range_its_spinners_take():
 
 
 def test_sdxl_workflows_end_with_an_upscale_enhance_pass():
-    for name in ("sdxl_t2i", "sdxl_pose_transfer"):
+    for name in ("sdxl_t2i",):
         wf = WORKFLOW_REGISTRY[name]
         params = dict(wf.default_params(), seed=11, enhance=True, enhance_scale=2.0,
                       enhance_steps=17, enhance_denoise=0.35)
@@ -899,7 +898,7 @@ def test_sdxl_workflows_expose_the_enhance_settings(monkeypatch):
         return installed.get(category, list(fallback))
     monkeypatch.setattr(dropdowns, "list_model_files", dropdown)
 
-    for name in ("sdxl_t2i", "sdxl_pose_transfer"):
+    for name in ("sdxl_t2i",):
         wf = WORKFLOW_REGISTRY[name]
         by_key = {pd.key: pd for pd in wf.param_definitions()}
         model = by_key["upscale_model"]
@@ -983,7 +982,7 @@ def test_a_form_that_decodes_with_the_sdxl_vae_offers_no_sd15_checkpoint(install
     installed_models.add("checkpoints", "an_xl_model.safetensors", arch="sdxl")
     installed_models.add("checkpoints", "a_15_model.safetensors", arch="sd15")
 
-    for workflow in ("sdxl_t2i", "sdxl_pose_transfer", "image_enhance"):
+    for workflow in ("sdxl_t2i", "image_enhance"):
         checkpoint = next(pd for pd in WORKFLOW_REGISTRY[workflow].param_definitions()
                           if pd.key == "checkpoint")
         assert {"an_xl_model.safetensors", "a_15_model.safetensors"}.intersection(
@@ -1049,7 +1048,7 @@ def test_every_workflow_of_this_apps_names_what_it_makes_from_what_first():
 
 
 def test_enhance_keys_cover_every_param_only_the_tail_reads():
-    for name in ("sdxl_t2i", "sdxl_pose_transfer", "wan22_t2i", "krea2_t2i"):
+    for name in ("sdxl_t2i", "wan22_t2i", "krea2_t2i"):
         wf = WORKFLOW_REGISTRY[name]
         assert set(wf.enhance_keys()) == {
             "enhance", "upscale_model", "enhance_scale", "enhance_steps", "enhance_denoise",
@@ -1440,173 +1439,6 @@ def _write_image(path, size):
     Image.new("RGB", size, (128, 128, 128)).save(path)
 
 
-def test_sdxl_pose_transfer_is_registered_as_an_image_workflow():
-    wf = WORKFLOW_REGISTRY["sdxl_pose_transfer"]
-    assert wf.__class__ is SdxlPoseTransferWorkflow
-    assert wf.name == "sdxl_pose_transfer"
-    assert wf.output_type == "image"
-    assert wf.model_keys == ("checkpoint",)
-    assert wf.seed_keys() == ("seed",)
-    assert wf.derives_size_from_input is True
-
-
-def test_sdxl_pose_transfer_structure_image_browses_the_custom_poses_folder():
-    wf = WORKFLOW_REGISTRY["sdxl_pose_transfer"]
-    pd = next(pd for pd in wf.param_definitions() if pd.key == "input_image")
-    assert pd.browse_dir == config.CUSTOM_POSES_DIR, (
-        "ComfyUI's input folder fills with generated frames")
-    assert config.CUSTOM_POSES_DIR == config.LIBRARY_ROOT / "images" / "custom_poses"
-
-
-def _enhanced_sdxl_pose_transfer_payload() -> tuple[dict, dict]:
-    wf = WORKFLOW_REGISTRY["sdxl_pose_transfer"]
-    params = dict(
-        wf.default_params(),
-        positive_prompt="a figure in a sunlit atrium",
-        negative_prompt="grainy",
-        input_image="pose_source.png",
-        seed=77,
-        controlnet_strength=0.65,
-        controlnet_end=0.9,
-        enhance=True,
-    )
-    assert params["control_mode"] == "depth", (
-        "ComfyUI's DWPose preprocessor loses the person on close-ups and overlapping bodies")
-    return params, wf.build_api_payload(params)
-
-
-def test_sdxl_pose_transfer_reads_depth_off_its_image_and_controls_with_it():
-    params, payload = _enhanced_sdxl_pose_transfer_payload()
-
-    load_id = _node_id(payload, "LoadImage")
-    scale_id = _node_id(payload, "ImageScaleToTotalPixels")
-    getsize_id = _node_id(payload, "GetImageSize")
-    assert payload[load_id]["inputs"]["image"] == "pose_source.png"
-    assert payload[scale_id]["inputs"]["image"] == [load_id, 0]
-    assert payload[scale_id]["inputs"]["megapixels"] == 1.0
-    assert payload[scale_id]["inputs"]["resolution_steps"] == 16
-    latent = _find_node(payload, "EmptyLatentImage")
-    assert latent["inputs"]["width"] == [getsize_id, 0]
-    assert latent["inputs"]["height"] == [getsize_id, 1]
-    assert latent["inputs"]["batch_size"] == params["batch_size"]
-
-    da_loader_id = _node_id(payload, "DownloadAndLoadDepthAnythingV2Model")
-    assert payload[da_loader_id]["inputs"]["model"] == params["depth_model"]
-    depth = _find_node(payload, "DepthAnything_V2")
-    assert depth["inputs"]["da_model"] == [da_loader_id, 0]
-    assert depth["inputs"]["images"] == [scale_id, 0]
-    depth_id = _node_id(payload, "DepthAnything_V2")
-    assert _find_node(payload, "DWPreprocessor") is None
-    cn_loader_id = _node_id(payload, "ControlNetLoader")
-    assert payload[cn_loader_id]["inputs"]["control_net_name"] == params["controlnet"]
-    union_id = _node_id(payload, "SetUnionControlNetType")
-    assert payload[union_id]["inputs"]["control_net"] == [cn_loader_id, 0]
-    assert payload[union_id]["inputs"]["type"] == "depth"
-    apply = _find_node(payload, "ControlNetApplyAdvanced")
-    assert apply["inputs"]["control_net"] == [union_id, 0]
-    assert apply["inputs"]["image"] == [depth_id, 0]
-    assert apply["inputs"]["strength"] == 0.65
-    assert apply["inputs"]["start_percent"] == 0.0
-    assert apply["inputs"]["end_percent"] == 0.9
-
-
-def test_sdxl_pose_transfer_samples_through_its_control_and_saves_the_final_decode():
-    params, payload = _enhanced_sdxl_pose_transfer_payload()
-    apply = _find_node(payload, "ControlNetApplyAdvanced")
-
-    encodes = {
-        n["inputs"]["text"]: nid for nid, n in payload.items()
-        if n["class_type"] == "CLIPTextEncode"
-    }
-    apply_id = _node_id(payload, "ControlNetApplyAdvanced")
-    assert apply["inputs"]["positive"] == [encodes["a figure in a sunlit atrium"], 0]
-    assert apply["inputs"]["negative"] == [encodes["grainy"], 0]
-    sampler = _find_node(payload, "KSampler")
-    assert sampler["inputs"]["positive"] == [apply_id, 0]
-    assert sampler["inputs"]["negative"] == [apply_id, 1]
-    assert sampler["inputs"]["seed"] == 77
-    assert sampler["inputs"]["denoise"] == 1.0
-    ckpt = _find_node(payload, "CheckpointLoaderSimple")
-    assert ckpt["inputs"]["ckpt_name"] == params["checkpoint"]
-
-    decode_id = _node_id(payload, "VAEDecode")
-    vae_id = _node_id(payload, "VAELoader")
-    assert payload[decode_id]["inputs"]["vae"] == [vae_id, 0]
-    assert _find_node(payload, "ImageUpscaleWithModel")["inputs"]["image"] == [decode_id, 0]
-    save = _find_node(payload, "SaveImage")
-    final_decode = payload[save["inputs"]["images"][0]]
-    assert final_decode["class_type"] == "VAEDecode"
-    assert final_decode["inputs"]["vae"] == [vae_id, 0]
-    assert save["inputs"]["filename_prefix"] == params["filename_prefix"]
-
-
-def test_sdxl_pose_transfer_size_override_replaces_the_in_graph_derivation():
-    wf = WORKFLOW_REGISTRY["sdxl_pose_transfer"]
-    params = dict(wf.default_params(), input_image="x.png", width=1152, height=896)
-    payload = wf.build_api_payload(params)
-
-    assert _find_node(payload, "ImageScaleToTotalPixels") is None
-    assert _find_node(payload, "GetImageSize") is None
-    scale_id = _node_id(payload, "ImageScale")
-    load_id = _node_id(payload, "LoadImage")
-    assert payload[scale_id]["inputs"] == {
-        "image": [load_id, 0], "upscale_method": "lanczos",
-        "width": 1152, "height": 896, "crop": "disabled",
-    }
-    latent = _find_node(payload, "EmptyLatentImage")
-    assert latent["inputs"]["width"] == 1152
-    assert latent["inputs"]["height"] == 896
-    assert _find_node(payload, "DepthAnything_V2")["inputs"]["images"] == [scale_id, 0]
-
-
-def test_sdxl_pose_transfer_enhances_under_the_same_control():
-    _, payload = _enhanced_sdxl_pose_transfer_payload()
-    apply_id = _node_id(payload, "ControlNetApplyAdvanced")
-
-    samplers = _nodes_of(payload, "KSampler")
-
-    assert len(samplers) == 2
-    assert all(sampler["inputs"]["positive"] == [apply_id, 0] for sampler in samplers), (
-        "an enhance re-sampled off the control could drift from the structure map")
-
-
-def test_sdxl_pose_transfer_draws_at_the_shape_its_structure_map_was_read_at():
-    _, payload = _enhanced_sdxl_pose_transfer_payload()
-    scaled = [_node_id(payload, "ImageScaleToTotalPixels"), 0]
-    measured = _node_id(payload, "GetImageSize")
-    latent = _find_node(payload, "EmptyLatentImage")["inputs"]
-
-    assert _find_node(payload, "DepthAnything_V2")["inputs"]["images"] == scaled
-    assert payload[measured]["inputs"]["image"] == scaled
-    assert (latent["width"], latent["height"]) == ([measured, 0], [measured, 1]), (
-        "the map is stretched to the canvas, so a size of another shape "
-        "would distort the structure it is there to keep")
-
-
-def test_the_structure_model_offers_no_sd15_controlnet(installed_models):
-    installed_models.add("controlnet", "for_sdxl.safetensors", arch="sdxl")
-    installed_models.add("controlnet", "for_sd15.safetensors", arch="sd15")
-    by_key = {pd.key: pd for pd in WORKFLOW_REGISTRY["sdxl_pose_transfer"].param_definitions()}
-
-    assert by_key["controlnet"].options == ["for_sdxl.safetensors"], (
-        "a ControlNet is built against one UNet's block shapes, "
-        "so an SD1.5 one fails outright on an SDXL model")
-
-
-def test_the_pose_transfers_base_save_sits_clear_of_its_structure_nodes():
-    wf = WORKFLOW_REGISTRY["sdxl_pose_transfer"]
-    asked = dict(wf.default_params(), input_image="a.png", enhance=True)
-
-    by_depth = wf.build_api_payload(asked)
-    by_pose = wf.build_api_payload(dict(asked, control_mode="pose"))
-
-    for payload in (by_depth, by_pose):
-        assert payload[wf.base_output_node_id]["class_type"] == "SaveImage"
-        assert len(_nodes_of(payload, "SetUnionControlNetType")) == 1
-    assert len(_nodes_of(by_depth, "DepthAnything_V2")) == 1
-    assert len(_nodes_of(by_depth, "DownloadAndLoadDepthAnythingV2Model")) == 1
-
-
 def test_every_workflows_output_node_is_the_node_that_saves():
     saving = {"SaveImage", "VHS_VideoCombine"}
     for name, wf in WORKFLOW_REGISTRY.items():
@@ -1614,64 +1446,6 @@ def test_every_workflows_output_node_is_the_node_that_saves():
                                             pose_image="b.png"))
         assert payload[wf.output_node_id]["class_type"] in saving, (
             f"{name}: ComfyUI's history lists a run's files under the node that saved them")
-
-
-def test_sdxl_pose_transfer_derived_display_size_uses_the_sdxl_budget(tmp_path, monkeypatch):
-    monkeypatch.setattr(ds, "COMFYUI_INPUT_DIR", tmp_path)
-    _write_image(tmp_path / "tall.png", (1080, 1920))
-
-    wf = WORKFLOW_REGISTRY["sdxl_pose_transfer"]
-    params = dict(wf.default_params(), input_image="tall.png")
-    derived = wf.derived_display_size(params)
-    assert derived == scale_to_total_pixels(1080, 1920, megapixels=1.0)
-    width, height = derived
-    assert 0.9 * 1024 * 1024 <= width * height <= 1.1 * 1024 * 1024
-
-
-def test_sdxl_pose_transfer_pose_mode_swaps_depth_for_a_dwpose_skeleton():
-    wf = WORKFLOW_REGISTRY["sdxl_pose_transfer"]
-    params = dict(wf.default_params(), input_image="x.png", control_mode="pose")
-    payload = wf.build_api_payload(params)
-
-    scale_id = _node_id(payload, "ImageScaleToTotalPixels")
-    pose = _find_node(payload, "DWPreprocessor")
-    assert pose["inputs"]["image"] == [scale_id, 0]
-    assert pose["inputs"]["bbox_detector"] == params["pose_bbox_detector"]
-    assert pose["inputs"]["pose_estimator"] == params["pose_estimator"]
-    assert _find_node(payload, "DepthAnything_V2") is None
-    assert _find_node(payload, "DownloadAndLoadDepthAnythingV2Model") is None
-    union = _find_node(payload, "SetUnionControlNetType")
-    assert union["inputs"]["type"] == "openpose"
-    pose_id = _node_id(payload, "DWPreprocessor")
-    assert _find_node(payload, "ControlNetApplyAdvanced")["inputs"]["image"] == [pose_id, 0]
-
-
-def test_sdxl_pose_transfer_scales_pose_sticks_for_xinsir_controlnets():
-    # ComfyUI's xinsir pose ControlNets were trained on thicker skeleton sticks than the OpenPose standard.
-    wf = WORKFLOW_REGISTRY["sdxl_pose_transfer"]
-    params = dict(wf.default_params(), input_image="x.png", control_mode="pose")
-    assert "xinsir" in params["controlnet"].lower()
-
-    pose = _find_node(wf.build_api_payload(params), "DWPreprocessor")
-    assert pose["inputs"]["scale_stick_for_xinsr_cn"] == "enable"
-
-    other = dict(params, controlnet="OpenPoseXL2.safetensors")
-    pose = _find_node(wf.build_api_payload(other), "DWPreprocessor")
-    assert pose["inputs"]["scale_stick_for_xinsr_cn"] == "disable"
-
-
-def test_sdxl_pose_transfer_union_type_node_only_wraps_union_controlnets():
-    # ComfyUI's plain single-purpose ControlNet crashes on SetUnionControlNetType's extra argument.
-    wf = WORKFLOW_REGISTRY["sdxl_pose_transfer"]
-    params = dict(
-        wf.default_params(), input_image="x.png", control_mode="pose",
-        controlnet="xinsir_openpose_sdxl_1.0.safetensors",
-    )
-    payload = wf.build_api_payload(params)
-    assert _find_node(payload, "SetUnionControlNetType") is None
-    cn_loader_id = _node_id(payload, "ControlNetLoader")
-    apply = _find_node(payload, "ControlNetApplyAdvanced")
-    assert apply["inputs"]["control_net"] == [cn_loader_id, 0]
 
 
 def test_a_controlnet_builds_under_its_callers_ids_with_the_head_the_caller_names():
@@ -1689,28 +1463,6 @@ def test_a_controlnet_builds_under_its_callers_ids_with_the_head_the_caller_name
         "cn", "cn_head", controlnet="a_tile_controlnet.safetensors", head="tile")
     assert ref == ["cn", 0]
     assert list(nodes) == ["cn"]
-
-
-def test_sdxl_pose_transfer_extract_output_info():
-    wf = WORKFLOW_REGISTRY["sdxl_pose_transfer"]
-    save_id = next(
-        nid for nid, node in wf.build_api_payload(wf.default_params()).items()
-        if node["class_type"] == "SaveImage"
-    )
-    assert wf.output_node_id == save_id
-    history = {
-        "outputs": {
-            save_id: {
-                "images": [
-                    {"filename": "sdxl_pose_transfer_00001_.png",
-                     "subfolder": "image", "type": "output"}
-                ]
-            }
-        }
-    }
-    files = wf.extract_output_info(history)
-    assert len(files) == 1
-    assert files[0]["filename"] == "sdxl_pose_transfer_00001_.png"
 
 
 def test_wan22_t2i_is_registered_as_an_image_workflow():
@@ -1945,7 +1697,6 @@ READS_AS = {
     "wan22_t2i": "wan22_t2i",
     "wan22_flf2v_loop": "wan22_flf2v_loop",
     "wan22_i2v": "wan22_i2v",
-    "sdxl_pose_transfer": "sdxl_t2i",
     "image_enhance": "sdxl_t2i",
     "wan22_animate": "wan22_animate",
     "minimax_h3_i2v": "minimax_h3_i2v",
@@ -2434,7 +2185,7 @@ def test_a_fix_reads_its_own_words_as_a_piece_ahead_of_a_boxed_prompts_boxes():
 
 
 @pytest.mark.parametrize(("name", "prompt_ids"), [
-    ("sdxl_t2i", ("2", "3")), ("sdxl_pose_transfer", ("5", "6")), ("image_enhance", ("3", "4"))])
+    ("sdxl_t2i", ("2", "3")), ("image_enhance", ("3", "4"))])
 def test_an_sdxl_graph_reads_each_box_of_a_prompt_on_its_own(name, prompt_ids):
     wf = WORKFLOW_REGISTRY[name]
     payload = wf.build_api_payload(dict(

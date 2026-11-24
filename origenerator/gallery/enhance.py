@@ -47,7 +47,7 @@ from origenerator.workflows.detail_parts import (
 
 logger = logging.getLogger(__name__)
 
-_ALWAYS_ENHANCED = ("sdxl_t2i", "sdxl_pose_transfer")
+_ALWAYS_ENHANCED = ("sdxl_t2i",)
 
 @dataclass(frozen=True)
 class EnhanceVersion:

@@ -1529,7 +1529,7 @@ def test_every_field_and_its_label_carry_the_params_help(qtbot):
     form = ParamForm(definitions, WorkflowTraits(hidden_keys=wf.enhance_keys()))
     qtbot.addWidget(form)
     for pd in definitions:
-        if pd.key in form._widgets:
+        if pd.key in form._widgets and form.reads(pd.key):
             assert form._widgets[pd.key].toolTip() == definition_help(pd), pd.key
     steps = next(pd for pd in definitions if pd.key == "steps")
     assert _label_beside(form, "steps").toolTip() == definition_help(steps), (

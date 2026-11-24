@@ -22,7 +22,7 @@ def _row(workflow_name, **params):
 
 def _name_and_workflow_from_an_image():
     return next((name, workflow) for name, workflow in WORKFLOW_REGISTRY.items()
-                if workflow.generates_here and workflow.input_params)
+                if workflow.generates_here and workflow.starts_from_an_image())
 
 
 def test_a_workflow_origenerator_no_longer_has_cannot_be_made_again(tmp_path):

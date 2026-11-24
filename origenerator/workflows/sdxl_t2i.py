@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import MappingProxyType
+
 from origenerator.media import MediaType
 from origenerator.workflows.base import (
     GENTLE_ENHANCE_DENOISE,
@@ -14,6 +16,15 @@ from origenerator.workflows.model_arch import SDXL
 from origenerator.workflows.model_dropdowns import model_dropdown
 from origenerator.workflows.model_files import WORKS_ON_PIXELS
 from origenerator.workflows.parts import NodeRefs
+from origenerator.workflows.pose_transfer import (
+    POSE_TRANSFER,
+    SWITCHED_KEYS,
+    StructureModel,
+    is_on,
+    pose_transfer_defaults,
+    pose_transfer_rows,
+    structure_map_nodes,
+)
 from origenerator.workflows.prompt_readers import CLIP
 
 
@@ -24,6 +35,8 @@ class SdxlT2iWorkflow(WorkflowTemplate):
     output_type = MediaType.IMAGE
     model_keys = ("checkpoint",)
     lora_keys = loras_keyed_only_when_named = LORA_KEYS
+    keyed_only_when_on = (POSE_TRANSFER,)
+    keyed_with_its_switch = MappingProxyType({POSE_TRANSFER: SWITCHED_KEYS})
     text_reader = CLIP
     extra_enhance_keys = ("upscale_model",)
     output_node_id = "7"
@@ -44,6 +57,7 @@ class SdxlT2iWorkflow(WorkflowTemplate):
             "denoise": 1.0,
             "checkpoint": "reapony_v80.safetensors",
             **lora_defaults(LORA_KEYS),
+            **pose_transfer_defaults("xinsir_controlnet_union_sdxl_promax.safetensors"),
             "vae": "sdxl_vae.safetensors",
             "enhance": False,
             "upscale_model": "4xUltrasharp_4xUltrasharpV10.pt",
@@ -61,6 +75,9 @@ class SdxlT2iWorkflow(WorkflowTemplate):
             model_dropdown("checkpoint", "Model", defaults["checkpoint"], "checkpoints",
                          accepts=(SDXL,)),
             *lora_rows(defaults, LORA_KEYS, accepts=(SDXL,)),
+            *pose_transfer_rows(defaults, StructureModel(model_dropdown(
+                "controlnet", "Structure model", defaults["controlnet"], "controlnet",
+                accepts=(SDXL,)))),
             ParamDef("seed", "Seed", ParamType.SEED, defaults["seed"]),
             ParamDef("width", "Width", ParamType.INT, defaults["width"], min_val=64, max_val=4096, step=64),
             ParamDef("height", "Height", ParamType.INT, defaults["height"], min_val=64, max_val=4096, step=64),
@@ -77,14 +94,40 @@ class SdxlT2iWorkflow(WorkflowTemplate):
                      min_val=0.0, max_val=1.0, step=0.05, good=(0.1, 0.2)),
         ]
 
+    @staticmethod
+    def _controlled(params: dict) -> tuple[dict, list, list]:
+        if not is_on(params):
+            return {}, ["2", 0], ["3", 0]
+        structure, map_ref = structure_map_nodes(params, params["width"], params["height"])
+        controlnet, controlnet_ref = WorkflowTemplate.controlnet_nodes(
+            "pose_controlnet", "pose_controlnet_head", controlnet=params["controlnet"],
+            head="openpose" if params["control_mode"] == "pose" else "depth")
+        return {
+            **structure,
+            **controlnet,
+            "pose_control": {
+                "class_type": "ControlNetApplyAdvanced",
+                "inputs": {
+                    "positive": ["2", 0],
+                    "negative": ["3", 0],
+                    "control_net": controlnet_ref,
+                    "image": map_ref,
+                    "strength": params["controlnet_strength"],
+                    "start_percent": 0.0,
+                    "end_percent": params["controlnet_end"],
+                },
+            },
+        }, ["pose_control", 0], ["pose_control", 1]
+
     def build_api_payload(self, params: dict) -> dict:
         loras = self.lora_chain("16", ["1", 0], picked_loras(params, LORA_KEYS), clip_ref=["1", 1])
+        control, positive, negative = self._controlled(params)
         enhance_nodes: dict = {}
         enhanced_ref = ["6", 0]
         if params.get("enhance"):
             tail = self.enhance_image_nodes(
-                NodeRefs(image=["6", 0], model=loras.model, positive=["2", 0],
-                         negative=["3", 0], vae=["8", 0]),
+                NodeRefs(image=["6", 0], model=loras.model, positive=positive,
+                         negative=negative, vae=["8", 0]),
                 params,
             )
             enhance_nodes, enhanced_ref = tail.nodes, tail.image
@@ -96,6 +139,7 @@ class SdxlT2iWorkflow(WorkflowTemplate):
             **loras.nodes,
             **prompt_conditioning("2", loras.clip_ref, params["positive_prompt"]),
             **prompt_conditioning("3", loras.clip_ref, params["negative_prompt"]),
+            **control,
             "4": {
                 "class_type": "EmptyLatentImage",
                 "inputs": {
@@ -108,8 +152,8 @@ class SdxlT2iWorkflow(WorkflowTemplate):
                 "class_type": "KSampler",
                 "inputs": {
                     "model": loras.model,
-                    "positive": ["2", 0],
-                    "negative": ["3", 0],
+                    "positive": positive,
+                    "negative": negative,
                     "latent_image": ["4", 0],
                     "seed": params["seed"],
                     "steps": params["steps"],

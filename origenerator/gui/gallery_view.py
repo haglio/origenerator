@@ -103,6 +103,7 @@ from origenerator.gui.copy_names import copy_names, offer_copy_names_above_a_lin
 from origenerator.gui.deferred import defer
 from origenerator.gui.deleting import asked_to_delete
 from origenerator.gui.drop_target import DropTarget
+from origenerator.gui.drop_zone import DropZone
 from origenerator.gui.enhance_controller import (
     ALREADY_AT_THESE_SETTINGS,
     EnhanceController,
@@ -710,6 +711,7 @@ class GalleryView(QWidget):
         for corners in self.findChildren(corner_buttons.CornerButtons):
             corners.draw_at_the_huds_scale_again()
         for drawn in (*self.findChildren(ItemTypeIcon), *self.findChildren(ItemTile),
+                      *self.findChildren(DropZone),
                       *sides_under(self)):
             drawn.draw_at_the_huds_scale_again()
 

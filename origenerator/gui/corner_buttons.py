@@ -68,7 +68,7 @@ def enhance_state(row: dict, settings) -> str | None:
     return icons.ENHANCE_HELD if held is not None else icons.ENHANCE_MORE
 
 
-class _CornerButtonFace(QPushButton):
+class CornerButtonFace(QPushButton):
     """One corner button's face, which swaps its icon as the cursor crosses it: Qt's hover state would change the button, not the mark."""
 
     def __init__(self, host: QWidget, render, *, enabled: bool = True):
@@ -112,18 +112,18 @@ class CornerButtons(QObject):
         self._enhance: str | None = None
         self._said = "item"
         self._placed_in: QRect | None = None
-        self._star = _CornerButtonFace(
+        self._star = CornerButtonFace(
             host, lambda armed: icons.corner_star_icon(favorite=self._favorite, armed=armed)
             if restore is None
             else icons.corner_restore_icon(can_restore=can_restore, armed=armed),
             enabled=can_restore)
-        self._trash = _CornerButtonFace(host, lambda armed: icons.corner_trash_icon(
+        self._trash = CornerButtonFace(host, lambda armed: icons.corner_trash_icon(
             armed=armed))
         self._lit = False
         self._blink = QTimer(self)
         self._blink.setInterval(BLINK_MS)
         self._blink.timeout.connect(self._blink_once)
-        self._enhance_button = _CornerButtonFace(
+        self._enhance_button = CornerButtonFace(
             host, lambda armed: icons.corner_enhance_icon(self._enhance_look(), armed=armed))
         self._star.clicked.connect(lambda: self.triggered.emit(STAR if restore is None else RESTORE))
         self._trash.clicked.connect(lambda: self.triggered.emit(TRASH))

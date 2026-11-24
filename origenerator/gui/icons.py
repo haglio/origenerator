@@ -16,6 +16,7 @@ from shared_ui.colors import (
     TEXT_SECONDARY,
     WHITE,
     YELLOW,
+    hovered,
 )
 from shared_ui.icons import CANVAS, draw_icon, icon_pixmap, qt_icon
 from shared_ui.spacing import BUTTON_ICON
@@ -229,6 +230,11 @@ def corner_star_icon(*, favorite: bool, armed: bool) -> QIcon:
 @cache
 def corner_trash_icon(*, armed: bool) -> QIcon:
     return _corner_icon("trash", _CORNER_REST, armed, arm_color=RED)
+
+
+@cache
+def corner_remove_icon(*, armed: bool) -> QIcon:
+    return _corner_icon("cross", RED, armed, arm_color=hovered(RED))
 
 
 def corner_restore_icon(*, can_restore: bool, armed: bool) -> QIcon:

@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, Qt, Signal
 from PySide6.QtGui import QMovie, QPixmap
 from PySide6.QtWidgets import QApplication, QLabel, QMenu, QVBoxLayout, QWidget
 from shared_ui.colors import TEXT_PRIMARY
@@ -12,9 +12,10 @@ from shared_ui.icons import icon_pixmap
 from shared_ui.spacing import GAP_SMALL
 
 from origenerator.content import an_item, item_words
-from origenerator.gui import tile_shape
+from origenerator.gui import icons, tile_shape
+from origenerator.gui.corner_buttons import CornerButtonFace, corner_inset, size_a_corner_button
 from origenerator.gui.drags import under_way
-from origenerator.gui.drop_style import AIMED, LIT
+from origenerator.gui.drop_style import AIMED, BROWSING, LIT
 from origenerator.gui.generation_drag import dragged_generation
 from origenerator.gui.grayscale import grayscale_pixmap
 from origenerator.gui.item_type_icon import ItemTypeIcon
@@ -112,6 +113,7 @@ class DropZone(DropZones):
         self._grayscale = grayscale
         self._current_id: str | None = None
         self._movie: QMovie | None = None
+        self._pointer_over = False
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -121,6 +123,7 @@ class DropZone(DropZones):
         self._label.setObjectName("dropZone")
         self._label.setProperty(LIT, False)
         self._label.setProperty(AIMED, False)
+        self._label.setProperty(BROWSING, False)
         self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._label.setWordWrap(True)
         self._label.setMinimumHeight(THUMBNAIL_BOX.height())
@@ -131,6 +134,9 @@ class DropZone(DropZones):
         tile_shape.style_caption(self._caption)
         layout.addWidget(self._caption)
         self._item_type_icon = ItemTypeIcon(kind, self)
+        self._remove = CornerButtonFace(self, lambda armed: icons.corner_remove_icon(armed=armed))
+        self._remove.clicked.connect(self.clear)
+        self._label.installEventFilter(self)
         self._render()
         under_way.started.connect(self._light_for)
         under_way.ended.connect(self._put_out_for_the_drag)
@@ -143,8 +149,6 @@ class DropZone(DropZones):
             return
         self._kind = kind
         self._item_type_icon.wear(kind)
-        if self._current_id is None:
-            self._label.setText(placeholder_for(kind))
         self.reread_name()
 
     def set_item(self, prompt_id: str):
@@ -168,15 +172,17 @@ class DropZone(DropZones):
         held = self._current_id
         named = self._name_of(held) if held is not None else ""
         self._caption.setText(named)
-        self._show_where_a_click_goes(held, named)
+        self._show_where_a_click_goes(named)
 
     def _render(self):
         self._stop_movie()
+        self._show_what_is_held()
+        self._item_type_icon.setVisible(self._current_id is not None)
         self.reread_name()
+
+    def _show_what_is_held(self):
         if self._current_id is None:
             self._label.setPixmap(QPixmap())
-            self._label.setText(placeholder_for(self._kind))
-            self._item_type_icon.setVisible(False)
             return
         thumb_path, movie_path = self._preview(self._current_id)
         if movie_path and Path(movie_path).exists():
@@ -191,16 +197,55 @@ class DropZone(DropZones):
             self._label.setText("")
             self._label.setPixmap(icon_pixmap("check", 2 * self._label.fontMetrics().height(),
                                               TEXT_PRIMARY))
-        self._item_type_icon.setVisible(True)
 
-    def _show_where_a_click_goes(self, held: str | None, named: str) -> None:
-        leads = held is not None and self._leads_to(held) is not None
+    def _leads_somewhere(self) -> bool:
+        return self._current_id is not None and self._leads_to(self._current_id) is not None
+
+    def _show_where_a_click_goes(self, named: str) -> None:
         go_to = f"Click to go to this {item_words(self._kind)[0]}"
-        self.setToolTip(named or (go_to if leads else ""))
-        if leads:
+        self.setToolTip(named or (go_to if self._leads_somewhere() else ""))
+        self._remove.setToolTip(f"Remove this {item_words(self._kind)[0]}")
+        self._show_the_pointer()
+
+    def _show_the_pointer(self) -> None:
+        self._remove.setVisible(self._pointer_over and self._current_id is not None)
+        browsing = self._offers_to_browse()
+        set_style_property(self._label, BROWSING, browsing)
+        if self._current_id is None:
+            self._label.setText(BROWSE if browsing else placeholder_for(self._kind))
+        if browsing or self._leads_somewhere():
             self.setCursor(Qt.CursorShape.PointingHandCursor)
         else:
             self.unsetCursor()
+
+    def _offers_to_browse(self) -> bool:
+        return self._pointer_over and self._current_id is None and self._browse is not None
+
+    def eventFilter(self, watched, event):
+        if watched is self._label and event.type() == QEvent.Type.Resize:
+            self._place_the_remove_button()
+        return super().eventFilter(watched, event)
+
+    def _place_the_remove_button(self) -> None:
+        area = self._label.geometry()
+        inset = corner_inset()
+        self._remove.move(area.bottomLeft() + QPoint(inset, -inset - self._remove.height() + 1))
+        self._remove.raise_()
+
+    def draw_at_the_huds_scale_again(self) -> None:
+        size_a_corner_button(self._remove)
+        self._remove.redraw()
+        self._place_the_remove_button()
+
+    def enterEvent(self, event):
+        self._pointer_over = True
+        self._show_the_pointer()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._pointer_over = False
+        self._show_the_pointer()
+        super().leaveEvent(event)
 
     def reaches(self) -> tuple[DropZone, ...]:
         return (self,)
@@ -221,7 +266,11 @@ class DropZone(DropZones):
         set_style_property(self._label, AIMED, targeted)
 
     def mousePressEvent(self, event):
-        if event.button() != Qt.MouseButton.LeftButton or self._current_id is None:
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        if self._current_id is None:
+            if self._browse is not None:
+                self._browse()
             return
         item = self._leads_to(self._current_id)
         if item is not None:
@@ -233,8 +282,6 @@ class DropZone(DropZones):
         paste = menu.addAction(PASTE_NAME)
         paste.setEnabled(pasted is not None)
         paste.triggered.connect(lambda: self.set_item(pasted))
-        if self._browse is not None:
-            menu.addAction(BROWSE).triggered.connect(self._browse)
         return menu
 
     def _pasted(self) -> str | None:

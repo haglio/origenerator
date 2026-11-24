@@ -11,6 +11,7 @@ from shared_ui.tick_control import TickControl
 from shared_ui.toggle_switch import ToggleSwitch
 from shared_ui.tooltip_shape import shaped
 
+from origenerator.box_breaks import unboxed
 from origenerator.gui.drop_zone import DropZone, ZoneLookups
 from origenerator.gui.file_pick import AUDIO_FILE_FILTER, FILE_FILTERS
 from origenerator.gui.no_wheel import NoWheelDoubleSpinBox, NoWheelDropdown, NoWheelSpinBox
@@ -57,7 +58,6 @@ NO_HELPERS = FormHelpers()
 
 
 class FieldKind(ABC):
-    copyable = False
     randomizable = False
     browse_filter: str | None = None
     drops = False
@@ -73,6 +73,9 @@ class FieldKind(ABC):
 
     @abstractmethod
     def write(self, pd: ParamDef, widget: QWidget, value) -> None: ...
+
+    @abstractmethod
+    def copied(self, widget: QWidget) -> str | None: ...
 
 
 class _Line(FieldKind):
@@ -90,9 +93,11 @@ class _Line(FieldKind):
     def write(self, pd, widget, value):
         widget.setText(str(value))
 
+    def copied(self, widget):
+        return widget.text()
+
 
 class _Seed(FieldKind):
-    copyable = True
     randomizable = True
 
     def __init__(self, history: SeedHistory | None = None):
@@ -117,6 +122,9 @@ class _Seed(FieldKind):
 
     def write(self, pd, widget, value):
         widget.setEditText(NOT_KNOWN if value is None else str(int(value)))
+
+    def copied(self, widget):
+        return widget.currentText()
 
 
 class _AudioPath(_Line):
@@ -164,10 +172,11 @@ class _Drop(FieldKind):
         else:
             widget.clear()
 
+    def copied(self, widget):
+        return widget.shown_name()
+
 
 class _Prompt(FieldKind):
-    copyable = True
-
     def __init__(self, heights=None):
         self._heights = heights
 
@@ -185,6 +194,9 @@ class _Prompt(FieldKind):
     def write(self, pd, widget, value):
         widget.set_value(str(value))
 
+    def copied(self, widget):
+        return unboxed(widget.value())
+
 
 class _Checkbox(FieldKind):
     def make(self, pd):
@@ -201,6 +213,9 @@ class _Checkbox(FieldKind):
     def write(self, pd, widget, value):
         widget.setChecked(bool(value))
 
+    def copied(self, widget):
+        return None
+
 
 class _Switch(_Checkbox):
     def make(self, pd):
@@ -215,6 +230,9 @@ class _Spinner(FieldKind, ABC):
 
     def read(self, pd, widget):
         return widget.value()
+
+    def copied(self, widget):
+        return widget.text()
 
 
 class _WholeSpinner(_Spinner):
@@ -265,6 +283,9 @@ class _Presets(FieldKind):
         number = clamped_number(pd, value)
         widget.set_value(seconds_for_frames(number, pd.shown_in_seconds_at, pd) if pd.shown_in_seconds_at else number)
 
+    def copied(self, widget):
+        return widget.currentText()
+
 
 class _Choice(FieldKind):
     def make(self, pd):
@@ -281,6 +302,9 @@ class _Choice(FieldKind):
 
     def write(self, pd, widget, value):
         choose_option(widget, str(value))
+
+    def copied(self, widget):
+        return widget.currentText()
 
 
 _KINDS: dict[ParamType, FieldKind] = {

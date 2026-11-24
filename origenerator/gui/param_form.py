@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import dataclasses
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -24,12 +24,11 @@ from shared_ui.tick_control import TickControl
 from shared_ui.tooltip_shape import shaped
 
 from origenerator.base_models import loras_offered_beside
-from origenerator.box_breaks import unboxed
 from origenerator.config import COMFYUI_INPUT_DIR, OUTPUT_PLACES
 from origenerator.gallery.shapes import SHAPE_LABELS
 from origenerator.gui import diff_text, folder_icons, icons, param_sections, tracked_prompt
 from origenerator.gui.collapsible_section import CollapsibleSection
-from origenerator.gui.copy_button import CopyButton
+from origenerator.gui.copy_button import CopyButton, shown_while_hovered
 from origenerator.gui.drop_zone import DropZone
 from origenerator.gui.eliding import ElidingButton, ElidingLabel
 from origenerator.gui.file_pick import pick_a_file
@@ -356,9 +355,10 @@ class ParamForm(QWidget):
         index = self._insert_index(keys, key)
         form = self._sections[title].content_form()
         label_widget = ElidingLabel(label)
-        form.insertRow(self._rows_above_keys(title) + index,
-                       self._label_cell(key, label_widget, form.label_column),
-                       self._field_cell(field, extras))
+        label_cell = self._label_cell(key, label_widget, form.label_column)
+        copy = self._copy_button(key, field)
+        form.insertRow(self._rows_above_keys(title) + index, label_cell,
+                       self._field_cell(field, extras, copy, label_cell))
         keys.insert(index, key)
         self._labels[key] = label_widget
         self._explain(key)
@@ -429,9 +429,10 @@ class ParamForm(QWidget):
     def host_the_workflow_row(self, workflow_row: WorkflowRow) -> None:
         self._workflow_row = workflow_row
         form = self._sections[param_sections.WORKFLOW_TITLE].content_form()
-        form.insertRow(0, LabelCell(workflow_row.warning, ElidingLabel("Workflow"),
-                                    form.label_column),
-                       workflow_row.field)
+        label_cell = LabelCell(workflow_row.warning, ElidingLabel("Workflow"), form.label_column)
+        copy = CopyButton(workflow_row.field.currentText)
+        self._copy_buttons["workflow"] = copy
+        form.insertRow(0, label_cell, self._field_cell(workflow_row.field, (), copy, label_cell))
         self._refresh_section_visibility()
 
     def _rows_above_keys(self, title: str) -> int:
@@ -442,25 +443,40 @@ class ParamForm(QWidget):
             section.setVisible(bool(self._present_keys[title]) or bool(self._rows_above_keys(title)))
         self._position_dimension_controls()
 
-    def _field_cell(self, field: QWidget, extras: Sequence[QWidget]) -> QHBoxLayout:
-        cell = QHBoxLayout()
+    @staticmethod
+    def _field_cell(field: QWidget, extras: Sequence[QWidget], copy: CopyButton | None,
+                    label_cell: QWidget) -> QWidget:
+        holder = QWidget()
+        cell = QHBoxLayout(holder)
         cell.setContentsMargins(0, 0, 0, 0)
         cell.addWidget(field, 1)
-        multiline = isinstance(field, PromptBoxes)
+        if copy is not None:
+            top = Qt.AlignmentFlag.AlignTop if isinstance(field, PromptBoxes) else Qt.AlignmentFlag(0)
+            cell.addWidget(copy, 0, top)
+            shown_while_hovered(copy, holder, label_cell)
         for extra in extras:
-            if isinstance(extra, CopyButton) and multiline:
-                cell.addWidget(extra, 0, Qt.AlignmentFlag.AlignTop)
-            else:
-                cell.addWidget(extra)
-        return cell
+            cell.addWidget(extra)
+        return holder
+
+    def _copy_button(self, key: str, field: QWidget) -> CopyButton | None:
+        words = self._words_shown_by(key, field)
+        if words is None or words() is None:
+            return None
+        copy = CopyButton(words)
+        self._copy_buttons[key] = copy
+        return copy
+
+    def _words_shown_by(self, key: str, field: QWidget) -> Callable[[], str | None] | None:
+        if field is self._scenes:
+            return None
+        if field is self._dim_stacks.get(key):
+            return lambda: field.currentWidget().text()
+        kind = self._kind(self._defs[key])
+        return lambda: kind.copied(field)
 
     def _make_extras(self, pd: ParamDef) -> list[QWidget]:
         kind = self._kind(pd)
         extras: list[QWidget] = []
-        if kind.copyable:
-            copy = CopyButton(lambda pd=pd: unboxed(str(self._read_field(pd))))
-            self._copy_buttons[pd.key] = copy
-            extras.append(copy)
         if kind.randomizable:
             # Qt: a plain QCheckBox's own dark-style tick draws as a bare down-caret.
             cb = TickControl("Random")
@@ -617,7 +633,8 @@ class ParamForm(QWidget):
         form = self._sections["Size"].content_form()
         if form.contentsMargins().left() != margin:
             form.setContentsMargins(margin, GAP_SMALL, 0, GAP_SMALL)
-        top, lower = top_row.geometry(), lower_row.geometry()
+        content = self._sections["Size"].content()
+        top, lower = (QRect(row.mapTo(content, QPoint(0, 0)), row.size()) for row in (top_row, lower_row))
         y = (top.center().y() + lower.center().y()) // 2 - btn.height() // 2
         btn.move(max(0, (margin - btn.width()) // 2), y)
         btn.raise_()

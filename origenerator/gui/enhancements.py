@@ -27,7 +27,7 @@ from origenerator.gallery.enhance_settings import LABELS_ON_THE_ENHANCE_PANE
 from origenerator.generation_metadata import UNDATED, Dating, MetadataItem, created_item, file_item
 from origenerator.gui import icons, palette
 from origenerator.gui.collapsible_section import CollapsibleSection
-from origenerator.gui.copy_button import IconButton
+from origenerator.gui.copy_button import IconButton, shown_while_hovered
 from origenerator.gui.drag_thumbnail import DragOut, fit_thumbnail
 from origenerator.gui.fix_lines import FixList, ListedFix
 from origenerator.gui.generation_job import JobState
@@ -204,6 +204,8 @@ class _Row(QWidget):
         for at, item in enumerate(items, start=line):
             label, value, copy, reveal = metadata_cells(item, key_width)
             beside = (beside_copy,) if beside_copy is not None and copy is not None else ()
+            if copy is not None:
+                shown_while_hovered(copy, self)
             for column, widget in enumerate((label, value, copy, *beside, reveal)):
                 if widget is None:
                     continue

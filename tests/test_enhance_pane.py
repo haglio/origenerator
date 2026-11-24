@@ -963,6 +963,7 @@ def test_the_buttons_on_a_row_still_take_their_own_clicks(qtbot):
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)))
     row = _rows(versions)[0]
+    QApplication.sendEvent(row, QEvent(QEvent.Type.Enter))
 
     buttons = row.findChildren(QPushButton)
     assert {b.objectName() for b in buttons} == {"copyButton", "deleteButton",
@@ -1460,6 +1461,19 @@ def test_a_versions_trash_can_sits_beside_its_copy_button(qtbot):
 
     assert trash.top() == copy.top()
     assert copy.right() < trash.left() < reveal.left()
+
+
+def test_a_versions_copy_button_shows_only_while_the_pointer_is_over_its_row(qtbot):
+    versions = EnhanceVersions()
+    qtbot.addWidget(versions)
+    versions.show_versions(_items(_versions(1)))
+    row = _rows(versions)[0]
+    copy = row.findChild(QPushButton, "copyButton")
+    assert copy.isHidden()
+
+    QApplication.sendEvent(row, QEvent(QEvent.Type.Enter))
+
+    assert not copy.isHidden()
 
 
 def test_a_versions_trash_can_is_the_button_banks_red_can_at_the_copys_size(qtbot):

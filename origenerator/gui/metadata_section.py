@@ -22,7 +22,7 @@ from origenerator.generation_metadata import (
     metadata_facts,
 )
 from origenerator.gui.collapsible_section import CollapsibleSection
-from origenerator.gui.copy_button import CopyButton
+from origenerator.gui.copy_button import CopyButton, shown_while_hovered
 from origenerator.gui.eliding import ElidingButton, ElidingLabel
 from origenerator.gui.label_cells import LabelCell, LabelForm
 from origenerator.gui.text_color import color_text
@@ -91,8 +91,8 @@ class MetadataSection(QWidget):
             _label, value, *buttons = metadata_cells(item)
             label = ElidingLabel(item.label)
             label.setToolTip(item.tooltip)
-            form.insertRow(line, LabelCell(WarningMark(), label, form.label_column),
-                           _value_with(value, buttons))
+            label_cell = LabelCell(WarningMark(), label, form.label_column)
+            form.insertRow(line, label_cell, _value_with(value, buttons, label_cell))
         self._fact_rows = len(items)
 
     def is_folded(self) -> bool:
@@ -102,7 +102,7 @@ class MetadataSection(QWidget):
         self._block.set_collapsed(folded)
 
 
-def _value_with(value: QWidget, buttons: list) -> QWidget:
+def _value_with(value: QWidget, buttons: list, label_cell: QWidget) -> QWidget:
     cell = QWidget()
     row = QHBoxLayout(cell)
     row.setContentsMargins(0, 0, 0, 0)
@@ -111,6 +111,8 @@ def _value_with(value: QWidget, buttons: list) -> QWidget:
     for button in buttons:
         if button is not None:
             row.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
+        if isinstance(button, CopyButton):
+            shown_while_hovered(button, cell, label_cell)
     return cell
 
 

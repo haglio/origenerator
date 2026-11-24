@@ -4,7 +4,7 @@ import json
 
 import pytest
 from app_support.local_time import when_words
-from PySide6.QtCore import QPoint
+from PySide6.QtCore import QEvent, QPoint
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolTip, QWidget
 from shared_ui.colors import TEXT_MUTED
@@ -111,6 +111,17 @@ def test_the_name_it_already_shows_leaves_the_block_alone(block):
     assert block.findChildren(QLabel) == labels, (
         "the name is asked again after every redraw of the gallery, while it may be text the user "
         "is selecting")
+
+
+def test_a_lines_copy_button_shows_only_while_the_pointer_is_over_that_line(block):
+    block.show_row(_row(), name="AB12CD34 007")
+    name_copy, file_copy = [b for b in block.findChildren(QPushButton)
+                            if b.objectName() == "copyButton"]
+    assert (name_copy.isHidden(), file_copy.isHidden()) == (True, True)
+
+    QApplication.sendEvent(name_copy.parentWidget(), QEvent(QEvent.Type.Enter))
+
+    assert (name_copy.isHidden(), file_copy.isHidden()) == (False, True)
 
 
 def test_copy_button_copies_just_the_filename(block):

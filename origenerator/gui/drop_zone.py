@@ -168,6 +168,9 @@ class DropZone(DropZones):
             put_down(self._movie)
             self._movie = None
 
+    def shown_name(self) -> str:
+        return self._caption.text()
+
     def reread_name(self) -> None:
         held = self._current_id
         named = self._name_of(held) if held is not None else ""

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QRect, QSize, Qt
 from PySide6.QtGui import QPalette, QStandardItem
 from PySide6.QtWidgets import (
     QComboBox,
@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QStyle,
     QStyledItemDelegate,
     QStyleOptionComboBox,
+    QStyleOptionSpinBox,
     QStylePainter,
 )
 from shared_ui.spacing import MARGIN_STANDARD
@@ -24,15 +25,19 @@ class _RowsUnderHeadings(QStyledItemDelegate):
             option.font.setBold(True)
 
 
+def _shrinks_to_its_floor(widget) -> None:
+    # Qt gives a dropdown and a spinner QSizePolicy::Minimum, so a layout takes their size hint as a floor.
+    policy = widget.sizePolicy()
+    policy.setHorizontalPolicy(QSizePolicy.Policy.Preferred)
+    widget.setSizePolicy(policy)
+
+
 class NoWheelDropdown(QComboBox):
     floor_chars = 8
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        # QComboBox declares QSizePolicy::Minimum, so a layout takes its longest item as a floor.
-        policy = self.sizePolicy()
-        policy.setHorizontalPolicy(QSizePolicy.Policy.Preferred)
-        self.setSizePolicy(policy)
+        _shrinks_to_its_floor(self)
 
     def wheelEvent(self, event):
         event.ignore()
@@ -78,11 +83,42 @@ class NoWheelDropdown(QComboBox):
         painter.drawControl(QStyle.ControlElement.CE_ComboBoxLabel, opt)
 
 
-class NoWheelSpinBox(QSpinBox):
+_WIDE = 1000
+_TEXT_ROOM = 6
+
+
+class _SpinnerFloor:
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        _shrinks_to_its_floor(self)
+
     def wheelEvent(self, event):
         event.ignore()
 
+    def minimumSizeHint(self):
+        hint = super().minimumSizeHint()
+        hint.setWidth(min(hint.width(), self._room_for_the_longest_value(hint.height())))
+        return hint
 
-class NoWheelDoubleSpinBox(QDoubleSpinBox):
-    def wheelEvent(self, event):
-        event.ignore()
+    def _room_for_the_longest_value(self, height: int) -> int:
+        opt = QStyleOptionSpinBox()
+        self.initStyleOption(opt)
+        opt.rect = QRect(0, 0, _WIDE, height)
+        style = self.style()
+        field = style.subControlRect(QStyle.ComplexControl.CC_SpinBox, opt,
+                                     QStyle.SubControl.SC_SpinBoxEditField, self)
+        arrows = style.subControlRect(QStyle.ComplexControl.CC_SpinBox, opt,
+                                      QStyle.SubControl.SC_SpinBoxUp, self)
+        fm = self.fontMetrics()
+        shown = [self.specialValueText(), *(f"{self.prefix()}{self.textFromValue(value)}{self.suffix()}"
+                                           for value in (self.minimum(), self.maximum()))]
+        longest = max(fm.horizontalAdvance(text) for text in shown)
+        return field.left() + 2 * _TEXT_ROOM + longest + (_WIDE - arrows.left())
+
+
+class NoWheelSpinBox(_SpinnerFloor, QSpinBox):
+    pass
+
+
+class NoWheelDoubleSpinBox(_SpinnerFloor, QDoubleSpinBox):
+    pass

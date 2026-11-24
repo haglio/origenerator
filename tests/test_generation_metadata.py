@@ -38,18 +38,19 @@ def _file(**overrides):
     return {"filename": "clip.mp4", "subfolder": "video", **overrides}
 
 
-def test_an_items_name_is_what_its_copy_button_copies_and_its_video_is_left_to_its_versions():
+def test_an_items_name_is_what_its_copy_button_copies_and_its_original_file_follows():
     items = metadata_facts(_row(), name="AB12CD34 007").items
     assert [(item.label, item.value, item.copy) for item in items] == [
-        ("Name", "AB12CD34 007", "AB12CD34 007")]
+        ("Name", "AB12CD34 007", "AB12CD34 007"), ("File", "video/clip.mp4", "clip.mp4")]
 
 
-def test_a_file_no_version_lists_comes_before_its_date_said_in_local_time():
+def test_the_original_and_a_file_no_version_lists_come_before_its_date_said_in_local_time():
     row = _row(created_at="2026-07-01 12:00:00", output_files=json.dumps([
         {"filename": "a.mp4", "subfolder": "video"}, {"filename": "b.mp4", "subfolder": "video"}]))
     items = metadata_facts(row).items
     assert [(item.label, item.value) for item in items] == [
-        ("File", "video/b.mp4"), ("Created", when_words("2026-07-01 12:00:00"))]
+        ("File", "video/a.mp4"), ("File", "video/b.mp4"),
+        ("Created", when_words("2026-07-01 12:00:00"))]
 
 
 def test_file_shows_the_subfolder_path_but_copies_just_the_filename():
@@ -58,18 +59,19 @@ def test_file_shows_the_subfolder_path_but_copies_just_the_filename():
     assert item.copy == "clip_00001.mp4"
 
 
-def test_every_output_file_past_the_video_gets_its_own_row():
+def test_every_output_file_gets_its_own_row():
     row = _row(output_files=json.dumps([
         {"filename": "a.mp4", "subfolder": ""}, {"filename": "b.mp4", "subfolder": ""},
         {"filename": "c.mp4", "subfolder": ""},
     ]))
     files = [i.value for i in metadata_facts(row).items
              if i.label == "File"]
-    assert files == ["b.mp4", "c.mp4"]
+    assert files == ["a.mp4", "b.mp4", "c.mp4"]
 
 
-def test_a_video_evolver_upscaled_lists_its_file_with_its_versions_instead(tmp_path):
-    assert metadata_facts(_row(), upscale=tmp_path / "clip_topaz.mp4") is None
+def test_a_video_evolver_upscaled_lists_only_its_original_file_in_the_metadata(tmp_path):
+    items = metadata_facts(_row(), upscale=tmp_path / "clip_topaz.mp4").items
+    assert [(item.label, item.value) for item in items] == [("File", "video/clip.mp4")]
 
 
 def test_file_item_reveals_the_absolute_output_path():
@@ -119,10 +121,10 @@ def test_the_block_ends_with_the_workflow_version_and_the_app_build_that_ran_it(
     assert (item.label, item.value) == ("Workflow version", "v007 (app build 1a2b3c4)")
 
 
-def test_an_image_with_a_stamp_shows_a_block_of_just_its_workflow_version():
+def test_an_image_with_a_stamp_shows_its_file_then_its_workflow_version():
     row = _image_row(provenance=_stamped(workflow="sdxl_t2i", version="v004"))
 
-    assert [(item.label, item.value) for item in metadata_facts(row).items] == [
+    assert [(item.label, item.value) for item in metadata_facts(row).items][1:] == [
         ("Workflow version", "v004 (app build 1a2b3c4)")]
 
 
@@ -156,23 +158,23 @@ def test_a_build_that_carried_uncommitted_edits_says_so():
 def test_an_item_from_a_workflow_the_app_no_longer_has_names_no_workflow_version():
     row = _row(workflow_name="wan21_ati_i2v", provenance=_stamped(workflow="wan21_ati_i2v"))
 
-    assert metadata_facts(row) is None
+    assert [item.label for item in metadata_facts(row).items] == ["File"]
 
 
 def test_a_passthrough_param_does_not_grow_a_second_block():
     row = _row(params_json=json.dumps({"vae": "x.safetensors"}))
     section = metadata_facts(row, name="AB12CD34 007")
     assert section.title == "Metadata"
-    assert [item.label for item in section.items] == ["Name"], (
+    assert [item.label for item in section.items] == ["Name", "File"], (
         "the settings, shown or carried along unshown, live in the form")
 
 
-def test_an_images_block_leaves_its_file_to_the_version_list():
+def test_an_images_block_names_its_original_file_after_its_name():
     section = metadata_facts(_image_row(), name="AB12CD34 007")
-    assert [item.label for item in section.items] == ["Name"]
+    assert [item.label for item in section.items] == ["Name", "File"]
 
 
-def test_a_batch_still_lists_the_siblings_no_version_claims():
+def test_a_batch_lists_its_original_and_the_siblings_no_version_claims():
     row = _image_row(output_files=json.dumps([
         {"filename": "a.png", "subfolder": ""},
         {"filename": "b.png", "subfolder": ""},
@@ -180,7 +182,7 @@ def test_a_batch_still_lists_the_siblings_no_version_claims():
     ]))
     files = [i.value for i in metadata_facts(row).items
              if i.label == "File"]
-    assert files == ["b.png", "c.png"]
+    assert files == ["a.png", "b.png", "c.png"]
 
 
 def test_a_files_row_can_be_pointed_at_a_different_output_folder(tmp_path):
@@ -235,7 +237,7 @@ def test_a_video_says_how_many_frames_the_model_made_and_how_many_the_file_holds
 def test_a_video_whose_settings_never_said_its_length_shows_no_frame_counts():
     row = _row(workflow_name="wan22_flf2v_loop", params_json=json.dumps({"frame_rate": 112.0}))
 
-    assert metadata_facts(row) is None
+    assert _frames(metadata_facts(row).items) == []
 
 
 def test_a_video_made_at_another_rate_counts_its_filled_in_frames_from_that_rate():

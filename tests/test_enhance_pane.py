@@ -914,14 +914,13 @@ def test_each_version_carries_its_own_file_and_created_rows(qtbot):
     assert when_words("2026-08-01") in facts
 
 
-def test_a_file_row_can_be_copied_and_revealed(qtbot):
+def test_a_file_row_can_be_copied_and_has_no_show_in_explorer_button(qtbot):
     versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)))
 
     names = {b.objectName() for b in _rows(versions)[0].findChildren(QPushButton)}
-    assert "copyButton" in names
-    assert "revealButton" in names
+    assert ("copyButton" in names, "revealButton" in names) == (True, False)
 
 
 def test_a_versions_settings_are_each_a_field_of_its_row(qtbot):
@@ -966,8 +965,7 @@ def test_the_buttons_on_a_row_still_take_their_own_clicks(qtbot):
     QApplication.sendEvent(row, QEvent(QEvent.Type.Enter))
 
     buttons = row.findChildren(QPushButton)
-    assert {b.objectName() for b in buttons} == {"copyButton", "deleteButton",
-                                                 "revealButton"}
+    assert {b.objectName() for b in buttons} == {"copyButton", "deleteButton"}
     for button in buttons:
         assert row.childAt(button.mapTo(row, QPoint(3, 3))) is button
 
@@ -1455,12 +1453,11 @@ def test_a_versions_trash_can_sits_beside_its_copy_button(qtbot):
     with qtbot.waitExposed(versions):
         versions.show()
     row = _rows(versions)[0]
-    copy, reveal = (row.findChild(QPushButton, name).geometry()
-                    for name in ("copyButton", "revealButton"))
+    copy = row.findChild(QPushButton, "copyButton").geometry()
     trash = _trash(row).geometry()
 
     assert trash.top() == copy.top()
-    assert copy.right() < trash.left() < reveal.left()
+    assert copy.right() < trash.left()
 
 
 def test_a_versions_copy_button_shows_only_while_the_pointer_is_over_its_row(qtbot):
@@ -1488,8 +1485,8 @@ def test_a_versions_trash_can_is_the_button_banks_red_can_at_the_copys_size(qtbo
     assert trash.iconSize() == copy.iconSize()
 
 
-def test_a_version_without_a_trash_can_keeps_the_gap_after_its_copy_button(qtbot):
-    gaps = []
+def test_a_version_without_a_trash_can_keeps_its_copy_button_in_the_same_column(qtbot):
+    rights = []
     for listed in (_versions(1), _versions(1)[:1]):
         versions = Enhancements()
         qtbot.addWidget(versions)
@@ -1498,11 +1495,11 @@ def test_a_version_without_a_trash_can_keeps_the_gap_after_its_copy_button(qtbot
         with qtbot.waitExposed(versions):
             versions.show()
         row = _rows(versions)[0]
-        copy = row.findChild(QPushButton, "copyButton").geometry()
-        following = _trash(row) or row.findChild(QPushButton, "revealButton")
-        gaps.append(following.geometry().left() - copy.right())
+        rights.append((_trash(row) is not None,
+                       row.findChild(QPushButton, "copyButton").geometry().right()))
 
-    assert gaps[0] == gaps[1]
+    assert [has for has, _right in rights] == [True, False]
+    assert rights[0][1] == rights[1][1]
 
 
 def test_an_images_only_version_has_no_trash_can(qtbot):

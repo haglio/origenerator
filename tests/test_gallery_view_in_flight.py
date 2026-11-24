@@ -1715,7 +1715,8 @@ def test_an_enhancement_carries_the_image_it_is_a_second_pass_over(qtbot):
 
 def test_an_image_that_takes_an_input_is_still_placed_by_its_folder(qtbot):
     db = database_of([])
-    put_rows(db, [_row("pt1", "sdxl_pose_transfer", {"input_image": "pose_00002_.png [output]"},
+    put_rows(db, [_row("pt1", "sdxl_t2i", {"pose_transfer": True,
+                                         "structure_image": "pose_00002_.png [output]"},
                 "pt1.png", status="running", output_files="[]")])
     view = GalleryView(db)
     qtbot.addWidget(view)
@@ -1724,7 +1725,7 @@ def test_an_image_that_takes_an_input_is_still_placed_by_its_folder(qtbot):
     item = view.job_queue.items()[0]
     assert item.job_kind == "Image"
     assert item.source_image is None, (
-        "an image workflow that takes an input, as the pose transfer takes its structure image, is"
+        "an image workflow that takes an image, as pose transfer takes its structure image, is"
         " still an image being made: a start frame is what a run is of only for a video animating"
         " an image or an enhancement of one")
 

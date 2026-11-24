@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import cached_property
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from origenerator import points_of_interest
@@ -197,6 +199,7 @@ class ParamDef:
     beside_model: str = ""
     folder: str = ""
     switch: bool = False
+    idle_because: str = ""
 
     def __post_init__(self):
         self.type = ParamType(self.type)
@@ -230,6 +233,7 @@ class WorkflowTemplate(ABC):
     prompts_take_weights: bool = True
     loras_keyed_only_when_named: tuple[str, ...] = ()
     keyed_only_when_on: tuple[str, ...] = ()
+    keyed_with_its_switch: Mapping[str, tuple[str, ...]] = MappingProxyType({})
     extra_enhance_keys: tuple[str, ...] = ()
     redraw_model_key: str = ""
     redraw_keys: tuple[str, ...] = ()
@@ -270,8 +274,13 @@ class WorkflowTemplate(ABC):
         return tuple(pd.key for pd in self.param_definitions() if pd.type == ParamType.SEED)
 
     def missing_inputs(self, params: dict) -> list[str]:
-        return [label for key, label in self.input_params
+        return [label for key, label in self.inputs_in_use(params)
                 if not str(params.get(key) or "").strip()]
+
+    def inputs_in_use(self, params: dict) -> list[tuple[str, str]]:
+        switched_off = {key for switch, keys in self.keyed_with_its_switch.items()
+                        if not params.get(switch) for key in keys}
+        return [(key, label) for key, label in self.input_params if key not in switched_off]
 
     @cached_property
     def input_params(self) -> tuple[tuple[str, str], ...]:

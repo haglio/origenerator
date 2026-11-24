@@ -8,6 +8,7 @@ from origenerator.db_seed_uses import (
     forget_the_seeds_tabs_picked_for_their_next_press,
     give_old_seed_uses_their_kind,
 )
+from origenerator.workflows.retired import as_current
 
 SCHEMA = """\
 CREATE TABLE IF NOT EXISTS generations (
@@ -425,7 +426,7 @@ def as_read(row) -> dict:
     for name, stored in STORED_NAMES.items():
         if stored in read:
             read[name] = read.pop(stored)
-    return read
+    return as_current(read)
 
 
 def as_stored(row: dict) -> dict:

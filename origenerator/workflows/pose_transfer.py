@@ -1,0 +1,122 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from origenerator.config import CUSTOM_POSES_DIR
+from origenerator.workflows.base import ParamDef, ParamType
+
+POSE_TRANSFER = "pose_transfer"
+STRUCTURE_IMAGE = "structure_image"
+DEPTH, POSE = "depth", "pose"
+STRUCTURE_ROWS = ("control_mode", "controlnet", "controlnet_strength", "controlnet_end")
+HIDDEN_KEYS = ("depth_model", "pose_bbox_detector", "pose_estimator")
+SWITCHED_KEYS = (STRUCTURE_IMAGE, *STRUCTURE_ROWS, *HIDDEN_KEYS)
+SWITCHED_ROWS = (STRUCTURE_IMAGE, *STRUCTURE_ROWS)
+SECTION_KEYS = (POSE_TRANSFER, *SWITCHED_ROWS)
+_READ_AT_MEGAPIXELS = 1.0
+
+
+@dataclass(frozen=True)
+class StructureModel:
+    row: ParamDef
+    from_choices: tuple[str, ...] = (DEPTH, POSE)
+    idle: dict[str, str] | None = None
+
+
+def pose_transfer_defaults(structure_model: str, *, control_mode: str = DEPTH) -> dict:
+    return {
+        POSE_TRANSFER: False,
+        STRUCTURE_IMAGE: "",
+        "control_mode": control_mode,
+        "controlnet": structure_model,
+        "controlnet_strength": 0.8,
+        "controlnet_end": 1.0,
+        "depth_model": "depth_anything_v2_vitl_fp32.safetensors",
+        "pose_bbox_detector": "yolox_l.onnx",
+        "pose_estimator": "dw-ll_ucoco_384_bs5.torchscript.pt",
+    }
+
+
+def pose_transfer_rows(defaults: dict, model: StructureModel) -> list[ParamDef]:
+    idle = model.idle or {}
+    return [
+        ParamDef(POSE_TRANSFER, "Enable pose transfer", ParamType.BOOL, defaults[POSE_TRANSFER],
+                 switch=True),
+        ParamDef(STRUCTURE_IMAGE, "Structure image", ParamType.IMAGE, defaults[STRUCTURE_IMAGE],
+                 browse_dir=CUSTOM_POSES_DIR),
+        ParamDef("control_mode", "Structure from", ParamType.DROPDOWN, defaults["control_mode"],
+                 options=list(model.from_choices), idle_because=idle.get("control_mode", "")),
+        model.row,
+        ParamDef("controlnet_strength", "Structure strength", ParamType.FLOAT,
+                 defaults["controlnet_strength"], min_val=0.0, max_val=2.0, step=0.05,
+                 good=(0.5, 0.9), idle_because=idle.get("controlnet_strength", "")),
+        ParamDef("controlnet_end", "Structure hold", ParamType.FLOAT, defaults["controlnet_end"],
+                 min_val=0.0, max_val=1.0, step=0.05, good=(0.6, 1.0),
+                 idle_because=idle.get("controlnet_end", "")),
+    ]
+
+
+def is_on(params: dict) -> bool:
+    return bool(params.get(POSE_TRANSFER)) and bool(params.get(STRUCTURE_IMAGE))
+
+
+def _read_size_nodes(image_ref: list) -> tuple[dict, list]:
+    return {
+        "pose_read_size": {
+            "class_type": "ImageScaleToTotalPixels",
+            "inputs": {"image": image_ref, "upscale_method": "lanczos",
+                       "megapixels": _READ_AT_MEGAPIXELS, "resolution_steps": 16},
+        },
+    }, ["pose_read_size", 0]
+
+
+def _pose_nodes(params: dict, image_ref: list) -> tuple[dict, list]:
+    return {
+        "pose_skeleton": {
+            "class_type": "DWPreprocessor",
+            "inputs": {
+                "image": image_ref,
+                "detect_hand": "enable",
+                "detect_body": "enable",
+                "detect_face": "enable",
+                "resolution": 1024,
+                "bbox_detector": params["pose_bbox_detector"],
+                "pose_estimator": params["pose_estimator"],
+                # xinsir's SDXL ControlNets (ComfyUI loads them) are trained on thicker skeleton sticks.
+                "scale_stick_for_xinsr_cn": (
+                    "enable" if "xinsir" in params["controlnet"].lower() else "disable"),
+            },
+        },
+    }, ["pose_skeleton", 0]
+
+
+def _depth_nodes(params: dict, image_ref: list) -> tuple[dict, list]:
+    return {
+        "pose_depth_model": {
+            "class_type": "DownloadAndLoadDepthAnythingV2Model",
+            "inputs": {"model": params["depth_model"]},
+        },
+        "pose_depth": {
+            "class_type": "DepthAnything_V2",
+            "inputs": {"da_model": ["pose_depth_model", 0], "images": image_ref},
+        },
+    }, ["pose_depth", 0]
+
+
+def structure_map_nodes(params: dict, width, height) -> tuple[dict, list]:
+    read, read_ref = _read_size_nodes(["pose_structure_image", 0])
+    reader = _pose_nodes if params["control_mode"] == POSE else _depth_nodes
+    mapped, map_ref = reader(params, read_ref)
+    return {
+        "pose_structure_image": {
+            "class_type": "LoadImage",
+            "inputs": {"image": params[STRUCTURE_IMAGE]},
+        },
+        **read,
+        **mapped,
+        "pose_fitted": {
+            "class_type": "ResizeAndPadImage",
+            "inputs": {"image": map_ref, "target_width": width, "target_height": height,
+                       "padding_color": "black", "interpolation": "lanczos"},
+        },
+    }, ["pose_fitted", 0]

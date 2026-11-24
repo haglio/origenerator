@@ -33,7 +33,7 @@ def why_it_cannot_be_made_again(row: dict, folders: ComfyFolders) -> str | None:
     if not workflow.generates_here:
         return workflow.why_it_cannot_be_made_again
     params = filled_params(row, workflow)
-    gone = [label for key, label in workflow.input_params
+    gone = [label for key, label in workflow.inputs_in_use(params)
             if file_named_by(str(params.get(key) or "") or None, folders) is None]
     if gone:
         return f"Its {spoken_list(gone, 'and')} can't be found, so it can't be made again"

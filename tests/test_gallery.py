@@ -2234,7 +2234,7 @@ def test_a_lone_scene_groups_with_the_clip_length_it_runs_for():
     assert story["scene_frames"] == [161, 81]
 
 
-@pytest.mark.parametrize("name", ["sdxl_t2i", "sdxl_pose_transfer"])
+@pytest.mark.parametrize("name", ["sdxl_t2i"])
 def test_the_redraw_amount_that_left_the_form_still_keys_every_sdxl_folder(name):
     assert canonical_settings(name, {})["denoise"] == 1.0, (
         "without the default every SDXL folder gets a new key, "

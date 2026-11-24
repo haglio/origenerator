@@ -1243,6 +1243,7 @@ def test_an_image_let_go_anywhere_on_the_tab_becomes_its_start_image(qtbot, tmp_
 
 
 def test_an_image_let_go_on_settings_with_no_image_box_is_turned_away(tab):
+    tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "flux_t2i_upscaled"))
     _image_row(tab._db)
 
     assert not drops.let_go_over(tab._workflow_dropdown, "img1").isAccepted()
@@ -4815,6 +4816,18 @@ def test_a_number_outside_its_good_range_shows_its_warning_with_no_page_to_judge
 
     assert not mark.isHidden()
     assert mark.toolTip() == "Good range: 25\u201350. Click to use 50."
+
+
+def test_a_structure_image_of_another_shape_shows_its_warning(tab, tmp_path, monkeypatch):
+    monkeypatch.setattr(ds, "COMFYUI_INPUT_DIR", tmp_path)
+    Image.new("RGB", (1080, 1920)).save(tmp_path / "tall_pose.png")
+    mark = tab._param_form._warning_marks["structure_image"]
+
+    tab._param_form.set_values({"pose_transfer": True, "structure_image": "tall_pose.png",
+                                "width": 1280, "height": 720})
+
+    assert not mark.isHidden()
+    assert "1080 × 1920" in mark.toolTip()
 
 
 def test_a_settings_tooltip_says_the_range_its_models_page_holds_it_to(blank_panel, recommended):

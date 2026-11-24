@@ -38,11 +38,6 @@ _STORED_KEYS = {
     "sdxl_t2i": "batch_size cfg checkpoint denoise enhance enhance_denoise enhance_scale "
                 "enhance_steps filename_prefix height negative_prompt positive_prompt "
                 "sampler_name scheduler seed steps upscale_model vae width",
-    "sdxl_pose_transfer": "batch_size cfg checkpoint control_mode controlnet controlnet_end "
-                          "controlnet_strength denoise depth_model enhance enhance_denoise "
-                          "enhance_scale enhance_steps filename_prefix input_image "
-                          "negative_prompt pose_bbox_detector pose_estimator positive_prompt "
-                          "sampler_name scheduler seed steps upscale_model vae",
     "krea2_t2i": "batch_size cfg clip_name enhance enhance_denoise enhance_scale enhance_steps "
                  "filename_prefix height lora lora_strength negative_prompt positive_prompt "
                  "sampler_name scheduler seed steps unet upscale_model vae width",
@@ -73,7 +68,6 @@ _A_PAIR = {"lora_high": "example_high.safetensors", "lora_low": "example_low.saf
 
 _FOLDERS_RUNS_WERE_FILED_IN = [
     ("sdxl_t2i", {}, ("meda56f468e15", "l0c7fd072a68f", "8c155f7f2194")),
-    ("sdxl_pose_transfer", {}, ("meda56f468e15", "l0c7fd072a68f", "99c08fe4938e")),
     ("krea2_t2i", {}, ("m079c29540fbf", "l407c4a0fc6ad", "234bd34e0e63")),
     ("krea2_t2i", _A_LORA, ("m079c29540fbf", "l1c55b892b7ca", "05d71e5d1076")),
     ("flux_t2i_upscaled", {}, ("m079c29540fbf", "l407c4a0fc6ad", "a42f1ed61f35")),
@@ -105,7 +99,7 @@ def test_a_stored_run_keeps_the_folders_it_was_filed_in(name, picked, folders):
     assert _folders(name, _stored_run(name, picked)) == folders
 
 
-_THREE_LORA_WORKFLOWS = ("sdxl_t2i", "sdxl_pose_transfer", "krea2_t2i", "flux_t2i_upscaled",
+_THREE_LORA_WORKFLOWS = ("sdxl_t2i", "krea2_t2i", "flux_t2i_upscaled",
                          "wan22_animate")
 
 
@@ -168,7 +162,7 @@ def test_a_forms_loras_come_right_after_its_model(name):
 
 
 _FAMILIES_A_GRAPH_RUNS = {
-    "sdxl_t2i": ("sdxl",), "sdxl_pose_transfer": ("sdxl",),
+    "sdxl_t2i": ("sdxl",),
     "krea2_t2i": ("krea2",), "flux_t2i_upscaled": ("flux",), "wan22_animate": ("wan",),
 }
 
@@ -197,7 +191,7 @@ def test_a_run_that_leaves_the_added_loras_on_none_joins_the_folders_runs_had_be
 
 
 _LORA_LOADERS = ("LoraLoader", "LoraLoaderModelOnly")
-_THREADS_THE_TEXT_ENCODER = ("sdxl_t2i", "sdxl_pose_transfer", "flux_t2i_upscaled")
+_THREADS_THE_TEXT_ENCODER = ("sdxl_t2i", "flux_t2i_upscaled")
 
 
 def _sampler(payload: dict) -> dict:

@@ -5,19 +5,21 @@ from pathlib import Path
 
 import pytest
 from PIL import Image
-from PySide6.QtCore import QMimeData, QPointF, Qt
-from PySide6.QtGui import QColor, QDragEnterEvent, QDragLeaveEvent, QDropEvent, QMovie
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QMimeData, QPointF, Qt
+from PySide6.QtGui import QColor, QDragEnterEvent, QDragLeaveEvent, QDropEvent, QEnterEvent, QMovie
+from PySide6.QtWidgets import QApplication, QPushButton
 from shared_ui.colors import hovered
 from shared_ui.spacing import GAP_SMALL
 from shared_ui.testing import appending_to, ground
 
+from origenerator.gui.corner_buttons import corner_inset
 from origenerator.gui.drags import under_way
-from origenerator.gui.drop_style import AIMED, LIT
+from origenerator.gui.drop_style import AIMED, EDGE, LIT
 from origenerator.gui.drop_zone import DropZone, ZoneLookups
 from origenerator.gui.generation_drag import generation_mime
 from origenerator.gui.item_type_icon import ItemTypeIcon
 from origenerator.gui.stylesheet import build_stylesheet
+from origenerator.gui.tile_rules import CORNER_FACE
 from tests.drop_style_seen import worn
 
 _NO_LOOKUPS = ZoneLookups(lent_by=lambda pid: pid, preview=lambda pid: (None, None))
@@ -372,16 +374,10 @@ def test_paste_is_grayed_while_the_clipboard_names_nothing_the_zone_takes(qtbot,
     assert not paste.isEnabled()
 
 
-def test_browse_is_offered_only_to_a_zone_that_can_take_a_file(qtbot):
-    browsed = []
-    with_browse = _zone(qtbot, lookups=replace(_NO_LOOKUPS, browse=lambda: browsed.append("asked")))
-    without = _zone(qtbot)
+def test_the_menu_only_pastes_since_a_click_on_the_zone_browses(qtbot):
+    with_browse = _zone(qtbot, lookups=replace(_NO_LOOKUPS, browse=lambda: None))
 
-    assert "Browse..." not in _actions(without)
-    _actions(with_browse)["Browse..."].trigger()
-
-    assert browsed == ["asked"]
-    assert list(_actions(with_browse)) == ["Paste Origenerator name", "Browse..."]
+    assert list(_actions(with_browse)) == ["Paste Origenerator name"]
 
 
 def test_a_held_item_is_named_in_the_zones_tooltip(qtbot):
@@ -390,3 +386,97 @@ def test_a_held_item_is_named_in_the_zones_tooltip(qtbot):
     _drop(zone, "img1")
 
     assert zone.toolTip() == "AB12CD34 001"
+
+
+def _pointer_over(zone):
+    zone.enterEvent(QEnterEvent(QPointF(1, 1), QPointF(1, 1), QPointF(1, 1)))
+
+
+def _pointer_off(zone):
+    zone.leaveEvent(QEvent(QEvent.Type.Leave))
+
+
+def _browsing(qtbot, browsed=None):
+    asked = browsed if browsed is not None else []
+    return _zone(qtbot, lookups=replace(_NO_LOOKUPS, browse=lambda: asked.append("asked")))
+
+
+def test_an_empty_zone_offers_to_browse_while_the_pointer_is_over_it(qtbot):
+    zone = _browsing(qtbot)
+
+    _pointer_over(zone)
+    over = zone._label.text()
+    _pointer_off(zone)
+
+    assert (over, zone._label.text()) == ("Browse...", "Drop an image")
+
+
+def test_a_click_on_an_empty_zone_opens_the_file_picker(qtbot):
+    browsed = []
+    zone = _browsing(qtbot, browsed)
+
+    qtbot.mouseClick(zone, Qt.MouseButton.LeftButton)
+
+    assert browsed == ["asked"]
+
+
+def _edge_of(zone) -> str:
+    image, rect = zone._label.grab().toImage(), zone._label.rect()
+    return image.pixelColor(rect.center().x(), rect.top()).name()
+
+
+def test_an_empty_zone_offering_to_browse_wears_the_drop_edge_and_a_pointing_hand(qtbot):
+    zone = _shown_in_the_app(qtbot, _browsing(qtbot))
+    _pointer_off(zone)
+    resting = _edge_of(zone)
+
+    _pointer_over(zone)
+
+    assert (resting != EDGE.name(), _edge_of(zone)) == (True, EDGE.name())
+    assert zone.cursor().shape() == Qt.CursorShape.PointingHandCursor
+
+
+def test_a_zone_emptied_under_the_pointer_offers_to_browse_at_once(qtbot):
+    zone = _browsing(qtbot)
+    zone.set_item("img1")
+    _pointer_over(zone)
+
+    zone.clear()
+
+    assert zone._label.text() == "Browse..."
+
+
+def _remove(zone):
+    return zone.findChild(QPushButton, CORNER_FACE)
+
+
+def test_a_zone_holding_an_item_shows_its_remove_button_only_while_the_pointer_is_over_it(qtbot):
+    zone = _browsing(qtbot)
+    zone.set_item("img1")
+
+    _pointer_over(zone)
+    over = _remove(zone).isHidden()
+    _pointer_off(zone)
+
+    assert (over, _remove(zone).isHidden()) == (False, True)
+
+
+def test_the_remove_button_empties_the_zone_and_leaves_it_offering_to_browse(qtbot):
+    zone = _browsing(qtbot)
+    zone.set_item("img1")
+    _pointer_over(zone)
+
+    qtbot.mouseClick(_remove(zone), Qt.MouseButton.LeftButton)
+
+    assert (zone.current_id(), zone._label.text(), _remove(zone).isHidden()) == (None, "Browse...", True)
+
+
+def test_the_remove_button_sits_in_the_lower_left_corner_of_the_image_as_a_tiles_trash_does(qtbot):
+    zone = _browsing(qtbot)
+    zone.set_item("img1")
+    zone.resize(240, 240)
+    zone.show()
+    zone.layout().activate()
+    image, remove = zone._label.geometry(), _remove(zone).geometry()
+
+    assert (remove.left() - image.left(), image.bottom() - remove.bottom()) == (corner_inset(), corner_inset())

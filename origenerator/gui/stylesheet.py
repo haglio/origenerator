@@ -428,7 +428,8 @@ def build_stylesheet() -> str:
         color: {_h(TEXT_MUTED)};
         padding: {MARGIN_STANDARD}px;
     }}
-    QLabel#dropZone[{drop_style.LIT}="true"], QLabel#dropZone[{drop_style.AIMED}="true"] {{
+    QLabel#dropZone[{drop_style.LIT}="true"], QLabel#dropZone[{drop_style.AIMED}="true"],
+    QLabel#dropZone[{drop_style.BROWSING}="true"] {{
         border: 1px solid {_h(drop_style.EDGE)};
         color: {_h(TEXT_PRIMARY)};
     }}

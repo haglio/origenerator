@@ -988,7 +988,7 @@ def test_the_two_radios_are_further_apart_than_a_circle_is_from_its_own_word(qtb
 
 
 
-def test_both_zones_paste_a_name_and_only_the_image_zone_browses(qtbot):
+def test_both_zones_paste_a_name_and_a_click_on_the_empty_image_zone_browses(qtbot):
     browsed = []
     shared = {"named": {"AB12CD34 001": "img1"}.get, "name_of": {"img1": "AB12CD34 001"}.get}
     combine = Combine(
@@ -998,12 +998,10 @@ def test_both_zones_paste_a_name_and_only_the_image_zone_browses(qtbot):
         video_lookups=ZoneLookups(lambda pid: pid, lambda pid: (None, None), **shared),
         history=lambda intent: [])
     qtbot.addWidget(combine)
-    image_actions = {action.text(): action for action in combine.image_zone.menu().actions()}
-    assert list(image_actions) == ["Paste Origenerator name", "Browse..."]
-    assert [action.text() for action in combine.video_zone.menu().actions()] == [
-        "Paste Origenerator name"]
+    for zone in (combine.image_zone, combine.video_zone):
+        assert [action.text() for action in zone.menu().actions()] == ["Paste Origenerator name"]
 
-    image_actions["Browse..."].trigger()
+    qtbot.mouseClick(combine.image_zone, Qt.MouseButton.LeftButton)
     QApplication.clipboard().setText("AB12CD34 001")
     {action.text(): action for action in combine.image_zone.menu().actions()}[
         "Paste Origenerator name"].trigger()

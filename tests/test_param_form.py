@@ -5,6 +5,7 @@ from datetime import datetime
 import pytest
 from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, Qt
 from PySide6.QtGui import QColor, QDropEvent, QFocusEvent, QImage
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QAbstractSlider,
     QApplication,
@@ -1224,8 +1225,7 @@ def test_param_form_seed_handles_64bit_values(qtbot):
 
 
 def _browse_the_zone(form, key):
-    actions = {action.text(): action for action in form._widgets[key].menu().actions()}
-    actions["Browse..."].trigger()
+    QTest.mouseClick(form._widgets[key], Qt.MouseButton.LeftButton)
 
 
 def _stub_file_dialog(monkeypatch, chosen, captured=None):
@@ -1311,17 +1311,17 @@ def test_the_browse_dialog_is_titled_with_the_fields_own_name(qtbot, monkeypatch
     assert captured["caption"] == "Select Structure image"
 
 
-def test_param_form_browse_starts_at_current_image_location(qtbot, monkeypatch, tmp_path):
-    img = tmp_path / "cat.png"
-    img.write_bytes(b"\x89PNG")
+def test_a_browse_button_starts_at_the_file_its_field_holds(qtbot, monkeypatch, tmp_path):
+    sample = tmp_path / "voice one.wav"
+    sample.write_bytes(b"RIFF")
     captured = {}
     _stub_file_dialog(monkeypatch, "", captured)
 
-    form = ParamForm([ParamDef("input_image", "Input Image", "image", str(img))])
+    form = ParamForm([ParamDef("voice_sample", "Voice sample", "audio", str(sample))])
     qtbot.addWidget(form)
-    _browse_the_zone(form, "input_image")
+    form._browse_buttons["voice_sample"].click()
 
-    assert captured["dir"] == str(img)
+    assert captured["dir"] == str(sample)
 
 
 def test_input_image_value_is_cleaned_of_invisible_wrapping_characters(qtbot):
@@ -2574,8 +2574,7 @@ def test_an_image_or_video_input_is_a_drop_zone_that_reads_back_what_it_holds(qt
     assert isinstance(zone, DropZone)
     assert form.get_values()["source"] == ""
     assert "source" not in form._browse_buttons
-    assert [action.text() for action in zone.menu().actions()] == ["Paste Origenerator name",
-                                                                   "Browse..."]
+    assert [action.text() for action in zone.menu().actions()] == ["Paste Origenerator name"]
 
     form.set_values({"source": "C:/somewhere/scene one.mp4"})
 

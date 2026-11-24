@@ -8,6 +8,7 @@ from shared_ui.spacing import BUTTON_RADIUS
 
 LIT = "dragActive"
 AIMED = "dropTarget"
+BROWSING = "offersBrowse"
 GROUNDS = {LIT: BG_TERTIARY, AIMED: hovered(BG_TERTIARY)}
 EDGE = BLUE
 RADIUS = BUTTON_RADIUS

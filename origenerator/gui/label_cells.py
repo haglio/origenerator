@@ -46,6 +46,7 @@ class LabelCell(QWidget):
     def __init__(self, mark: WarningMark, label: QWidget, column: LabelColumn):
         super().__init__()
         self._column = column
+        self._room = 0
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(mark)
@@ -54,7 +55,12 @@ class LabelCell(QWidget):
         column.join(self)
 
     def natural_width(self) -> int:
-        return self.layout().sizeHint().width()
+        return self.layout().sizeHint().width() + self._room
+
+    def make_room_for(self, width: int) -> None:
+        if width != self._room:
+            self._room = width
+            self.updateGeometry()
 
     def sizeHint(self) -> QSize:
         hint = super().sizeHint()

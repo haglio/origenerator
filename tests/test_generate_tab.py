@@ -480,6 +480,25 @@ def test_every_sections_labels_end_at_one_right_edge(app_chrome, installed_model
     assert len(edges) == 1
 
 
+@pytest.mark.parametrize("width", [700, 300])
+def test_every_sections_labels_start_at_one_left_edge_width_and_height_included(
+        app_chrome, installed_models, saved_panel, width):
+    tab, db = saved_panel
+    tab.show_saved_generation(_image_made_with(db, "retired_checkpoint.safetensors"),
+                              [_image_row(db)])
+    for section in tab._param_form._sections.values():
+        section.set_collapsed(False)
+    tab.resize(width, 1600)
+    tab.show()
+    QApplication.processEvents()
+
+    cells = [cell for cell in tab._param_form.findChildren(LabelCell) if cell.isVisibleTo(tab)]
+    starts = {cell.findChild(ElidingLabel).text(): cell.mapTo(tab, QPoint(0, 0)).x()
+              for cell in cells}
+    assert {"Width", "Height"} <= starts.keys()
+    assert len(set(starts.values())) == 1, starts
+
+
 def test_the_metadata_leads_the_items_area_with_its_related_media_below(tab):
     body = tab._item_scroll.widget().layout()
     assert (body.indexOf(tab._metadata_section), body.indexOf(tab._related),
@@ -1576,7 +1595,7 @@ def test_a_fresh_panel_picks_no_workflow(blank_panel):
 
 def test_a_fresh_panel_lays_out_nothing_the_workflow_decides(blank_panel):
     assert blank_panel._param_form is None
-    assert blank_panel._estimate_label.isHidden()
+    assert not blank_panel._estimate_label.isVisibleTo(blank_panel)
 
 
 def test_a_fresh_panel_cannot_generate(blank_panel):
@@ -1586,7 +1605,7 @@ def test_a_fresh_panel_cannot_generate(blank_panel):
 def test_picking_a_workflow_fills_in_everything_below(blank_panel):
     blank_panel._workflow_dropdown.setCurrentIndex(_dropdown_index(blank_panel, "sdxl_t2i"))
     assert blank_panel._param_form is not None
-    assert not blank_panel._estimate_label.isHidden()
+    assert blank_panel._estimate_label.isVisibleTo(blank_panel)
     assert blank_panel._generate_btn.isEnabled() is True
 
 
@@ -1948,8 +1967,8 @@ def test_a_video_evolver_upscaled_lists_the_upscale_over_the_video(saved_panel, 
 
     rows = _version_rows(tab)
     assert [row._title.text() for row in rows] == ["Evolved", "Original"]
-    assert upscale.name in _row_texts(rows[0])
-    assert _shown_metadata(tab) == [*SIDE_LABELS.values(), TYPICAL_TIME]
+    assert upscale.name in "".join(_row_texts(rows[0]))
+    assert _shown_metadata(tab) == ["File", *SIDE_LABELS.values(), TYPICAL_TIME]
 
 
 def test_picking_the_evolved_version_plays_it_in_the_preview(saved_panel, monkeypatch,
@@ -2001,21 +2020,21 @@ def test_an_enhanced_image_lists_its_levels_newest_first(saved_panel):
     assert "Original" in _row_texts(rows[1])
 
 
-def test_each_level_carries_its_own_file_row(saved_panel):
+def test_each_enhancement_carries_its_own_file_row_and_the_original_file_is_in_the_metadata(
+        saved_panel):
     tab, db = saved_panel
     image = _enhanced_image_row(db)
     tab.show_saved_generation(image, [image])
 
     rows = _version_rows(tab)
-    assert "image/image_enhance_00001_.png" in _row_texts(rows[0])
-    assert "image/sdxl_img1.png" in _row_texts(rows[1])
-    assert [[b.objectName() for b in row.findChildren(QPushButton)] for row in rows] == [
-        ["copyButton", "deleteButton", "revealButton"],
-        ["copyButton", "revealButton"],
-    ]
+    assert "image/image_enhance_00001_.png" in "".join(_row_texts(rows[0]))
+    assert "image/sdxl_img1.png" not in "".join(_row_texts(rows[1]))
+    assert "deleteButton" in [b.objectName() for b in rows[0].findChildren(QPushButton)]
+    assert "revealButton" not in [b.objectName() for row in rows
+                                  for b in row.findChildren(QPushButton)]
     for row in rows:
         assert "Created" in _row_texts(row)
-    assert "File" not in _metadata_texts(tab)
+    assert "image/sdxl_img1.png" in "".join(_metadata_texts(tab))
 
 
 def test_the_way_to_the_folder_is_one_button_in_the_row_with_generate(saved_panel):
@@ -2226,14 +2245,9 @@ def test_a_deleted_images_version_says_how_long_it_has_been_in_the_trash(saved_p
 
     tab.show_saved_generation(image, [image])
 
-    files = [text for text in _version_texts(tab) if "sdxl_img1.png" in text]
+    files = [text for text in _metadata_texts(tab) if "sdxl_img1.png" in text]
     assert files
     assert all(text.startswith("(2 days in trash)") for text in files)
-
-
-def _version_texts(tab):
-    return [lbl.text().replace("\u200b", "")
-            for lbl in tab._enhancements.findChildren(QLabel)]
 
 
 def test_showing_a_saved_generation_arms_the_preview_drag(saved_panel, kept, tmp_path):
@@ -2297,7 +2311,7 @@ def _wizard_panel(qtbot, tmp_path, monkeypatch):
     return tab, db
 
 
-def test_an_image_the_tab_puts_up_itself_carries_its_own_file_row(
+def test_an_image_the_tab_puts_up_itself_names_its_file_in_the_metadata(
         qtbot, tmp_path, monkeypatch):
     tab, _db = _wizard_panel(qtbot, tmp_path, monkeypatch)
 
@@ -2306,10 +2320,7 @@ def test_an_image_the_tab_puts_up_itself_carries_its_own_file_row(
     assert tab.displayed_row()["prompt_id"] == "g1", (
         "the newest result of these settings is a real generation, not a peek: its file is reached "
         "from it exactly as from one that was clicked")
-    (row,) = _version_rows(tab)
-    assert "image/sdxl_g1.png" in _row_texts(row)
-    names = [b.objectName() for b in row.findChildren(QPushButton)]
-    assert names == ["copyButton", "revealButton"]
+    assert "image/sdxl_g1.png" in "".join(_metadata_texts(tab))
 
 
 def test_a_video_whose_start_image_is_in_the_trash_still_shows_its_source(saved_panel):
@@ -5390,15 +5401,15 @@ def test_generate_is_gray_beside_an_item_whose_settings_were_lost_and_says_why(s
     assert tab._generate_btn.toolTip() == _LOST
 
 
-def test_a_videos_file_and_created_are_listed_under_enhancements_never_metadata(saved_panel):
+def test_a_videos_original_file_is_in_the_metadata_and_its_created_under_enhancements(saved_panel):
     tab, db = saved_panel
     video = _video_row(db, input_image="sdxl_img1.png")
 
     tab.show_saved_generation(video, [_image_row(db)])
 
     (original,) = _version_rows(tab)
-    assert (original._title.text(), "video/vid1.mp4" in _row_texts(original)) == ("Original", True)
-    assert {"File", "Created"}.isdisjoint(_shown_metadata(tab))
+    assert (original._title.text(), "Created" in _row_texts(original)) == ("Original", True)
+    assert "video/vid1.mp4" in "".join(_metadata_texts(tab))
 
 
 def test_a_prefill_on_the_same_workflow_shows_the_newest_result(

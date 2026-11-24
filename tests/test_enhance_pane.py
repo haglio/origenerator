@@ -1461,7 +1461,7 @@ def test_a_versions_trash_can_sits_beside_its_copy_button(qtbot):
 
 
 def test_a_versions_copy_button_shows_only_while_the_pointer_is_over_its_row(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)))
     row = _rows(versions)[0]

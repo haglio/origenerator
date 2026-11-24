@@ -3,9 +3,9 @@ from __future__ import annotations
 from functools import partial
 
 import pytest
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QFocusEvent, QTextCursor
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton
 from shared_ui.colors import BG_PRIMARY, RED, TEXT_MUTED, YELLOW
 from shared_ui.fonts import FONT_UI, SIZE_BODY
 from shared_ui.spacing import GAP_SMALL
@@ -159,7 +159,8 @@ def test_a_prompt_whose_reader_is_not_installed_counts_nothing(prompt):
 def test_the_countdown_sits_under_its_box_at_its_right_edge(prompt):
     prompt.set_value(_words(70))
     prompt.resize(400, 300)
-    prompt.layout().activate()
+    prompt.show()
+    QApplication.processEvents()
 
     (box,), (countdown,) = prompt.boxes(), prompt.findChildren(Countdown)
     assert countdown.geometry().top() > box.geometry().bottom()
@@ -454,11 +455,14 @@ def test_every_box_shares_the_prompts_dragged_height_a_small_gap_apart(qtbot):
     qtbot.addWidget(widget)
     widget.set_value(f"a{BOX_BREAK}b")
     widget.resize(400, 600)
-    widget.layout().activate()
+    widget.show()
+    QApplication.processEvents()
 
     first, second = widget.boxes()
+    first_bottom = first.mapTo(widget, QPoint(0, first.height() - 1)).y()
+    second_top = second.mapTo(widget, QPoint(0, 0)).y()
     assert first.height() == second.height() == 180
-    assert second.geometry().top() - first.geometry().bottom() - 1 == GAP_SMALL
+    assert second_top - first_bottom - 1 == GAP_SMALL
 
 
 def _form_with_a_prompt(qtbot) -> ParamForm:
@@ -483,7 +487,7 @@ def test_the_copy_button_copies_plain_text_that_pastes_back_into_boxes_of_whole_
     form = _form_with_a_prompt(qtbot)
     form.set_values({"positive_prompt": f"a b c{BOX_BREAK}d"})
 
-    form._copy_buttons["positive_prompt"].click()
+    form._widgets["positive_prompt"].findChild(QPushButton, "copyButton").click()
     assert QApplication.clipboard().text() == "a b c d"
 
     pasted_into = _form_with_a_prompt(qtbot)

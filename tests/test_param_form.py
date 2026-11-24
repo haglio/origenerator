@@ -191,7 +191,7 @@ def test_prompt_copy_button_reads_the_live_edited_text(qtbot):
     qtbot.addWidget(form)
     form._widgets["positive_prompt"].boxes()[0].setPlainText("a red fox in snow")
 
-    form._copy_buttons["positive_prompt"].click()
+    form._widgets["positive_prompt"].findChild(QPushButton, "copyButton").click()
 
     assert QApplication.clipboard().text() == "a red fox in snow"
 
@@ -381,13 +381,14 @@ def _field_of(form, key):
     return form._dim_stacks.get(key, form._widgets[key])
 
 
-def test_seed_copy_button_sits_left_of_the_random_tick(qtbot):
-    form = ParamForm([ParamDef("seed", "Seed", "seed", 0)])
+def test_every_rows_copy_button_is_last_so_they_all_stand_in_one_column(qtbot):
+    form = ParamForm([ParamDef("seed", "Seed", "seed", 0),
+                      ParamDef("audio_path", "Audio", "audio", "")])
     qtbot.addWidget(form)
-    cell = _field_cell_of(form, "seed")
-    copy_i = cell.indexOf(form._copy_buttons["seed"])
-    random_i = cell.indexOf(form._randomize_checks["seed"])
-    assert 0 <= copy_i < random_i
+
+    for key in ("seed", "audio_path"):
+        cell = _field_cell_of(form, key)
+        assert cell.indexOf(form._copy_buttons[key]) == cell.count() - 1, key
 
 
 def _seed_form(qtbot, history, traits=NO_TRAITS):
@@ -903,6 +904,13 @@ def _in_the_size_section(form, widget) -> QRect:
     return QRect(widget.mapTo(form._sections["Size"].content(), QPoint(0, 0)), widget.size())
 
 
+def _assert_it_sits_in_the_labels_room_clear_of_their_words(form, btn) -> None:
+    for key in ("width", "height"):
+        cell = _in_the_size_section(form, _label_cell(form, key))
+        words = _in_the_size_section(form, _label_beside(form, key))
+        assert (cell.left() <= btn.left(), btn.right() < words.left()) == (True, True), key
+
+
 def test_swap_button_sits_between_the_rows_and_left_of_the_labels(qtbot):
     form = ParamForm([
         ParamDef("prompt", "Positive prompt", "str", "", multiline=True),
@@ -920,9 +928,7 @@ def test_swap_button_sits_between_the_rows_and_left_of_the_labels(qtbot):
     height = _in_the_size_section(form, form._widgets["height"])
 
     assert width.center().y() < btn.center().y() < height.center().y()
-    assert btn.right() <= width.left()
-    assert btn.right() <= _label_cell(form, "width").geometry().left()
-    assert btn.right() <= _label_cell(form, "height").geometry().left()
+    _assert_it_sits_in_the_labels_room_clear_of_their_words(form, btn)
 
 
 def _image_def():
@@ -1020,9 +1026,7 @@ def test_unlock_toggle_sits_between_the_rows_and_clears_the_labels(qtbot):
     lower = _in_the_size_section(form, form._dim_stacks["height"])
     assert top.center().y() < btn.center().y() < lower.center().y()
 
-    assert btn.right() <= _label_cell(form, "width").geometry().left()
-    assert btn.right() <= _label_cell(form, "height").geometry().left()
-    assert btn.right() <= top.left()
+    _assert_it_sits_in_the_labels_room_clear_of_their_words(form, btn)
 
 
 def test_a_size_read_off_the_start_image_puts_that_shape_on_the_size_heading(qtbot):
@@ -2959,15 +2963,19 @@ def test_showing_the_derived_size_is_no_edit_of_it(qtbot):
     assert edited == [], "a refresh of what is shown is no edit by the user"
 
 
-def test_a_prompts_copy_button_sits_at_the_top(qtbot):
+def test_each_box_of_a_prompt_shows_its_own_copy_button_which_copies_the_whole_prompt(qtbot):
+    QApplication.clipboard().clear()
     form = ParamForm([ParamDef("positive_prompt", "Positive prompt", "str", "", multiline=True)])
     qtbot.addWidget(form)
-    cell = _field_cell_of(form, "positive_prompt")
-    copy = form._copy_buttons["positive_prompt"]
+    prompt = form._widgets["positive_prompt"]
+    prompt.set_value(f"a red fox{BOX_BREAK}in deep snow")
+    first, second = prompt.findChildren(QPushButton, "copyButton")
 
-    assert cell.itemAt(cell.indexOf(copy)).alignment() & Qt.AlignmentFlag.AlignTop, (
-        "beside a tall prompt the button sits at the top corner, where a one-line seed's is "
-        "centered to line up with its tick")
+    _hover(second.parentWidget(), entering=True)
+    shown = (first.isHidden(), second.isHidden())
+    second.click()
+
+    assert (shown, QApplication.clipboard().text()) == ((True, False), "a red fox in deep snow")
 
 
 def test_slack_collects_at_the_foot_of_the_form(qtbot):

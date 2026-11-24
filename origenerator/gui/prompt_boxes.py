@@ -3,7 +3,15 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
-from PySide6.QtWidgets import QApplication, QLabel, QPlainTextEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QGridLayout,
+    QLabel,
+    QLayout,
+    QPlainTextEdit,
+    QVBoxLayout,
+    QWidget,
+)
 from shared_ui.colors import RED, YELLOW
 from shared_ui.fonts import SIZE_BODY, make_font
 from shared_ui.spacing import GAP_SMALL
@@ -18,6 +26,7 @@ from origenerator.box_breaks import (
     without_the_commas_boxes_end_on,
 )
 from origenerator.gui import diff_text, tracked_prompt
+from origenerator.gui.copy_button import CopyButton, shown_while_hovered
 from origenerator.gui.param_help import MORE_THAN_ONE_BOX
 from origenerator.gui.prompt_marks import (
     PromptProblems,
@@ -138,6 +147,7 @@ class PromptBoxes(QWidget):
         self._writing = False
         self._flow_from: int | None = None
         self._boxes: list[QPlainTextEdit] = []
+        self._holders: list[QWidget] = []
         self._countdowns: list[Countdown] = []
         self._column = QVBoxLayout(self)
         self._column.setContentsMargins(0, 0, 0, 0)
@@ -296,22 +306,32 @@ class PromptBoxes(QWidget):
         TidiesOnLeaving(box, self._left_a_box)
         box.textChanged.connect(lambda box=box: self._edited(box))
         countdown = Countdown()
-        self._column.insertWidget(self._column.count() - 1, box, 1)
-        self._column.insertWidget(self._column.count() - 1, countdown)
+        holder = QWidget()
+        grid = QGridLayout(holder)
+        grid.setSizeConstraint(QLayout.SizeConstraint.SetMinAndMaxSize)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setVerticalSpacing(0)
+        grid.addWidget(box, 0, 0)
+        copy = CopyButton(lambda: unboxed(self.value()))
+        grid.addWidget(copy, 0, 1, Qt.AlignmentFlag.AlignTop)
+        grid.addWidget(countdown, 1, 0)
+        shown_while_hovered(copy, holder)
+        self._column.insertWidget(self._column.count() - 1, holder, 1)
         box.show()
         self._boxes.append(box)
+        self._holders.append(holder)
         self._countdowns.append(countdown)
         self._shares.append(None)
 
     def _remove_last_box(self) -> None:
-        box, countdown = self._boxes.pop(), self._countdowns.pop()
+        box, holder = self._boxes.pop(), self._holders.pop()
+        self._countdowns.pop()
         self._shares.pop()
         tracked_prompt.untrack(box)
         self._history.unwatch(box)
-        for widget in (box, countdown):
-            self._column.removeWidget(widget)
-            widget.setParent(None)
-            widget.deleteLater()
+        self._column.removeWidget(holder)
+        holder.setParent(None)
+        holder.deleteLater()
 
     def _edited(self, box: QPlainTextEdit) -> None:
         if self._writing or box not in self._boxes:

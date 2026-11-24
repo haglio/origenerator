@@ -11,7 +11,6 @@ from shared_ui.tick_control import TickControl
 from shared_ui.toggle_switch import ToggleSwitch
 from shared_ui.tooltip_shape import shaped
 
-from origenerator.box_breaks import unboxed
 from origenerator.gui.drop_zone import DropZone, ZoneLookups
 from origenerator.gui.file_pick import AUDIO_FILE_FILTER, FILE_FILTERS
 from origenerator.gui.no_wheel import NoWheelDoubleSpinBox, NoWheelDropdown, NoWheelSpinBox
@@ -74,8 +73,8 @@ class FieldKind(ABC):
     @abstractmethod
     def write(self, pd: ParamDef, widget: QWidget, value) -> None: ...
 
-    @abstractmethod
-    def copied(self, widget: QWidget) -> str | None: ...
+    def copied(self, widget: QWidget) -> str | None:
+        return None
 
 
 class _Line(FieldKind):
@@ -194,9 +193,6 @@ class _Prompt(FieldKind):
     def write(self, pd, widget, value):
         widget.set_value(str(value))
 
-    def copied(self, widget):
-        return unboxed(widget.value())
-
 
 class _Checkbox(FieldKind):
     def make(self, pd):
@@ -212,9 +208,6 @@ class _Checkbox(FieldKind):
 
     def write(self, pd, widget, value):
         widget.setChecked(bool(value))
-
-    def copied(self, widget):
-        return None
 
 
 class _Switch(_Checkbox):

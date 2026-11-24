@@ -1135,6 +1135,9 @@ class GenerateTab(DropZones):
     def reaches(self) -> tuple[DropZone, ...]:
         return () if self._param_form is None else self._param_form.drop_zones()
 
+    def catches(self) -> tuple[DropZone, ...]:
+        return () if self._param_form is None else self._param_form.drop_zones_for_the_whole_tab()
+
     def tab_mark_source(self) -> tuple[str | None, ItemType | None]:
         row = self._shown_row()
         workflow = workflow_named(self._workflow_dropdown.currentData())

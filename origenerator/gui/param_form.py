@@ -450,12 +450,11 @@ class ParamForm(QWidget):
         cell = QHBoxLayout(holder)
         cell.setContentsMargins(0, 0, 0, 0)
         cell.addWidget(field, 1)
-        if copy is not None:
-            top = Qt.AlignmentFlag.AlignTop if isinstance(field, PromptBoxes) else Qt.AlignmentFlag(0)
-            cell.addWidget(copy, 0, top)
-            shown_while_hovered(copy, holder, label_cell)
         for extra in extras:
             cell.addWidget(extra)
+        if copy is not None:
+            cell.addWidget(copy)
+            shown_while_hovered(copy, holder, label_cell)
         return holder
 
     def _copy_button(self, key: str, field: QWidget) -> CopyButton | None:
@@ -629,14 +628,16 @@ class ParamForm(QWidget):
         if self._sections["Size"].is_collapsed():
             return
         btn.adjustSize()
-        margin = btn.width() + 10
-        form = self._sections["Size"].content_form()
-        if form.contentsMargins().left() != margin:
-            form.setContentsMargins(margin, GAP_SMALL, 0, GAP_SMALL)
         content = self._sections["Size"].content()
+        cells = [self._labels[key].parentWidget() for key in ("width", "height")]
+        for cell in cells:
+            cell.make_room_for(btn.width() + 2 * GAP_SMALL)
         top, lower = (QRect(row.mapTo(content, QPoint(0, 0)), row.size()) for row in (top_row, lower_row))
         y = (top.center().y() + lower.center().y()) // 2 - btn.height() // 2
-        btn.move(max(0, (margin - btn.width()) // 2), y)
+        words_start = min(self._labels[key].mapTo(content, QPoint(0, 0)).x()
+                          for key in ("width", "height"))
+        cells_start = min(cell.mapTo(content, QPoint(0, 0)).x() for cell in cells)
+        btn.move(max(cells_start, words_start - GAP_SMALL - btn.width()), y)
         btn.raise_()
 
     def _position_swap_button(self):

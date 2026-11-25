@@ -139,6 +139,15 @@ class _ShownSoFar:
     options: dict[str, tuple] = dataclasses.field(default_factory=dict)
     recommended: tuple | None = None
 
+_DIMENSION_KEYS = ("width", "height")
+
+
+def _copy_room() -> QWidget:
+    room = QWidget()
+    room.setFixedSize(CopyButton("").sizeHint())
+    return room
+
+
 class ParamForm(QWidget):
     changed = Signal()
     text_fields_changed = Signal()
@@ -298,8 +307,7 @@ class ParamForm(QWidget):
         for pd in self._param_defs:
             if pd.shown_in_seconds_at and self._widgets[pd.key] is not self._scenes:
                 self._write_field(pd, pd.default)
-        self._build_swap_button()
-        self._build_derived_dimensions()
+        self._build_size_controls()
         self._announce_every_edit()
         self._oppose_the_prompts()
         self._refresh_section_visibility()
@@ -356,7 +364,10 @@ class ParamForm(QWidget):
         form = self._sections[title].content_form()
         label_widget = ElidingLabel(label)
         label_cell = self._label_cell(key, label_widget, form.label_column)
-        copy = self._copy_button(key, field)
+        if key in _DIMENSION_KEYS:
+            extras, copy = [*extras, _copy_room()], None
+        else:
+            copy = self._copy_button(key, field)
         form.insertRow(self._rows_above_keys(title) + index, label_cell,
                        self._field_cell(field, extras, copy, label_cell))
         keys.insert(index, key)
@@ -648,7 +659,7 @@ class ParamForm(QWidget):
             self._widgets["width"], self._widgets["height"])
 
     def eventFilter(self, obj, event):
-        if event.type() in (QEvent.Type.Resize, QEvent.Type.Show):
+        if event.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.Move):
             self._position_dimension_controls()
         return super().eventFilter(obj, event)
 
@@ -663,6 +674,45 @@ class ParamForm(QWidget):
     def _position_dimension_controls(self):
         self._position_swap_button()
         self._position_unlock_button()
+        self._position_size_copy()
+
+    def _build_size_controls(self) -> None:
+        self._build_swap_button()
+        self._build_derived_dimensions()
+        self._build_size_copy()
+
+    def _build_size_copy(self) -> None:
+        if not all(key in self._labels for key in _DIMENSION_KEYS):
+            return
+        copy = CopyButton(self._size_words, self._sections["Size"].content())
+        self._copy_buttons["size"] = copy
+        rows = [self._dimension_row(key) for key in _DIMENSION_KEYS]
+        shown_while_hovered(copy, *(part for row in rows for part in row), copy)
+        for _label_cell, _holder, room in rows:
+            room.installEventFilter(self)
+
+    def _dimension_row(self, key: str) -> tuple[QWidget, QWidget, QWidget]:
+        holder = self._dim_stacks.get(key, self._widgets[key]).parentWidget()
+        return (self._labels[key].parentWidget(), holder,
+                holder.layout().itemAt(holder.layout().count() - 1).widget())
+
+    def _size_words(self) -> str:
+        width, height = (self._dim_stacks[key].currentWidget().text() if key in self._dim_stacks
+                         else self._widgets[key].text() for key in _DIMENSION_KEYS)
+        return f"{width} × {height}"
+
+    def _position_size_copy(self) -> None:
+        copy = self._copy_buttons.get("size")
+        if copy is None or self._sections["Size"].is_collapsed():
+            return
+        content = self._sections["Size"].content()
+        (_cell, top, room), (_other, lower, _room) = (self._dimension_row(key)
+                                                       for key in _DIMENSION_KEYS)
+        middle = (top.mapTo(content, top.rect().center()).y()
+                  + lower.mapTo(content, lower.rect().center()).y()) // 2
+        copy.adjustSize()
+        copy.move(room.mapTo(content, QPoint(0, 0)).x(), middle - copy.height() // 2)
+        copy.raise_()
 
     def swap_dimensions(self):
         width, height = self._widgets["width"], self._widgets["height"]

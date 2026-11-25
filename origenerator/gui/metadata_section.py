@@ -152,9 +152,10 @@ def _label_widget(text: str, width: int) -> QLabel:
 
 def _value_widget(item: MetadataItem) -> QLabel:
     value = QLabel(wrappable(item.value))
+    value.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+    value.setTextInteractionFlags(_SELECTABLE)
     if item.reveal is not None:
         _link_to_the_file(value, Path(item.reveal))
-    value.setTextInteractionFlags(_SELECTABLE)
     value.setWordWrap(True)
     color_text(value, TEXT_MUTED)
     return value
@@ -165,6 +166,7 @@ def _link_to_the_file(value: QLabel, target: Path) -> None:
         value.setToolTip("File not found on disk")
         return
     value.setTextFormat(Qt.TextFormat.RichText)
+    value.setTextInteractionFlags(_SELECTABLE | Qt.TextInteractionFlag.LinksAccessibleByMouse)
     value.setText(link("file", html.escape(value.text())))
     value.setToolTip("Show this file in Explorer")
     value.linkActivated.connect(lambda _href: show_in_explorer(target))

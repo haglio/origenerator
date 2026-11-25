@@ -91,13 +91,30 @@ class OutsideWorkflow(MadeElsewhereWorkflow):
             ParamDef("positive_prompt", "Positive prompt", ParamType.STR, "", multiline=True),
             ParamDef("negative_prompt", "Negative prompt", ParamType.STR, "", multiline=True),
             ParamDef("seed", "Seed", ParamType.SEED, None),
-            ParamDef("model", "Model", ParamType.STR, ""),
-            ParamDef("style", "LoRA", ParamType.STR, ""),
-            ParamDef("creativity", "Creativity", ParamType.STR, ""),
-            ParamDef("resolution", "Resolution", ParamType.STR, ""),
-            ParamDef("aspect_ratio", "Aspect ratio", ParamType.STR, ""),
-            ParamDef("quality", "Quality", ParamType.STR, ""),
+            *self._settings_rows(),
         ) if pd.key in recorded]
+
+    def _settings_rows(self) -> tuple[ParamDef, ...]:
+        options = self.site_options
+        if options is None:
+            return (ParamDef("model", "Model", ParamType.STR, ""),
+                    ParamDef("style", "LoRA", ParamType.STR, ""),
+                    ParamDef("creativity", "Creativity", ParamType.STR, ""),
+                    ParamDef("resolution", "Resolution", ParamType.STR, ""),
+                    ParamDef("aspect_ratio", "Aspect ratio", ParamType.STR, ""),
+                    ParamDef("quality", "Quality", ParamType.STR, ""))
+        return (ParamDef("model", "Model", ParamType.DROPDOWN, "", options=list(options.models)),
+                ParamDef("style", "Style", ParamType.DROPDOWN, "", options=[]),
+                ParamDef("creativity", "Creativity", ParamType.DROPDOWN, "",
+                         options=list(options.creativities)),
+                ParamDef("resolution", "Width", ParamType.DROPDOWN, "", options=[]),
+                ParamDef("aspect_ratio", "Height", ParamType.DROPDOWN, "", options=[]),
+                ParamDef("quality", "Quality", ParamType.DROPDOWN, "",
+                         options=list(options.qualities)))
+
+    @property
+    def site_options(self) -> sites.SiteOptions | None:
+        return sites.image_options(self.source) if self.output_type == MediaType.IMAGE else None
 
     @property
     def site_that_made_its_images(self) -> str | None:

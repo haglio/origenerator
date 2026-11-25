@@ -230,6 +230,7 @@ class WorkflowTemplate(ABC):
     generates_here: bool = True
     makes_on_its_site: bool = False
     site_that_made_its_images: str | None = None
+    site_options = None
     why_it_has_no_settings: str | None = None
     model_keys: tuple[str, ...] = ()
     lora_keys: tuple[str, ...] = ()

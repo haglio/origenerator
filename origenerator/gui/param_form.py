@@ -55,12 +55,14 @@ from origenerator.gui.preset_dropdown import PresetDropdown
 from origenerator.gui.prompt_boxes import PromptBoxes, mark_in_use, set_in_use
 from origenerator.gui.request_exchange import RequestExchange
 from origenerator.gui.scenes_editor import SPOKEN_OVER, ScenesEditor
+from origenerator.gui.site_dropdowns import HEIGHT_ROW, WIDTH_ROW, SiteDropdowns
 from origenerator.gui.stylesheet import CHOSEN
 from origenerator.gui.training_controls import TrainingRows
 from origenerator.gui.warning_mark import WarningMark
 from origenerator.gui.zone_items import FilesOnly
 from origenerator.prompt_tokens import PromptReading
 from origenerator.setting_advice import Advice, MissingTriggerWords
+from origenerator.sites import NAMED_AS_TODAY
 from origenerator.speech import CUSTOM_VOICE
 from origenerator.workflows.base import ParamDef, ParamType
 from origenerator.workflows.derived_size import override_size
@@ -157,6 +159,7 @@ class ParamForm(QWidget):
     text_fields_changed = Signal()
     seed_drawn = Signal(str, object)
     item_activated = Signal(str)
+    _site: SiteDropdowns | None = None
 
     def __init__(
         self,
@@ -184,7 +187,7 @@ class ParamForm(QWidget):
         self._hidden = {
             pd.key: pd.default for pd in param_defs if pd.key in self._hidden_keys
         }
-        self._size_deriver = traits.size_deriver
+        self._size_deriver, self._site_options = traits.size_deriver, traits.site_options
         self._size_source_key = traits.size_source
         self._unlock_btn: QToolButton | None = None
         self._dimensions_hint: QLabel | None = None
@@ -332,6 +335,7 @@ class ParamForm(QWidget):
         self._announce_every_edit()
         self._oppose_the_prompts()
         self._refresh_section_visibility()
+        self._site = self._site_dropdowns()
 
     def _build_request_section(self) -> CollapsibleSection:
         self._request_section = CollapsibleSection("Request")
@@ -652,7 +656,7 @@ class ParamForm(QWidget):
         return key in self._defs
 
     def _build_swap_button(self):
-        if not (self._has_param("width") and self._has_param("height")):
+        if not all(self._has_param(key) for key in self._dimension_rows()):
             return
         content = self._sections["Size"].content()
         btn = QPushButton(content)
@@ -682,9 +686,9 @@ class ParamForm(QWidget):
     def _position_swap_button(self):
         if self._swap_dimensions_btn is None:
             return
+        top, lower = self._dimension_rows()
         self._center_between_dimension_rows(
-            self._swap_dimensions_btn,
-            self._widgets["width"], self._widgets["height"])
+            self._swap_dimensions_btn, self._widgets[top], self._widgets[lower])
 
     def eventFilter(self, obj, event):
         if event.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.Move):
@@ -742,7 +746,21 @@ class ParamForm(QWidget):
         copy.move(room.mapTo(content, QPoint(0, 0)).x(), middle - copy.height() // 2)
         copy.raise_()
 
+    def _dimension_rows(self) -> tuple[str, str]:
+        return ("width", "height") if self._site_options is None else (WIDTH_ROW, HEIGHT_ROW)
+
+    def _site_dropdowns(self) -> SiteDropdowns | None:
+        if self._site_options is None:
+            return None
+        site = SiteDropdowns(self._site_options, self._widgets, self._set_row_visible,
+                             self.changed.emit)
+        self.changed.connect(site.offer_what_the_site_allows)
+        return site
+
     def swap_dimensions(self):
+        if self._site is not None:
+            self._site.swap()
+            return
         width, height = self._widgets["width"], self._widgets["height"]
         w, h = width.value(), height.value()
         width.setValue(h)
@@ -907,6 +925,8 @@ class ParamForm(QWidget):
         return dict(self._item_seeds)
 
     def output_size(self) -> tuple[int, int] | None:
+        if self._site is not None:
+            return self._site.size()
         if self._size_deriver is not None:
             width, height = self._widgets["width"].value(), self._widgets["height"].value()
         else:
@@ -994,6 +1014,9 @@ class ParamForm(QWidget):
             result[pd.key] = self._read_field(pd)
             result.update(dict.fromkeys(pd.also_sets, result[pd.key]))
         result.update(self._override_dimensions())
+        if self._site is not None:
+            result.pop(NAMED_AS_TODAY, None)
+            result.update(self._site.also_says())
         return result
 
     def replace_values(self, params: dict):
@@ -1019,3 +1042,5 @@ class ParamForm(QWidget):
                 self._draw(pd)
         if self._size_deriver is not None:
             self._apply_dimension_values(params)
+        if self._site is not None:
+            self._site.filled(params)

@@ -23,6 +23,7 @@ from origenerator.gui.seed_dropdown import SeedDropdown
 from origenerator.media import MediaType
 from origenerator.model_titles import model_help, option_title
 from origenerator.seed_history import SeedHistory
+from origenerator.sites import SiteOptions
 from origenerator.workflows.base import ParamDef, ParamType
 from origenerator.workflows.duration import clamped_number, shown_number, stored_number
 from origenerator.workflows.model_files import shown_with_what_is_held
@@ -38,6 +39,7 @@ class WorkflowTraits:
     pins_reused_seed: bool = True
     lora_keys: tuple[str, ...] = ()
     generates_here: bool = True
+    site_options: SiteOptions | None = None
 
 
 @dataclass(frozen=True)

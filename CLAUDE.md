@@ -558,6 +558,25 @@ the images one after another off the window's thread.
   reads the answer's keys and its `status`, never its `message`. The site
   warns that repeated refusals can end the account, so nothing here ever
   asks again by itself.
+- A site whose `site_pages` entry also holds `image_options` gets dropdowns
+  on its image's tab (`sites.SiteOptions`, `gui/site_dropdowns.py`): Model,
+  Style, Creativity, Quality, and Width and Height with the swap button
+  between them. The options say, per model, which sizes each Quality gives
+  each shape and which styles the model has, so Width, Height and Style
+  follow the Model and the Quality picked, and Style is left off under a
+  model that has none (his decisions, 2026-11-24). The rows keep their
+  recorded keys, `resolution` under Width and `aspect_ratio` under Height,
+  so no item changes its folder, and an older item keeps what its record
+  says until something else is picked.
+- A site renames its models, and can give an old name to a new model. A
+  record says its model in the names of the day it was made unless it
+  carries `sites.NAMED_AS_TODAY`, which the tab adds once a model is picked
+  from the dropdown. So an older item's Model starts on the model that made
+  it, under today's name (the options' `renamed_models`), and that is the
+  model the site is asked for (his decision, 2026-11-24).
+- The fill script submits nothing when the site's form did not take a
+  setting it was given, or when the account holds fewer tokens than the
+  press costs; the Generation failed window says which.
 
 Only images are made this way so far; a site's video keeps its dead Generate.
 

@@ -29,6 +29,7 @@ from origenerator.starting_frames import FrameFolders
 from origenerator.workflows import WORKFLOW_REGISTRY, workflow_named
 from origenerator.workflows.outside import VideoKind, outside_workflow
 from tests.comfyui_folders import SUITE_FOLDERS
+from tests.site_support import write_a_site
 
 _VIDEO = {"positive_prompt": "a slow walk on the shore", "seed": "11", "model": "Video Model",
           "style": "Video Style", "resolution": "720p", "aspect_ratio": "9:16",
@@ -276,3 +277,32 @@ def test_generate_stays_grayed_on_a_video_of_a_site_that_makes_only_images_here(
     tab.show_saved_generation(video, [image])
 
     assert not tab._generate_pair.isEnabled()
+
+
+@pytest.fixture
+def a_site_with_options(monkeypatch, tmp_path):
+    write_a_site(monkeypatch, tmp_path)
+
+
+def test_an_image_from_before_the_dropdowns_opens_as_the_item_it_is(library, a_site_with_options):
+    tab, _db, _video, image = library
+
+    tab.show_saved_generation(image, [image])
+
+    assert tab._would_remake_what_it_shows()
+    assert _shown(tab, ("model", "style", "resolution", "aspect_ratio", "quality")) == {
+        key: _IMAGE[key] for key in ("model", "style", "resolution", "aspect_ratio", "quality")}
+
+
+def test_a_setting_picked_from_a_sites_dropdown_is_what_generate_asks_for(
+        library, a_site_with_options):
+    tab, _db, _video, image = library
+    tab.show_saved_generation(image, [image])
+    model = tab._param_form._widgets["model"]
+    model.setCurrentIndex(model.findText("Gamma"))
+    model.activated.emit(model.currentIndex())
+
+    assert not tab._would_remake_what_it_shows()
+    ((_name, (asked,)),) = _asked_for_by_generate(tab)
+
+    assert (asked["model"], asked["style"], asked[sites.NAMED_AS_TODAY]) == ("Gamma", "Default", True)

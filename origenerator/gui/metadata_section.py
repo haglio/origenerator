@@ -112,10 +112,10 @@ def _value_with(value: QWidget, buttons: list, label_cell: QWidget) -> QWidget:
     row = QHBoxLayout(cell)
     row.setContentsMargins(0, 0, 0, 0)
     row.setSpacing(GAP_MEDIUM)
-    row.addWidget(value, 1)
+    row.addWidget(value, 1, Qt.AlignmentFlag.AlignVCenter)
     for button in buttons:
         if button is not None:
-            row.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
+            row.addWidget(button, 0, Qt.AlignmentFlag.AlignVCenter)
         if isinstance(button, CopyButton):
             shown_while_hovered(button, cell, label_cell)
     return cell
@@ -152,7 +152,6 @@ def _label_widget(text: str, width: int) -> QLabel:
 
 def _value_widget(item: MetadataItem) -> QLabel:
     value = QLabel(wrappable(item.value))
-    value.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
     value.setTextInteractionFlags(_SELECTABLE)
     if item.reveal is not None:
         _link_to_the_file(value, Path(item.reveal))

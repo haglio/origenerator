@@ -7,12 +7,13 @@ from app_support.local_time import when_words
 from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QPalette
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolTip, QWidget
+from PySide6.QtWidgets import QApplication, QFormLayout, QLabel, QPushButton, QToolTip, QWidget
 from shared_ui.colors import TEXT_MUTED
 
 import origenerator.gui.metadata_section as metadata_section_module
 from origenerator import config
 from origenerator.gui.collapsible_section import CollapsibleSection
+from origenerator.gui.eliding import ElidingLabel
 from origenerator.gui.metadata_section import MetadataSection
 from origenerator.output_places import OutputPlaces
 from origenerator.provenance import BASIS, WORKFLOW, WORKFLOW_VERSION
@@ -269,3 +270,28 @@ def test_a_lines_tooltip_looks_like_every_other_tooltip_in_the_app(block, qtbot)
 
     assert _tip_color_shown_from(labels["Total frames"]) == _tip_color_shown_from(plain)
     assert _tip_color_shown_from(labels["113"]) == _tip_color_shown_from(plain)
+
+
+def test_each_lines_words_stand_level_with_its_label(block):
+    block.show_row(_row(), name="AB12CD34 007")
+    block.resize(500, 400)
+    block.show()
+    QApplication.processEvents()
+
+    def words_top(label):
+        rect = label.contentsRect()
+        off = (0 if label.alignment() & Qt.AlignmentFlag.AlignTop
+               else (rect.height() - label.fontMetrics().height()) // 2)
+        return label.mapTo(block, rect.topLeft()).y() + off
+
+    form = block.form()
+    tops = []
+    for row in range(form.rowCount()):
+        key = form.itemAt(row, QFormLayout.ItemRole.LabelRole)
+        field = form.itemAt(row, QFormLayout.ItemRole.FieldRole)
+        if key is not None and field is not None and form.isRowVisible(row):
+            (value,) = field.widget().findChildren(QLabel)
+            tops.append((words_top(key.widget().findChild(ElidingLabel)), words_top(value)))
+    assert tops
+    assert all(abs(label - words) <= 1 for label, words in tops), tops
+

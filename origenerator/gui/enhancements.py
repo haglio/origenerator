@@ -212,10 +212,7 @@ class _Row(QWidget):
             shown_while_hovered(copy, self)
             self._facts.setColumnMinimumWidth(_TRASH_COLUMN, copy.sizeHint().width())
             for column, widget in enumerate((label, value, copy, *beside)):
-                if column == _VALUE_COLUMN:
-                    self._facts.addWidget(widget, at, column)
-                else:
-                    self._facts.addWidget(widget, at, column, Qt.AlignmentFlag.AlignVCenter)
+                self._facts.addWidget(widget, at, column, Qt.AlignmentFlag.AlignVCenter)
                 self._keep_fact(widget)
         return line + len(items)
 

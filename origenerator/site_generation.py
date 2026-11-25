@@ -15,6 +15,7 @@ SIGNED_OUT = "signed out"
 NEVER_ANSWERED = "never answered"
 WINDOW_CLOSED = "window closed"
 CHROME_FAILED = "chrome failed"
+TOO_FEW_TOKENS = "too few tokens"
 
 LOADS_WITHIN_S = 60.0
 ANSWERS_WITHIN_S = 240.0
@@ -54,6 +55,8 @@ def made_on(page, address: str, script: str, *, until: Callable = wait_until) ->
         logger.warning("The Chrome for sites failed while a site made an image: %r", failed)
         raise SiteRefused(CHROME_FAILED) from failed
     answer = said[0]
+    if answer.get("tooFewTokens"):
+        raise SiteRefused(TOO_FEW_TOKENS)
     if not answer.get("image"):
         raise SiteRefused(str(answer.get("refused") or NEVER_ANSWERED))
     return Made(image=str(answer["image"]), seed=str(answer.get("seed") or ""))

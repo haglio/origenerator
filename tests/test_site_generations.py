@@ -20,6 +20,7 @@ from origenerator.output_places import OutputFolders
 from origenerator.site_generation import (
     CHROME_FAILED,
     NEVER_ANSWERED,
+    TOO_FEW_TOKENS,
     WINDOW_CLOSED,
     Made,
     SiteRefused,
@@ -204,3 +205,8 @@ def test_what_a_site_said_is_never_written_to_the_log(making, caplog):
     assert said in heard["failed"][0][1]
     assert db.get_generation(prompt_id)["error_message"] == said
     assert "made-up phrase" not in caplog.text
+
+
+def test_too_few_tokens_is_said_in_the_sites_name():
+    assert why_in_words("madeup", TOO_FEW_TOKENS) == (
+        "madeup did not make the image: madeup has too few tokens for that Quality.")

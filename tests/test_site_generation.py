@@ -11,6 +11,7 @@ from origenerator.site_generation import (
     CHROME_FAILED,
     NEVER_ANSWERED,
     SIGNED_OUT,
+    TOO_FEW_TOKENS,
     WINDOW_CLOSED,
     Made,
     Site,
@@ -73,6 +74,15 @@ def test_a_page_that_says_why_it_made_nothing_is_a_refusal_with_that_reason():
         made_on(page, ADDRESS, SCRIPT, until=without_waiting)
 
     assert refused.value.reason == SIGNED_OUT
+
+
+def test_a_page_that_says_the_account_has_too_few_tokens_is_a_refusal_saying_so():
+    page = FakePage(answers=[{"tooFewTokens": {"costs": 3, "holds": 1}}])
+
+    with pytest.raises(SiteRefused) as refused:
+        made_on(page, ADDRESS, SCRIPT, until=without_waiting)
+
+    assert refused.value.reason == TOO_FEW_TOKENS
 
 
 def test_a_page_that_never_answers_is_a_refusal():

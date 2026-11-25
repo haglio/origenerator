@@ -16,6 +16,7 @@ from origenerator.site_download import downloaded
 from origenerator.site_generation import (
     CHROME_FAILED,
     NEVER_ANSWERED,
+    TOO_FEW_TOKENS,
     WINDOW_CLOSED,
     Made,
     Site,
@@ -33,6 +34,7 @@ _WHY = {
     CHROME_FAILED: "Chrome did not start, or stopped answering",
     NOT_DOWNLOADED: "the image it made could not be downloaded",
     NOT_SET_UP: "Chrome or Fun Time's script for the site's page is missing on this computer",
+    TOO_FEW_TOKENS: "{site} has too few tokens for that Quality",
 }
 
 
@@ -46,7 +48,7 @@ def a_session_can_work_on(reason: str) -> bool:
 def why_in_words(site: str, reason: str) -> str:
     name = shown_name(site)
     if reason in _WHY:
-        return f"{name} did not make the image: {_WHY[reason]}."
+        return f"{name} did not make the image: {_WHY[reason].format(site=name)}."
     return f"{name} did not make the image. {name} said: {reason}"
 
 

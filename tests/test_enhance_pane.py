@@ -1491,7 +1491,7 @@ def test_the_originals_created_label_stands_level_with_its_date(qtbot):
             0 if label.alignment() & Qt.AlignmentFlag.AlignTop
             else (label.contentsRect().height() - label.fontMetrics().height()) // 2)
 
-    assert words_top(key) == words_top(value)
+    assert abs(words_top(key) - words_top(value)) <= 1, "a pixel is what centering an odd height rounds away"
 
 
 def test_a_versions_trash_can_is_the_button_banks_red_can_at_the_copys_size(qtbot):

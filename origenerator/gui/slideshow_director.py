@@ -12,7 +12,7 @@ from app_support.gallery_rows import source_of
 from funestra.hud_placement import HudCorner
 from funestra.hud_title import LATEST_LABEL, SHUFFLE_LABEL
 from funestra.volume import VolumeHud
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject, QRect, QTimer
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QWidget
 from shared_ui.foreground import bring_to_front
@@ -305,6 +305,11 @@ class SlideshowDirector:
             seen.add(id(surface))
             surfaces.append(surface)
         return surfaces
+
+    def where_its_windows_show(self) -> list[QRect]:
+        up = self._window_up() if self._fun_time is None else None
+        place = None if up is None else up.shown.where_it_shows()
+        return [] if place is None else [place]
 
     def any_up(self) -> bool:
         return any(surface.is_showing() for surface in self.surfaces())

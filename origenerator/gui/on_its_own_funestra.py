@@ -206,6 +206,11 @@ class OnItsOwnFunestra(QObject):
         self._program.show_on(place)
         self._note.reposition_over(self._over)
 
+    def where_it_shows(self) -> QRect | None:
+        if not self._up or self._program.minimized:
+            return None
+        return self._over
+
     def wear_the_hud(self, shape: str, wear: HudWear = NO_WEAR) -> None:
         self._hud_shape = shape
         self._hud.wear(shape)

@@ -10,7 +10,7 @@ from app_support.funscript import read_actions
 from funestra.session_quit import SESSION_QUIT
 from funestra.volume import VolumeHud
 from PIL import Image
-from PySide6.QtCore import QCoreApplication, Qt
+from PySide6.QtCore import QCoreApplication, QRect, Qt
 from PySide6.QtGui import QKeyEvent
 from shared_ui.colors import GREEN, RED, TEXT_PRIMARY, YELLOW
 from shared_ui.icons import icon_then_text
@@ -36,6 +36,7 @@ from origenerator.slideshow import LIVE, Slide, SlideshowFilters, in_order
 from tests.funscript_files import back_and_forth_actions, write_funscript
 from tests.marked_words import words
 from tests.motion_doubles import FakeMotion
+from tests.own_funestra_support import VIEWPORT
 from tests.own_funestra_support import standalone as _standalone
 from tests.slideshow_hud_support import (
     button_on_screen,
@@ -445,6 +446,28 @@ def test_esc_leaves_the_slideshow_up(qtbot):
     view = _view(qtbot)
     _press(view, Qt.Key.Key_Escape)
     assert view.is_up()
+
+
+def test_a_slideshow_up_says_where_its_window_is(qtbot):
+    view = _view(qtbot)
+
+    assert view.shown.where_it_shows() == QRect(0, 0, *VIEWPORT)
+
+
+def test_a_minimized_slideshow_shows_nowhere(qtbot):
+    view = _view(qtbot)
+
+    view.program.minimize()
+
+    assert view.shown.where_it_shows() is None
+
+
+def test_a_closed_slideshow_shows_nowhere(qtbot):
+    view = _view(qtbot)
+
+    view.close()
+
+    assert view.shown.where_it_shows() is None
 
 
 def test_closing_the_funestras_own_window_ends_the_slideshow(qtbot):

@@ -499,7 +499,8 @@ class Core(QMainWindow):
         if self._fun_time is not None:
             return True
         self._he_said_yes_to_closing = sure(
-            self, "Close Origenerator", "Are you sure you want to close Origenerator?")
+            self, "Close Origenerator", "Are you sure you want to close Origenerator?",
+            also=self._gallery_view.slideshows.where_its_windows_show())
         return self._he_said_yes_to_closing
 
     def _off_the_window_thread(self, write: Callable[[], None]) -> None:

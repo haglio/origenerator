@@ -911,6 +911,38 @@ def _assert_it_sits_in_the_labels_room_clear_of_their_words(form, btn) -> None:
         assert (cell.left() <= btn.left(), btn.right() < words.left()) == (True, True), key
 
 
+def test_width_and_height_share_one_copy_button_that_copies_the_size(qtbot):
+    QApplication.clipboard().clear()
+    form = ParamForm(_dimension_defs())
+    qtbot.addWidget(form)
+    form.set_values({"width": 1280, "height": 720})
+
+    form._copy_buttons["size"].click()
+
+    assert ({"width", "height"} & form._copy_buttons.keys(),
+            QApplication.clipboard().text()) == (set(), "1280 × 720")
+
+
+def test_the_sizes_copy_button_sits_between_its_rows_in_the_column_of_every_copy_button(qtbot):
+    form = ParamForm([ParamDef("steps", "Steps", "int", 20), *_dimension_defs()])
+    form.setStyleSheet(build_stylesheet())
+    qtbot.addWidget(form)
+    for section in form._sections.values():
+        section.set_collapsed(False)
+    form.resize(500, 600)
+    form.show()
+    QApplication.processEvents()
+    size, steps = form._copy_buttons["size"], form._copy_buttons["steps"]
+    _hover(steps.parentWidget(), entering=True)
+    _hover(_field_cell_of(form, "width").parentWidget(), entering=True)
+    QApplication.processEvents()
+    width = _in_the_size_section(form, form._widgets["width"])
+    height = _in_the_size_section(form, form._widgets["height"])
+
+    assert size.mapTo(form, QPoint(0, 0)).x() == steps.mapTo(form, QPoint(0, 0)).x()
+    assert width.center().y() < size.geometry().center().y() < height.center().y()
+
+
 def test_swap_button_sits_between_the_rows_and_left_of_the_labels(qtbot):
     form = ParamForm([
         ParamDef("prompt", "Positive prompt", "str", "", multiline=True),

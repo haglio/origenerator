@@ -1473,6 +1473,27 @@ def test_a_versions_copy_button_shows_only_while_the_pointer_is_over_its_row(qtb
     assert not copy.isHidden()
 
 
+def test_the_originals_created_label_stands_level_with_its_date(qtbot):
+    versions = Enhancements()
+    qtbot.addWidget(versions)
+    versions.show_versions(_items(_versions(1)))
+    versions.resize(600, 400)
+    versions.show()
+    QApplication.processEvents()
+    original = _rows(versions)[-1]
+    labels = original.findChildren(QLabel)
+    (key,) = [label for label in labels if label.text() == "Created"]
+    line, *_span = original._facts.getItemPosition(original._facts.indexOf(key))
+    value = original._facts.itemAtPosition(line, 1).widget()
+
+    def words_top(label):
+        return label.mapTo(original, label.contentsRect().topLeft()).y() + (
+            0 if label.alignment() & Qt.AlignmentFlag.AlignTop
+            else (label.contentsRect().height() - label.fontMetrics().height()) // 2)
+
+    assert words_top(key) == words_top(value)
+
+
 def test_a_versions_trash_can_is_the_button_banks_red_can_at_the_copys_size(qtbot):
     versions = Enhancements()
     qtbot.addWidget(versions)
@@ -1495,6 +1516,8 @@ def test_a_version_without_a_trash_can_keeps_its_copy_button_in_the_same_column(
         with qtbot.waitExposed(versions):
             versions.show()
         row = _rows(versions)[0]
+        QApplication.sendEvent(row, QEvent(QEvent.Type.Enter))
+        QApplication.processEvents()
         rights.append((_trash(row) is not None,
                        row.findChild(QPushButton, "copyButton").geometry().right()))
 

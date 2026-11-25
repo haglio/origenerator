@@ -4,8 +4,9 @@ import json
 
 import pytest
 from app_support.local_time import when_words
-from PySide6.QtCore import QEvent, QPoint
+from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QPalette
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolTip, QWidget
 from shared_ui.colors import TEXT_MUTED
 
@@ -167,16 +168,19 @@ def _file_value(block, name):
     return value
 
 
-def test_a_files_name_is_a_link_that_shows_the_file_in_explorer(block, monkeypatch, tmp_path):
+def test_clicking_a_files_name_shows_the_file_in_explorer(block, monkeypatch, tmp_path):
     monkeypatch.setattr(config, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path))
     (tmp_path / "out.mp4").write_bytes(b"x")
     revealed = []
     monkeypatch.setattr(metadata_section_module, "show_in_explorer", revealed.append)
     block.show_row(_row(output_files=json.dumps(
         [{"filename": "out.mp4", "subfolder": ""}])))
+    block.resize(400, 300)
+    block.show()
+    QApplication.processEvents()
 
     value = _file_value(block, "out.mp4")
-    value.linkActivated.emit("file")
+    QTest.mouseClick(value, Qt.MouseButton.LeftButton, pos=QPoint(4, value.height() // 2))
 
     assert (revealed, [b.objectName() for b in block.findChildren(QPushButton)
                        if b.objectName() == "revealButton"]) == ([tmp_path / "out.mp4"], [])

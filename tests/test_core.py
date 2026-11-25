@@ -21,7 +21,7 @@ from funestra.hud_placement import HudCorner
 from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED
 from funestra.robot_hand import WaveformShape
 from PIL import Image
-from PySide6.QtCore import QEvent, QObject, QPoint, Qt
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt
 from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 from shared_ui.hard_to_miss import FadedBackground
@@ -251,6 +251,21 @@ def test_the_window_behind_the_close_question_fades_out(qtbot, tmp_path, monkeyp
     _close_from_the_title_bar(win)
 
     assert [faded.geometry() for faded in faded_while_asked] == [win.geometry()]
+
+
+def test_the_slideshow_window_darkens_too_behind_the_close_question(qtbot, tmp_path, monkeypatch):
+    win = _window(qtbot, tmp_path)
+    win.show()
+    slideshow_window = QRect(1920, 0, 1080, 1920)
+    monkeypatch.setattr(win._gallery_view.slideshows, "where_its_windows_show",
+                        lambda: [slideshow_window])
+    faded_while_asked = []
+    questions_answered(monkeypatch, QMessageBox.StandardButton.No,
+                       lambda _box: faded_while_asked.extend(_faded_backgrounds(win)))
+
+    _close_from_the_title_bar(win)
+
+    assert slideshow_window in [faded.geometry() for faded in faded_while_asked]
 
 
 def test_ctrl_alt_q_closes_without_asking(qtbot, tmp_path, monkeypatch):

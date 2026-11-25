@@ -2294,6 +2294,20 @@ def test_a_standalone_slideshow_takes_the_whole_monitor(slideshows):
     assert _placed(made[0]) == (device_rect_of(QGuiApplication.primaryScreen()), True)
 
 
+def test_a_standalone_slideshow_up_is_a_window_of_origenerator(slideshows):
+    director, _host, _made = slideshows()
+
+    director.open([("a.png", "image", "g1", None)])
+
+    assert director.where_its_windows_show() == [QGuiApplication.primaryScreen().geometry()]
+
+
+def test_with_no_slideshow_up_origenerator_has_no_slideshow_window(slideshows):
+    director, _host, _made = slideshows()
+
+    assert director.where_its_windows_show() == []
+
+
 def test_a_session_that_hands_over_its_funestras_gets_the_slideshow_on_one(slideshows):
     channel = object()
     director, _host, made = slideshows(fun_time=FakeSession(funestras={PORTRAIT: channel}))

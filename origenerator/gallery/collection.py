@@ -67,7 +67,7 @@ ALL_COLLECTIONS: tuple[Collection, ...] = (
         "Your favorite folders and items — drop a folder here to add it",
         Glyph("star", "GREEN"), picked_fresh=lambda _library, rows: favorite_generations(rows),
         shown_in=lambda shape: bool(shape.tree_model), marked=True, gathers_folders=True,
-        empty=("No bookmarks yet.\n\nStar an image or video from its right-click menu, "
+        empty=("No bookmarks yet.\n\nStar an item from its right-click menu, "
                "or favorite a folder from the list, to collect them here."),
         voice=Voice(("favorites",), said_bare=False), slideshow_filter="favorites"),
     Collection(
@@ -76,8 +76,8 @@ ALL_COLLECTIONS: tuple[Collection, ...] = (
         rows=lambda library: library.enhanced_rows,
         shown_in=lambda shape: bool(shape.tree_model), marked=True,
         empty=("No enhanced items yet.\n\nEnhance an image from its "
-               "right-click menu or the plus in its corner to see it here. A video shows here "
-               "once Evolver has enhanced it."),
+               "right-click menu or the plus in its corner to see it here. Any other item shows "
+               "here once Evolver has enhanced it."),
         slideshow_filter="enhanced"),
     Collection(
         POPULATING_KEY, POPULATING_LABEL,

@@ -29,6 +29,7 @@ from shared_ui.spacing import BUTTON_RADIUS, GAP_MEDIUM, MARGIN_STANDARD
 from shared_ui.tick_control import TickControl
 
 from origenerator.branch_session import titled
+from origenerator.content import item_words
 from origenerator.gallery import counted_of
 from origenerator.gui import omnipause
 from origenerator.gui.app_keys import esc_pauses_or_plays
@@ -36,7 +37,6 @@ from origenerator.gui.deleting import asked_to_delete, deleting_a_folder
 from origenerator.gui.style_property import set_style_property
 from origenerator.gui.text_color import color_text
 from origenerator.item_actions import ItemActions
-from origenerator.media import MediaType
 from origenerator.setter_voice import PRESS, SAME, SKIP, TRASH, UNDO, setter_words
 
 ROOM_FOR_THE_GRID_ON_THE_SHORTEST_SCREEN = 1260
@@ -54,8 +54,11 @@ KEEP_GOING_QUESTION = "Do you want to keep setting actions for other items, or q
 KEEP_GOING = "Keep setting actions for other items"
 QUIT = "Quit the tool"
 TRASH_BUTTON = "setter.trash"
-TITLES = {MediaType.IMAGE: "Origenerator — image action setter tool",
-          MediaType.VIDEO: "Origenerator — video action setter tool"}
+
+
+def title_for(item_type: str) -> str:
+    return f"Origenerator — {item_words(item_type)[0]} action setter tool"
+
 
 _NO_BOX_OF_ITS_OWN = "border: none; background: transparent;"
 _SET_BEFORE = "set_before"
@@ -149,7 +152,7 @@ class ActionSetterWindow(QWidget):
         self._name_font = make_font(size=SIZE_SMALL)
         self._mark = MARK
         self._words = setter_words(vocabulary)
-        self.setWindowTitle(titled(TITLES[session.side]))
+        self.setWindowTitle(titled(title_for(session.item_type)))
 
         self._stage = stage if stage is not None else _a_viewport()
         self._stage.setMinimumSize(320, 320)
@@ -385,7 +388,7 @@ class ActionSetterWindow(QWidget):
         folder = self._session.current
         if folder is None or not self._confirm(
                 self, deleting_a_folder(folder.get("name"),
-                                        counted_of(len(folder["items"]), self._session.side))):
+                                        counted_of(len(folder["items"]), self._session.item_type))):
             return
         self._stage.clear()
         self._session.trash()

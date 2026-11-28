@@ -50,7 +50,7 @@ from origenerator.gui.action_setter_window import (
 )
 from origenerator.gui.stylesheet import build_stylesheet
 from origenerator.item_actions import ItemActions
-from origenerator.media import MediaType
+from origenerator.media import ItemType, MediaType
 from tests import gestures
 from tests.action_store import ActionStore
 from tests.real_db import database_in
@@ -125,17 +125,19 @@ def window(qtbot, tmp_path):
     return build
 
 
-def test_the_window_is_called_the_action_setter_tool_for_its_kind(window, qtbot, tmp_path):
-    made, _store, _stage = window("first")
-    for_videos = ActionSetterWindow(
-        SetterSession([_a_folder_of({"prompt_id": "vid", "name": "3FA9C0D2 000"})],
-                      ActionStore(database_in(tmp_path), MediaType.VIDEO), MediaType.VIDEO),
-        Vocabulary(_BUTTONS, _TILES, ("third box",), {}, {}, {}, {}), {},
-        Locks(tmp_path / "locks.json"), stage=_Stage())
-    qtbot.addWidget(for_videos)
+def test_the_window_is_called_the_action_setter_tool_for_its_type_of_item(window, qtbot, tmp_path):
+    def titled_for(item_type):
+        made = ActionSetterWindow(
+            SetterSession([_a_folder_of({"prompt_id": "one", "name": "3FA9C0D2 000"})],
+                          ActionStore(database_in(tmp_path), MediaType.VIDEO), item_type),
+            Vocabulary(_BUTTONS, _TILES, ("third box",), {}, {}, {}, {}), {},
+            Locks(tmp_path / "locks.json"), stage=_Stage())
+        qtbot.addWidget(made)
+        return made.windowTitle()
 
-    assert (made.windowTitle(), for_videos.windowTitle()) == (
-        "Origenerator — image action setter tool", "Origenerator — video action setter tool")
+    assert [titled_for(item_type) for item_type in ItemType] == [
+        "Origenerator — image action setter tool", "Origenerator — video action setter tool",
+        "Origenerator — flick action setter tool"]
 
 
 def test_every_checkbox_sits_on_one_line_above_the_buttons(window):

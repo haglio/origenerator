@@ -676,7 +676,10 @@ would be lost. `tests/test_the_library_windows_launchers.py` holds both to that.
 
 - `sort_images.vbs` -> `origenerator.action_setter_tool` -- the action setter
   tool for images, a press apiece; a Generate tab's Action row opens it, or the
-  one for videos, on the item it shows. The buttons are the overlay's
+  one for videos or the one for flicks, on the item it shows. Each walks the
+  items of its own type alone (`action_setter.holders`), and the one for
+  flicks has a video's buttons and saves on the video side, since a flick's
+  actions are a video's. The buttons are the overlay's
   `image_actions` or `video_actions`, and a press saves the actions the button
   stands for, with the checkboxes above them, on the item; which items are
   still waiting and in what order, and what each press does, is

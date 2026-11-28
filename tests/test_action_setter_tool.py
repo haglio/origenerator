@@ -22,7 +22,7 @@ from origenerator.action_setter_tool import (
 from origenerator.db import Database, NewGeneration
 from origenerator.gui.action_setter_window import ask_to_keep_going
 from origenerator.item_actions import ItemActions, actions_of
-from origenerator.media import MediaType, ShownFile
+from origenerator.media import ItemType, MediaType, ShownFile
 from origenerator.output_places import OutputPlaces
 from origenerator.sent_back import Returned, SentBack
 from tests import gestures
@@ -139,11 +139,12 @@ def test_an_answer_taken_back_is_told_too(tmp_path):
 
     assert heard[-1] == ("gen-one", None, ItemActions())
 
-def _a_finished_video(db, prompt_id: str, *, made_from: str | None = None) -> None:
+def _a_finished_video(db, prompt_id: str, *, made_from: str | None = None,
+                      workflow: str = "wan22_i2v") -> None:
     params = {"positive_prompt": f"{prompt_id} flies", "noise_seed": 3}
     if made_from:
         params["input_image"] = f"{made_from}.png"
-    db.insert_generation(NewGeneration(prompt_id=prompt_id, workflow_name="wan22_i2v",
+    db.insert_generation(NewGeneration(prompt_id=prompt_id, workflow_name=workflow,
                          workflow_version="v1", workflow_json="{}",
                          params_json=json.dumps(params)))
     db.update_generation(prompt_id, status="completed", thumbnail_path=f"{prompt_id}_thumb.jpg",
@@ -265,3 +266,23 @@ def test_esc_in_the_tool_asks_whatever_opened_it_to_pause_or_play_everything(
     gestures.press_key(window, Qt.Key.Key_Escape)
 
     assert asked == ["pause or play"]
+
+
+def test_the_flicks_wait_in_a_line_of_their_own_and_the_videos_in_theirs(tmp_path):
+    db = Database(tmp_path / "gallery.db")
+    _a_finished_video(db, "vid")
+    _a_finished_video(db, "loop", workflow="wan22_flf2v_loop")
+    for made in ("vid", "loop"):
+        write_mp4(tmp_path / f"{made}.mp4")
+
+    assert (_in_each(_waiting(db, tmp_path, ItemType.VIDEO)),
+            _in_each(_waiting(db, tmp_path, ItemType.FLICK))) == ([["vid"]], [["loop"]])
+
+
+def test_with_nothing_waiting_the_tool_says_so_in_the_word_for_its_type_of_item(
+        tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "gallery.db")
+
+    assert [the_setter_tool(item_type) for item_type in ItemType] == [
+        "Every image already has its actions.", "Every video already has its actions.",
+        "Every flick already has its actions."]

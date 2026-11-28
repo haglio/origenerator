@@ -14,7 +14,7 @@ from origenerator.gallery.source_image import (
 )
 from origenerator.generation_state import GenerationStatus, in_sight
 from origenerator.item_actions import ItemActions, actions_of
-from origenerator.media import MediaType
+from origenerator.media import ItemType, MediaType
 
 logger = logging.getLogger(__name__)
 
@@ -24,11 +24,10 @@ class Waiting(NamedTuple):
     shown: dict
 
 
-def _finished(row: dict, kind: str) -> bool:
+def _finished(row: dict) -> bool:
     return (row.get("status") == GenerationStatus.COMPLETED
             and in_sight(row)
             and gallery.produced_output(row)
-            and gallery.media_type_of_row(row) == kind
             and not gallery.is_enhance_product_row(row))
 
 
@@ -36,7 +35,7 @@ def _finished_videos_and_their_start_images(rows: list[dict]) -> list[tuple[dict
     start_image_of = start_images_among(
         [row for row in rows if gallery.media_type_of_row(row) == MediaType.IMAGE])
     return [(video, start_image_of(video)) for video in rows
-            if _finished(video, MediaType.VIDEO)]
+            if _finished(video) and gallery.media_type_of_row(video) == MediaType.VIDEO]
 
 
 def _its_own_image_actions(videos: list[tuple[dict, dict | None]]) -> list[Waiting]:
@@ -49,9 +48,10 @@ def _starting_frames_of_flicks(videos: list[tuple[dict, dict | None]]) -> set[st
             if gallery.is_a_flick(video)}
 
 
-def holders(rows: list[dict], side: str) -> list[Waiting]:
-    videos = _finished_videos_and_their_start_images(rows) if side == MediaType.IMAGE else []
-    found = [Waiting(row, row) for row in rows if _finished(row, side)]
+def holders(rows: list[dict], item_type: str) -> list[Waiting]:
+    videos = _finished_videos_and_their_start_images(rows) if item_type == ItemType.IMAGE else []
+    found = [Waiting(row, row) for row in rows
+             if _finished(row) and gallery.item_type_of(row) == item_type]
     found += _its_own_image_actions(videos)
     starting_frames = _starting_frames_of_flicks(videos)
     return sorted(found, reverse=True, key=lambda entry: (
@@ -59,8 +59,10 @@ def holders(rows: list[dict], side: str) -> list[Waiting]:
         entry.shown.get("created_at") or ""))
 
 
-def waiting(rows: list[dict], side: str, *, sent_back: tuple[str, ...] = ()) -> list[Waiting]:
-    without_actions = [entry for entry in holders(rows, side)
+def waiting(rows: list[dict], item_type: str, *,
+            sent_back: tuple[str, ...] = ()) -> list[Waiting]:
+    side = ItemType(item_type).filed_as
+    without_actions = [entry for entry in holders(rows, item_type)
                        if not actions_of(entry.holder, side).actions]
     order = {prompt_id: place for place, prompt_id in enumerate(sent_back)}
     return sorted(without_actions, key=lambda entry: order.get(entry.holder["prompt_id"], len(order)))
@@ -93,16 +95,21 @@ def _shown_id(item: dict) -> str:
 
 
 class SetterSession:
-    def __init__(self, folders: list[dict], store, side: str, rubbish=None):
+    def __init__(self, folders: list[dict], store, item_type: str, rubbish=None):
         self._line = deque(folders)
         self._store = store
-        self._side = side
+        self._item_type = ItemType(item_type)
+        self._side = self._item_type.filed_as
         self._rubbish = rubbish
         self._done: list[Answer | Thrown] = []
 
     @property
     def side(self) -> str:
         return self._side
+
+    @property
+    def item_type(self) -> ItemType:
+        return self._item_type
 
     @property
     def current(self) -> dict | None:

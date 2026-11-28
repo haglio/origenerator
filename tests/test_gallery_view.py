@@ -1194,8 +1194,20 @@ def test_enhanced_with_nothing_enhanced_in_it_says_how_to_enhance_one(qtbot):
     assert view.listed_prompt_ids() == []
     assert view._scroll.widget().text() == (
         "No enhanced items yet.\n\nEnhance an image from its right-click "
-        "menu or the plus in its corner to see it here. A video shows here once Evolver has "
-        "enhanced it.")
+        "menu or the plus in its corner to see it here. Any other item shows here once Evolver "
+        "has enhanced it.")
+
+
+def test_the_empty_favorites_folder_says_to_star_an_item_whatever_its_type(qtbot):
+    view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]))
+    qtbot.addWidget(view)
+    view.refresh()
+
+    view._tree.setCurrentItem(_alls(view._tree)["Favorites"])
+
+    assert view._scroll.widget().text() == (
+        "No bookmarks yet.\n\nStar an item from its right-click menu, "
+        "or favorite a folder from the list, to collect them here.")
 
 
 def test_enhanced_shows_every_enhanced_image_under_its_folder(qtbot):

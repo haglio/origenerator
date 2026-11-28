@@ -1421,10 +1421,11 @@
     },
     {
       "id": "action_setter_tool",
-      "thing": "the window that sets each image's or each video's actions, one press per item, the image buttons wearing his drawings, the checkboxes and their locks above them; an item set before comes up with its checkboxes as it saved them and the button it was set with filled yellow, its name in black, with a yellow line beside the checkboxes saying what the yellow box means",
+      "thing": "the window that sets each image's, each video's or each flick's actions, one press per item, each type of item in a line of its own, the image buttons wearing his drawings, the checkboxes and their locks above them; an item set before comes up with its checkboxes as it saved them and the button it was set with filled yellow, its name in black, with a yellow line beside the checkboxes saying what the yellow box means",
       "screen": [
         "Origenerator — image action setter tool",
         "Origenerator — video action setter tool",
+        "Origenerator — flick action setter tool, in the word the shared settings give a flick",
         "Skip",
         "Same as last",
         "Undo",

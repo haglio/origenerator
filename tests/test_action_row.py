@@ -31,7 +31,7 @@ from origenerator.gui.label_cells import LabelForm
 from origenerator.gui.pills import Pill, pill_look
 from origenerator.gui.stylesheet import build_stylesheet
 from origenerator.item_actions import ItemActions, stored
-from origenerator.media import MediaType
+from origenerator.media import ItemType, MediaType
 from origenerator.workflows.non_ai import non_ai_workflow
 from tests.alert_windows import messages
 
@@ -666,3 +666,17 @@ def test_a_flick_s_actions_are_named_a_flick_s_and_a_video_s_a_video_s(action):
         shown.append(action._names[MediaType.VIDEO].text())
 
     assert shown == ["Flick actions", "Video actions"]
+
+
+def test_a_flick_s_setter_button_opens_the_tool_for_flicks_and_a_video_s_the_one_for_videos(
+        action, opened):
+    tips = []
+    for workflow in ("wan22_flf2v_loop", "wan22_i2v"):
+        action.show_folder([dict(_video(), workflow_name=workflow)])
+        tips.append(_setter(action, MediaType.VIDEO).toolTip())
+        _setter(action, MediaType.VIDEO).click()
+
+    assert (opened, tips) == (
+        [(ItemType.FLICK, "vid"), (ItemType.VIDEO, "vid")],
+        ["Set this flick's actions, then every flick that has none, one press apiece",
+         "Set this video's actions, then every video that has none, one press apiece"])

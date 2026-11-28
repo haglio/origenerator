@@ -6,7 +6,7 @@ from origenerator.action_setter import Locks, SetterSession, waiting
 from origenerator.gallery.enhance import enhance_file_stem
 from origenerator.generation_state import GenerationSource
 from origenerator.item_actions import ItemActions, stored
-from origenerator.media import MediaType
+from origenerator.media import ItemType, MediaType
 from tests.action_store import ActionStore
 
 _SET = ItemActions(("alpha", "beta"), ("first box",))
@@ -305,12 +305,13 @@ def test_a_flick_made_from_no_image_waits_among_the_starting_frames_of_flicks():
     assert _ids(waiting(rows, MediaType.IMAGE)) == ["flick", "plain-new"]
 
 
-def test_the_flicks_starting_frames_do_not_go_first_in_the_setter_tool_for_videos():
-    rows = [_row("plain-new", "a_00001_.mp4", created="2026-01-05 00:00:00"),
-            _row("flick", "b_00001_.mp4", workflow_name="wan22_flf2v_loop",
+def test_the_flicks_starting_frames_do_not_go_first_in_the_setter_tool_for_flicks():
+    rows = [_row("flick-new", "a_00001_.mp4", workflow_name="wan22_flf2v_loop",
+                 created="2026-01-05 00:00:00"),
+            _row("flick-old", "b_00001_.mp4", workflow_name="wan22_flf2v_loop",
                  created="2026-01-01 00:00:00")]
 
-    assert _ids(waiting(rows, MediaType.VIDEO)) == ["plain-new", "flick"]
+    assert _ids(waiting(rows, ItemType.FLICK)) == ["flick-new", "flick-old"]
 
 
 def test_items_sent_back_for_their_actions_come_first_in_the_order_they_were_sent():

@@ -17,7 +17,7 @@ from origenerator.gui.label_cells import LabelCell, LabelForm
 from origenerator.gui.pills import PillRow
 from origenerator.gui.warning_mark import WarningMark
 from origenerator.item_actions import ItemActions, actions_of
-from origenerator.media import MediaType
+from origenerator.media import ItemType, MediaType
 from origenerator.own_window import show_or_say, still_open
 
 ACTION_LABEL = "Action"
@@ -32,8 +32,11 @@ def actions_label(item_type: str) -> str:
 
 SIDE_LABELS = {side: actions_label(side) for side in MediaType}
 
-_TIPS = {MediaType.IMAGE: "Set this image's actions, then every image that has none, one press apiece",
-         MediaType.VIDEO: "Set this video's actions, then every video that has none, one press apiece"}
+
+
+def setter_tip(item_type: str) -> str:
+    one = item_words(item_type)[0]
+    return f"Set this {one}'s actions, then every {one} that has none, one press apiece"
 
 
 def setter_button(side: str) -> str:
@@ -80,7 +83,7 @@ class _Side(QWidget):
         row.addWidget(self._pills, 1)
         self.draw_at_the_huds_scale_again()
         self._setter = QPushButton(ADD, objectName=setter_button(side))
-        self._setter.setToolTip(_TIPS[side])
+        self._setter.setToolTip(setter_tip(side))
         self._setter.clicked.connect(lambda: opened(side, next(iter(self._held), "")))
         column.addWidget(self._setter, 0, Qt.AlignmentFlag.AlignLeft)
 
@@ -109,6 +112,9 @@ class _Side(QWidget):
         self._name_the_setter()
         for name, box in self._boxes.items():
             box.setCheckState(_tick(sum(name in each.checked for each in held), len(held)))
+
+    def is_for(self, item_type: str) -> None:
+        self._setter.setToolTip(setter_tip(item_type))
 
     def _name_the_setter(self) -> None:
         self._setter.setText(EDIT if self._pills.names() else ADD)
@@ -170,6 +176,7 @@ class ActionRow(QWidget):
                                    self.changed.emit)
                        for side in sides}
         self._names = {side: ElidingLabel(SIDE_LABELS[side]) for side in self._sides}
+        self._item_types = {side: ItemType(side) for side in self._sides}
         self._form = form
         form.destroyed.connect(self.deleteLater)
         for side, shown in self._sides.items():
@@ -207,7 +214,9 @@ class ActionRow(QWidget):
 
     def _show_video_actions(self, rows: list[dict]) -> None:
         video = self._sides[MediaType.VIDEO]
-        self._names[MediaType.VIDEO].setText(actions_label(item_type_of(rows[0])))
+        item_type = self._item_types[MediaType.VIDEO] = item_type_of(rows[0])
+        self._names[MediaType.VIDEO].setText(actions_label(item_type))
+        video.is_for(item_type)
         video.show_actions({row["prompt_id"]: actions_of(row, MediaType.VIDEO) for row in rows})
         self._form.setRowVisible(video, True)
 
@@ -229,11 +238,12 @@ class ActionRow(QWidget):
         self._sides[side].hear(actions_by_id)
 
     def _open(self, side: str, prompt_id: str) -> None:
-        open_now = self._windows.get(side)
+        item_type = self._item_types[side]
+        open_now = self._windows.get(item_type)
         if still_open(open_now):
             open_now.raise_()
             open_now.activateWindow()
             return
-        built = self._open_setter(side, prompt_id, heard=self.heard, host=self._setter_host)
+        built = self._open_setter(item_type, prompt_id, heard=self.heard, host=self._setter_host)
         if not show_or_say("Action setter tool", built):
-            self._windows[side] = built
+            self._windows[item_type] = built

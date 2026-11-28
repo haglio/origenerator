@@ -4,12 +4,16 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import NamedTuple
 
-from origenerator.media import MediaType, ShownFile
+from origenerator.media import ItemType, MediaType, ShownFile
 
 TITLE = "Action setter tool"
 LOCKS_FILE = "action_setter_locks.json"
-NOTHING_WAITING = {MediaType.IMAGE: "Every image already has its actions.",
-                   MediaType.VIDEO: "Every video already has its actions."}
+
+
+def nothing_waiting(item_type: str) -> str:
+    from origenerator.content import item_words
+
+    return f"Every {item_words(item_type)[0]} already has its actions."
 
 
 def _opened_on(first: str, rows: list[dict], every: list) -> list:
@@ -41,7 +45,7 @@ def _shared(item_actions: list):
     return item_actions[0] if item_actions and len(set(item_actions)) == 1 else None
 
 
-def waiting_folders(db, places, side: str, first: str = "", *, returned=None) -> list[dict]:
+def waiting_folders(db, places, item_type: str, first: str = "", *, returned=None) -> list[dict]:
     from origenerator.action_setter import holders, in_folders, waiting
     from origenerator.item_names import ItemNames
     from origenerator.sent_back import to_the_library
@@ -49,8 +53,9 @@ def waiting_folders(db, places, side: str, first: str = "", *, returned=None) ->
     returned = returned or to_the_library()
     returned.take_in(db, places)
     rows = db.list_generations()
-    every = holders(rows, side)
-    line = waiting(rows, side, sent_back=returned.still_waiting(rows))
+    every = holders(rows, item_type)
+    line = waiting(rows, item_type, sent_back=returned.still_waiting(rows))
+    side = ItemType(item_type).filed_as
     leaves = _leaf_folders(rows)
     names = ItemNames.from_library(db)
 
@@ -140,7 +145,7 @@ class SetterHost(NamedTuple):
     pause_or_play: Callable[[], None]
 
 
-def the_setter_tool(side: str = MediaType.IMAGE, first: str = "", heard=_nobody_listening, *,
+def the_setter_tool(item_type: str = ItemType.IMAGE, first: str = "", heard=_nobody_listening, *,
                     host: SetterHost | None = None):
     from origenerator.action_drawings import drawing_for
     from origenerator.action_setter import Locks, SetterSession
@@ -150,14 +155,14 @@ def the_setter_tool(side: str = MediaType.IMAGE, first: str = "", heard=_nobody_
     from origenerator.gui.action_setter_window import ActionSetterWindow
 
     db = Database(DB_PATH)
-    waiting = waiting_folders(db, OUTPUT_PLACES, side, first)
+    waiting = waiting_folders(db, OUTPUT_PLACES, item_type, first)
     if not waiting:
-        return NOTHING_WAITING[side]
-    named = vocabulary(side)
+        return nothing_waiting(item_type)
+    named = vocabulary(ItemType(item_type).filed_as)
     drawings = {name: str(drawn) for name in named.buttons
                 if (drawn := drawing_for(named.drawing_name(name))) is not None}
     window = ActionSetterWindow(
-        SetterSession(waiting, AnswersTold(db, heard), side,
+        SetterSession(waiting, AnswersTold(db, heard), item_type,
                       host.rubbish(db) if host is not None else None),
         named, drawings, Locks(STATE_DIR / LOCKS_FILE),
         keep_going=asks_to_keep_going(first),

@@ -5,7 +5,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from origenerator.db_schema import RENAMED_TABLES
+from origenerator.db_schema import RENAMED_COLUMNS, RENAMED_TABLES
 
 logger = logging.getLogger(__name__)
 
@@ -65,8 +65,13 @@ def _tables(conn) -> list[str]:
 def _copy_table(damaged, fresh, table: str) -> int:
     # SQLite: a single scan stops at the first damaged page, so it reads one rowid at a time.
     source = _source_of(damaged, table)
-    columns = [c for c in _columns(damaged, source) if c in _columns(fresh, table)]
-    select = f'SELECT {", ".join(columns)} FROM "{source}" WHERE rowid = ?'
+    had = set(_columns(damaged, source))
+    read_as = {column: names for column in _columns(fresh, table)
+               if (names := _names_it_was_kept_under(column, had))}
+    columns = list(read_as)
+    reads = [names[0] if len(names) == 1 else f'max({", ".join(names)})'
+             for names in read_as.values()]
+    select = f'SELECT {", ".join(reads)} FROM "{source}" WHERE rowid = ?'
     insert = (f'INSERT INTO "{table}" ({", ".join(columns)}) '
               f'VALUES ({", ".join("?" for _ in columns)})')
     kept = 0
@@ -87,6 +92,11 @@ def _source_of(damaged, table: str) -> str:
         return table
     return next((old for old, new in RENAMED_TABLES.items()
                  if new == table and _columns(damaged, old)), table)
+
+
+def _names_it_was_kept_under(column: str, had: set[str]) -> list[str]:
+    return [name for name in (column, *(old for old, new in RENAMED_COLUMNS.items() if new == column))
+            if name in had]
 
 
 def _columns(conn, table: str) -> list[str]:

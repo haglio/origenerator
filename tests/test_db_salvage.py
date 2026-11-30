@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import json
 import shutil
 import sqlite3
+from contextlib import closing
+
+from app_support.gallery_rows import FAVORITE_BEFORE_ITS_RENAME
 
 from origenerator.db import Database, NewGeneration
 
@@ -183,3 +187,30 @@ def test_a_database_damaged_before_the_table_rename_keeps_its_folders(tmp_path):
         "a table missing under its new name raises nothing to the copy, "
         "which would report a clean salvage of no rows; and the salvage rebuilds every table "
         "from the one schema text, which is why no store keeps a schema of its own")
+
+
+def test_a_database_damaged_before_favorites_had_their_name_keeps_every_favorite(tmp_path):
+    path = tmp_path / "origenerator.db"
+    _fill(path, 6)
+    db = Database(path)
+    db.set_generation_favorite("job-1", True)
+    db.set_folder_favorite("image/sdxl_t2i", True)
+    del db
+    conn = sqlite3.connect(path)
+    try:
+        for table in ("generations", "folder_meta"):
+            conn.execute(f"ALTER TABLE {table} RENAME COLUMN favorite TO {FAVORITE_BEFORE_ITS_RENAME}")
+        conn.execute("INSERT INTO deletions (prompt_id, row_json, batch_json) VALUES (?, ?, '{}')",
+                     ("gone", json.dumps({"prompt_id": "gone", FAVORITE_BEFORE_ITS_RENAME: 1})))
+        conn.commit()
+    finally:
+        conn.close()
+    _stray_write_over_a_page_header(path, "marker-3-")
+
+    db = Database(path)
+
+    with closing(sqlite3.connect(path)) as conn:
+        held = [json.loads(row_json) for (row_json,) in conn.execute("SELECT row_json FROM deletions")]
+    assert ({r["prompt_id"] for r in db.list_generations() if r["favorite"]},
+            {key for key, meta in db.folder_meta_map().items() if meta["favorite"]},
+            held) == ({"job-1"}, {"image/sdxl_t2i"}, [{"prompt_id": "gone", "favorite": 1}])

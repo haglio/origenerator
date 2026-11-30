@@ -456,6 +456,21 @@ def test_an_item_in_the_trash_from_before_the_rename_comes_back_a_favorite(tmp_p
     assert held == {"prompt_id": "gone", "favorite": 1}
 
 
+def test_an_item_left_in_the_trash_under_the_old_name_after_its_columns_were_renamed_comes_back_a_favorite(
+        tmp_path):
+    path = tmp_path / "origenerator.db"
+    Database(path)
+    with sqlite3.connect(path) as conn:
+        conn.execute("INSERT INTO deletions (prompt_id, row_json, batch_json) VALUES (?, ?, '{}')",
+                     ("gone", json.dumps({"prompt_id": "gone", FAVORITE_BEFORE_ITS_RENAME: 1})))
+
+    Database(path)
+
+    with closing(sqlite3.connect(path)) as conn:
+        held = json.loads(conn.execute("SELECT row_json FROM deletions").fetchone()[0])
+    assert held == {"prompt_id": "gone", "favorite": 1}
+
+
 def _row_with(params: dict) -> tuple:
     return ("p1", "sdxl_t2i", "v1", "completed", json.dumps(params), "{}")
 

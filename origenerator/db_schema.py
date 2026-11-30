@@ -358,6 +358,7 @@ ADDED_COLUMNS = {
 }
 
 RENAMED_TABLES = {"custom_collection_members": "custom_folder_items"}
+RENAMED_COLUMNS = {FAVORITE_BEFORE_ITS_RENAME: FAVORITE}
 
 WAITS_FOR_ITS_FINISH = "trash_requested_at IS NOT NULL OR enhance_requested_at IS NOT NULL"
 _INDEX_WHAT_WAITS_FOR_ITS_FINISH = (
@@ -427,22 +428,19 @@ def rename_tables(conn) -> None:
 
 def call_the_favorite_column_favorite(conn) -> None:
     old = FAVORITE_BEFORE_ITS_RENAME
-    renamed = False
     for table in ("generations", "folder_meta"):
         existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
         if old not in existing:
             continue
-        renamed = True
         if FAVORITE in existing:
             conn.execute(f"UPDATE {table} SET {FAVORITE} = {FAVORITE} OR {old}")
             conn.execute(f"ALTER TABLE {table} DROP COLUMN {old}")
         else:
             conn.execute(f"ALTER TABLE {table} RENAME COLUMN {old} TO {FAVORITE}")
-    if renamed:
-        conn.execute(
-            f"UPDATE deletions SET row_json = json_set(json_remove(row_json, '$.{old}'),"
-            f" '$.{FAVORITE}', max(coalesce(json_extract(row_json, '$.{FAVORITE}'), 0),"
-            f" json_extract(row_json, '$.{old}'))) WHERE json_type(row_json, '$.{old}') IS NOT NULL")
+    conn.execute(
+        f"UPDATE deletions SET row_json = json_set(json_remove(row_json, '$.{old}'),"
+        f" '$.{FAVORITE}', max(coalesce(json_extract(row_json, '$.{FAVORITE}'), 0),"
+        f" json_extract(row_json, '$.{old}'))) WHERE json_type(row_json, '$.{old}') IS NOT NULL")
 
 
 def migrate(conn) -> None:

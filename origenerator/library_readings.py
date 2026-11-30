@@ -222,5 +222,5 @@ def _all_it_shows(row) -> tuple:
 
 def _folder_meta_fingerprint(meta) -> int:
     return hash(tuple(sorted(
-        (k, v.get("custom_name"), v.get("starred")) for k, v in meta.items()
+        (k, v.get("custom_name"), v.get("favorite")) for k, v in meta.items()
     )))

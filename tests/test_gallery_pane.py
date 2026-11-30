@@ -60,7 +60,7 @@ def _row(prompt_id, seed, created_at=None):
         "output_files": json.dumps([{"filename": f"{prompt_id}.png",
                                      "subfolder": ""}]),
         "thumbnail_path": None,
-        "starred": 0,
+        "favorite": 0,
         **({"created_at": created_at} if created_at else {}),
     }
 
@@ -371,7 +371,7 @@ def _folder_of_your_own_of(pane, rows):
 @pytest.mark.parametrize(("opened", "marked", "in_the_database"), [
     (_latest_of, {}, True),
     (_settings_folder_of, {}, True),
-    (_favorites_of, {"starred": 1}, True),
+    (_favorites_of, {"favorite": 1}, True),
     (_trash_of, {}, False),
     (_experiments_of, {"source": "experiment"}, True),
     (_folder_of_your_own_of, {}, True),
@@ -912,11 +912,11 @@ def test_the_empty_trash_hint_says_what_a_day_there_leaves(qtbot, db):
     assert "After a day, only their thumbnails are kept" in pane._trash_empty_hint()
 
 
-def _made_with(prompt_id, checkpoint, prompt="scene one", starred=0):
+def _made_with(prompt_id, checkpoint, prompt="scene one", favorite=0):
     row = _row(prompt_id, 1)
     row["params_json"] = json.dumps({"positive_prompt": prompt, "seed": 1,
                                      "checkpoint": checkpoint})
-    row["starred"] = starred
+    row["favorite"] = favorite
     return row
 
 
@@ -968,16 +968,16 @@ def test_a_folders_latest_leads_with_only_its_own_work_in_flight(qtbot, db):
 
 
 def test_a_folders_favorites_are_its_favorite_items_beside_the_favorite_folders_below_it(qtbot, db):
-    rows = [_made_with("a1", "alpha.safetensors", starred=1),
+    rows = [_made_with("a1", "alpha.safetensors", favorite=1),
             _made_with("a2", "alpha.safetensors", prompt="scene two"),
-            _made_with("b1", "beta.safetensors", starred=1)]
+            _made_with("b1", "beta.safetensors", favorite=1)]
     tree = gallery.build_gallery_tree(rows)
     alpha = _models(tree)["alpha"]
     (lora,) = gallery.child_groups(alpha)
     (scene_two,) = [leaf for leaf in gallery.child_groups(lora) if leaf.rows[0]["prompt_id"] == "a2"]
     pane, _scroll = _pane(qtbot, db, rows)
     pane.set_model(LibrarySnapshot(
-        rows, folder_meta={scene_two.key: {"custom_name": None, "starred": True}}))
+        rows, folder_meta={scene_two.key: {"custom_name": None, "favorite": True}}))
     favorites = FolderCollection(FAVORITES_KEY, alpha.key).key
 
     pane.show_collection(favorites, LANDSCAPE)
@@ -1059,7 +1059,7 @@ def test_a_kept_tile_takes_the_star_its_row_now_wears(qtbot, db):
     _open_latest(pane, rows)
     tile = pane._thumb_widgets["a"]
 
-    _open_latest(pane, [{**rows[0], "starred": 1}])
+    _open_latest(pane, [{**rows[0], "favorite": 1}])
 
     assert pane._thumb_widgets["a"] is tile
     assert tile._favorite is True
@@ -1094,18 +1094,18 @@ def test_a_tile_drawn_for_a_folder_is_not_taken_for_a_collection(qtbot, db):
 
 
 def test_each_folders_collection_counts_what_that_collection_lists(qtbot, db):
-    rows = [_made_with("a1", "alpha.safetensors", starred=1),
+    rows = [_made_with("a1", "alpha.safetensors", favorite=1),
             dict(_made_with("a2", "alpha.safetensors", prompt="scene two"), source="experiment"),
             _made_with("b1", "beta.safetensors"),
             _made_with("b2", "beta.safetensors", prompt="scene two"),
             _failed("b3", "beta.safetensors", "scene two")]
     (lora,) = gallery.child_groups(_models(gallery.build_gallery_tree(rows))["beta"])
-    starred_leaf = next(leaf.key for leaf in gallery.child_groups(lora)
+    favorite_leaf = next(leaf.key for leaf in gallery.child_groups(lora)
                         if leaf.rows[0]["prompt_id"] == "b2")
     deleted = [_made_with("a4", "alpha.safetensors"), _made_with("b4", "beta.safetensors")]
     pane, _scroll = _pane(qtbot, db, rows)
     library = LibrarySnapshot(rows, deleted,
-                              folder_meta={starred_leaf: {"custom_name": None, "starred": True}})
+                              folder_meta={favorite_leaf: {"custom_name": None, "favorite": True}})
     pane.set_model(library)
     tree = library.tree(LANDSCAPE)
 

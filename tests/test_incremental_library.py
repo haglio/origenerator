@@ -47,11 +47,11 @@ def _changes():
     def take_out_an_image_videos_start_from(rows):
         return [row for row in rows if row["prompt_id"] != "img3"]
 
-    def star_a_video(rows):
-        return [{**row, "starred": 1} if row["prompt_id"] == "vid5" else row for row in rows]
+    def favorite_a_video(rows):
+        return [{**row, "favorite": 1} if row["prompt_id"] == "vid5" else row for row in rows]
 
     return (queue_an_image_a_video_waits_on, land_it, take_out_an_image_videos_start_from,
-            star_a_video)
+            favorite_a_video)
 
 
 def test_item_names_taken_change_by_change_are_those_taken_afresh(tmp_path):

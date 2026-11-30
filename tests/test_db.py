@@ -287,7 +287,7 @@ def _columns(db_path, table):
 
 @pytest.mark.parametrize("column", [
     "duration_seconds", "evolver_exported_at", "genau_exported_at",
-    "genau_requested_at", "progress_json", "starred", "experiment_verdict",
+    "genau_requested_at", "progress_json", "favorite", "experiment_verdict",
     "original_files", "enhance_history", *STORED_NAMES.values(),
     "enhance_of",
 ])
@@ -464,16 +464,16 @@ def test_favorite_generation_round_trips_across_reopen(tmp_path):
         prompt_id="s-001", workflow_name="sdxl_t2i", workflow_version="v002",
         params_json="{}", workflow_json="{}",
     ))
-    assert not db.get_generation("s-001")["starred"]
+    assert not db.get_generation("s-001")["favorite"]
 
     db.set_generation_favorite("s-001", True)
-    assert Database(db_path).get_generation("s-001")["starred"]
+    assert Database(db_path).get_generation("s-001")["favorite"]
 
     db.set_generation_favorite("s-001", False)
-    assert not db.get_generation("s-001")["starred"]
+    assert not db.get_generation("s-001")["favorite"]
 
 
-def test_opening_db_without_starred_column_migrates_it(tmp_path):
+def test_opening_db_without_its_favorite_column_migrates_it(tmp_path):
     db_path = tmp_path / "old.db"
     conn = sqlite3.connect(db_path)
     conn.execute(
@@ -501,9 +501,9 @@ def test_opening_db_without_starred_column_migrates_it(tmp_path):
     conn.close()
 
     db = Database(db_path)
-    assert not db.get_generation("old-001")["starred"]
+    assert not db.get_generation("old-001")["favorite"]
     db.set_generation_favorite("old-001", True)
-    assert db.get_generation("old-001")["starred"]
+    assert db.get_generation("old-001")["favorite"]
 
 
 def _add_completed(db, prompt_id, workflow_name, duration):
@@ -564,11 +564,11 @@ def test_favorite_folder_round_trips_and_preserves_custom_name(tmp_path):
     db.set_folder_favorite("image/sdxl_t2i", True)
 
     meta = db.folder_meta_map()["image/sdxl_t2i"]
-    assert meta["starred"] is True
+    assert meta["favorite"] is True
     assert meta["custom_name"] == "Portraits"
 
     db.set_folder_favorite("image/sdxl_t2i", False)
-    assert db.folder_meta_map()["image/sdxl_t2i"]["starred"] is False
+    assert db.folder_meta_map()["image/sdxl_t2i"]["favorite"] is False
 
 
 def test_a_folder_favorited_from_an_item_on_remembers_the_item_and_forgets_it_when_unfavorited(
@@ -592,7 +592,7 @@ def test_a_folders_enhance_is_on_from_an_item_until_it_is_turned_off(tmp_path):
 
     db.set_folder_enhance("k", after_id=None)
     assert db.folder_meta_map()["k"]["enhance_after_id"] is None
-    assert db.folder_meta_map()["k"]["starred"] is True
+    assert db.folder_meta_map()["k"]["favorite"] is True
 
 
 def test_a_folders_enhance_keeps_the_settings_it_was_turned_on_with_until_turned_off(tmp_path):
@@ -613,7 +613,7 @@ def test_a_folders_arrivals_move_on_without_touching_its_switches(tmp_path):
     db.move_folder_arrivals_on("k", favorite_after_id=9, enhance_after_id=8)
 
     meta = db.folder_meta_map()["k"]
-    assert (meta["starred"], meta["favorite_after_id"], meta["enhance_after_id"]) == (True, 9, 8)
+    assert (meta["favorite"], meta["favorite_after_id"], meta["enhance_after_id"]) == (True, 9, 8)
 
 
 def test_folder_meta_full_reports_identity_columns(tmp_path):
@@ -622,7 +622,7 @@ def test_folder_meta_full_reports_identity_columns(tmp_path):
                           level="settings", ref_prompt_id="p1")
     assert db.folder_meta_full() == [{
         "folder_key": "image/sdxl_t2i/abc123", "custom_name": "Cats",
-        "starred": True, "level": "settings", "ref_prompt_id": "p1",
+        "favorite": True, "level": "settings", "ref_prompt_id": "p1",
         "favorite_after_id": None, "enhance_after_id": None, "enhance_settings": None,
     }]
 
@@ -631,7 +631,7 @@ def test_a_favorite_set_through_the_plain_api_has_null_identity(tmp_path):
     db = Database(tmp_path / "test.db")
     db.set_folder_favorite("image/sdxl_t2i", True)
     (row,) = db.folder_meta_full()
-    assert row["starred"] is True
+    assert row["favorite"] is True
     assert row["level"] is None
     assert row["ref_prompt_id"] is None
 
@@ -643,7 +643,7 @@ def test_upsert_folder_meta_overwrites_every_field(tmp_path):
                           level="model", ref_prompt_id="p2")
     (row,) = db.folder_meta_full()
     assert row["custom_name"] == "N"
-    assert row["starred"] is False
+    assert row["favorite"] is False
     assert row["level"] == "model"
     assert row["ref_prompt_id"] == "p2"
 
@@ -704,7 +704,7 @@ def test_a_change_to_a_listed_row_is_listed_at_once(tmp_path):
 
     Database(tmp_path / "test.db").set_generation_favorite("listed-1", True)
 
-    assert db.list_generations()[0]["starred"] == 1
+    assert db.list_generations()[0]["favorite"] == 1
 
 
 def _traced_statements(monkeypatch) -> list[str]:
@@ -750,7 +750,7 @@ def test_after_a_change_made_here_only_the_changed_rows_are_read_again(tmp_path,
     assert _whole_listings(statements) == 1
     monkeypatch.undo()
     assert listed == Database(tmp_path / "test.db").list_generations()
-    assert [(r["prompt_id"], r["starred"]) for r in listed] == [
+    assert [(r["prompt_id"], r["favorite"]) for r in listed] == [
         ("listed-4", 0), ("listed-2", 1), ("listed-1", 0)]
 
 
@@ -763,7 +763,7 @@ def test_a_change_another_copy_of_the_app_makes_has_the_whole_library_read_again
 
     Database(tmp_path / "test.db").set_generation_favorite("listed-1", True)
 
-    assert db.list_generations()[0]["starred"] == 1
+    assert db.list_generations()[0]["favorite"] == 1
     assert _whole_listings(statements) == 2
 
 
@@ -790,7 +790,7 @@ def test_opening_db_without_experiment_verdict_column_migrates_it(tmp_path):
         " params_json TEXT NOT NULL,"
         " workflow_json TEXT NOT NULL,"
         " output_files TEXT, thumbnail_path TEXT, error_message TEXT,"
-        " starred INTEGER NOT NULL DEFAULT 0,"
+        " favorite INTEGER NOT NULL DEFAULT 0,"
         " progress_json TEXT,"
         " duration_seconds REAL,"
         " created_at TEXT NOT NULL DEFAULT (datetime('now')),"

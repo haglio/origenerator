@@ -402,7 +402,7 @@ def test_dropping_a_folder_onto_favorite_favorites_it(qtbot):
 
     view.toc_editing.dropped(FAVORITES_KEY, [cat])
 
-    assert view._db.folder_meta_map()[cat]["starred"] is True
+    assert view._db.folder_meta_map()[cat]["favorite"] is True
 
 
 def test_dropping_a_favorite_folder_onto_favorites_leaves_it_a_favorite(qtbot):
@@ -411,7 +411,7 @@ def test_dropping_a_favorite_folder_onto_favorites_leaves_it_a_favorite(qtbot):
 
     view.toc_editing.dropped(FAVORITES_KEY, [cat])
 
-    assert view._db.folder_meta_map()[cat]["starred"] is True
+    assert view._db.folder_meta_map()[cat]["favorite"] is True
 
 
 def test_a_folder_the_user_made_dropped_onto_favorites_takes_no_favorite(qtbot):
@@ -423,7 +423,7 @@ def test_a_folder_the_user_made_dropped_onto_favorites_takes_no_favorite(qtbot):
     assert made not in view._db.folder_meta_map()
 
 
-def test_dropping_a_folder_onto_favorite_stars_it_where_it_stands(qtbot):
+def test_dropping_a_folder_onto_favorites_favorites_it_where_it_stands(qtbot):
     view, cat, _dog = _two_leaf_view(qtbot)
     row = view.toc.item_for(cat)
 

@@ -55,7 +55,7 @@ def holders(rows: list[dict], side: str) -> list[Waiting]:
     found += _its_own_image_actions(videos)
     starting_frames = _starting_frames_of_flicks(videos)
     return sorted(found, reverse=True, key=lambda entry: (
-        entry.holder["prompt_id"] in starting_frames, bool(entry.shown.get("starred")),
+        entry.holder["prompt_id"] in starting_frames, bool(entry.shown.get("favorite")),
         entry.shown.get("created_at") or ""))
 
 

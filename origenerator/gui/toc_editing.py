@@ -333,7 +333,7 @@ class TocEditing:
         self._library.folder_meta_edited()
         self._screen.draw_folder_favorite(key, favorite)
         if favorite:
-            self._folder_switches.star_what_is_in(key)
+            self._folder_switches.favorite_what_is_in(key)
 
     def delete_folder_by_key(self, key: str):
         group = self._toc.group_for_key(key)

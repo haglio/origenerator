@@ -1389,7 +1389,7 @@ class GenerateTab(DropZones):
             self._viewport.set_actions(None)
             return
         self._viewport.set_actions(
-            row["prompt_id"], favorite=bool(row.get("starred")),
+            row["prompt_id"], favorite=bool(row.get("favorite")),
             enhance=enhance_state(row, self._enhance_settings),
             kind=gallery.item_type_of(row),
         )

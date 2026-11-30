@@ -674,7 +674,7 @@ def test_the_live_picture_says_the_item_whose_picture_it_is_when_the_folder_make
         "2026-11-19: another image from the same folder came up)")
 
 
-def test_a_run_double_clicked_is_shown_though_the_slideshow_shows_only_starred_images(
+def test_a_run_double_clicked_is_shown_though_the_slideshow_shows_only_favorite_images(
         qtbot, tmp_path):
     client = _reroll_client()
     db = _seeded_db(tmp_path, seed=7)
@@ -2748,7 +2748,7 @@ def test_restoring_an_emptied_item_runs_it_again_in_its_own_folder_and_brings_it
     view.refresh()
 
     back = db.get_generation("p1")
-    assert (back["output_files"], back["starred"]) == (new_files, 1)
+    assert (back["output_files"], back["favorite"]) == (new_files, 1)
     assert db.get_generation(job_prompt_id) is None
     assert db.get_trashed("p1") is None
 

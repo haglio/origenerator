@@ -158,16 +158,16 @@ def test_watch_totals_for_many_videos_read_the_gallery_once(tmp_path, capsys, mo
     assert len(reads) == 1
 
 
-def test_the_phones_star_goes_on_and_comes_off(tmp_path, capsys):
+def test_the_phones_favorite_goes_on_and_comes_off(tmp_path, capsys):
     db = _the_gallery(tmp_path)
     video = _filed(_places(tmp_path))
     _outside(db, "o1", video)
 
     on = _run(tmp_path, capsys, "favorite", "--video", str(video), "--on")
-    starred = db.get_generation("o1")["starred"]
+    favorite = db.get_generation("o1")["favorite"]
     off = _run(tmp_path, capsys, "favorite", "--video", str(video), "--off")
 
-    assert (on, starred, off, db.get_generation("o1")["starred"]) == (
+    assert (on, favorite, off, db.get_generation("o1")["favorite"]) == (
         {"done": 1, "no_row": 0}, 1, {"done": 1, "no_row": 0}, 0)
 
 
@@ -184,7 +184,7 @@ def test_an_upscales_provenance_lands_on_the_row_of_the_video_it_upscaled(tmp_pa
     assert json.loads(db.get_generation("o1")["upscale_provenance"]) == provenance
 
 
-def test_a_star_for_a_video_with_no_row_is_counted_as_having_none(tmp_path, capsys):
+def test_a_favorite_for_a_video_with_no_row_is_counted_as_having_none(tmp_path, capsys):
     said = _run(tmp_path, capsys, "favorite", "--video", str(tmp_path / "gone.mp4"), "--on")
 
     assert said == {"done": 0, "no_row": 1}

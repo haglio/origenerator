@@ -13,12 +13,12 @@ from origenerator.gallery import (
 from origenerator.gallery.placement import Placement
 
 
-def _image(prompt_id, checkpoint, *, steps=30, seed=1, starred=0):
+def _image(prompt_id, checkpoint, *, steps=30, seed=1, favorite=0):
     return {
         "prompt_id": prompt_id,
         "workflow_name": "sdxl_t2i",
         "status": "completed",
-        "starred": starred,
+        "favorite": favorite,
         "params_json": json.dumps({"positive_prompt": "a lamp", "checkpoint": checkpoint,
                                    "steps": steps, "seed": seed}),
         "output_files": json.dumps([{"filename": f"sdxl_t2i_{prompt_id}.png"}]),
@@ -30,7 +30,7 @@ def _video(prompt_id, *, seed=1):
         "prompt_id": prompt_id,
         "workflow_name": "wan22_i2v",
         "status": "completed",
-        "starred": 0,
+        "favorite": 0,
         "params_json": json.dumps({"positive_prompt": "a lamp", "seed": seed}),
         "output_files": json.dumps([{"filename": f"wan22_i2v_{prompt_id}.mp4"}]),
     }

@@ -11,7 +11,7 @@ from origenerator.item_shape import split_key
 
 ONLY_A_LEAF_IS_FAVORITED = "Only a leaf folder can be favorited"
 ONLY_A_LEAF_IS_ENHANCED = "Only a leaf folder can be enhanced as a whole"
-_NEVER_SWITCHED = {"custom_name": None, "starred": False}
+_NEVER_SWITCHED = {"custom_name": None, "favorite": False}
 
 
 class FolderSwitchesHost(Protocol):
@@ -28,7 +28,7 @@ class FolderSwitches:
         self._db = db
         self._library = library
         self._enhance = enhance
-        self._takes_up_older_stars = not is_branch_session()
+        self._takes_up_older_favorites = not is_branch_session()
 
     def favorite_switch(self) -> Button:
         leaf = self._host.open_leaf_folder()
@@ -59,18 +59,18 @@ class FolderSwitches:
 
     def set_favorite(self, key: str, favorite: bool) -> bool:
         meta = self._library.folder_meta
-        if bool(meta.get(key, {}).get("starred")) == favorite:
+        if bool(meta.get(key, {}).get("favorite")) == favorite:
             return False
         after_id = self._library.reading.highest_id if favorite else None
         self._db.set_folder_favorite(key, favorite, after_id=after_id)
-        meta[key] = {**meta.get(key, _NEVER_SWITCHED), "starred": favorite,
+        meta[key] = {**meta.get(key, _NEVER_SWITCHED), "favorite": favorite,
                      "favorite_after_id": after_id}
         return True
 
-    def star_what_is_in(self, key: str) -> None:
+    def favorite_what_is_in(self, key: str) -> None:
         self._host.set_items_favorite(
             [row["prompt_id"] for row in self._library.leaf_folders().get(key, [])
-             if not row.get("starred")], True)
+             if not row.get("favorite")], True)
 
     def set_enhancing(self, key: str, on: bool,
                       settings: gallery.EnhanceSettings | None = None) -> None:
@@ -128,14 +128,14 @@ class FolderSwitches:
         meta = self._library.folder_meta
         switched_on = {key for key, held in meta.items()
                        if held.get("enhance_after_id") is not None
-                       or (held.get("starred") and (held.get("favorite_after_id") is not None
-                                                    or self._takes_up_older_stars))}
+                       or (held.get("favorite") and (held.get("favorite_after_id") is not None
+                                                    or self._takes_up_older_favorites))}
         if not switched_on:
             return
         leaves = {key: rows for key, rows in self._library.leaf_folders().items()
                   if key in switched_on}
         found = arrivals_in(
-            leaves, meta, older_stars=self._takes_up_older_stars,
+            leaves, meta, older_favorites=self._takes_up_older_favorites,
             would_enhance=lambda key, row: self._enhance.would_enhance(
                 row, self.enhance_settings_of(key)))
         for key, (favorite_after_id, enhance_after_id) in found.marks.items():
@@ -143,7 +143,7 @@ class FolderSwitches:
                                              enhance_after_id=enhance_after_id)
             meta[key].update(favorite_after_id=favorite_after_id,
                              enhance_after_id=enhance_after_id)
-        if found.to_star:
-            self._host.set_items_favorite(found.to_star, True)
+        if found.to_favorite:
+            self._host.set_items_favorite(found.to_favorite, True)
         for key, rows in found.to_enhance.items():
             self._enhance.enhance_rows(rows, self.enhance_settings_of(key))

@@ -353,13 +353,13 @@ def test_a_slideshow_of_a_searchs_hits_leaves_out_what_a_looping_workflow_made(
     slideshow.close()
 
 
-def test_a_slideshow_started_on_favorites_plays_what_other_sites_made_that_you_starred(
+def test_a_slideshow_started_on_favorites_plays_what_other_sites_made_that_you_made_favorites(
         qtbot, monkeypatch):
     keep_rows_on_disk(monkeypatch)
     theirs = {**_row("o1", "outside picture:a-site", {"positive_prompt": "a", "seed": 2},
                      "a-site_o1.png"),
-              "source": "outside", "workflow_version": "outside", "starred": 1}
-    view = GalleryView(database_of([{**_image("i1", "a cat", 50, 1), "starred": 1}, theirs]))
+              "source": "outside", "workflow_version": "outside", "favorite": 1}
+    view = GalleryView(database_of([{**_image("i1", "a cat", 50, 1), "favorite": 1}, theirs]))
     qtbot.addWidget(view)
     view.refresh()
     view._tree.setCurrentItem(_collection(view, FAVORITES_KEY))
@@ -481,7 +481,7 @@ def test_a_slideshow_after_one_of_the_favorites_collection_is_not_held_to_the_fa
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1),
                                _row("i2", "sdxl_t2i",
                                     {"positive_prompt": "a cat", "steps": 50, "seed": 2},
-                                    "sdxl_t2i_i2.png", starred=1)]))
+                                    "sdxl_t2i_i2.png", favorite=1)]))
     qtbot.addWidget(view)
     view.refresh()
     view._tree.setCurrentItem(_collection(view, FAVORITES_KEY))
@@ -523,7 +523,7 @@ def test_favorites_begins_on_the_favorite_picked_there(qtbot, monkeypatch):
     keep_rows_on_disk(monkeypatch)
     view = GalleryView(database_of([
         _row(f"i{n}", "sdxl_t2i", {"positive_prompt": "a cat", "steps": 50, "seed": n},
-             f"sdxl_t2i_i{n}.png", starred=1) for n in (1, 2, 3)]))
+             f"sdxl_t2i_i{n}.png", favorite=1) for n in (1, 2, 3)]))
     qtbot.addWidget(view)
     view.refresh()
     view._tree.setCurrentItem(_collection(view, FAVORITES_KEY))
@@ -698,7 +698,7 @@ def test_clear_filter_leaves_f_mode_and_the_enhanced_filter_on(qtbot, monkeypatc
                                _row("i2", "sdxl_t2i",
                                     {"positive_prompt": "a dog", "steps": 50, "seed": 2,
                                      "enhance": True},
-                                    "sdxl_t2i_i2.png", starred=1)]))
+                                    "sdxl_t2i_i2.png", favorite=1)]))
     qtbot.addWidget(view)
     view.refresh()
     _open_latest(view)
@@ -849,7 +849,7 @@ def test_condemning_an_experiment_in_a_slideshow_rejects_it(qtbot):
     assert [r["prompt_id"] for batch in actions.deleted for r in batch] == ["i1"]
 
 
-def test_favorite_slideshow_plays_only_items_with_their_own_star(qtbot, monkeypatch):
+def test_favorite_slideshow_plays_only_items_that_are_favorites_themselves(qtbot, monkeypatch):
     keep_rows_on_disk(monkeypatch)
     db = database_of([_image("i1", "a cat", 50, 1), _image("i2", "a dog", 50, 2),
                  _image("i3", "a dog", 50, 3)])
@@ -1044,7 +1044,7 @@ def test_a_folder_read_from_its_top_shows_what_lands_there(qtbot):
 
 
 def test_taking_a_favorite_off_the_favorites_collection_leaves_it_where_it_was(qtbot):
-    view = GalleryView(database_of([_image(f"i{n}", f"scene {n}", 50, n) | {"starred": 1}
+    view = GalleryView(database_of([_image(f"i{n}", f"scene {n}", 50, n) | {"favorite": 1}
                                for n in range(1, 61)]))
     _on_screen(qtbot, view, 1800, 1300)
     view._tree.setCurrentItem(_collection(view, FAVORITES_KEY))

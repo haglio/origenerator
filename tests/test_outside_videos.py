@@ -157,7 +157,7 @@ def test_a_video_comes_in_with_its_starting_frame_as_the_image_it_starts_from(tm
     params = json.loads(shown["params_json"])
     [file] = json.loads(shown["output_files"])
     [frame_file] = json.loads(frame["output_files"])
-    assert (shown["workflow_name"], shown["starred"]) == (outside_workflow("a-site"), 1)
+    assert (shown["workflow_name"], shown["favorite"]) == (outside_workflow("a-site"), 1)
     assert {key: params[key] for key in ("model", "style")} == {"model": "Video Model",
                                                                  "style": "Video Style"}
     assert file == {"filename": "c1_topaz.mp4", "library_path": str(video.path)}
@@ -816,14 +816,14 @@ def test_a_look_folds_an_image_brought_in_twice_into_one(tmp_path):
     assert not Path(json.loads(second["output_files"])[0]["path"]).exists()
 
 
-def test_an_image_folded_into_its_twin_hands_it_its_star(tmp_path):
+def test_an_image_folded_into_its_twin_hands_it_its_favorite(tmp_path):
     db = _brought_in_one_by_one(tmp_path, _ONE_IMAGE_TWICE)
     first, second = _images(db)
     db.set_generation_favorite(second["prompt_id"], True)
 
     scan(db, _places(tmp_path), grab=_still)
 
-    assert db.get_generation(first["prompt_id"])["starred"] == 1
+    assert db.get_generation(first["prompt_id"])["favorite"] == 1
 
 
 def test_what_an_image_shows_said_by_hand_survives_the_next_look(tmp_path):
@@ -924,7 +924,7 @@ def test_a_record_keeps_the_action_picked_here_and_fills_in_one_where_none_was_p
         "Bow", "Kneel"]
 
 
-def test_a_record_leaves_the_star_set_here_alone(tmp_path):
+def test_a_record_leaves_the_favorite_set_here_alone(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
     video = _filed(places.upscaled_dir, "portrait", "a-site", "c1_topaz.mp4")
     scan(db, places, grab=_still)
@@ -933,7 +933,7 @@ def test_a_record_leaves_the_star_set_here_alone(tmp_path):
 
     _record(tmp_path, video, {"favorite": False, "video": _VIDEO_BLOCK})
 
-    assert db.get_generation(shown["prompt_id"])["starred"] == 1
+    assert db.get_generation(shown["prompt_id"])["favorite"] == 1
 
 
 def test_a_record_keeps_the_page_a_video_came_from_and_its_upscale_on_its_row(tmp_path):
@@ -959,7 +959,7 @@ def test_a_scan_brings_a_new_upscale_in_with_no_record_at_all(tmp_path):
     scan(db, places, grab=_still)
 
     [shown] = _videos(db)
-    assert (shown["starred"], shown["positive_prompt"], shown["action"]) == (0, None, None)
+    assert (shown["favorite"], shown["positive_prompt"], shown["action"]) == (0, None, None)
 
 
 def test_a_record_waits_its_turn_while_another_program_is_bringing_videos_in(tmp_path):

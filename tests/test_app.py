@@ -1153,7 +1153,7 @@ def test_the_launch_heals_a_favorite_whose_folder_key_drifted(qapp, library):
     db = _boot(library)
 
     meta = db.folder_meta_map()
-    assert meta.get(gallery.settings_folder_key(row), {}).get("starred") is True
+    assert meta.get(gallery.settings_folder_key(row), {}).get("favorite") is True
     assert legacy not in meta
 
 

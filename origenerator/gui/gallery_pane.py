@@ -638,7 +638,7 @@ class GalleryPane(QObject):
                 video_seconds=row.get("video_seconds"),
                 video_frames=row.get("video_frames"),
                 movie_path=self._host.animated_preview(row),
-                favorite=bool(row.get("starred")),
+                favorite=bool(row.get("favorite")),
                 enhance=self._enhance_state(row),
                 enhancing=self._host.enhancing().run_of(row),
                 corner_buttons=corner_buttons),
@@ -808,7 +808,7 @@ class GalleryPane(QObject):
                 video_seconds=row.get("video_seconds"),
                 video_frames=row.get("video_frames"),
                 movie_path=self._host.animated_preview(row),
-                favorite=bool(row.get("starred")),
+                favorite=bool(row.get("favorite")),
                 restore=restore_offer_of(row)),
         )
 
@@ -880,7 +880,7 @@ class GalleryPane(QObject):
                     video_seconds=row.get("video_seconds"),
                 video_frames=row.get("video_frames"),
                     movie_path=self._host.animated_preview(row),
-                    favorite=bool(row.get("starred")),
+                    favorite=bool(row.get("favorite")),
                     enhance=self._enhance_state(row),
                     enhancing=self._host.enhancing().run_of(row),
                     corner_buttons=self._seed_reroll_actions(row) if i2v else None),
@@ -1060,5 +1060,5 @@ class GalleryPane(QObject):
             row = rows.get(prompt_id)
             if row is not None:
                 tile.set_enhance(self._enhance_state(row))
-                tile.set_favorite(bool(row.get("starred")))
+                tile.set_favorite(bool(row.get("favorite")))
         self.refresh_inflight()

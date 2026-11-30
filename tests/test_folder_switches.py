@@ -9,13 +9,13 @@ from tests.real_db import database_of
 
 class _Screen:
     def __init__(self):
-        self.starred: list = []
+        self.favorite: list = []
 
     def open_leaf_folder(self):
         return None
 
     def set_items_favorite(self, prompt_ids, favorite):
-        self.starred.append((list(prompt_ids), favorite))
+        self.favorite.append((list(prompt_ids), favorite))
 
 
 class _Library:
@@ -24,7 +24,7 @@ class _Library:
         self.reading = SimpleNamespace(highest_id=41)
 
     def leaf_folders(self):
-        return {"leaf": [{"prompt_id": "a"}, {"prompt_id": "b", "starred": 1}]}
+        return {"leaf": [{"prompt_id": "a"}, {"prompt_id": "b", "favorite": 1}]}
 
 
 _KEPT = gallery.EnhanceSettings(params={**gallery.EnhanceSettings().params,
@@ -48,10 +48,10 @@ def test_favoriting_a_folder_saves_it_and_writes_its_record_from_the_newest_item
 
     assert switches.set_favorite("leaf", True) is True
 
-    assert db.folder_meta_map()["leaf"] == {"custom_name": None, "starred": True,
+    assert db.folder_meta_map()["leaf"] == {"custom_name": None, "favorite": True,
                                             "favorite_after_id": 41, "enhance_after_id": None,
                                             "enhance_settings": None}
-    assert library.folder_meta["leaf"] == {"custom_name": None, "starred": True, "favorite_after_id": 41}
+    assert library.folder_meta["leaf"] == {"custom_name": None, "favorite": True, "favorite_after_id": 41}
 
 
 def test_a_folder_already_favorited_is_left_as_it_is():
@@ -70,9 +70,9 @@ def test_unfavoriting_keeps_the_rest_of_the_folders_record():
 
     switches.set_favorite("leaf", False)
 
-    assert library.folder_meta["leaf"] == {"custom_name": None, "starred": False,
+    assert library.folder_meta["leaf"] == {"custom_name": None, "favorite": False,
                                  "enhance_after_id": 41, "enhance_settings": _KEPT,
                                  "favorite_after_id": None}
-    assert db.folder_meta_map()["leaf"] == {"custom_name": None, "starred": False,
+    assert db.folder_meta_map()["leaf"] == {"custom_name": None, "favorite": False,
                                             "favorite_after_id": None, "enhance_after_id": 41,
                                             "enhance_settings": _KEPT}

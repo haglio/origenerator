@@ -360,8 +360,8 @@ def _collecting_tree(qtbot, takes_item=lambda _row_key, _prompt_id: False,
     tree = FolderTree(_ROLE, all_key=ALL_KEY, takes_item=takes_item, takes_folder=takes_folder)
     qtbot.addWidget(tree)
     collection = QTreeWidgetItem(["Favorites"])
-    collection.setData(0, DROP_KEY_ROLE, "__starred__")
-    collection.setData(0, TREE_KEY_ROLE, shaped_key("__starred__", LANDSCAPE))
+    collection.setData(0, DROP_KEY_ROLE, FAVORITES_KEY)
+    collection.setData(0, TREE_KEY_ROLE, shaped_key(FAVORITES_KEY, LANDSCAPE))
     a = _folder_row("A", "k/a")
     b = _folder_row("B", "k/b")
     for item in (collection, a, b):
@@ -454,7 +454,7 @@ def test_a_drag_carries_the_picked_folders_in_the_words_the_drop_reads(qtbot, mo
     (drag,) = started
     _drop_at(tree, collection, drag.mime)
 
-    assert dropped == [("__starred__", [shaped_key("k/a", LANDSCAPE),
+    assert dropped == [(FAVORITES_KEY, [shaped_key("k/a", LANDSCAPE),
                                         shaped_key("k/b", LANDSCAPE)])]
 
 
@@ -471,7 +471,7 @@ def test_dragging_a_row_outside_the_pick_takes_that_row_alone(qtbot, monkeypatch
     (drag,) = started
     _drop_at(tree, collection, drag.mime)
 
-    assert dropped == [("__starred__", [shaped_key("k/a", LANDSCAPE)])], (
+    assert dropped == [(FAVORITES_KEY, [shaped_key("k/a", LANDSCAPE)])], (
         "dragging a row that is not in the selection drags that row alone: what a file manager "
         "does, and what keeps a stale selection of several from being dropped by accident")
 
@@ -541,7 +541,7 @@ def test_a_collecting_row_refuses_a_folder_it_does_not_take(qtbot):
     _drop_at(tree, collection, taken)
 
     assert dropped == [[shaped_key("k/a", LANDSCAPE)]]
-    assert asked[-1] == (shaped_key("__starred__", LANDSCAPE), shaped_key("k/b", LANDSCAPE))
+    assert asked[-1] == (shaped_key(FAVORITES_KEY, LANDSCAPE), shaped_key("k/b", LANDSCAPE))
 
 
 def test_a_folder_of_your_own_dropped_on_itself_is_refused(qtbot):
@@ -642,7 +642,7 @@ def test_dropping_folders_on_a_collecting_row_reports_them(qtbot):
 
     event = _drop_at(tree, collection, mime)
 
-    assert dropped == [("__starred__", ["k/a", "k/b"])]
+    assert dropped == [(FAVORITES_KEY, ["k/a", "k/b"])]
     assert event.isAccepted()
     assert tree.topLevelItemCount() == 3
     assert collection.childCount() == 0
@@ -668,7 +668,7 @@ def test_a_collecting_row_refuses_a_drop_of_only_itself(qtbot):
     dropped = []
     tree.dropped.connect(lambda key, keys, _items: dropped.append((key, keys)))
 
-    mime = _drag(["__starred__"])
+    mime = _drag([FAVORITES_KEY])
 
     assert not _drag_move_at(tree, collection, mime).isAccepted()
     _drop_at(tree, collection, mime)
@@ -704,8 +704,8 @@ def test_an_item_dropped_on_a_collecting_row_that_takes_it_is_reported(qtbot):
     assert _drag_move_at(tree, collection, mime).isAccepted()
     _drop_at(tree, collection, mime)
 
-    assert dropped == [("__starred__", [], ["p1"])]
-    assert asked[-1] == (shaped_key("__starred__", LANDSCAPE), "p1")
+    assert dropped == [(FAVORITES_KEY, [], ["p1"])]
+    assert asked[-1] == (shaped_key(FAVORITES_KEY, LANDSCAPE), "p1")
 
 
 def test_an_item_a_collecting_row_does_not_take_is_refused(qtbot):

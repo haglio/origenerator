@@ -243,7 +243,7 @@ def test_every_button_presses_its_own_handler(buttons):
     made = buttons(_handlers(
         go_back=lambda: pressed.append("back"),
         undo=lambda: pressed.append("undo"),
-        favorite=lambda: pressed.append("star"),
+        favorite=lambda: pressed.append("favorite"),
         delete=lambda: pressed.append("delete"),
     ))
 
@@ -252,7 +252,7 @@ def test_every_button_presses_its_own_handler(buttons):
     made.favorite.click()
     made.delete.click()
 
-    assert pressed == ["back", "undo", "star", "delete"], (
+    assert pressed == ["back", "undo", "favorite", "delete"], (
         "handlers are handed over by object rather than by attribute name: a renamed handler "
         "spelled as a string breaks a button silently, with no import error, no type error and "
         "no lint warning")

@@ -211,7 +211,7 @@ def test_a_moved_video_shows_under_the_folder_it_was_moved_to(db, tmp_path):
             json.loads(row["params_json"])["folder"]) == ("Sample clips", "sample/clips")
 
 
-def test_a_moved_full_video_keeps_its_star_and_the_clips_cut_from_it(db, tmp_path):
+def test_a_moved_full_video_stays_a_favorite_and_keeps_the_clips_cut_from_it(db, tmp_path):
     places = _library(tmp_path)
     full = write_mp4(places.videos / "sample" / "full" / "set" / "video one.mp4")
     clip = write_mp4(places.videos / "sample" / "clips" / "first.mp4")
@@ -223,7 +223,7 @@ def test_a_moved_full_video_keeps_its_star_and_the_clips_cut_from_it(db, tmp_pat
     scan(db, places)
 
     rows = {json.loads(row["output_files"])[0]["filename"]: row for row in _videos(db)}
-    assert (rows["video one.mp4"]["starred"], rows["first.mp4"]["trimmed_from"]) == (
+    assert (rows["video one.mp4"]["favorite"], rows["first.mp4"]["trimmed_from"]) == (
         1, rows["video one.mp4"]["prompt_id"])
 
 
@@ -256,17 +256,17 @@ def test_a_scan_takes_up_the_name_a_held_video_has_been_given_since(db, tmp_path
     assert json.loads(row["params_json"])["folder"] == "sample/full/set"
 
 
-def test_a_non_ai_videos_star_is_the_favorite_fun_time_keeps_in_its_record(db, tmp_path):
+def test_a_non_ai_videos_favorite_is_the_one_fun_time_keeps_in_its_record(db, tmp_path):
     places = _library(tmp_path)
     video = write_mp4(places.videos / "sample" / "full" / "set" / "video one.mp4")
     _record(places, video, {"favorite": True})
     scan(db, places)
-    starred_when_brought_in = _videos(db)[0]["starred"]
+    favorite_when_brought_in = _videos(db)[0]["favorite"]
 
     _record(places, video, {})
     scan(db, places)
 
-    assert (starred_when_brought_in, _videos(db)[0]["starred"]) == (1, 0)
+    assert (favorite_when_brought_in, _videos(db)[0]["favorite"]) == (1, 0)
 
 
 def test_starring_a_non_ai_video_here_changes_the_favorite_fun_time_keeps(db, tmp_path):
@@ -281,10 +281,10 @@ def test_starring_a_non_ai_video_here_changes_the_favorite_fun_time_keeps(db, tm
         return favorites.is_favorite(filed_record(video, places.records))
 
     edits.tell_fun_time_of_favorites([prompt_id], True)
-    starred = kept()
+    favorite = kept()
     edits.tell_fun_time_of_favorites([prompt_id], False)
 
-    assert (starred, kept()) == (True, False)
+    assert (favorite, kept()) == (True, False)
 
 
 def test_a_clip_is_linked_to_the_full_video_its_record_says_it_was_cut_from(db, tmp_path):
@@ -443,7 +443,7 @@ def test_a_scan_brings_in_the_videos_of_every_place_each_under_its_own_folders(d
         "Sample app flicks": ["2D/non_AI", "VR"]}
 
 
-def test_a_video_kept_on_another_drive_takes_its_name_and_star_from_its_record(db, tmp_path):
+def test_a_video_kept_on_another_drive_takes_its_name_and_favorite_from_its_record(db, tmp_path):
     places, _library_folder, other_drive = _library_with_more(tmp_path)
     video = write_mp4(other_drive / "VR" / "finished" / "video two.mp4")
     record = places.records / "VR" / "finished" / "video two.json"
@@ -454,7 +454,7 @@ def test_a_video_kept_on_another_drive_takes_its_name_and_star_from_its_record(d
     scan(db, places)
 
     [row] = _videos(db)
-    assert (recorded_title(row), row["starred"], json.loads(row["output_files"])) == (
+    assert (recorded_title(row), row["favorite"], json.loads(row["output_files"])) == (
         "Jane Doe - Beta Study", 1, [{"filename": "video two.mp4", "library_path": str(video)}])
 
 

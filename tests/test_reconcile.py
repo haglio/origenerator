@@ -189,7 +189,7 @@ def test_reconcile_repoints_a_favorite_orphaned_by_the_settings_formula_change(t
     summary = reconcile_folder_meta(db)
 
     meta = db.folder_meta_map()
-    assert meta.get(current_key, {}).get("starred") is True
+    assert meta.get(current_key, {}).get("favorite") is True
     assert legacy_key not in meta
     assert summary["repointed"] == 1
 
@@ -272,7 +272,7 @@ def test_reconcile_remaps_a_future_key_change_via_stored_identity(tmp_path, monk
     summary = reconcile_folder_meta(db)
 
     meta = db.folder_meta_map()
-    assert meta.get(new_key, {}).get("starred") is True
+    assert meta.get(new_key, {}).get("favorite") is True
     assert key not in meta
     assert summary["repointed"] == 1
 
@@ -295,7 +295,7 @@ def test_reconcile_repoints_an_i2v_favorite_across_the_frame_config_change(tmp_p
     summary = reconcile_folder_meta(db)
 
     meta = db.folder_meta_map()
-    assert meta.get(current_key, {}).get("starred") is True
+    assert meta.get(current_key, {}).get("favorite") is True
     assert legacy_key not in meta
     assert summary["repointed"] == 1
 
@@ -321,7 +321,7 @@ def test_reconcile_repoints_a_favorite_made_before_a_folder_was_keyed_by_its_pla
     summary = reconcile_folder_meta(db)
 
     meta = db.folder_meta_map()
-    assert meta.get(current_key, {}).get("starred") is True
+    assert meta.get(current_key, {}).get("favorite") is True
     assert legacy_key not in meta
     assert summary["repointed"] == 1
 
@@ -338,7 +338,7 @@ def test_reconcile_repoints_a_favorite_across_the_version_fold(tmp_path):
     summary = reconcile_folder_meta(db)
 
     meta = db.folder_meta_map()
-    assert meta.get(current_key, {}).get("starred") is True
+    assert meta.get(current_key, {}).get("favorite") is True
     assert legacy_key not in meta
     assert summary["repointed"] == 1
 
@@ -365,7 +365,7 @@ def test_reconcile_repoints_both_favorites_across_the_enhancement_merge(tmp_path
     summary = reconcile_folder_meta(db)
 
     meta = db.folder_meta_map()
-    assert meta.get(current_key, {}).get("starred") is True
+    assert meta.get(current_key, {}).get("favorite") is True
     assert meta[current_key]["custom_name"] == "Cats"
     assert plain_key not in meta
     assert enhanced_key not in meta
@@ -381,11 +381,11 @@ def test_reconcile_leaves_a_truly_orphaned_favorite_untouched(tmp_path):
 
     summary = reconcile_folder_meta(db)
 
-    assert db.folder_meta_map()[dead]["starred"] is True
+    assert db.folder_meta_map()[dead]["favorite"] is True
     assert summary["orphaned"] == 1
 
 
-def test_a_star_on_images_stays_on_the_folder_the_images_are_in(tmp_path):
+def test_a_favorite_folder_of_images_stays_on_the_folder_the_images_are_in(tmp_path):
     db = Database(tmp_path / "t.db")
     _add_completed(db, "p1", params={"positive_prompt": "a cat", "steps": 30, "seed": 1},
                    filename="sdxl_t2i_p1.png")
@@ -394,7 +394,7 @@ def test_a_star_on_images_stays_on_the_folder_the_images_are_in(tmp_path):
     summary = reconcile_folder_meta(db)
 
     assert summary == {"refreshed": 1, "repointed": 0, "orphaned": 0}
-    assert db.folder_meta_map()["image"]["starred"] is True
+    assert db.folder_meta_map()["image"]["favorite"] is True
 
 
 def test_reconcile_merges_when_the_target_folder_is_already_favorited(tmp_path):
@@ -410,7 +410,7 @@ def test_reconcile_merges_when_the_target_folder_is_already_favorited(tmp_path):
     reconcile_folder_meta(db)
 
     meta = db.folder_meta_map()[current_key]
-    assert meta["starred"] is True
+    assert meta["favorite"] is True
     assert meta["custom_name"] == "Cats"
     assert legacy_key not in db.folder_meta_map()
 
@@ -609,7 +609,7 @@ def test_the_favorites_are_reconciled_before_the_hand_composed_folders(tmp_path,
     favorite_reconcile.reconcile_favorites(db)
 
     assert ran == ["reconcile_folder_meta", "reconcile_custom_collections"], (
-        "a custom collection gathers the same keys a star sits on, so the star's move is settled first")
+        "a custom collection gathers the same keys a favorite sits on, so the favorite's move is settled first")
 
 
 def test_an_empty_library_builds_no_tree_at_all(tmp_path, monkeypatch):

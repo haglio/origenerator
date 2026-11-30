@@ -72,7 +72,7 @@ def test_fold_upgrades_the_source_row_in_place(tmp_path):
     assert json.loads(upgraded["original_files"]) == \
         [{"filename": "sdxl_t2i_src.png", "subfolder": "image", "type": "output"}]
     assert upgraded["thumbnail_path"] == "enh_thumb.jpg"
-    assert upgraded["starred"] == 1
+    assert upgraded["favorite"] == 1
     assert is_enhanced_row(upgraded)
     assert gallery.settings_folder_key(upgraded) == key_before
     assert db.get_generation("e1") is None, \
@@ -488,7 +488,7 @@ def test_sweep_folds_the_enhancement_the_import_scan_rebuilt(tmp_path):
     upgraded = db.get_generation("src")
     assert [f["filename"] for f in gallery.row_output_files(upgraded)] == \
         ["image_enhance_00001_.png", "sdxl_t2i_src.png"]
-    assert upgraded["starred"] == 1
+    assert upgraded["favorite"] == 1
     assert is_enhanced_row(upgraded)
     assert [lvl.label for lvl in gallery.displayed_versions(upgraded)] == \
         ["Enhancement 1/1", "Original"]

@@ -1355,7 +1355,7 @@ def test_lora_folders_get_stable_keys_and_apply_custom_names_and_favorites():
     assert a.key.startswith("video/wan22_i2v/l")
     assert a.key != b.key
 
-    meta = {b.key: {"custom_name": "Style B", "starred": True}}
+    meta = {b.key: {"custom_name": "Style B", "favorite": True}}
     loras = {lora.key: lora for lora in
              _workflows(build_gallery_tree(rows, meta))[0].children[0].children}
     assert set(loras) == {a.key, b.key}
@@ -1391,7 +1391,7 @@ def test_model_folders_get_stable_keys_and_apply_custom_names_and_favorites():
     assert reapony.key.startswith("image/sdxl_t2i/")
     assert reapony.key != dream.key
 
-    meta = {dream.key: {"custom_name": "Dreamy", "starred": True}}
+    meta = {dream.key: {"custom_name": "Dreamy", "favorite": True}}
     models = _workflows(build_gallery_tree(rows, meta))[0].children
     assert [m.key for m in models] == [reapony.key, dream.key]
     assert models[1].label == "Dreamy"
@@ -1536,7 +1536,7 @@ def test_build_gallery_tree_applies_custom_names_and_favorites_in_place():
         .children[0].children[0]
     cat, dog = plain_lora.children
 
-    meta = {dog.key: {"custom_name": "Doggos", "starred": True}}
+    meta = {dog.key: {"custom_name": "Doggos", "favorite": True}}
     settings = _workflows(build_gallery_tree(rows, meta))[0] \
         .children[0].children[0].children
 
@@ -1700,8 +1700,8 @@ def test_favorite_folders_collects_favorite_across_every_level():
     cat_leaf = workflow.children[0].children[0].children[0]
 
     meta = {
-        workflow.key: {"custom_name": None, "starred": True},
-        cat_leaf.key: {"custom_name": None, "starred": True},
+        workflow.key: {"custom_name": None, "favorite": True},
+        cat_leaf.key: {"custom_name": None, "favorite": True},
     }
     favorite = favorite_folders(build_gallery_tree(rows, meta))
     assert [g.key for g in favorite] == [workflow.key, cat_leaf.key]
@@ -1772,19 +1772,19 @@ def test_recent_generations_is_uncapped():
 
 
 def test_favorite_generations_collects_favorite_items_newest_first():
-    rows = [_img("i3", "c", 50, 3, starred=1), _img("i2", "b", 50, 2),
-            _img("i1", "a", 50, 1, starred=1)]
+    rows = [_img("i3", "c", 50, 3, favorite=1), _img("i2", "b", 50, 2),
+            _img("i1", "a", 50, 1, favorite=1)]
     assert [r["prompt_id"] for r in favorite_generations(rows)] == ["i3", "i1"]
 
 
 def test_favorite_generations_includes_imported_files():
-    imported = _row(prompt_id="imp", source="imported", starred=1,
+    imported = _row(prompt_id="imp", source="imported", favorite=1,
                     output_files=json.dumps([{"filename": "imp.png"}]))
     assert [r["prompt_id"] for r in favorite_generations([imported])] == ["imp"]
 
 
 def test_favorite_generations_excludes_rows_with_no_output():
-    favorite_wip = _row(prompt_id="wip", starred=1, output_files=None)
+    favorite_wip = _row(prompt_id="wip", favorite=1, output_files=None)
     assert favorite_generations([favorite_wip]) == []
 
 
@@ -2170,7 +2170,7 @@ def test_a_lone_scene_groups_with_the_clip_length_it_runs_for():
 def test_the_redraw_amount_that_left_the_form_still_keys_every_sdxl_folder(name):
     assert canonical_settings(name, {})["denoise"] == 1.0, (
         "without the default every SDXL folder gets a new key, "
-        "and is parted from its name and its star")
+        "and is parted from its name and its favorite")
     assert canonical_settings(name, {"denoise": 0.4})["denoise"] == 0.4
 
 

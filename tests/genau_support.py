@@ -8,7 +8,7 @@ LOOPING = "wan22_flf2v_loop"
 def looping_row(prompt_id: str, *, workflow: str = LOOPING, shape: str = "portrait",
                 favorite: bool = False, source: str = "generated", flipped: bool = False) -> dict:
     return {"prompt_id": prompt_id, "workflow_name": workflow, "shape": shape,
-            "starred": favorite, "source": source, "genau_flipped": int(flipped)}
+            "favorite": favorite, "source": source, "genau_flipped": int(flipped)}
 
 
 class FlicksLibrary:

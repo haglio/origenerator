@@ -143,7 +143,7 @@ def test_a_finished_remake_becomes_the_item_it_remakes_which_keeps_everything_he
     assert db.get_generation("again") is None
     assert (item["seed"], json.loads(item["params_json"])["seed"]) == (7, 7)
     assert item["remade_at"]
-    kept = ("created_at", "completed_at", "starred", "image_actions", "image_checked",
+    kept = ("created_at", "completed_at", "favorite", "image_actions", "image_checked",
             "evolver_exported_at", "source")
     assert {column: item[column] for column in kept} == {column: before[column] for column in kept}
     assert [request["prompt_id"] for request in db.requests_about("first")] == ["asked wrong"]
@@ -173,7 +173,7 @@ def test_the_old_version_waits_in_trash_as_an_item_of_its_own_with_none_of_the_m
     [old] = [record["row"] for record in db.list_trashed()]
     assert (old["old_version_of"], old["seed"]) == ("asked wrong", 9)
     assert old["prompt_id"] != "asked wrong"
-    assert [old[mark] for mark in ("starred", "evolver_exported_at", "image_actions")] == [
+    assert [old[mark] for mark in ("favorite", "evolver_exported_at", "image_actions")] == [
         0, None, None]
     assert db.requests_about("asked wrong") == []
 

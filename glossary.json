@@ -1009,13 +1009,13 @@
     },
     {
       "id": "favorite",
-      "thing": "an item or folder he has starred, and the Favorites collection they gather in",
+      "thing": "an item or folder he has made a favorite, shown by a star, and the Favorites collection they gather in",
       "screen": [
         "Favorites",
         "Favorite",
         "No bookmarks yet."
       ],
-      "his_word": "favorite; star; Starred (2026-08-14)",
+      "his_word": "favorite; star; Starred (2026-08-14); 'a star is how they are represented, but they should be known as favorites' (2026-11-30)",
       "code_today": [
         "favorite"
       ],
@@ -1024,12 +1024,16 @@
       "ruled": "2026-10-30, his words on the glossary's list",
       "retired": [
         "bookmark",
-        "bookmarked"
+        "bookmarked",
+        "starred",
+        "unstarred",
+        "restarred"
       ],
       "keep": [
         "Restoring folder bookmarks",
         "Folder bookmark reconcile failed",
-        "No bookmarks yet"
+        "No bookmarks yet",
+        "\"__starred__\""
       ]
     },
     {

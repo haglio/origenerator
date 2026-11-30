@@ -320,9 +320,9 @@ def _kept_file(frame_row: dict) -> str:
 def _fold(db, copy: dict, kept: dict, made_here_from_frames: list[dict]) -> None:
     if videos_from_source_image(copy, made_here_from_frames):
         return
-    if copy.get("starred") and not kept.get("starred"):
+    if copy.get("favorite") and not kept.get("favorite"):
         db.set_generation_favorite(kept["prompt_id"], True)
-        kept["starred"] = 1
+        kept["favorite"] = 1
     if copy.get("image_state") and not kept.get("image_state"):
         db.set_image_state(kept["prompt_id"], copy["image_state"])
         kept["image_state"] = copy["image_state"]
@@ -372,7 +372,7 @@ def rows_bringing_in(video: OutsideVideo, record: Record, folders: FrameFolders,
                                      "library_path": str(video.path)}]),
         "thumbnail_path": str(generate_thumbnail(frame_path, MediaType.IMAGE, thumb_dir,
                                                  name=video_id)),
-        "starred": int(record.favorite),
+        "favorite": int(record.favorite),
     }]
 
 

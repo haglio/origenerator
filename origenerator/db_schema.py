@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app_support.gallery_rows import MADE_ELSEWHERE
+from app_support.gallery_rows import FAVORITE, FAVORITE_BEFORE_ITS_RENAME, MADE_ELSEWHERE
 
 from origenerator.db_seed_uses import (
     forget_the_seeds_tabs_picked_for_their_next_press,
@@ -32,8 +32,8 @@ CREATE TABLE IF NOT EXISTS generations (
     thumbnail_path  TEXT,
     error_message   TEXT,
     -- The user's per-item favorite: a favorited image or video, independent of the
-    -- folder-level star in folder_meta.
-    starred         INTEGER NOT NULL DEFAULT 0,
+    -- folder-level favorite in folder_meta.
+    favorite        INTEGER NOT NULL DEFAULT 0,
     -- Last live progress of a still-running job (a ProgressTracker snapshot), so a
     -- restart mid-generation can resume the bar at its last position instead of an
     -- indeterminate spin while ComfyUI's next per-step push is awaited.
@@ -160,7 +160,7 @@ CREATE INDEX IF NOT EXISTS idx_generations_created ON generations(created_at DES
 CREATE TABLE IF NOT EXISTS folder_meta (
     folder_key    TEXT PRIMARY KEY,
     custom_name   TEXT,
-    starred       INTEGER NOT NULL DEFAULT 0,
+    favorite      INTEGER NOT NULL DEFAULT 0,
     -- A favorite's identity: the tree tier it sits at and a generation under it, so
     -- its key can be recomputed under any future key formula (see reconcile).
     level         TEXT,
@@ -296,7 +296,7 @@ ADDED_COLUMNS = {
         "genau_unsent_at": "TEXT",
         "genau_requested_at": "TEXT",
         "progress_json": "TEXT",
-        "starred": "INTEGER NOT NULL DEFAULT 0",
+        "favorite": "INTEGER NOT NULL DEFAULT 0",
         "experiment_verdict": "TEXT",
         "original_files": "TEXT",
         "enhance_history": "TEXT",
@@ -376,7 +376,7 @@ GENERATION_COLUMNS = (
     "id", "prompt_id", "source", "workflow_name", "workflow_version", "status",
     "positive_prompt", "negative_prompt", "seed", "params_json", "workflow_json",
     "output_files", "original_files", "enhance_history", "thumbnail_path",
-    "error_message", "starred", "progress_json", "experiment_verdict",
+    "error_message", "favorite", "progress_json", "experiment_verdict",
     "duration_seconds", "created_at", "completed_at", "evolver_exported_at",
     "evolver_unsent_at", "genau_exported_at", "genau_unsent_at",
     "genau_requested_at", "recipe_category", "recipe_video_id",
@@ -425,7 +425,28 @@ def rename_tables(conn) -> None:
             conn.execute(f"ALTER TABLE {old} RENAME TO {new}")
 
 
+def call_the_favorite_column_favorite(conn) -> None:
+    old = FAVORITE_BEFORE_ITS_RENAME
+    renamed = False
+    for table in ("generations", "folder_meta"):
+        existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+        if old not in existing:
+            continue
+        renamed = True
+        if FAVORITE in existing:
+            conn.execute(f"UPDATE {table} SET {FAVORITE} = {FAVORITE} OR {old}")
+            conn.execute(f"ALTER TABLE {table} DROP COLUMN {old}")
+        else:
+            conn.execute(f"ALTER TABLE {table} RENAME COLUMN {old} TO {FAVORITE}")
+    if renamed:
+        conn.execute(
+            f"UPDATE deletions SET row_json = json_set(json_remove(row_json, '$.{old}'),"
+            f" '$.{FAVORITE}', max(coalesce(json_extract(row_json, '$.{FAVORITE}'), 0),"
+            f" json_extract(row_json, '$.{old}'))) WHERE json_type(row_json, '$.{old}') IS NOT NULL")
+
+
 def migrate(conn) -> None:
+    call_the_favorite_column_favorite(conn)
     for table, columns in ADDED_COLUMNS.items():
         existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
         for column, declaration in columns.items():

@@ -512,7 +512,7 @@ def test_all_shows_its_collections_then_images_and_videos_as_squares(qtbot):
 
 def _both_kinds_in_every_collection():
     image, video = _image("i1", "a cat", 50, 1), _i2v_video("v1", "styleA")
-    image["starred"] = video["starred"] = 1
+    image["favorite"] = video["favorite"] = 1
     return _trash_db(rows=[image, video,
                          {**_image("ie", "a dog", 50, 2), "source": "experiment"},
                          {**_i2v_video("ve", "styleB"), "source": "experiment"}],
@@ -649,7 +649,7 @@ def _square_texts(view, key) -> list[str]:
     return [label.text() for label in square.findChildren(QLabel)]
 
 
-def test_clicking_the_star_beside_a_folder_stars_its_square_in_the_pane_beside_it(qtbot):
+def test_clicking_the_star_beside_a_folder_favorites_its_square_in_the_pane_beside_it(qtbot):
     view, cat, dog = _two_leaf_view(qtbot)
     view._tree.setCurrentItem(view.toc.item_for(cat).parent())
 
@@ -697,7 +697,7 @@ def test_unfavoriting_a_folder_takes_it_off_the_open_favorites_collection(qtbot)
 
     assert view._gallery_pane._listed_folders == []
     assert _shown(_collection(view, FAVORITES_KEY)) == "(1) Favorites", (
-        "the folder's item keeps the star the folder gave it")
+        "the folder's item stays the favorite the folder made it")
 
 
 def _long_list_view(qtbot):
@@ -721,11 +721,11 @@ def test_starring_a_folder_marks_its_row_where_it_stands(qtbot):
     view.toc_editing.toggle_favorite(key)
 
     assert view.toc.item_for(key) is target, (
-        "the gallery used to be read back and redrawn whole for one star, seconds of it on a "
+        "the gallery used to be read back and redrawn whole for one favorite, seconds of it on a "
         "real library")
     assert target.data(0, _GROUP_ROLE).favorite
     assert half.verticalScrollBar().value() == scrolled_to, (
-        "the redraw scrolled the TOC to the folder that was open, taking the row just starred "
+        "the redraw scrolled the TOC to the folder that was open, taking the row just made a favorite "
         "out from under the mouse")
 
 
@@ -757,11 +757,11 @@ def test_starring_a_folder_marks_it_on_both_sides_of_the_list(qtbot):
     view.toc_editing.toggle_favorite(key)
 
     assert [row.data(0, _GROUP_ROLE).favorite for row in rows] == [True, True], (
-        "each shape draws the folder from a copy of its own, so a star set through one row has "
+        "each shape draws the folder from a copy of its own, so a favorite set through one row has "
         "to reach the other side's row too")
 
 
-def test_a_star_made_after_the_pane_moved_on_marks_what_is_on_screen(qtbot):
+def test_a_favorite_made_after_the_pane_moved_on_marks_what_is_on_screen(qtbot):
     view, cat, dog = _two_leaf_view(qtbot)
     view._tree.setCurrentItem(view.toc.item_for(cat).parent())
     view._tree.setCurrentItem(view.toc.item_for(cat))
@@ -773,7 +773,7 @@ def test_a_star_made_after_the_pane_moved_on_marks_what_is_on_screen(qtbot):
         "the squares of the one before it")
 
 
-def test_the_tick_after_a_star_finds_nothing_to_redraw(qtbot):
+def test_the_tick_after_a_favorite_finds_nothing_to_redraw(qtbot):
     view, _cat, dog = _two_leaf_view(qtbot)
     view.toc_editing.toggle_favorite(dog)
     row = view.toc.item_for(dog)
@@ -880,7 +880,7 @@ def test_a_tick_that_learns_when_an_upscale_was_filed_reorders_latest_by_it(qtbo
     assert view.library.reading.recent_rows[0]["evolver_upscaled_at"] == "2099-01-01T00:00:00+00:00"
 
 
-def test_a_reading_of_the_library_taken_before_a_star_does_not_take_it_back(qtbot,
+def test_a_reading_of_the_library_taken_before_a_favorite_does_not_take_it_back(qtbot,
                                                                             monkeypatch):
     view, _cat, dog = _two_leaf_view(qtbot)
     held = []
@@ -908,7 +908,7 @@ def test_favoriting_a_folder_persists_without_reordering(qtbot):
     dog_key = _key(_at(lora, 1))
     view.toc_editing.toggle_favorite(dog_key)
 
-    assert db.folder_meta_map()[dog_key]["starred"] is True
+    assert db.folder_meta_map()[dog_key]["favorite"] is True
     lora = _at(_image_workflow(view._tree), 0, 0)
     assert [_key(row) for row in _subs(lora)] == [cat_key, dog_key]
     assert _at(lora, 1).data(0, _GROUP_ROLE).favorite is True
@@ -1242,7 +1242,7 @@ def test_favorite_collection_shows_both_favorite_items_and_folders(qtbot):
     assert view._gallery_pane._listed_folders == [dog_key]
 
 
-def test_a_star_set_in_the_gallery_is_passed_on_for_fun_time_to_hear_of(qtbot):
+def test_a_favorite_set_in_the_gallery_is_passed_on_for_fun_time_to_hear_of(qtbot):
     actions = FakeActions()
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]), actions=actions)
     qtbot.addWidget(view)
@@ -1267,7 +1267,7 @@ def test_unfavoriting_an_item_from_the_collection_removes_it(qtbot, monkeypatch)
     _answer_menu(monkeypatch, "Unfavorite 1 image")
     _right_click(view, "i1")
 
-    assert not db.get_generation("i1")["starred"]
+    assert not db.get_generation("i1")["favorite"]
     assert view.listed_prompt_ids() == []
 
 
@@ -2867,7 +2867,7 @@ def test_a_tiles_star_corner_favorites_that_tile(qtbot):
     view._gallery_pane._thumb_widgets["i1"].control_triggered.emit(
         "i1", corner_buttons.STAR)
 
-    assert db.get_generation("i1")["starred"]
+    assert db.get_generation("i1")["favorite"]
 
 
 def test_right_clicking_a_folder_tile_raises_the_folder_menu(qtbot, monkeypatch):

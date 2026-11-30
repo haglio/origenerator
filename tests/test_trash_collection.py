@@ -51,12 +51,12 @@ def test_an_undateable_record_reads_as_freshly_deleted():
 
 
 def test_a_trash_item_is_the_deleted_row_plus_when_it_was_deleted():
-    row = {"prompt_id": "p1", "workflow_name": "sdxl_t2i", "starred": 1,
+    row = {"prompt_id": "p1", "workflow_name": "sdxl_t2i", "favorite": 1,
            "output_files": json.dumps([{"filename": "a.png", "subfolder": ""}])}
     (item,) = trash_collection.trash_items([_record(row=row)], _NOW)
 
     assert item["workflow_name"] == "sdxl_t2i"
-    assert item["starred"] == 1
+    assert item["favorite"] == 1
     assert item["deleted_at"]
     assert "days_left" not in item
 
@@ -359,7 +359,7 @@ def _emptied_item_being_regenerated(tmp_path, db):
     trash_collection.empty_what_has_waited_a_day(db, _places(tmp_path))
     held = db.get_trashed("p1")
     db.record_trashed("p1", {**held["row"], "workflow_name": "sdxl_t2i", "workflow_version": "v1",
-                              "params_json": "{}", "workflow_json": "{}", "starred": 1},
+                              "params_json": "{}", "workflow_json": "{}", "favorite": 1},
                        held["batch"], deleted_at=held["deleted_at"])
     db.insert_generation(NewGeneration(prompt_id="job", workflow_name="sdxl_t2i", workflow_version="v1",
                          params_json="{}", workflow_json="{}"))
@@ -394,7 +394,7 @@ def test_a_finished_job_brings_the_item_back_as_itself_with_the_new_files(tmp_pa
     assert trash_collection.settle_regenerations(db) == 1
 
     back = db.get_generation("p1")
-    assert (back["output_files"], back["thumbnail_path"], back["status"], back["starred"]) == (
+    assert (back["output_files"], back["thumbnail_path"], back["status"], back["favorite"]) == (
         new_files, "new.jpg", "completed", 1)
     assert db.get_generation("job") is None
     assert db.get_trashed("p1") is None

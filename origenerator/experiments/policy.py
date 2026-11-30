@@ -85,7 +85,7 @@ class ExperimentPolicy:
     @staticmethod
     def _base_weight(row, rows_newer):
         weight = 1.0
-        if row.get("starred"):
+        if row.get("favorite"):
             weight += _FAVORITE_BONUS
         if row.get("experiment_verdict") == "up":
             weight += _UP_BONUS
@@ -154,7 +154,7 @@ class ExperimentPolicy:
                 continue
             donors.append((positive, donor_params.get("negative_prompt",
                                                       row.get("negative_prompt") or "")))
-            weights.append(1.0 + (_FAVORITE_BONUS if row.get("starred") else 0.0))
+            weights.append(1.0 + (_FAVORITE_BONUS if row.get("favorite") else 0.0))
         choice = self._pick_value(
             donors, self._verdict_tallies(workflow, "positive_prompt", rows, None),
             value_of=lambda donor: donor[0], appeal=weights,

@@ -1476,7 +1476,7 @@ class GalleryView(QWidget):
         row = self._db.get_generation(job.prompt_id) or {}
         tile = GeneratingTile(job,
                               name=self._item_names.of(job.prompt_id),
-                              favorite=bool(row.get("starred")),
+                              favorite=bool(row.get("favorite")),
                               enhance=_enhance_of_a_run(job, row),
                               kind=job.workflow.item_type,
                               populating=self._populate.is_active(key),
@@ -1832,7 +1832,7 @@ class GalleryView(QWidget):
 
     def _all_favorites(self, prompt_ids) -> bool:
         rows = [self._db.get_generation(pid) for pid in prompt_ids]
-        return all(row and row.get("starred") for row in rows)
+        return all(row and row.get("favorite") for row in rows)
 
     def _favorite_selection(self):
         if self._gallery_pane.selected_ids and not self._in_the_trash():
@@ -2202,7 +2202,7 @@ class GalleryView(QWidget):
             offer(_generate_with_random_seeds_text(to_generate),
                   lambda: self._generate_with_random_seeds(to_generate))
         offer_copy_names_above_a_line(menu, [self._item_names.of(pid) for pid in ids])
-        all_favorites = all(row.get("starred") for row in rows)
+        all_favorites = all(row.get("favorite") for row in rows)
         offer(("Unfavorite" if all_favorites else "Favorite") + suffix,
               lambda: self.set_items_favorite(ids, not all_favorites))
         self._offer_out_of_the_open_folder(offer, ids)
@@ -2281,7 +2281,7 @@ class GalleryView(QWidget):
         if gallery.is_in_progress(row) and action != corner_buttons.STAR:
             self._ask_when_finished(prompt_id, action)
         elif action == corner_buttons.STAR:
-            self.set_items_favorite([prompt_id], not row.get("starred"))
+            self.set_items_favorite([prompt_id], not row.get("favorite"))
         elif action == corner_buttons.TRASH:
             self._delete_rows([row])
         elif action == corner_buttons.ENHANCE:
@@ -2322,7 +2322,7 @@ class GalleryView(QWidget):
             self._generating_tile.set_favorite(favorite)
         for row in self.library.reading.rows:
             if row["prompt_id"] in ids:
-                row["starred"] = 1 if favorite else 0
+                row["favorite"] = 1 if favorite else 0
         if not self._redrew_the_favorites_collection():
             self._gallery_pane.refresh_corners()
         self.generate_pane.reconcile_previews(self.library.live_ids)

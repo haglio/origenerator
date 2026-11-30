@@ -359,7 +359,7 @@ def test_results_come_back_in_the_order_the_rows_were_given():
 def test_a_re_index_keeps_the_words_and_takes_the_fresh_row():
     first = _row("g1", "a red lamp")
     index = _index([first])
-    updated = dict(first, starred=1)
+    updated = dict(first, favorite=1)
     index.update([updated])
     (result,) = index.search("lamp").results
     assert result.row is updated
@@ -564,7 +564,7 @@ def test_a_search_updated_change_by_change_finds_what_one_built_afresh_finds():
         lambda rows, folders: ([_row("new", "a red kite at dusk"), *rows], folders),
         lambda rows, folders: ([r for r in rows if r["prompt_id"] != "g4"], folders),
         lambda rows, folders: (rows, {**folders, "g5": ["Harbor"]}),
-        lambda rows, folders: ([{**r, "starred": 1} if r["prompt_id"] == "g6" else r
+        lambda rows, folders: ([{**r, "favorite": 1} if r["prompt_id"] == "g6" else r
                                 for r in rows], folders),
     )
     index = _index(rows, folders)

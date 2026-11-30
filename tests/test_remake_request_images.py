@@ -33,7 +33,7 @@ def test_the_count_says_how_many_request_images_took_the_wrong_seed_and_changes_
     assert remake_request_images.main([], db_path=db_path) == 0
 
     assert capsys.readouterr().out.splitlines() == [
-        "1 Request image(s) took the wrong seed, 1 of them starred",
+        "1 Request image(s) took the wrong seed, 1 of them favorites",
         "0 video(s) were animated from them and 0 enhancement(s) made of them",
         "production Origenerator makes them again by itself at its next launch",
     ]

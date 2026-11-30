@@ -41,7 +41,7 @@ def main(argv=None, *, db_path: Path = DB_PATH) -> int:
               and (source_image_of(row, images) or {}).get("prompt_id") in ids]
     enhancements = [row for row in rows if row.get("enhance_of") in ids]
     print(f"{len(wrong)} Request image(s) took the wrong seed, "
-          f"{sum(1 for item in wrong if item.get('starred'))} of them starred")
+          f"{sum(1 for item in wrong if item.get('favorite'))} of them favorites")
     print(f"{len(videos)} video(s) were animated from them and "
           f"{len(enhancements)} enhancement(s) made of them")
     print("production Origenerator makes them again by itself at its next launch")

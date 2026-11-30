@@ -51,13 +51,13 @@ def test_a_change_another_program_makes_to_the_library_is_read_at_once(tmp_path)
     db = Database(tmp_path / "test.db")
     _image(db, "pic-1", 1)
     views = LibraryViews(db)
-    assert not views.now().image_rows[0]["starred"]
+    assert not views.now().image_rows[0]["favorite"]
 
-    star_it = ("import sys; from origenerator.db import Database;"
+    favorite_it = ("import sys; from origenerator.db import Database;"
                " Database(sys.argv[1]).set_generation_favorite('pic-1', True)")
-    run_python(["-c", star_it, str(db.path)], check=True)
+    run_python(["-c", favorite_it, str(db.path)], check=True)
 
-    assert views.now().image_rows[0]["starred"]
+    assert views.now().image_rows[0]["favorite"]
 
 
 def test_a_reading_holds_what_the_trash_holds(tmp_path):
@@ -86,8 +86,8 @@ def test_a_settings_folder_is_looked_up_once_for_each_reading(tmp_path, monkeypa
     assert len(lookups) == 1
 
 
-def _listed(prompt_id, *, shape="landscape", source="generated", starred=False, seed=1):
-    return {"prompt_id": prompt_id, "shape": shape, "source": source, "starred": starred,
+def _listed(prompt_id, *, shape="landscape", source="generated", favorite=False, seed=1):
+    return {"prompt_id": prompt_id, "shape": shape, "source": source, "favorite": favorite,
             "workflow_name": "sdxl_t2i", "status": "completed",
             "params_json": json.dumps({"positive_prompt": "scene one", "seed": seed}),
             "output_files": json.dumps([{"filename": f"{prompt_id}.png"}])}
@@ -111,8 +111,8 @@ def test_the_map_of_a_shape_holds_what_is_on_the_map_in_that_shape():
     assert library.on_the_map("portrait") is library.on_the_map("portrait")
 
 
-def test_a_reading_knows_which_items_are_starred():
-    library = LibrarySnapshot([_listed("pic-1", starred=True), _listed("pic-2")])
+def test_a_reading_knows_which_items_are_favorites():
+    library = LibrarySnapshot([_listed("pic-1", favorite=True), _listed("pic-2")])
 
     assert [library.is_favorite(name) for name in ("pic-1", "pic-2", "not-listed")] == [
         True, False, False]
@@ -120,7 +120,7 @@ def test_a_reading_knows_which_items_are_starred():
 
 def test_a_readings_tree_of_a_shape_is_the_gallery_tree_of_that_shapes_rows():
     rows = [_listed("tall", shape="portrait"), _listed("wide"), _listed("tall-too", shape="portrait")]
-    meta = {"image": {"custom_name": "Stills", "starred": True}}
+    meta = {"image": {"custom_name": "Stills", "favorite": True}}
 
     library = LibrarySnapshot(rows, folder_meta=meta, name_of=lambda prompt_id: prompt_id)
 
@@ -147,11 +147,11 @@ def test_a_reading_of_a_library_that_has_not_moved_keeps_the_trees_of_the_readin
 def test_a_reading_keeps_each_row_the_reading_before_it_read_unchanged():
     before = LibrarySnapshot([_listed("pic-1"), _listed("pic-2")])
 
-    after = LibrarySnapshot([_listed("pic-1"), _listed("pic-2", starred=True)], previous=before)
+    after = LibrarySnapshot([_listed("pic-1"), _listed("pic-2", favorite=True)], previous=before)
 
     assert after.rows[0] is before.rows[0]
     assert after.rows[1] is not before.rows[1]
-    assert after.rows_by_id["pic-2"]["starred"]
+    assert after.rows_by_id["pic-2"]["favorite"]
 
 
 def _in_workflow(prompt_id, workflow_name, **changes):
@@ -195,9 +195,9 @@ def _models_in(library, shape):
     return {model.label: model.key for model in gallery.child_groups(workflow)}
 
 
-def _made_with(prompt_id, checkpoint, *, shape="landscape", starred=False, source="generated",
+def _made_with(prompt_id, checkpoint, *, shape="landscape", favorite=False, source="generated",
                completed_at="2026-11-01 10:00:00"):
-    row = _listed(prompt_id, shape=shape, starred=starred, source=source)
+    row = _listed(prompt_id, shape=shape, favorite=favorite, source=source)
     row["params_json"] = json.dumps({"positive_prompt": "scene one", "seed": 1,
                                      "checkpoint": checkpoint})
     row["completed_at"] = completed_at
@@ -219,13 +219,13 @@ def test_a_folders_latest_is_what_that_folder_holds_of_the_shape_newest_first():
     assert [row["prompt_id"] for row in library.in_collection(LATEST_KEY, "portrait", ALL_KEY)] == ["tall"]
 
 
-def test_favorites_are_the_items_with_their_own_star_whatever_their_folder_is():
-    rows = [_made_with("a1", "alpha.safetensors", starred=True),
+def test_favorites_are_the_items_that_are_favorites_themselves_whatever_their_folder_is():
+    rows = [_made_with("a1", "alpha.safetensors", favorite=True),
             _made_with("a2", "alpha.safetensors"),
             _made_with("b1", "beta.safetensors")]
     library = LibrarySnapshot(rows)
     alpha = _models_in(library, "landscape")["alpha"]
-    library = LibrarySnapshot(rows, folder_meta={alpha: {"custom_name": None, "starred": True}})
+    library = LibrarySnapshot(rows, folder_meta={alpha: {"custom_name": None, "favorite": True}})
 
     favorites = library.in_collection(FAVORITES_KEY, "landscape", ALL_KEY)
 
@@ -284,12 +284,12 @@ def test_a_reading_deals_its_rows_to_a_shape_once_however_often_it_is_asked(monk
     assert len(dealt) == once
 
 
-def test_a_star_given_after_the_reading_was_taken_still_counts_since_the_gallery_stars_rows_in_place():
+def test_a_favorite_given_after_the_reading_was_taken_still_counts_since_the_gallery_favorites_rows_in_place():
     row = _listed("pic-1")
     library = LibrarySnapshot([row])
     assert library.is_favorite("pic-1") is False
 
-    row["starred"] = 1
+    row["favorite"] = 1
 
     assert library.is_favorite("pic-1") is True
 
@@ -428,7 +428,7 @@ def test_a_reading_after_another_judges_only_the_changed_rows_enhanced(monkeypat
     assert before.enhanced_rows == []
     asked.clear()
 
-    after = LibrarySnapshot([_listed("pic-1"), _listed("pic-2", starred=True)], previous=before)
+    after = LibrarySnapshot([_listed("pic-1"), _listed("pic-2", favorite=True)], previous=before)
 
     assert after.enhanced_rows == []
     assert asked == ["pic-2"]

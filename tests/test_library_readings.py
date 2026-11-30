@@ -68,7 +68,7 @@ def test_an_edit_the_gallery_made_to_a_folders_record_is_no_news_when_read_back(
     readings.take(*readings.read(), _SHAPES)
     readings.moved_to(*readings.read())
     db.set_folder_favorite("image/sdxl_t2i", True)
-    readings.folder_meta["image/sdxl_t2i"] = {"custom_name": None, "starred": True}
+    readings.folder_meta["image/sdxl_t2i"] = {"custom_name": None, "favorite": True}
 
     readings.folder_meta_edited()
 
@@ -165,7 +165,7 @@ def test_a_poll_after_any_write_reads_the_library_again(tmp_path):
     last = read_whole(db)
     db.set_generation_favorite("a", True)
 
-    assert read_whole(db, last).rows[0]["starred"]
+    assert read_whole(db, last).rows[0]["favorite"]
 
 
 def _counting_fingerprints(monkeypatch) -> list[int]:

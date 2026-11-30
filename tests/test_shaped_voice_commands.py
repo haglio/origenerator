@@ -45,7 +45,7 @@ def test_a_collection_name_is_an_order_to_play_it(text, key, shape):
 
 def test_the_collection_names_are_the_tree_s_own():
     assert match_voice_command("favorites") == CollectionCommand(FAVORITES_KEY, None)
-    assert match_voice_command("starred") is None
+    assert match_voice_command("favorite") is None
 
 
 def test_saying_enhanced_enhances_the_image_on_screen_rather_than_opening_enhanced():

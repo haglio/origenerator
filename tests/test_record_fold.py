@@ -27,13 +27,13 @@ def _two_records(tmp_path) -> Database:
     return db
 
 
-def test_a_star_on_the_folded_record_goes_to_the_one_that_stays(tmp_path):
+def test_a_favorite_on_the_folded_record_goes_to_the_one_that_stays(tmp_path):
     db = _two_records(tmp_path)
     db.set_generation_favorite("repeat", True)
 
     _fold_repeat_into_first(db)
 
-    assert db.get_generation("first")["starred"] == 1
+    assert db.get_generation("first")["favorite"] == 1
 
 
 def test_the_better_versions_of_the_folded_record_go_to_the_one_that_stays(tmp_path):

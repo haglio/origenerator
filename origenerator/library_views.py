@@ -131,7 +131,7 @@ class LibrarySnapshot:
 
     def is_favorite(self, prompt_id: str) -> bool:
         row = self.row_for(prompt_id)
-        return row is not None and bool(row.get("starred"))
+        return row is not None and bool(row.get("favorite"))
 
     @cached_property
     def image_rows(self) -> list[dict]:

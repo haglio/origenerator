@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from app_support.gallery_records import RECORD_COLUMNS
+from app_support.gallery_rows import FAVORITE_BEFORE_ITS_RENAME
 
 from origenerator import config, db_schema
 from origenerator import gallery_contract as contract
@@ -49,7 +50,10 @@ def test_every_column_the_document_names_is_one_this_app_writes():
 def test_the_document_names_every_column_the_familys_record_builder_reads():
     document = _document()
 
-    assert set(RECORD_COLUMNS) <= {*document["columns"], *document["optional_columns"]}
+    asked_for_only_while_older_galleries_remain = {FAVORITE_BEFORE_ITS_RENAME}
+
+    assert set(RECORD_COLUMNS) - asked_for_only_while_older_galleries_remain <= {
+        *document["columns"], *document["optional_columns"]}
 
 
 def test_a_column_added_since_the_table_first_shipped_is_one_a_reader_must_ask_for():

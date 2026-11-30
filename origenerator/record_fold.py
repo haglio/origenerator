@@ -22,7 +22,7 @@ def lanes_owed(folded: dict, keeper: dict) -> list[str]:
 
 
 def _carry_over_what_the_user_put_on_it(db, folded: dict, keeper: dict) -> None:
-    if folded.get("starred") and not keeper.get("starred"):
+    if folded.get("favorite") and not keeper.get("favorite"):
         db.set_generation_favorite(keeper["prompt_id"], True)
     inherited = {column: folded[column]
                  for column in ("enhance_history", "original_files", "thumbnail_path")
@@ -47,7 +47,7 @@ def _repoint_at_the_record_that_stays(db, rows, folded: dict, keeper: dict) -> N
         if folder_meta.get("ref_prompt_id") == gone:
             db.upsert_folder_meta(folder_meta["folder_key"],
                                   custom_name=folder_meta.get("custom_name"),
-                                  favorite=bool(folder_meta.get("starred")),
+                                  favorite=bool(folder_meta.get("favorite")),
                                   level=folder_meta.get("level"), ref_prompt_id=stays,
                                   **switches_of(folder_meta))
     db.repoint_item_in_custom_collections(gone, stays)

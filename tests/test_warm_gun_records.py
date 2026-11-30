@@ -53,7 +53,7 @@ def _sized(width: int, height: int, seconds: float = 5.0):
 def test_the_phone_gets_each_ai_videos_record_under_the_place_it_plays_from(tmp_path):
     db, played_from = Database(tmp_path / "gallery.db"), _played_from(tmp_path)
     video = _filed(played_from.kino, "scene one.mp4")
-    _outside(db, "o1", video, starred=1, recipe_category="alpha", watch_completions=3,
+    _outside(db, "o1", video, favorite=1, recipe_category="alpha", watch_completions=3,
              watch_skips=0, watch_locks=0)
 
     records = records_for_the_phone(db.list_generations(), played_from, measured=_lasting(5.0))

@@ -19,7 +19,7 @@ def _press(view, key, modifier=Qt.KeyboardModifier.NoModifier):
 @pytest.fixture
 def wired(qtbot):
     calls: dict[str, list] = {name: [] for name in
-                              ("delete", "enhance", "star", "lock", "reset",
+                              ("delete", "enhance", "favorite", "lock", "reset",
                                "drive_toggle")}
 
     def record(name, result=None):
@@ -31,7 +31,7 @@ def wired(qtbot):
     actions = SlideshowActions(
         delete=record("delete"),
         enhance=record("enhance", result=True),
-        favorite=record("star"),
+        favorite=record("favorite"),
         lock=record("lock"),
         reset=record("reset"),
         drive_toggle=record("drive_toggle"),
@@ -45,7 +45,7 @@ def test_the_six_acts_travel_as_one_record_and_land_where_they_did(wired):
     view, calls = wired
 
     _press(view, Qt.Key.Key_Down)
-    assert calls["star"] == [("id-a",)]
+    assert calls["favorite"] == [("id-a",)]
     assert calls["enhance"] == [("id-a",)]
     assert calls["lock"] == [("id-a",)]
 

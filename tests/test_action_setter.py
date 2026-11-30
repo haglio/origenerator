@@ -266,9 +266,9 @@ def test_an_enhancement_waiting_to_be_folded_is_not_a_second_image_to_label():
 def test_the_favorites_come_first_and_each_half_runs_newest_backwards():
     rows = [
         _row("plain-old", "a_00001_.png", created="2026-01-01 00:00:00"),
-        _row("favorite-old", "b_00001_.png", created="2026-01-02 00:00:00", starred=1),
+        _row("favorite-old", "b_00001_.png", created="2026-01-02 00:00:00", favorite=1),
         _row("plain-new", "c_00001_.png", created="2026-01-03 00:00:00"),
-        _row("favorite-new", "d_00001_.png", created="2026-01-04 00:00:00", starred=1),
+        _row("favorite-new", "d_00001_.png", created="2026-01-04 00:00:00", favorite=1),
     ]
 
     assert _ids(waiting(rows, MediaType.IMAGE)) == [
@@ -285,8 +285,8 @@ def test_the_starting_frames_of_flicks_come_before_the_other_images_favorites_fi
         _row("plain-new", "a_00001_.png", created="2026-01-05 00:00:00"),
         _row("start-old", "b_00001_.png", created="2026-01-01 00:00:00"),
         _row("start-new", "c_00001_.png", created="2026-01-03 00:00:00"),
-        _row("favorite-plain", "d_00001_.png", created="2026-01-06 00:00:00", starred=1),
-        _row("favorite-start", "e_00001_.png", created="2026-01-02 00:00:00", starred=1),
+        _row("favorite-plain", "d_00001_.png", created="2026-01-06 00:00:00", favorite=1),
+        _row("favorite-start", "e_00001_.png", created="2026-01-02 00:00:00", favorite=1),
         _made_from("flick-one", "wan22_flf2v_loop", "b_00001_.png"),
         _made_from("flick-two", "wan22_flf2v_loop", "c_00001_.png"),
         _made_from("flick-three", "wan22_flf2v_loop", "e_00001_.png"),
@@ -316,7 +316,7 @@ def test_the_flicks_starting_frames_do_not_go_first_in_the_setter_tool_for_video
 def test_items_sent_back_for_their_actions_come_first_in_the_order_they_were_sent():
     rows = [
         _row("plain-old", "a_00001_.png", created="2026-01-01 00:00:00"),
-        _row("favorite", "b_00001_.png", created="2026-01-02 00:00:00", starred=1),
+        _row("favorite", "b_00001_.png", created="2026-01-02 00:00:00", favorite=1),
         _row("plain-new", "c_00001_.png", created="2026-01-03 00:00:00"),
     ]
 

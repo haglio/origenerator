@@ -29,7 +29,7 @@ OPTIONAL_COLUMNS = (
     "genau_exported_at",
     "genau_unsent_at",
     "remade_at",
-    "starred",
+    "favorite",
     "evolver_upscale",
     "web_url",
     "library_id",

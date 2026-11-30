@@ -77,7 +77,7 @@ def was_sent(row: dict) -> bool:
 
 
 def was_kept(row: dict) -> bool:
-    return bool(row.get("starred")) or was_sent(row)
+    return bool(row.get("favorite")) or was_sent(row)
 
 
 def _read_whole(prompt: str | None) -> str | None:
@@ -203,7 +203,7 @@ class GenerationStore(Store):
             )
 
     def set_generation_favorite(self, prompt_id: str, favorite: bool):
-        self._set(prompt_id, "starred", 1 if favorite else 0)
+        self._set(prompt_id, "favorite", 1 if favorite else 0)
 
     def set_experiment_verdict(self, prompt_id: str, verdict: str | None):
         self._set(prompt_id, "experiment_verdict", verdict)

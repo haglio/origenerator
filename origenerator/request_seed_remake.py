@@ -223,7 +223,7 @@ _NOT_THE_OLD_VERSIONS = dict.fromkeys(
 
 def _send_the_old_version_to_the_trash(db, item: dict, trash) -> None:
     version = {**{column: value for column, value in item.items() if column != "id"},
-               **_NOT_THE_OLD_VERSIONS, "starred": 0, "shielded": 0, "fun_time_favorite_owed": 0,
+               **_NOT_THE_OLD_VERSIONS, "favorite": 0, "shielded": 0, "fun_time_favorite_owed": 0,
                "prompt_id": str(uuid.uuid4()), "old_version_of": item["prompt_id"]}
     db.insert_rows([version])
     try:

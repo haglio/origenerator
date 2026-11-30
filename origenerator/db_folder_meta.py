@@ -14,12 +14,12 @@ class FolderMetaStore(Store):
     def folder_meta_map(self) -> dict[str, dict]:
         with self._connect() as conn:
             rows = conn.execute(
-                f"SELECT folder_key, custom_name, starred, {_SWITCHES} FROM folder_meta"
+                f"SELECT folder_key, custom_name, favorite, {_SWITCHES} FROM folder_meta"
             ).fetchall()
         return {
             r["folder_key"]: {
                 "custom_name": r["custom_name"],
-                "starred": bool(r["starred"]),
+                "favorite": bool(r["favorite"]),
                 **_switches(r),
             }
             for r in rows
@@ -29,10 +29,10 @@ class FolderMetaStore(Store):
                             after_id: int | None = None):
         with self._connect() as conn:
             conn.execute(
-                """INSERT INTO folder_meta (folder_key, starred, favorite_after_id)
+                """INSERT INTO folder_meta (folder_key, favorite, favorite_after_id)
                    VALUES (?, ?, ?)
                    ON CONFLICT(folder_key)
-                   DO UPDATE SET starred = excluded.starred,
+                   DO UPDATE SET favorite = excluded.favorite,
                                  favorite_after_id = excluded.favorite_after_id""",
                 (folder_key, 1 if favorite else 0, after_id if favorite else None),
             )
@@ -61,14 +61,14 @@ class FolderMetaStore(Store):
     def folder_meta_full(self) -> list[dict]:
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT folder_key, custom_name, starred, level, ref_prompt_id, "
+                "SELECT folder_key, custom_name, favorite, level, ref_prompt_id, "
                 f"{_SWITCHES} FROM folder_meta"
             ).fetchall()
         return [
             {
                 "folder_key": r["folder_key"],
                 "custom_name": r["custom_name"],
-                "starred": bool(r["starred"]),
+                "favorite": bool(r["favorite"]),
                 "level": r["level"],
                 "ref_prompt_id": r["ref_prompt_id"],
                 **_switches(r),
@@ -84,11 +84,11 @@ class FolderMetaStore(Store):
         with self._connect() as conn:
             conn.execute(
                 f"""INSERT INTO folder_meta
-                       (folder_key, custom_name, starred, level, ref_prompt_id, {_SWITCHES})
+                       (folder_key, custom_name, favorite, level, ref_prompt_id, {_SWITCHES})
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(folder_key) DO UPDATE SET
                        custom_name = excluded.custom_name,
-                       starred = excluded.starred,
+                       favorite = excluded.favorite,
                        level = excluded.level,
                        ref_prompt_id = excluded.ref_prompt_id,
                        favorite_after_id = excluded.favorite_after_id,

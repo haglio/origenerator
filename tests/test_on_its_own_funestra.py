@@ -686,10 +686,10 @@ def _around(prompt_id):
 
 
 def test_a_cull_that_leaves_one_image_in_the_row_locks_it(qtbot):
-    asked, starred, opened = [], [], []
+    asked, favorited, opened = [], [], []
     view = _view(qtbot, _KEYED,
                  actions=SlideshowActions(neighbors=_around, delete=deleting_through_the_gallery(lambda: view.slideshow),
-                                          favorite=starred.append, lock=opened.append,
+                                          favorite=favorited.append, lock=opened.append,
                                           enhance=lambda prompt_id: asked.append(prompt_id) or True))
     _press(view, Qt.Key.Key_E)
 
@@ -698,7 +698,7 @@ def test_a_cull_that_leaves_one_image_in_the_row_locks_it(qtbot):
 
     assert view.slideshow.locked is True
     assert view.slideshow.hud_map().loop == ""
-    assert (asked, starred, opened) == ([], [], [])
+    assert (asked, favorited, opened) == ([], [], [])
 
 
 def test_an_image_taken_away_leaves_the_map_of_the_row_it_was_playing(qtbot):
@@ -985,7 +985,7 @@ def test_the_loop_key_off_a_folder_slideshow_leaves_the_folder_in_one_press(qtbo
     assert words(view._note) == "Loop off"
 
 
-def test_up_over_a_favorite_takes_the_star_back_rather_than_the_image(qtbot):
+def test_up_over_a_favorite_takes_back_the_favorite_rather_than_the_image(qtbot):
     library_favorites, unfavorited, deleted = {"id-a"}, [], []
 
     def unfavorite(prompt_id):
@@ -1171,7 +1171,7 @@ def test_the_message_wears_the_color_of_what_it_says(qtbot):
     assert YELLOW.name() in message.styleSheet()
     message.say("it broke", kind=ERROR)
     assert RED.name() in message.styleSheet()
-    message.say("starred", kind=FAVORITE)
+    message.say("favorite", kind=FAVORITE)
     assert GREEN.name() in message.styleSheet()
 
 
@@ -1400,7 +1400,7 @@ def test_double_clicking_the_slide_leaves_the_slideshow(qtbot):
 def test_double_clicking_a_thumbnail_on_the_map_gives_it_the_lock_buttons_whole_lock(qtbot):
     asked = []
     view = _on_screen_wearing_its_hud(qtbot, _view(qtbot, _KEYED, actions=SlideshowActions(
-        neighbors=_around, favorite=lambda pid: asked.append(("star", pid)),
+        neighbors=_around, favorite=lambda pid: asked.append(("favorite", pid)),
         enhance=lambda pid: asked.append(("enhance", pid)) or True,
         lock=lambda pid: asked.append(("lock", pid)))))
 
@@ -1408,7 +1408,7 @@ def test_double_clicking_a_thumbnail_on_the_map_gives_it_the_lock_buttons_whole_
 
     assert view.is_up()
     assert (_media_on_screen(view), view.slideshow.locked) == ("b.png", True)
-    assert asked == [("star", "id-b"), ("enhance", "id-b"), ("lock", "id-b")]
+    assert asked == [("favorite", "id-b"), ("enhance", "id-b"), ("lock", "id-b")]
 
 
 def test_two_quick_clicks_on_next_step_on_twice_and_leave_the_slideshow_up(qtbot):

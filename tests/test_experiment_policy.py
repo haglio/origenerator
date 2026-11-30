@@ -70,7 +70,7 @@ def make_row(prompt_id, **given):
         "params_json": json.dumps(all_params),
         "output_files": (json.dumps([{"filename": f"{prompt_id}.png"}])
                          if given.get("output", True) else None),
-        "starred": 1 if given.get("favorite") else 0,
+        "favorite": 1 if given.get("favorite") else 0,
         "experiment_verdict": given.get("verdict"),
         "positive_prompt": positive_prompt,
         "negative_prompt": "",
@@ -119,10 +119,10 @@ def test_mutated_values_respect_the_dimension_contract():
 
 
 def test_favorite_bases_are_favored():
-    rows = [make_row("plain-1"), make_row("starred-1", favorite=True)]
+    rows = [make_row("plain-1"), make_row("favorite-1", favorite=True)]
     policy = make_policy(seed=1)
     picks = [policy.propose(rows).base_prompt_id for _ in range(300)]
-    assert picks.count("starred-1") > picks.count("plain-1")
+    assert picks.count("favorite-1") > picks.count("plain-1")
 
 
 def test_prompt_crossover_draws_from_sibling_generations():

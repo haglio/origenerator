@@ -130,12 +130,12 @@ def test_a_library_from_before_shapes_takes_the_column_and_forgets_on_new_files(
 
 
 def test_a_favorite_keeps_the_recorded_shape(db, tall_image):
-    _added(db, "starred", thumbnail=tall_image)
+    _added(db, "favorite", thumbnail=tall_image)
     item_shape.record_shapes(db)
 
-    db.set_generation_favorite("starred", True)
+    db.set_generation_favorite("favorite", True)
 
-    assert db.get_generation("starred")["shape"] == PORTRAIT
+    assert db.get_generation("favorite")["shape"] == PORTRAIT
 
 
 def test_an_unrecorded_item_is_measured_once_however_often_the_gallery_asks(tall_image, monkeypatch):

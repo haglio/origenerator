@@ -169,10 +169,10 @@ def _take_up(db, row: dict, video: Path, record: dict, item_of: dict[str, str]) 
     relinked = row.get("trimmed_from") != cut_from
     if relinked:
         db.set_cut_from(row["prompt_id"], cut_from)
-    return _take_up_its_name_and_star(db, row, video, record) or relinked
+    return _take_up_its_name_and_favorite(db, row, video, record) or relinked
 
 
-def _take_up_its_name_and_star(db, row: dict, video: Path, record: dict) -> bool:
+def _take_up_its_name_and_favorite(db, row: dict, video: Path, record: dict) -> bool:
     params = json.loads(row["params_json"])
     given = video_ids.recorded_id(record)
     recorded = {**params, TITLE_KEY: title_while_playing(record, video),
@@ -182,10 +182,10 @@ def _take_up_its_name_and_star(db, row: dict, video: Path, record: dict) -> bool
     if renamed:
         db.set_params_json(row["prompt_id"], json.dumps(recorded))
     favorite = favorites.is_favorite(record)
-    restarred = bool(row["starred"]) != favorite
-    if restarred:
+    favorite_changed = bool(row["favorite"]) != favorite
+    if favorite_changed:
         db.set_generation_favorite(row["prompt_id"], favorite)
-    return renamed or restarred
+    return renamed or favorite_changed
 
 
 def tell_fun_time_of_favorites(rows, favorite: bool, records: Path, *,

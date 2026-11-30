@@ -6,6 +6,7 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+from app_support.gallery_rows import FAVORITE_BEFORE_ITS_RENAME
 
 from origenerator import db_schema
 from origenerator.db import Database
@@ -51,7 +52,7 @@ SCHEMA = {
     "folder_meta": (
         ("folder_key", "TEXT", 0, None, 1),
         ("custom_name", "TEXT", 0, None, 0),
-        ("starred", "INTEGER", 1, "0", 0),
+        ("favorite", "INTEGER", 1, "0", 0),
         ("level", "TEXT", 0, None, 0),
         ("ref_prompt_id", "TEXT", 0, None, 0),
         ("favorite_after_id", "INTEGER", 0, None, 0),
@@ -75,7 +76,7 @@ SCHEMA = {
         ("enhance_history", "TEXT", 0, None, 0),
         ("thumbnail_path", "TEXT", 0, None, 0),
         ("error_message", "TEXT", 0, None, 0),
-        ("starred", "INTEGER", 1, "0", 0),
+        ("favorite", "INTEGER", 1, "0", 0),
         ("progress_json", "TEXT", 0, None, 0),
         ("experiment_verdict", "TEXT", 0, None, 0),
         ("duration_seconds", "REAL", 0, None, 0),
@@ -271,7 +272,7 @@ COLUMNS_AS_FIRST_SHIPPED_AND_NEVER_EDITED = {
         "folder_id", "folder_key", "level", "ref_prompt_id", "position"},
     "custom_folders": {"id", "name", "created_at"},
     "deletions": {"prompt_id", "row_json", "batch_json", "deleted_at"},
-    "folder_meta": {"folder_key", "custom_name", "starred"},
+    "folder_meta": {"folder_key", "custom_name", "favorite"},
     "item_numbers": {"prompt_id", "folder_key", "number"},
     "generations": {
         "id", "prompt_id", "source", "workflow_name", "workflow_version",
@@ -384,6 +385,75 @@ def test_a_library_that_named_the_folder_holdings_the_old_way_keeps_them(tmp_pat
          "folders": ["image/sdxl_t2i", "image/flux_t2i"], "items": []}]
     with sqlite3.connect(path) as conn:
         assert "custom_collection_members" not in _tables(conn)
+
+
+def _a_library_that_kept_favorites_under_the_old_name(path: Path, *, both: bool = False) -> None:
+    with sqlite3.connect(path) as conn:
+        for table in ("generations", "folder_meta"):
+            columns = [(FAVORITE_BEFORE_ITS_RENAME if name == "favorite" else name, *rest)
+                       for name, *rest in SCHEMA[table]]
+            if both:
+                columns += [column for column in SCHEMA[table] if column[0] == "favorite"]
+            declared = [f"{name} {type_}{' PRIMARY KEY' if pk else ''}{' NOT NULL' if not_null else ''}"
+                        f"{f' DEFAULT ({default})' if default is not None else ''}"
+                        for name, type_, not_null, default, pk in columns]
+            conn.execute(f"CREATE TABLE {table} ({', '.join(declared)})")
+        conn.executemany(
+            "INSERT INTO generations (prompt_id, workflow_name, workflow_version, params_json,"
+            f" workflow_json, {FAVORITE_BEFORE_ITS_RENAME}) VALUES (?, 'sdxl_t2i', 'v1', '{{}}', '{{}}', ?)",
+            [("loved", 1), ("plain", 0)])
+        conn.executemany(
+            f"INSERT INTO folder_meta (folder_key, {FAVORITE_BEFORE_ITS_RENAME}) VALUES (?, ?)",
+            [("image/sdxl_t2i", 1), ("image/flux_t2i", 0)])
+        if both:
+            conn.execute("UPDATE generations SET favorite = 1 WHERE prompt_id = 'plain'")
+
+
+def _names(conn: sqlite3.Connection, table: str) -> list[str]:
+    return [row[1] for row in conn.execute(f"PRAGMA table_info({table})")]
+
+
+def test_a_library_that_kept_its_favorites_under_the_old_name_keeps_every_one(tmp_path):
+    path = tmp_path / "origenerator.db"
+    _a_library_that_kept_favorites_under_the_old_name(path)
+
+    Database(path)
+    db = Database(path)
+
+    assert ({pid: db.get_generation(pid)["favorite"] for pid in ("loved", "plain")},
+            {key: meta["favorite"] for key, meta in db.folder_meta_map().items()}) == (
+        {"loved": 1, "plain": 0}, {"image/sdxl_t2i": True, "image/flux_t2i": False})
+    with closing(sqlite3.connect(path)) as conn:
+        assert {table: _names(conn, table) for table in ("generations", "folder_meta")} == {
+            table: [name for name, *_ in SCHEMA[table]] for table in ("generations", "folder_meta")}
+
+
+def test_a_library_holding_both_names_keeps_a_favorite_either_one_marked(tmp_path):
+    path = tmp_path / "origenerator.db"
+    _a_library_that_kept_favorites_under_the_old_name(path, both=True)
+
+    db = Database(path)
+
+    assert {pid: db.get_generation(pid)["favorite"] for pid in ("loved", "plain")} == {
+        "loved": 1, "plain": 1}
+    with closing(sqlite3.connect(path)) as conn:
+        assert set(_names(conn, "generations")) == {name for name, *_ in SCHEMA["generations"]}
+
+
+def test_an_item_in_the_trash_from_before_the_rename_comes_back_a_favorite(tmp_path):
+    path = tmp_path / "origenerator.db"
+    _a_library_that_kept_favorites_under_the_old_name(path)
+    with sqlite3.connect(path) as conn:
+        conn.execute("CREATE TABLE deletions (prompt_id TEXT PRIMARY KEY, row_json TEXT NOT NULL,"
+                     " batch_json TEXT NOT NULL, deleted_at TEXT NOT NULL DEFAULT (datetime('now')))")
+        conn.execute("INSERT INTO deletions (prompt_id, row_json, batch_json) VALUES (?, ?, '{}')",
+                     ("gone", json.dumps({"prompt_id": "gone", FAVORITE_BEFORE_ITS_RENAME: 1})))
+
+    Database(path)
+
+    with closing(sqlite3.connect(path)) as conn:
+        held = json.loads(conn.execute("SELECT row_json FROM deletions").fetchone()[0])
+    assert held == {"prompt_id": "gone", "favorite": 1}
 
 
 def _row_with(params: dict) -> tuple:

@@ -223,7 +223,7 @@ def legacy_preenhance_settings_folder_keys(rows, image_index: dict | None = None
 
 def _overlay(label: str, key: str, folder_meta: dict) -> tuple[str, bool]:
     meta = folder_meta.get(key, {})
-    return (meta.get("custom_name") or label, bool(meta.get("starred")))
+    return (meta.get("custom_name") or label, bool(meta.get("favorite")))
 
 
 def _folders_where(tree: list, wanted: Callable[[object], bool]) -> list:
@@ -336,7 +336,7 @@ def recently_worked_folders(
 
 
 def favorite_generations(newest_first: list[dict]) -> list[dict]:
-    return [row for row in newest_first if row.get("starred") and produced_output(row)]
+    return [row for row in newest_first if row.get("favorite") and produced_output(row)]
 
 
 def enhanced_generations(rows: list[dict], is_enhanced) -> list[dict]:

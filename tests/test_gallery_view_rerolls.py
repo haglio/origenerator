@@ -545,12 +545,12 @@ def test_populating_in_a_folder_favorites_it(qtbot, tmp_path):
 
     view._buttons.populate.click()
 
-    assert db.folder_meta_map()[key]["starred"] is True
+    assert db.folder_meta_map()[key]["favorite"] is True
     assert view.group_for_key(key).favorite
     view.refresh()
-    assert {row["prompt_id"]: bool(row["starred"]) for row in db.list_generations()} == {
+    assert {row["prompt_id"]: bool(row["favorite"]) for row in db.list_generations()} == {
         row["prompt_id"]: True for row in db.list_generations()}, (
-        "what Populate makes there arrives in a favorite folder, so it gets a star of its own")
+        "what Populate makes there arrives in a favorite folder, so it is made a favorite too")
 
 
 def test_populating_in_a_favorite_folder_leaves_it_a_favorite(qtbot, tmp_path):
@@ -563,7 +563,7 @@ def test_populating_in_a_favorite_folder_leaves_it_a_favorite(qtbot, tmp_path):
 
     view._buttons.populate.click()
 
-    assert db.folder_meta_map()[key]["starred"] is True
+    assert db.folder_meta_map()[key]["favorite"] is True
     assert view.group_for_key(key).favorite
 
 

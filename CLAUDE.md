@@ -565,11 +565,11 @@ clip was cut from are kept in the video's record under the library's
 the gallery follows the record (`NonAiPlaces.record_of`, which finds the record
 of a video kept on another drive too): `take_up_what_the_records_say` runs with
 every scan and at every start of the app, names the item as the Main Funestra
-names the playing video (app_support's `title_while_playing`), sets its star to
-the record's favorite, and links a clip to its full video. Under Links the
+names the playing video (app_support's `title_while_playing`), makes it a favorite
+or not as the record says, and links a clip to its full video. Under Links the
 clip's tab heads that tile "Full video", and the full video's tab heads each
 clip's tile with the words the shared settings give as `non_ai_clip_heading`,
-which this repo cannot carry. A star set here is written back to the record
+which this repo cannot carry. A favorite set here is written back to the record
 (`tell_fun_time_of_favorites`). Renaming one here is not built: he is to say
 where the name is edited, and the new name belongs in the record.
 

@@ -10,7 +10,7 @@ from origenerator.media import MediaType
 class LockedOn(NamedTuple):
     row_for: Callable[[str], dict | None]
     show: Callable[[str], None]
-    star: Callable[[str], None]
+    favorite: Callable[[str], None]
 
 
 def lock_held(here: LockedOn, played: Callable[[list], list],
@@ -20,7 +20,7 @@ def lock_held(here: LockedOn, played: Callable[[list], list],
         return
     video = _video_played(row, played)
     if video is not None:
-        here.star(prompt_id)
+        here.favorite(prompt_id)
     if video is None or not tell_the_session(video):
         here.show(prompt_id)
 

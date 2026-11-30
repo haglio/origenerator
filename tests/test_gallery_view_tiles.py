@@ -483,7 +483,7 @@ def test_right_click_favorite_on_the_latest_collection_favorites_the_item(qtbot,
 
     _right_click(view, "i1")
 
-    assert db.get_generation("i1")["starred"]
+    assert db.get_generation("i1")["favorite"]
     assert view._gallery_pane.showing_latest()
     assert view._gallery_pane._thumb_widgets["i1"]._favorite is True
 
@@ -675,10 +675,10 @@ def test_the_spoken_favorite_aims_at_the_picked_thumbnails_and_toggles(qtbot):
     _pick_by_clicking(view, "i1")
 
     view._voice.listener.speak("favorite")
-    assert [bool(db.get_generation(pid).get("starred")) for pid in ("i1", "i2")] == [True, False]
+    assert [bool(db.get_generation(pid).get("favorite")) for pid in ("i1", "i2")] == [True, False]
 
     view._voice.listener.speak("favorite")
-    assert not db.get_generation("i1")["starred"]
+    assert not db.get_generation("i1")["favorite"]
 
 
 def test_the_star_enhance_and_trash_at_the_top_are_grayed_out_where_no_leaf_folder_is_open(
@@ -723,8 +723,8 @@ def test_the_enhance_panes_button_takes_the_picked_thumbnails_over_the_folder(qt
     assert queued == [["g0"]]
 
 
-def _starred(view, _actions):
-    return bool(view._db.folder_meta_map().get(_selected_folder(view), {}).get("starred"))
+def _favorites_of(view, _actions):
+    return bool(view._db.folder_meta_map().get(_selected_folder(view), {}).get("favorite"))
 
 
 def _enhanced_inputs(view, _actions):
@@ -736,7 +736,7 @@ def _deleted_batches(_view, actions):
 
 
 @pytest.mark.parametrize(("button", "outcome", "expected"), [
-    ("favorite", _starred, True),
+    ("favorite", _favorites_of, True),
     ("enhance", _enhanced_inputs,
      ["image/sdxl_t2i_g0.png [output]", "image/sdxl_t2i_g1.png [output]"]),
     ("delete", _deleted_batches, [{"g0", "g1"}]),
@@ -859,9 +859,9 @@ def test_a_star_pressed_on_one_tile_favorites_it_at_once_and_leaves_the_rest(qtb
 
     view._gallery_pane._thumb_widgets["i2"]._controls.triggered.emit(corner_buttons.STAR)
 
-    assert db.get_generation("i2")["starred"]
+    assert db.get_generation("i2")["favorite"]
     assert view._gallery_pane._thumb_widgets["i2"]._favorite is True
-    assert not db.get_generation("i1").get("starred")
+    assert not db.get_generation("i1").get("favorite")
 
 
 def test_a_favorite_tiles_favorite_corner_takes_the_favorite_away(qtbot):
@@ -874,7 +874,7 @@ def test_a_favorite_tiles_favorite_corner_takes_the_favorite_away(qtbot):
 
     view._gallery_pane._thumb_widgets["i1"]._controls.triggered.emit(corner_buttons.STAR)
 
-    assert not db.get_generation("i1")["starred"]
+    assert not db.get_generation("i1")["favorite"]
 
 
 def test_a_favorite_from_a_slideshow_marks_its_tile_without_rebuilding_the_gallery(qtbot, monkeypatch):
@@ -888,7 +888,7 @@ def test_a_favorite_from_a_slideshow_marks_its_tile_without_rebuilding_the_galle
 
     view.favorite_generation("i1")
 
-    assert db.get_generation("i1")["starred"]
+    assert db.get_generation("i1")["favorite"]
     assert view._gallery_pane._thumb_widgets["i1"]._favorite is True
     assert rebuilds == []
 
@@ -947,8 +947,8 @@ def test_a_corner_control_acts_on_its_own_tile_not_the_selection(qtbot):
 
     view._gallery_pane._thumb_widgets["i1"]._controls.triggered.emit(corner_buttons.STAR)
 
-    assert db.get_generation("i1")["starred"]
-    assert not db.get_generation("i2").get("starred")
+    assert db.get_generation("i1")["favorite"]
+    assert not db.get_generation("i2").get("favorite")
 
 
 def test_a_tiles_plus_corner_queues_an_enhance_of_that_image(qtbot, tmp_path):
@@ -1123,7 +1123,7 @@ def test_right_click_favorite_favorites_the_picked_thumbnail(qtbot, monkeypatch)
 
     view._gallery_pane._thumbnail_context_menu("i1", QPoint(0, 0))
 
-    assert db.get_generation("i1")["starred"]
+    assert db.get_generation("i1")["favorite"]
     assert view._gallery_pane._thumb_widgets["i1"]._favorite is True
 
 
@@ -1139,7 +1139,7 @@ def test_right_click_unfavorite_clears_a_favorite_thumbnail(qtbot, monkeypatch):
 
     view._gallery_pane._thumbnail_context_menu("i1", QPoint(0, 0))
 
-    assert not db.get_generation("i1")["starred"]
+    assert not db.get_generation("i1")["favorite"]
 
 
 def test_right_click_favorite_acts_on_the_whole_multi_selection(qtbot, monkeypatch):
@@ -1156,6 +1156,6 @@ def test_right_click_favorite_acts_on_the_whole_multi_selection(qtbot, monkeypat
 
     view._gallery_pane._thumbnail_context_menu("i3", QPoint(0, 0))
 
-    assert db.get_generation("i1")["starred"]
-    assert db.get_generation("i3")["starred"]
-    assert not db.get_generation("i2").get("starred")
+    assert db.get_generation("i1")["favorite"]
+    assert db.get_generation("i3")["favorite"]
+    assert not db.get_generation("i2").get("favorite")

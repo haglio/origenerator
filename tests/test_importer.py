@@ -734,12 +734,12 @@ def test_merge_leaves_standalone_rows_untouched(tmp_path):
     assert db.get_generation("solo-vid") is not None
 
 
-def _made_here(db, prompt_id, filename, subfolder="video", starred=False):
+def _made_here(db, prompt_id, filename, subfolder="video", favorite=False):
     db.insert_generation(NewGeneration(prompt_id=prompt_id, workflow_name="wan22_flf2v_loop",
                          workflow_version="v009", params_json="{}", workflow_json="{}"))
     db.update_generation(prompt_id, status="completed", output_files=json.dumps(
         [{"filename": filename, "subfolder": subfolder, "type": "output"}]))
-    if starred:
+    if favorite:
         db.set_generation_favorite(prompt_id, True)
 
 
@@ -767,7 +767,7 @@ def test_a_folded_copys_favorite_goes_to_its_video(tmp_path):
 
     imp.merge_silent_copy_rows(db, send_down=_nothing_to_send)
 
-    assert db.get_generation("sounded")["starred"] == 1
+    assert db.get_generation("sounded")["favorite"] == 1
 
 
 def test_a_combine_made_from_a_folded_copy_now_names_its_video_as_the_source(tmp_path):
@@ -820,7 +820,7 @@ def test_a_found_sound_version_joins_the_found_video_that_carries_its_graph(tmp_
     video = db.get_generation("silent")
     assert [(f["filename"], f.get("role")) for f in json.loads(video["output_files"])] == [
         ("scene_one_00001-audio.mp4", None), ("scene_one_00001.mp4", "silent")]
-    assert video["starred"] == 1
+    assert video["favorite"] == 1
 
 
 def test_a_videos_first_frame_filed_apart_from_it_is_one_to_scrap(tmp_path):

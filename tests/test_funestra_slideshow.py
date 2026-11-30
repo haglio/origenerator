@@ -115,13 +115,13 @@ def _funestra_says(channel: FunestraChannel, *, loads: int = 1, idle: bool = Fal
 
 
 def _recording_the_lock_into(asked: list) -> SlideshowActions:
-    return SlideshowActions(favorite=lambda pid: asked.append(("star", pid)),
+    return SlideshowActions(favorite=lambda pid: asked.append(("favorite", pid)),
                             enhance=lambda pid: asked.append(("enhance", pid)) or True,
                             lock=lambda pid: asked.append(("lock", pid)))
 
 
 def _the_whole_lock_on(prompt_id: str) -> list[tuple[str, str]]:
-    return [("star", prompt_id), ("enhance", prompt_id), ("lock", prompt_id)]
+    return [("favorite", prompt_id), ("enhance", prompt_id), ("lock", prompt_id)]
 
 
 def _lists_handed_to_a_funestra(monkeypatch) -> list[int]:
@@ -565,7 +565,7 @@ def test_a_lock_the_session_leads_favorites_and_enhances_and_leaves_where_it_lea
     _says(slideshow, video="one.png", locked=True)
     slideshow.tick()
 
-    assert (slideshow.locked, asked) == (True, [("star", "id-1"), ("enhance", "id-1")])
+    assert (slideshow.locked, asked) == (True, [("favorite", "id-1"), ("enhance", "id-1")])
 
 
 def test_a_slideshow_opened_locked_neither_favorites_nor_enhances(qtbot, tmp_path):
@@ -1112,7 +1112,7 @@ def test_a_double_click_on_the_map_moves_a_lock_held_on_another_item_onto_that_o
     assert asked == _the_whole_lock_on("id-1") + _the_whole_lock_on("id-3")
 
 
-def test_a_slide_shown_locked_plays_and_locks_and_neither_stars_nor_enhances(qtbot, tmp_path):
+def test_a_slide_shown_locked_plays_and_locks_and_neither_favorites_nor_enhances(qtbot, tmp_path):
     favorited, asked = [], []
     slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(
         favorite=favorited.append, enhance=lambda prompt_id: asked.append(prompt_id) or True))
@@ -1751,10 +1751,10 @@ def test_a_slideshow_closed_looping_actions_reopens_looping_them_where_it_stood(
 
 
 def test_a_cull_that_leaves_one_image_in_the_row_locks_it(qtbot, tmp_path):
-    asked, starred, opened = [], [], []
+    asked, favorited, opened = [], [], []
     slideshow = _slideshow(qtbot, tmp_path,
                            actions=SlideshowActions(neighbors=_around, delete=deleting_through_the_gallery(lambda: slideshow),
-                                                    favorite=starred.append, lock=opened.append,
+                                                    favorite=favorited.append, lock=opened.append,
                                                     enhance=lambda prompt_id: asked.append(prompt_id) or True))
     slideshow.slideshow_loop("seed")
     _sent(slideshow)
@@ -1768,7 +1768,7 @@ def test_a_cull_that_leaves_one_image_in_the_row_locks_it(qtbot, tmp_path):
         "a row worn down to one image is that image over and over, which is the lock, so the "
         "cull that wore it down ends the loop and locks what is left, as a Satellite's does")
     assert (slideshow.locked, slideshow.hud_map().loop) == (True, "")
-    assert (asked, starred, opened) == ([], [], [])
+    assert (asked, favorited, opened) == ([], [], [])
 
 
 def test_the_cull_that_ends_a_loop_of_one_hands_the_funestra_its_list_once(
@@ -2226,7 +2226,7 @@ def test_a_cycle_with_nothing_else_on_its_row_says_so_and_stays(qtbot, tmp_path,
     assert (_sent(slideshow), said) == ([], [said_then])
 
 
-def test_trash_over_a_favorite_takes_its_star_and_moves_on(qtbot, tmp_path):
+def test_trash_over_a_favorite_takes_it_out_of_favorites_and_moves_on(qtbot, tmp_path):
     unfavorited, deleted = [], []
     slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(
         is_favorite={"id-1"}.__contains__, unfavorite=unfavorited.append, delete=deleted.append))
@@ -2487,7 +2487,7 @@ def test_the_run_he_asked_to_watch_is_shown_whatever_the_filters_leave_out(qtbot
 
     assert slideshow.hud_prompt_id == "id-run", (
         "a double click on an image as it is generated asks to watch that image, and no image "
-        "being generated is enhanced, starred or sorted yet (his report, 2026-11-20: the "
+        "being generated is enhanced, made a favorite or sorted yet (his report, 2026-11-20: the "
         "slideshow showed another image of the folder instead)")
 
 

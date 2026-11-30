@@ -23,7 +23,7 @@ from shared_ui.testing import icons_drawn
 from origenerator import gallery
 from origenerator.db import Database
 from origenerator.fun_time_mode import FunestraChannel, FunTimeSession, Rect
-from origenerator.gallery.collection import LATEST_KEY
+from origenerator.gallery.collection import FAVORITES_KEY, LATEST_KEY
 from origenerator.gallery.shapes import TOGETHER
 from origenerator.generation_state import GenerationSource
 from origenerator.gui.collapsible_section import FoldHeader
@@ -885,13 +885,13 @@ def test_a_spoken_favorites_is_the_slideshows_own_favorites_switch(qtbot, tmp_pa
     _open_slideshow(view, monkeypatch, tmp_path, _Slides("tall", 100, 200, count=3))
     slideshow = view.region_slideshow("portrait")
 
-    view._voice.on_command(CollectionCommand("__starred__", "portrait"))
+    view._voice.on_command(CollectionCommand(FAVORITES_KEY, "portrait"))
     assert slideshow.hud_favorites_filter is True, (
         "on a Funestra the word favorites is the Favorites switch, which the HUD has a button for; opening "
         "the collection as a fresh slideshow would answer it with something else entirely")
     assert slideshow.pass_size() == 1
 
-    view._voice.on_command(CollectionCommand("__starred__", "portrait"))
+    view._voice.on_command(CollectionCommand(FAVORITES_KEY, "portrait"))
     assert slideshow.hud_favorites_filter is True, "said again, favorites stays on"
 
     assert view.run_spoken_command("portrait favorites off")

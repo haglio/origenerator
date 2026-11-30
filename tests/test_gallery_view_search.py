@@ -285,7 +285,7 @@ def test_standing_on_images_searches_the_images_alone(qtbot):
 
 def test_a_collection_scopes_the_search_like_any_other_row(qtbot):
     rows = [_image("i1", "a cat", 50, 1), _image("i2", "a cat", 50, 2)]
-    rows[1]["starred"] = 1
+    rows[1]["favorite"] = 1
     view = GalleryView(database_of(rows))
     qtbot.addWidget(view)
     view.refresh()
@@ -299,7 +299,7 @@ def test_a_collection_scopes_the_search_like_any_other_row(qtbot):
 
 def test_a_second_search_in_a_collection_is_still_over_the_whole_collection(qtbot):
     rows = [_image("i1", "a cat", 50, 1), _image("i2", "a cat", 50, 2), _image("i3", "a dog", 50, 3)]
-    rows[1]["starred"] = rows[2]["starred"] = 1
+    rows[1]["favorite"] = rows[2]["favorite"] = 1
     view = GalleryView(database_of(rows))
     qtbot.addWidget(view)
     view.refresh()

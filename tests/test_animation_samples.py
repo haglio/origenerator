@@ -53,7 +53,7 @@ def samples():
 
 
 def test_a_kept_clip_stands_as_the_example_for_its_action_and_its_images_state(samples):
-    rows = [_image("pic", "state one"), _video("clip", made_from="pic", starred=1)]
+    rows = [_image("pic", "state one"), _video("clip", made_from="pic", favorite=1)]
 
     found = samples(rows)
 
@@ -62,7 +62,7 @@ def test_a_kept_clip_stands_as_the_example_for_its_action_and_its_images_state(s
 
 
 @pytest.mark.parametrize("mark", [
-    {"starred": 1},
+    {"favorite": 1},
     {"genau_exported_at": "2026-01-02 00:00:00"},
     {"evolver_exported_at": "2026-01-02 00:00:00"},
 ])
@@ -79,7 +79,7 @@ def test_a_clip_nobody_kept_is_no_example(samples):
 
 
 def test_a_clip_whose_image_nobody_sorted_is_no_example_yet(samples):
-    rows = [_image("pic", None), _video("clip", made_from="pic", starred=1)]
+    rows = [_image("pic", None), _video("clip", made_from="pic", favorite=1)]
 
     assert samples(rows) == {}
 
@@ -87,8 +87,8 @@ def test_a_clip_whose_image_nobody_sorted_is_no_example_yet(samples):
 def test_a_flick_is_an_example_for_the_genau_lane_and_a_video_for_the_kino_lane(samples):
     rows = [
         _image("pic", "state two"),
-        _video("long", made_from="pic", starred=1),
-        _video("loop", made_from="pic", starred=1, workflow="wan22_flf2v_loop"),
+        _video("long", made_from="pic", favorite=1),
+        _video("loop", made_from="pic", favorite=1, workflow="wan22_flf2v_loop"),
     ]
 
     found = samples(rows)
@@ -99,7 +99,7 @@ def test_a_flick_is_an_example_for_the_genau_lane_and_a_video_for_the_kino_lane(
 
 def test_an_animation_the_table_rules_out_gets_no_example_however_it_was_made(samples):
     rows = [_image("pic", "state one"), _video("clip", made_from="pic", action="beta",
-                                              starred=1)]
+                                              favorite=1)]
 
     assert samples(rows) == {}, (
         "such a video was made before its image was sorted, or the image was sorted again since")
@@ -108,8 +108,8 @@ def test_an_animation_the_table_rules_out_gets_no_example_however_it_was_made(sa
 def test_the_newest_kept_clip_leads(samples):
     rows = [
         _image("pic", "state one"),
-        _video("older", made_from="pic", starred=1, created="2026-01-01 00:00:00"),
-        _video("newest", made_from="pic", starred=1, created="2026-02-01 00:00:00"),
+        _video("older", made_from="pic", favorite=1, created="2026-01-01 00:00:00"),
+        _video("newest", made_from="pic", favorite=1, created="2026-02-01 00:00:00"),
     ]
 
     found = samples(rows)[(VIDEO, "alpha", "state one")]
@@ -121,9 +121,9 @@ def test_the_newest_kept_clip_leads(samples):
 def test_the_animations_with_the_most_kept_clips_come_first(samples):
     rows = [
         _image("one", "state one"), _image("two", "state two"),
-        _video("a", made_from="two", action="beta", starred=1),
-        _video("b", made_from="two", action="beta", starred=1),
-        _video("c", made_from="one", action="alpha", starred=1),
+        _video("a", made_from="two", action="beta", favorite=1),
+        _video("b", made_from="two", action="beta", favorite=1),
+        _video("c", made_from="one", action="alpha", favorite=1),
     ]
 
     order = animation_samples.paths_in_order(samples(rows), content=_PATHS)
@@ -133,7 +133,7 @@ def test_the_animations_with_the_most_kept_clips_come_first(samples):
 
 
 def test_the_animations_with_nothing_behind_them_fall_to_the_end(samples):
-    rows = [_image("one", "state one"), _video("c", made_from="one", starred=1)]
+    rows = [_image("one", "state one"), _video("c", made_from="one", favorite=1)]
 
     order = animation_samples.paths_in_order(samples(rows), content=_PATHS)
 
@@ -154,7 +154,7 @@ def test_animations_nothing_separates_keep_the_tables_own_order(samples):
 
 def test_sorting_many_videos_reads_the_content_and_builds_the_words_once(monkeypatch):
     rows = [_image("pic", "state two"),
-            *(_video(f"clip {n}", made_from="pic", starred=1) for n in range(6))]
+            *(_video(f"clip {n}", made_from="pic", favorite=1) for n in range(6))]
     read, built = [], []
     for module in (animation_samples, animation_paths, action_vocabulary):
         monkeypatch.setattr(module, "load_content", lambda: read.append(1) or _PATHS,

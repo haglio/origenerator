@@ -82,7 +82,7 @@ def _kept(row: dict, library: FlicksLibrary, filters: GenauFilters) -> bool:
     portrait, landscape = filters.shapes
     return (is_a_flick(row)
             and (portrait if row_shape(row) == PORTRAIT else landscape)
-            and (not filters.favorites or bool(row.get("starred")))
+            and (not filters.favorites or bool(row.get("favorite")))
             and (not filters.enhanced or library.is_enhanced(row)))
 
 

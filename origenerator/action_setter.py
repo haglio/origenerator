@@ -32,20 +32,31 @@ def _finished(row: dict, kind: str) -> bool:
             and not gallery.is_enhance_product_row(row))
 
 
-def _its_own_image_actions(rows: list[dict]) -> list[Waiting]:
+def _finished_videos_and_their_start_images(rows: list[dict]) -> list[tuple[dict, dict | None]]:
     start_image_of = start_images_among(
         [row for row in rows if gallery.media_type_of_row(row) == MediaType.IMAGE])
-    return [Waiting(image_actions_row(video, start), video) for video in rows
-            if _finished(video, MediaType.VIDEO)
-            and not inherits_image_actions(video, start := start_image_of(video))]
+    return [(video, start_image_of(video)) for video in rows
+            if _finished(video, MediaType.VIDEO)]
+
+
+def _its_own_image_actions(videos: list[tuple[dict, dict | None]]) -> list[Waiting]:
+    return [Waiting(image_actions_row(video, start), video) for video, start in videos
+            if not inherits_image_actions(video, start)]
+
+
+def _starting_frames_of_flicks(videos: list[tuple[dict, dict | None]]) -> set[str]:
+    return {image_actions_row(video, start)["prompt_id"] for video, start in videos
+            if gallery.is_a_flick(video)}
 
 
 def holders(rows: list[dict], side: str) -> list[Waiting]:
+    videos = _finished_videos_and_their_start_images(rows) if side == MediaType.IMAGE else []
     found = [Waiting(row, row) for row in rows if _finished(row, side)]
-    if side == MediaType.IMAGE:
-        found += _its_own_image_actions(rows)
-    return sorted(found, reverse=True, key=lambda entry: (bool(entry.shown.get("starred")),
-                                                         entry.shown.get("created_at") or ""))
+    found += _its_own_image_actions(videos)
+    starting_frames = _starting_frames_of_flicks(videos)
+    return sorted(found, reverse=True, key=lambda entry: (
+        entry.holder["prompt_id"] in starting_frames, bool(entry.shown.get("starred")),
+        entry.shown.get("created_at") or ""))
 
 
 def waiting(rows: list[dict], side: str, *, sent_back: tuple[str, ...] = ()) -> list[Waiting]:

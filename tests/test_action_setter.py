@@ -275,6 +275,44 @@ def test_the_favorites_come_first_and_each_half_runs_newest_backwards():
         "favorite-new", "favorite-old", "plain-new", "plain-old"]
 
 
+def _made_from(prompt_id, workflow, start_file):
+    return _row(prompt_id, f"{prompt_id}_00001_.mp4", workflow_name=workflow,
+                params_json=json.dumps({"input_image": start_file}))
+
+
+def test_the_starting_frames_of_flicks_come_before_the_other_images_favorites_first_in_each():
+    rows = [
+        _row("plain-new", "a_00001_.png", created="2026-01-05 00:00:00"),
+        _row("start-old", "b_00001_.png", created="2026-01-01 00:00:00"),
+        _row("start-new", "c_00001_.png", created="2026-01-03 00:00:00"),
+        _row("favorite-plain", "d_00001_.png", created="2026-01-06 00:00:00", starred=1),
+        _row("favorite-start", "e_00001_.png", created="2026-01-02 00:00:00", starred=1),
+        _made_from("flick-one", "wan22_flf2v_loop", "b_00001_.png"),
+        _made_from("flick-two", "wan22_flf2v_loop", "c_00001_.png"),
+        _made_from("flick-three", "wan22_flf2v_loop", "e_00001_.png"),
+        _made_from("not-a-flick", "wan22_i2v", "a_00001_.png"),
+    ]
+
+    assert _ids(waiting(rows, MediaType.IMAGE)) == [
+        "favorite-start", "start-new", "start-old", "favorite-plain", "plain-new"]
+
+
+def test_a_flick_made_from_no_image_waits_among_the_starting_frames_of_flicks():
+    rows = [_row("plain-new", "a_00001_.png", created="2026-01-05 00:00:00"),
+            _row("flick", "words_00001_.mp4", workflow_name="wan22_flf2v_loop",
+                 created="2026-01-01 00:00:00")]
+
+    assert _ids(waiting(rows, MediaType.IMAGE)) == ["flick", "plain-new"]
+
+
+def test_the_flicks_starting_frames_do_not_go_first_in_the_setter_tool_for_videos():
+    rows = [_row("plain-new", "a_00001_.mp4", created="2026-01-05 00:00:00"),
+            _row("flick", "b_00001_.mp4", workflow_name="wan22_flf2v_loop",
+                 created="2026-01-01 00:00:00")]
+
+    assert _ids(waiting(rows, MediaType.VIDEO)) == ["plain-new", "flick"]
+
+
 def test_items_sent_back_for_their_actions_come_first_in_the_order_they_were_sent():
     rows = [
         _row("plain-old", "a_00001_.png", created="2026-01-01 00:00:00"),

@@ -269,7 +269,7 @@ def test_a_non_ai_videos_favorite_is_the_one_fun_time_keeps_in_its_record(db, tm
     assert (favorite_when_brought_in, _videos(db)[0]["favorite"]) == (1, 0)
 
 
-def test_starring_a_non_ai_video_here_changes_the_favorite_fun_time_keeps(db, tmp_path):
+def test_making_a_non_ai_video_a_favorite_here_changes_the_favorite_fun_time_keeps(db, tmp_path):
     places = _library(tmp_path)
     video = write_mp4(places.videos / "sample" / "full" / "set" / "video one.mp4")
     scan(db, places)

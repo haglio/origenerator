@@ -632,7 +632,7 @@ def test_an_enhanced_image_counts_on_the_enhanced_of_every_folder_above_it(qtbot
         assert _shown(_collection_row(folder, "Enhanced")) == "(1) Enhanced"
 
 
-def test_starring_an_image_counts_it_on_the_favorites_of_every_folder_above_it(qtbot):
+def test_making_an_image_a_favorite_counts_it_on_the_favorites_of_every_folder_above_it(qtbot):
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _i2v_video("v1", "styleA")]))
     qtbot.addWidget(view)
     view.refresh()
@@ -709,7 +709,7 @@ def _long_list_view(qtbot):
     return view, _subs(lora)
 
 
-def test_starring_a_folder_marks_its_row_where_it_stands(qtbot):
+def test_making_a_folder_a_favorite_marks_its_row_where_it_stands(qtbot):
     view, folders = _long_list_view(qtbot)
     half = _shape(view._tree)
     view._tree.setCurrentItem(folders[0])
@@ -744,7 +744,7 @@ def _a_folder_drawn_on_both_sides(qtbot, *, also=None, actions=None):
     return view, key, rows
 
 
-def test_starring_a_folder_marks_it_on_both_sides_of_the_list(qtbot):
+def test_making_a_folder_a_favorite_marks_it_on_both_sides_of_the_list(qtbot):
     view = GalleryView(database_of([{**_image(pid, "a cat", 50, seed), "shape": shape}
                                for pid, seed, shape in (("i1", 1, LANDSCAPE),
                                                         ("i2", 2, PORTRAIT))]))

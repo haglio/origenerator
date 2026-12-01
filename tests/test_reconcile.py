@@ -194,7 +194,7 @@ def test_reconcile_repoints_a_favorite_orphaned_by_the_settings_formula_change(t
     assert summary["repointed"] == 1
 
 
-def test_a_repointed_favorite_keeps_starring_and_enhancing_what_arrives(tmp_path):
+def test_a_repointed_favorite_keeps_making_favorites_of_and_enhancing_what_arrives(tmp_path):
     db = Database(tmp_path / "t.db")
     row = _add_completed(db, "p1", params={"positive_prompt": "a cat", "steps": 30, "seed": 1},
                          filename="sdxl_t2i_p1.png")
@@ -209,7 +209,7 @@ def test_a_repointed_favorite_keeps_starring_and_enhancing_what_arrives(tmp_path
             meta["enhance_settings"]) == (5, 4, "kept")
 
 
-def test_a_refreshed_favorite_keeps_starring_and_enhancing_what_arrives(tmp_path):
+def test_a_refreshed_favorite_keeps_making_favorites_of_and_enhancing_what_arrives(tmp_path):
     db = Database(tmp_path / "t.db")
     row = _add_completed(db, "p1", params={"positive_prompt": "a cat", "steps": 30, "seed": 1},
                          filename="sdxl_t2i_p1.png")

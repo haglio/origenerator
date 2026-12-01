@@ -358,7 +358,7 @@ ADDED_COLUMNS = {
 }
 
 RENAMED_TABLES = {"custom_collection_members": "custom_folder_items"}
-RENAMED_COLUMNS = {FAVORITE_BEFORE_ITS_RENAME: FAVORITE}
+RENAMED_COLUMNS = ((FAVORITE_BEFORE_ITS_RENAME, FAVORITE),)
 TABLES_WITH_RENAMED_COLUMNS = ("generations", "folder_meta")
 
 WAITS_FOR_ITS_FINISH = "trash_requested_at IS NOT NULL OR enhance_requested_at IS NOT NULL"
@@ -430,7 +430,7 @@ def rename_tables(conn) -> None:
 def rename_columns(conn) -> None:
     for table in TABLES_WITH_RENAMED_COLUMNS:
         existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
-        for old, new in RENAMED_COLUMNS.items():
+        for old, new in RENAMED_COLUMNS:
             if old not in existing:
                 continue
             if new in existing:

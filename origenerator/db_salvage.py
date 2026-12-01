@@ -95,7 +95,7 @@ def _source_of(damaged, table: str) -> str:
 
 
 def _names_it_was_kept_under(column: str, had: set[str]) -> list[str]:
-    return [name for name in (column, *(old for old, new in RENAMED_COLUMNS.items() if new == column))
+    return [name for name in (column, *(old for old, new in RENAMED_COLUMNS if new == column))
             if name in had]
 
 

@@ -1027,7 +1027,10 @@
         "bookmarked",
         "starred",
         "unstarred",
-        "restarred"
+        "restarred",
+        "starring",
+        "unstarring",
+        "restarring"
       ],
       "keep": [
         "Restoring folder bookmarks",

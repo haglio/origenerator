@@ -359,6 +359,7 @@ ADDED_COLUMNS = {
 
 RENAMED_TABLES = {"custom_collection_members": "custom_folder_items"}
 RENAMED_COLUMNS = {FAVORITE_BEFORE_ITS_RENAME: FAVORITE}
+TABLES_WITH_RENAMED_COLUMNS = ("generations", "folder_meta")
 
 WAITS_FOR_ITS_FINISH = "trash_requested_at IS NOT NULL OR enhance_requested_at IS NOT NULL"
 _INDEX_WHAT_WAITS_FOR_ITS_FINISH = (
@@ -426,17 +427,22 @@ def rename_tables(conn) -> None:
             conn.execute(f"ALTER TABLE {old} RENAME TO {new}")
 
 
-def call_the_favorite_column_favorite(conn) -> None:
-    old = FAVORITE_BEFORE_ITS_RENAME
-    for table in ("generations", "folder_meta"):
+def rename_columns(conn) -> None:
+    for table in TABLES_WITH_RENAMED_COLUMNS:
         existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
-        if old not in existing:
-            continue
-        if FAVORITE in existing:
-            conn.execute(f"UPDATE {table} SET {FAVORITE} = {FAVORITE} OR {old}")
-            conn.execute(f"ALTER TABLE {table} DROP COLUMN {old}")
-        else:
-            conn.execute(f"ALTER TABLE {table} RENAME COLUMN {old} TO {FAVORITE}")
+        for old, new in RENAMED_COLUMNS.items():
+            if old not in existing:
+                continue
+            if new in existing:
+                conn.execute(f"UPDATE {table} SET {new} = max({new}, {old})")
+                conn.execute(f"ALTER TABLE {table} DROP COLUMN {old}")
+            else:
+                conn.execute(f"ALTER TABLE {table} RENAME COLUMN {old} TO {new}")
+
+
+def call_the_favorite_column_favorite(conn) -> None:
+    rename_columns(conn)
+    old = FAVORITE_BEFORE_ITS_RENAME
     conn.execute(
         f"UPDATE deletions SET row_json = json_set(json_remove(row_json, '$.{old}'),"
         f" '$.{FAVORITE}', max(coalesce(json_extract(row_json, '$.{FAVORITE}'), 0),"

@@ -143,7 +143,7 @@ class RunTiming:
     def status_label(self, *, step: str = "", compact: bool = False) -> str:
         clock = self.remaining_label() if compact else self.time_label()
         percent = self.progress.percent_label if self.progress is not None else ""
-        return " · ".join(part for part in (step, percent, clock) if part)
+        return " · ".join(part for part in (percent, clock, step) if part)
 
 
 def _coarse_duration(seconds: float) -> str:

@@ -181,14 +181,13 @@ def test_progress_status_label_leads_with_how_far_along_it_is():
     assert RunTiming(83.0, (10, 20), 724.0).status_label() == "50% · 1:23 elapsed · ~6:02 left"
 
 
-def test_the_line_leads_with_the_step_being_taken():
+def test_the_line_ends_with_the_step_being_taken():
     assert RunTiming(83.0, (10, 20), 724.0).status_label(step="First pass") == (
-        "First pass · 50% · 1:23 elapsed · ~6:02 left"), (
-        "the user asked for the step's name, since the progress bar restarts each pass without "
-        "saying which: it is the part that says what is happening, and a line too wide for its "
-        "bar loses its right end")
+        "50% · 1:23 elapsed · ~6:02 left · First pass"), (
+        "the percentage is the whole run's, so the user asked for the step's name after it: "
+        "put first, the step read as the thing the percentage measured")
     assert RunTiming(83.0, (10, 20), 724.0).status_label(step="Audio", compact=True) == (
-        "Audio · 50% · ~6:02 left"), (
+        "50% · ~6:02 left · Audio"), (
         "the full line is wider than a tile, which would cut the countdown off the long runs "
         "worth counting down, so a tile's line leaves the elapsed time out")
 
@@ -198,7 +197,7 @@ def test_a_run_with_no_step_to_name_reads_as_it_did():
 
 
 def test_the_step_is_what_a_run_past_its_prior_has_left_to_say():
-    assert RunTiming(900.0, (1, 20), 724.0).status_label(step="First pass") ==         "First pass · 5% · 15:00 elapsed"
+    assert RunTiming(900.0, (1, 20), 724.0).status_label(step="First pass") ==         "5% · 15:00 elapsed · First pass"
 
 
 def test_progress_status_label_drops_whichever_half_is_unknown():

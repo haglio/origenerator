@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app_support.gallery_rows import FAVORITE, FAVORITE_BEFORE_ITS_RENAME, MADE_ELSEWHERE
+from app_support.gallery_rows import FAVORITE, MADE_ELSEWHERE
 
 from origenerator.db_seed_uses import (
     forget_the_seeds_tabs_picked_for_their_next_press,
@@ -358,6 +358,7 @@ ADDED_COLUMNS = {
 }
 
 RENAMED_TABLES = {"custom_collection_members": "custom_folder_items"}
+FAVORITE_BEFORE_ITS_RENAME = "starred"
 RENAMED_COLUMNS = ((FAVORITE_BEFORE_ITS_RENAME, FAVORITE),)
 TABLES_WITH_RENAMED_COLUMNS = ("generations", "folder_meta")
 

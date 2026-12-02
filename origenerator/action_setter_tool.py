@@ -149,7 +149,7 @@ def the_setter_tool(item_type: str = ItemType.IMAGE, first: str = "", heard=_nob
                     host: SetterHost | None = None):
     from origenerator.action_drawings import drawing_for
     from origenerator.action_setter import Locks, SetterSession
-    from origenerator.action_vocabulary import vocabulary
+    from origenerator.action_vocabulary import vocabulary_for
     from origenerator.config import DB_PATH, OUTPUT_PLACES, STATE_DIR
     from origenerator.db import Database
     from origenerator.gui.action_setter_window import ActionSetterWindow
@@ -158,7 +158,7 @@ def the_setter_tool(item_type: str = ItemType.IMAGE, first: str = "", heard=_nob
     waiting = waiting_folders(db, OUTPUT_PLACES, item_type, first)
     if not waiting:
         return nothing_waiting(item_type)
-    named = vocabulary(ItemType(item_type).filed_as)
+    named = vocabulary_for(item_type)
     drawings = {name: str(drawn) for name in named.buttons
                 if (drawn := drawing_for(named.drawing_name(name))) is not None}
     window = ActionSetterWindow(

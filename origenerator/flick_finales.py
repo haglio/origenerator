@@ -4,10 +4,10 @@ import logging
 
 from origenerator import combine_runs, gallery
 from origenerator.action_settings import VIDEO
-from origenerator.action_vocabulary import Vocabulary, vocabulary
+from origenerator.action_vocabulary import Vocabulary, finale_checkbox, vocabulary
 from origenerator.animation_names import Animation, animation_of, image_button_of, named
 from origenerator.combine_runs import CombineRun
-from origenerator.content import genau_flick_word, load_content
+from origenerator.content import genau_flick_word
 from origenerator.generation_state import GenerationStatus
 from origenerator.inflight import drop_runs
 from origenerator.media import MediaType
@@ -18,10 +18,6 @@ SECONDS = 15
 FINALE_COLUMN = "finale_id"
 
 logger = logging.getLogger(__name__)
-
-
-def finale_checkbox() -> str:
-    return str(load_content().get("genau_finale_checkbox") or "")
 
 
 def _owed_finales(rows: list[dict]) -> list[dict]:

@@ -13,23 +13,36 @@ from typing import NamedTuple
 PACKAGE_DIR = str(Path(__file__).resolve().parent)
 LOOK_EVERY_S = 0.1
 MOST_NAMED = 25
+INNERMOST_NAMED = 6
+
+def _own_frames(frame: FrameType | None, under: str):
+    while frame is not None:
+        if frame.f_code.co_filename.startswith(under):
+            yield frame
+        frame = frame.f_back
+
+
+def _function_of(frame: FrameType) -> str:
+    return f"{Path(frame.f_code.co_filename).stem}.{frame.f_code.co_name}"
+
 
 def functions_stood_in(frame: FrameType | None, under: str = PACKAGE_DIR) -> list[str]:
-    stood_in: list[str] = []
-    while frame is not None:
-        code = frame.f_code
-        if code.co_filename.startswith(under):
-            function = f"{Path(code.co_filename).stem}.{code.co_name}"
-            if function not in stood_in:
-                stood_in.append(function)
-        frame = frame.f_back
-    return stood_in
+    return list(dict.fromkeys(_function_of(own) for own in _own_frames(frame, under)))
+
+
+def innermost_stood_at(frame: FrameType | None, under: str = PACKAGE_DIR) -> str | None:
+    innermost = next(_own_frames(frame, under), None)
+    return None if innermost is None else f"{_function_of(innermost)} line {innermost.f_lineno}"
+
+
+def _most_often_first(found: Counter, most: int) -> str:
+    in_order = sorted(found.items(), key=lambda each: -each[1])
+    return ", ".join(f"{name} {count}" for name, count in in_order[:most])
 
 
 def said_in_one_line(looks: int, stood_in: Counter, most: int = MOST_NAMED) -> str:
-    most_often_first = sorted(stood_in.items(), key=lambda found: -found[1])
-    named = ", ".join(f"{function} {count}" for function, count in most_often_first[:most])
-    return f"{looks} looks at the thread, and how many found it inside each function: {named}"
+    return (f"{looks} looks at the thread, and how many found it inside each function: "
+            f"{_most_often_first(stood_in, most)}")
 
 
 class LooksAtAThread:
@@ -40,6 +53,7 @@ class LooksAtAThread:
         self._frames = frames
         self._every_s = every_s
         self._stood_in: Counter = Counter()
+        self._innermost: Counter = Counter()
         self._looks = 0
         self._done = threading.Event()
         self._looking = threading.Thread(target=self._keep_looking, daemon=True,
@@ -54,11 +68,19 @@ class LooksAtAThread:
         self._looking.join()
 
     def look(self) -> None:
-        self._stood_in.update(functions_stood_in(self._frames().get(self._thread_id)))
+        frame = self._frames().get(self._thread_id)
+        self._stood_in.update(functions_stood_in(frame))
+        innermost = innermost_stood_at(frame)
+        if innermost is not None:
+            self._innermost[innermost] += 1
         self._looks += 1
 
     def said_in_one_line(self, most: int = MOST_NAMED) -> str:
-        return said_in_one_line(self._looks, self._stood_in, most)
+        line = said_in_one_line(self._looks, self._stood_in, most)
+        if not self._innermost:
+            return line
+        return (f"{line}; and at which line of its own code it stood innermost: "
+                f"{_most_often_first(self._innermost, INNERMOST_NAMED)}")
 
     def _keep_looking(self) -> None:
         while not self._done.wait(self._every_s):

@@ -9,6 +9,7 @@ from origenerator.where_the_time_went import (
     LooksAtAThread,
     Seconds,
     functions_stood_in,
+    innermost_stood_at,
     read_seconds,
     said_in_one_line,
     spent_between,
@@ -18,14 +19,15 @@ _WATCHED = 0x1D34
 _ANOTHER = 0x2294
 
 
-def _frame(file: str, function: str, under=None) -> SimpleNamespace:
-    return SimpleNamespace(f_code=SimpleNamespace(co_filename=file, co_name=function), f_back=under)
+def _frame(file: str, function: str, under=None, line: int = 1) -> SimpleNamespace:
+    return SimpleNamespace(f_code=SimpleNamespace(co_filename=file, co_name=function),
+                           f_lineno=line, f_back=under)
 
 
-def _stack(innermost_first: list[tuple[str, str]]) -> SimpleNamespace | None:
+def _stack(innermost_first: list[tuple]) -> SimpleNamespace | None:
     frame = None
-    for file, function in reversed(innermost_first):
-        frame = _frame(file, function, under=frame)
+    for file, function, *line in reversed(innermost_first):
+        frame = _frame(file, function, under=frame, line=line[0] if line else 1)
     return frame
 
 
@@ -46,6 +48,14 @@ def test_a_look_names_every_function_of_the_app_the_thread_stands_in_innermost_f
         "gallery_view._build_ui", "core.__init__"]
 
 
+def test_a_look_says_at_which_line_of_the_apps_own_code_the_thread_stood_innermost():
+    reading_an_image = [(r"C:\made-up\site-packages\imaging.py", "open", 40),
+                        (PACKAGE_DIR + r"\gui\generate_tab.py", "_display_result", 812),
+                        (PACKAGE_DIR + r"\gui\core.py", "__init__", 90)]
+
+    assert innermost_stood_at(_stack(reading_an_image)) == "generate_tab._display_result line 812"
+
+
 def test_a_thread_that_has_ended_stands_in_nothing():
     assert functions_stood_in(_every_threads_frames().get(0x7777)) == []
 
@@ -61,9 +71,10 @@ def test_a_real_look_at_its_own_thread_finds_itself_looking():
 
     looks.look()
 
-    assert looks.said_in_one_line() == (
+    assert looks.said_in_one_line().startswith(
         "1 looks at the thread, and how many found it inside each function: "
-        "where_the_time_went.look 1")
+        "where_the_time_went.look 1; and at which line of its own code it stood innermost: "
+        "where_the_time_went.look line ")
 
 
 def test_the_line_names_the_functions_found_most_often_first():
@@ -88,7 +99,8 @@ def test_each_look_reads_the_thread_it_was_given():
 
     assert looks.said_in_one_line() == (
         "2 looks at the thread, and how many found it inside each function: "
-        "gallery_view._build_ui 2, core.__init__ 2")
+        "gallery_view._build_ui 2, core.__init__ 2; and at which line of its own code it "
+        "stood innermost: gallery_view._build_ui line 1 2")
 
 
 def test_it_goes_on_looking_until_the_work_it_watches_is_over():

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from types import MappingProxyType
 
 from voice_core.spelling import numbers_as_digits
 
@@ -32,6 +33,8 @@ class AppCommand(Enum):
     DRIVE_OFF = "drive_off"
     MIC_OFF = "mic_off"
     SWITCH = "switch"
+    HUD_MINIMIZE = "hud_minimize"
+    HUD_RESTORE = "hud_restore"
 
     ENHANCED_ON = "enhanced_on"
     ENHANCED_OFF = "enhanced_off"
@@ -111,6 +114,11 @@ for _words, (_toggle, _on, _off) in (
         _say(_off, f"{_word} off")
 _say(AppCommand.MIC_OFF, "mic off", "voice off")
 _say(AppCommand.SWITCH, "switch")
+HUD_COLLAPSES = MappingProxyType({AppCommand.HUD_MINIMIZE: True, AppCommand.HUD_RESTORE: False})
+for _verb, _command in (("minimize", AppCommand.HUD_MINIMIZE), ("collapse", AppCommand.HUD_MINIMIZE),
+                        ("restore", AppCommand.HUD_RESTORE), ("maximize", AppCommand.HUD_RESTORE),
+                        ("expand", AppCommand.HUD_RESTORE)):
+    _say(_command, f"{_verb} hud", f"hud {_verb}")
 # Whisper writes the letters either way: "osr two" or "o s r two".
 _say(AppCommand.DRIVE_OFF, "osr two off", "o s r two off")
 for _osr2 in ("osr two", "o s r two"):
@@ -164,7 +172,7 @@ SWITCHES: dict[AppCommand, tuple[str, bool | None, str]] = {
     AppCommand.MIC_OFF: (MIC_SWITCH, False, "the mic"),
 }
 SWITCHES_A_HOST_HOLDS = (RADIO_SWITCH, DRIVE_SWITCH, MIC_SWITCH)
-_STANDALONES_ALONE = frozenset({AppCommand.SWITCH})
+_STANDALONES_ALONE = frozenset({AppCommand.SWITCH, *HUD_COLLAPSES})
 
 _BARS = ("speed", "amp", "center")
 _TENS: dict[str, int] = {

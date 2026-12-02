@@ -931,6 +931,14 @@ class SlideshowDirector:
         collapsed(self._huds, shape, minimized)
         self._tell_the_slideshow_wearing_it(shape)
 
+    def collapse_the_shown_hud(self, minimized: bool) -> bool:
+        up = self._window_up()
+        shape = getattr(up.shown, "hud_shape", "") if up is not None else ""
+        if not shape:
+            return False
+        self.collapse_the_hud(minimized, shape=shape)
+        return True
+
     def open_the_hud_in(self, corner: HudCorner, *, shape: str) -> None:
         opened_in(self._huds, shape, corner)
         self._tell_the_slideshow_wearing_it(shape)

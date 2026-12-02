@@ -124,6 +124,33 @@ def test_the_bar_does_not_refill_once_per_fix(enhance_payload_on_any_machine):
     assert tracker.update(20, 20, hands) == (16, 16)
 
 
+def test_the_upscaling_before_an_enhancement_leaves_the_bar_room_for_the_passes_after_it(
+        enhance_payload_on_any_machine):
+    payload = enhance_payload_on_any_machine(
+        enhance_steps=20, enhance_detail_fixes={"faces": 0.45})
+    upscaling = _ids(payload, "ImageUpscaleWithModel")[0]
+    tail = _ids(payload, "KSampler")[0]
+    faces = _ids(payload, "DetailerForEach")[0]
+    tracker = ProgressTracker.for_payload(payload)
+    readings = []
+    for node, steps in ((upscaling, 64), (tail, 20), (faces, 20)):
+        tracker.update(1, steps, node)
+        readings.append(tracker.update(steps, steps, node))
+
+    unfinished = [done for done, total in readings[:-1] if done >= total]
+    assert not unfinished, "only the last pass may fill the bar"
+    assert readings[-1][0] == readings[-1][1]
+
+
+def test_a_restart_during_a_pass_nobody_budgeted_still_widens_the_bar_for_it():
+    tracker = ProgressTracker(20, passes=1, step_seconds={"a": 1.0})
+    tracker.update(10, 10, "?")
+    resumed = ProgressTracker(20, passes=1, step_seconds={"a": 1.0})
+    resumed.restore(json.loads(json.dumps(tracker.snapshot())))
+    assert resumed.update(20, 20, "?") == (20, 40)
+    assert resumed.update(20, 20, "a") == (40, 40)
+
+
 def test_a_second_region_widens_the_total_rather_than_pinning_the_bar(
         enhance_payload_on_any_machine):
     payload = enhance_payload_on_any_machine(
@@ -220,10 +247,12 @@ def test_a_band_grows_when_an_unbudgeted_second_pass_turns_up():
 def test_an_unbudgeted_pass_is_charged_at_the_cheapest_rate_the_job_knows():
     tracker = ProgressTracker(90, passes=2, step_seconds={"a": 40.0, "b": 0.1})
     tracker.update(2, 2, "a")
-    assert tracker.update(1, 200, "?") == (80, 100), (
+    assert tracker.update(1, 200, "?") == (80, 110), (
         "charged too dear, a pass nobody budgeted buries the real passes; "
         "too cheap, it only slows the tail")
-    assert tracker.update(200, 200, "?") == (100, 100)
+    assert tracker.update(200, 200, "?") == (100, 110), (
+        "the pass nobody budgeted widens the bar by its own cost, "
+        "so b's share is still waiting for b")
 
 
 def test_no_band_before_the_first_step_or_without_a_recognized_sampler():

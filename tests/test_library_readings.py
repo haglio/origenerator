@@ -237,3 +237,18 @@ def test_a_library_read_files_by_the_reading_it_holds_without_listing_again(
 
     assert filed == gallery.settings_folder_key(video, gallery.image_config_index_of([image]))
     assert listed == []
+
+
+def test_a_reading_writes_its_new_item_numbers_where_it_is_worked_out_never_where_it_is_taken(
+        tmp_path, monkeypatch):
+    readings, db, _published = _readings(tmp_path, _image("a"), _image("b"))
+    rows, meta = readings.read()
+    prepared = readings.prepare(rows, meta, _SHAPES, readings._fingerprint_of(rows, meta))
+    written = []
+    monkeypatch.setattr(db, "record_item_numbers", written.append)
+
+    readings.take(rows, meta, _SHAPES, prepared)
+
+    assert (written, sorted(db.list_item_numbers())) == ([], ["a", "b"]), (
+        "the window's thread takes the reading, and a write there waits for any other "
+        "program writing to the database")

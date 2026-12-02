@@ -1508,13 +1508,11 @@ def test_the_shapes_radio_wears_the_waiting_cursor_while_it_redraws(qtbot, monke
     qtbot.addWidget(view)
     view.refresh()
     while_drawing = []
-    real = view._rebuild
-    monkeypatch.setattr(view, "_rebuild", lambda *a, **kw: (
+    real = view._draw_the_toc
+    monkeypatch.setattr(view, "_draw_the_toc", lambda *a, **kw: (
         while_drawing.append(QApplication.overrideCursor()), real(*a, **kw))[1])
-    held = held_off_the_window_thread(view, monkeypatch)
 
     view._tree.together_button.click()
-    land(held)
 
     assert [cursor and cursor.shape() for cursor in while_drawing] == [Qt.CursorShape.WaitCursor], (
         "a redraw holds the window's thread, so without the cursor the window reads as dead for as "

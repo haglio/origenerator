@@ -80,6 +80,18 @@ class _DrawnFolder:
 
 
 @dataclass
+class _HiddenSide:
+    side: str
+    recent: set[str]
+    customs: list
+    counts: dict[str, int]
+    item_by_key: dict[str, QTreeWidgetItem] = field(default_factory=dict)
+    leaf_by_id: dict[str, QTreeWidgetItem] = field(default_factory=dict)
+    keys_by_folder: dict[str, list[str]] = field(default_factory=dict)
+    drawn_folders: dict[str, _DrawnFolder] = field(default_factory=dict)
+
+
+@dataclass
 class ShapeModel:
     shape: str
     tree_model: list
@@ -106,6 +118,7 @@ class GalleryTree:
         self._customs_drawn: dict[str, list[_DrawnFolder]] = {}
         self._counts_drawn: dict[str, dict[str, int]] = {}
         self._drawing: list[_DrawnFolder] = []
+        self._hidden: dict[str, _HiddenSide] = {}
         self.picked_together = None
 
     def populate(self, shapes, *, folder_meta=None, recently_worked=()):
@@ -114,21 +127,55 @@ class GalleryTree:
                                  for shape, key in recently_worked}
         self._tree.blockSignals(True)
         drawing = frozenset(shape.shape for shape in shapes)
-        if self.built and drawing == self._drawn_shapes:
-            for shape in shapes:
+        for side in self.drawn_sides - drawing:
+            self._hide(side, recent_before)
+        turned = recent_before ^ self._recently_worked
+        fresh = []
+        for shape in shapes:
+            if shape.shape in self.drawn_sides:
                 self._bring_the_side_up_to_date(self._tree.root_for(shape.shape), shape,
                                                 folder_meta)
-            self._mark_what_turned_recent(recent_before ^ self._recently_worked)
-        else:
-            self._draw_every_side(shapes, folder_meta)
+            elif (hidden := self._hidden.pop(shape.shape, None)) is not None:
+                self._take_back(hidden)
+                turned |= hidden.recent ^ self._recently_worked
+                self._bring_the_side_up_to_date(self._tree.root_for(shape.shape), shape,
+                                                folder_meta)
+            else:
+                fresh.append(shape)
+        self._mark_what_turned_recent(turned)
+        if fresh:
+            self._draw_the_sides(fresh, folder_meta)
         self._tree.blockSignals(False)
         self._drawn_shapes = drawing
 
-    def _draw_every_side(self, shapes, folder_meta) -> None:
+    def _hide(self, side: str, recent: set[str]) -> None:
+        self._folders_left_open |= {key for key in self.expanded_keys() if shape_of(key) == side}
+        hidden = _HiddenSide(side, recent, self._customs_drawn.pop(side, []),
+                             self._counts_drawn.pop(side, {}))
+        for key in [key for key in self.item_by_key if shape_of(key) == side]:
+            hidden.item_by_key[key] = self.item_by_key.pop(key)
+        for key in [key for key in self._drawn_folders if shape_of(key) == side]:
+            hidden.drawn_folders[key] = self._drawn_folders.pop(key)
+        for folder_key, keys in self.keys_by_folder.items():
+            hidden.keys_by_folder[folder_key] = [key for key in keys if shape_of(key) == side]
+            keys[:] = [key for key in keys if shape_of(key) != side]
+        for drawn in hidden.drawn_folders.values():
+            hidden.leaf_by_id.update(drawn.leaves)
+            self._forget_the_leaves(drawn)
+        self._hidden[side] = hidden
+        self._drawn_shapes = self._drawn_shapes - {side}
+
+    def _take_back(self, hidden: _HiddenSide) -> None:
+        self.item_by_key.update(hidden.item_by_key)
+        self._drawn_folders.update(hidden.drawn_folders)
+        for folder_key, keys in hidden.keys_by_folder.items():
+            self.keys_by_folder.setdefault(folder_key, []).extend(keys)
+        self.leaf_by_id.update(hidden.leaf_by_id)
+        self._customs_drawn[hidden.side] = hidden.customs
+        self._counts_drawn[hidden.side] = hidden.counts
+
+    def _draw_the_sides(self, shapes, folder_meta) -> None:
         self._folders_left_open = self.folders_left_open()
-        self._tree.clear()
-        self.item_by_key, self.leaf_by_id, self.keys_by_folder = {}, {}, {}
-        self._drawn_folders, self._customs_drawn = {}, {}
         for shape in shapes:
             root = self._tree.root_for(shape.shape)
             customs = self._add_customs(root, shape)

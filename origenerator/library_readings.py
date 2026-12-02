@@ -147,6 +147,7 @@ class LibraryReadings:
         if moved:
             names.naming = self._item_names.work_out(
                 library.rows, library.held_rows, library.image_index, library.readings)
+            self._item_names.record(names.naming)
         for shape in shapes:
             library.collection_counts(shape)
         _ = library.files_made

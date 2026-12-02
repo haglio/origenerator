@@ -39,7 +39,9 @@ class ItemNames:
 
     def take(self, rows: list[dict], held_rows: list[dict], image_index: dict,
              readings: RowReadings | None = None) -> None:
-        self.adopt(self.work_out(rows, held_rows, image_index, readings))
+        naming = self.work_out(rows, held_rows, image_index, readings)
+        self.record(naming)
+        self.adopt(naming)
 
     def work_out(self, rows: list[dict], held_rows: list[dict], image_index: dict,
                  readings: RowReadings | None = None) -> Naming:
@@ -67,9 +69,11 @@ class ItemNames:
         return Naming(names, wearing, changed,
                       self.version if names == named_before else self.version + 1)
 
-    def adopt(self, naming: Naming) -> None:
+    def record(self, naming: Naming) -> None:
         if naming.numbers_to_record:
             self._numbers.record_item_numbers(naming.numbers_to_record)
+
+    def adopt(self, naming: Naming) -> None:
         self._names = naming.names
         self._wearing = naming.wearing
         self.version = naming.version

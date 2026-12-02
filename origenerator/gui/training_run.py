@@ -15,13 +15,13 @@ logger = logging.getLogger(__name__)
 
 POLL_MS = 2000
 STAGES = {
-    "cropping": ("Cropping", "Cropping images"),
-    "preparing": ("Copying", "Copying images"),
-    "describing": ("Describing", "Describing images"),
-    "caching": ("Preparing", "Preparing"),
+    "cropping": ("Cropping", "Crop images"),
+    "preparing": ("Copying", "Copy images"),
+    "describing": ("Describing", "Describe images"),
+    "caching": ("Preparing", "Prepare"),
     "waiting": ("Waiting", "Waiting for the graphics card"),
     "waiting_for_a_funestra": ("Waiting", "Waiting: a Funestra is playing"),
-    "training": ("Training", "Training"),
+    "training": ("Training", "Train"),
 }
 
 

@@ -83,7 +83,7 @@ def test_a_training_reads_how_far_its_cropping_and_then_its_steps_have_got(
     run, _queue, started = _run(qtbot, monkeypatch, tmp_path)
     run.begin()
     qtbot.waitUntil(lambda: bool(started))
-    assert (run.reading().status, run.reading().stage) == (JobState.RUNNING, "Cropping images")
+    assert (run.reading().status, run.reading().stage) == (JobState.RUNNING, "Crop images")
 
     _say(tmp_path, state="cropping", done=2, total=8)
     qtbot.waitUntil(lambda: run.reading().pass_progress == (2, 8))
@@ -91,7 +91,7 @@ def test_a_training_reads_how_far_its_cropping_and_then_its_steps_have_got(
     assert run.reading().started_at is not None
 
     _say(tmp_path, state="training", done=0, total=0)
-    qtbot.waitUntil(lambda: run.reading().stage == "Training")
+    qtbot.waitUntil(lambda: run.reading().stage == "Train")
     assert run.reading().progress is None
 
     _say(tmp_path, state="training", done=30, total=2000)
@@ -237,10 +237,10 @@ def test_a_looks_training_reads_its_own_stages_from_its_first(
 
     assert queue.held == [run]
     assert len(started) == 1
-    assert run.reading().stage == "Copying images"
+    assert run.reading().stage == "Copy images"
     assert run.caption == "Example Look 1.1 LoRA"
     _say(tmp_path, state="describing", done=3, total=12)
-    qtbot.waitUntil(lambda: run.reading().stage == "Describing images")
+    qtbot.waitUntil(lambda: run.reading().stage == "Describe images")
     assert run.reading().pass_progress == (3, 12)
     _say(tmp_path, state="waiting")
     qtbot.waitUntil(lambda: run.reading().stage == "Waiting for the graphics card")

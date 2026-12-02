@@ -184,15 +184,15 @@ def test_the_stage_is_named_from_the_first_node_long_before_any_step(qtbot, tmp_
     job.start()
 
     client.node_executing.emit("comfy-A", "4")
-    assert job.last_stage == "Loading models", (
+    assert job.last_stage == "Load models", (
         "a WAN video spends over a minute loading its models before it reports a step")
     client.node_executing.emit("comfy-A", "12")
-    assert job.last_stage == "Loading the image"
+    assert job.last_stage == "Load the image"
     client.node_executing.emit("comfy-A", "8")
-    assert job.last_stage == "Loading the image", (
+    assert job.last_stage == "Load the image", (
         "a caption that empties between two named stages reads as a run that lost its way")
     client.node_executing.emit("comfy-A", "17")
-    assert job.last_stage == "Decoding frames"
+    assert job.last_stage == "Decode frames"
 
 
 def test_node_executing_for_our_id_marks_started(qtbot, tmp_path):

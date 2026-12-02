@@ -2035,6 +2035,37 @@ def test_a_folder_click_shows_its_tiles_first_and_its_first_item_on_the_turn_aft
         [], ["i1"], ["i1"])
 
 
+def test_going_to_an_item_shows_its_tile_first_and_fills_the_generate_tab_on_the_turn_after(
+        qtbot, monkeypatch):
+    view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _image("i2", "a cat", 50, 2)]),
+                       client=ComfyUIClient(folders=SUITE_FOLDERS))
+    qtbot.addWidget(view)
+    view.refresh()
+    later = []
+    monkeypatch.setattr(view, "_after_painting", later.append)
+
+    view.go_to_generation("i2")
+    in_the_call = (view.selected_prompt_ids(), view._selected)
+    while later:
+        later.pop(0)()
+
+    assert (in_the_call, view._selected["prompt_id"]) == ((["i2"], None), "i2")
+
+
+def test_going_to_a_file_finds_its_item_in_the_library_the_gallery_drew(qtbot, monkeypatch):
+    view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _image("i2", "a cat", 50, 2)]),
+                       client=ComfyUIClient(folders=SUITE_FOLDERS))
+    qtbot.addWidget(view)
+    view.refresh()
+    asked = []
+    monkeypatch.setattr(view._db, "generation_of_file", asked.append)
+
+    view.go_to_file("C:/made-up/output/sdxl_t2i_i2.png")
+
+    assert (asked, view.selected_prompt_ids()) == ([], ["i2"]), (
+        "the database is shared with the threads reading the library, so the window waits for them")
+
+
 def test_going_to_an_item_draws_its_folder_even_when_that_row_is_already_current(qtbot):
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]), client=ComfyUIClient(folders=SUITE_FOLDERS))
     qtbot.addWidget(view)

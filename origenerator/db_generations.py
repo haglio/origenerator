@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -93,7 +92,6 @@ class GenerationStore(Store):
         self._listed: list[dict] | None = None
         self._listed_ids: frozenset[str] = frozenset()
         self._files_made = FilesMade()
-        self._listing = threading.Lock()
 
     def _set(self, prompt_id: str, column: str, value):
         with self._connect() as conn:
@@ -409,11 +407,12 @@ class GenerationStore(Store):
         self._file.when_written(told)
 
     def list_generations(self) -> list[dict]:
-        with self._listing:
-            return [dict(r) for r in self._brought_up_to_date()]
+        with self._connect(tells_of_writes=False):
+            listed = self._brought_up_to_date()
+        return [dict(r) for r in listed]
 
     def generation_of_file(self, path) -> str | None:
-        with self._listing:
+        with self._connect(tells_of_writes=False):
             listed = self._brought_up_to_date()
             found = self._files_made.generation_of(path)
             if found is None or found in self._listed_ids:

@@ -1,6 +1,8 @@
 import sqlite3
+import threading
 
 import pytest
+from app_support.threading_utils import wait_until
 
 from origenerator.db import Database, NewGeneration
 from origenerator.db_generations import _ASKED_WHEN_FINISHED
@@ -13,6 +15,46 @@ def _video(tmp_path):
         prompt_id="vid-001", workflow_name="wan22_i2v", workflow_version="v1",
         params_json="{}", workflow_json="{}"))
     return db
+
+
+class _SaysWhenAsked:
+    def __init__(self, changes):
+        self._changes = changes
+        self.asked = threading.Event()
+
+    def changed_since_last_asked(self):
+        self.asked.set()
+        return self._changes.changed_since_last_asked()
+
+
+class _CountsWhoWaits:
+    def __init__(self, lock):
+        self._lock = lock
+        self.waited = 0
+
+    def __enter__(self):
+        self.waited += 1
+        return self._lock.__enter__()
+
+    def __exit__(self, *exc):
+        return self._lock.__exit__(*exc)
+
+
+def test_a_listing_asked_for_during_one_go_waits_for_it_instead_of_freezing_the_window(tmp_path):
+    db = _video(tmp_path)
+    store = db.generations
+    store._own_changes = said = _SaysWhenAsked(store._own_changes)
+    store._file._owning = owning = _CountsWhoWaits(store._file._owning)
+    listed_off_the_window = threading.Thread(target=db.list_generations, daemon=True)
+
+    with db.in_one_go():
+        waited_before = owning.waited
+        listed_off_the_window.start()
+        wait_until(lambda: said.asked.is_set() or owning.waited > waited_before)
+        listed = db.list_generations()
+    listed_off_the_window.join()
+
+    assert [row["prompt_id"] for row in listed] == ["vid-001"]
 
 
 def test_sending_down_the_genau_lane_again_after_taking_it_back_retracts_the_withdrawal(tmp_path):

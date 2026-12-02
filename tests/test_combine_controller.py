@@ -76,6 +76,7 @@ class FakePanel:
         self.image_lent_by = image_lookups.lent_by
         self.video_lent_by = video_lookups.lent_by
         self.browse_image = image_lookups.browse
+        self.browse_video = video_lookups.browse
         self.image_zone = self._Slot()
         self.video_zone = self._Slot()
         self.intent = action_settings.VIDEO
@@ -1516,6 +1517,29 @@ def test_browsing_an_image_puts_the_file_in_the_image_zone(combine, monkeypatch,
     controller.widget.browse_image()
 
     assert controller.widget.image_zone.current_id() == photo
+
+
+def test_browsing_a_video_combine_can_use_puts_its_item_in_the_video_zone(combine, monkeypatch):
+    monkeypatch.setattr(file_pick.QFileDialog, "getOpenFileName",
+                        lambda *_args: ("C:/somewhere/clip.mp4", ""))
+    controller, host = combine(rows=[_video("clip")])
+
+    controller.widget.browse_video()
+
+    assert (controller.widget.video_zone.current_id(), host.told) == ("clip", [])
+
+
+@pytest.mark.parametrize("picked", ["C:/somewhere/no such video.mp4", "C:/somewhere/one.png"])
+def test_browsing_a_file_combine_cannot_use_says_why_in_a_window(combine, monkeypatch, picked):
+    monkeypatch.setattr(file_pick.QFileDialog, "getOpenFileName", lambda *_args: (picked, ""))
+    controller, host = combine(rows=[_image("img")])
+
+    controller.widget.browse_video()
+
+    assert controller.widget.video_zone.current_id() is None
+    assert host.told == [("Combine can't use this file",
+                          "Combine can only use a video Origenerator made from an image, "
+                          "and this file is not one.")]
 
 
 def test_a_picked_action_runs_its_pinned_settings_on_a_browsed_image(combine, tmp_path, monkeypatch):

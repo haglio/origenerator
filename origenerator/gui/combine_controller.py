@@ -21,7 +21,7 @@ from origenerator.animation_names import (
     named,
 )
 from origenerator.combine_runs import CombineRun
-from origenerator.config import COMFYUI_INPUT_DIR, OUTPUT_PLACES
+from origenerator.config import COMFYUI_INPUT_DIR, LIBRARY_VIDEOS_DIR, OUTPUT_PLACES
 from origenerator.content import an_item, as_sentence, item_words
 from origenerator.default_animation_settings import (
     the_default_animation_settings_window,
@@ -31,7 +31,7 @@ from origenerator.gallery.combine import cycle_names
 from origenerator.gui.combination import Combination
 from origenerator.gui.combine import Combine, CombineParts, ZoneLookups
 from origenerator.gui.deferred import defer
-from origenerator.gui.file_pick import FILE_FILTERS, pick_a_file
+from origenerator.gui.file_pick import FILE_FILTERS, pick_a_file, where_to_start
 from origenerator.gui.recent_videos import RecentVideo
 from origenerator.gui.zone_items import FilesOnly
 from origenerator.item_actions import actions_of
@@ -79,7 +79,7 @@ class CombineController(QObject):
                   "name_of": self._name_of, "leads_to": self._item_held}
         self.widget = Combine(
             ZoneLookups(self._image_lent_by, browse=self._browse_image, **shared),
-            ZoneLookups(self._video_lent_by, **shared),
+            ZoneLookups(self._video_lent_by, browse=self._browse_video, **shared),
             self._video_history)
         self.widget.video_used.connect(self._db.record_combine_video_use)
         self.widget.combine_requested.connect(self._on_request)
@@ -133,9 +133,23 @@ class CombineController(QObject):
         return self._files.name_of(held)
 
     def _browse_image(self) -> None:
-        path = pick_a_file(self.widget, "Image", FILE_FILTERS[MediaType.IMAGE])
+        path = pick_a_file(self.widget, "Image", FILE_FILTERS[MediaType.IMAGE], where_to_start(""))
         if path:
             self.widget.image_zone.set_item(path)
+
+    def _browse_video(self) -> None:
+        path = pick_a_file(self.widget, "Video", FILE_FILTERS[MediaType.VIDEO],
+                           where_to_start("", LIBRARY_VIDEOS_DIR))
+        if not path:
+            return
+        item = self._db.generation_of_file(path)
+        held = self._video_lent_by(item) if item is not None else None
+        if held is None:
+            self._host.tell("Combine can't use this file",
+                            "Combine can only use a video Origenerator made from an image, "
+                            "and this file is not one.")
+            return
+        self.widget.video_zone.set_item(held)
 
     def _image_lent_by(self, prompt_id: str) -> str | None:
         lent = gallery.image_lent_by(prompt_id, self._db.get_generation,

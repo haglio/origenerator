@@ -36,7 +36,7 @@ from shared_ui.alert import Level
 from shared_ui.colors import BLUE
 from shared_ui.preview import Preview
 from shared_ui.preview_taskbar import PREVIEW_LAUNCHER
-from shared_ui.testing import brought_to_front
+from shared_ui.testing import alert_shown, brought_to_front
 
 from origenerator import app_link, config, content, evolver_agreement, gallery, warm_gun_records
 from origenerator.app import (
@@ -44,6 +44,7 @@ from origenerator.app import (
     _configure_logging,
     _init_windows_taskbar_identity,
     _open_the_loading,
+    _refuse_a_library_of_its_own,
     _say_where_the_window_comes_up,
     _taskbar_identity,
     _the_preview_on_the_taskbar,
@@ -2200,3 +2201,10 @@ def test_the_launch_watches_the_gallery_for_the_phones_file_as_it_opens_the_libr
     _boot(library)
 
     assert watched == [library]
+
+
+def test_the_window_refusing_a_copy_that_is_not_the_production_one_offers_no_work_on_this(qapp):
+    with alert_shown() as shown:
+        assert _refuse_a_library_of_its_own(Path("C:/made-up/origenerator"), None) == 1
+
+    assert shown.call_args.kwargs["work_on_this"] is None

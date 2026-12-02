@@ -14,8 +14,8 @@ ICON_FILE = CHECKOUT / "icon.ico"
 WORK_ON_THIS = WorkOnThis("Origenerator", CHECKOUT)
 
 
-def error(title: str, message: str) -> None:
-    _show(title, message, error=True)
+def error(title: str, message: str, *, work_on_this: bool = True) -> None:
+    _show(title, message, error=True, work_on_this=WORK_ON_THIS if work_on_this else None)
 
 
 def warning(title: str, message: str) -> None:
@@ -30,17 +30,17 @@ def window_icon():
     return app_icon(ICON_FILE, shown_as(CHECKOUT))
 
 
-def _show(title: str, message: str, *, error: bool) -> None:
+def _show(title: str, message: str, *, error: bool, work_on_this: WorkOnThis | None = None) -> None:
     try:
         from shared_ui import alert  # noqa: PLC0415
 
         if error:
-            alert.show_error(title, message, icon=window_icon(), work_on_this=WORK_ON_THIS)
+            alert.show_error(title, message, icon=window_icon(), work_on_this=work_on_this)
         else:
             alert.show_warning(title, message, icon=window_icon())
     except Exception:
         log.exception("Could not open the alert window: %s", title)
-        _fall_back_to_windows(title, message, WORK_ON_THIS if error else None)
+        _fall_back_to_windows(title, message, work_on_this)
 
 
 def _fall_back_to_windows(title: str, message: str, work_on_this: WorkOnThis | None) -> None:

@@ -154,6 +154,8 @@ class ProgressTracker:
         self._last_value = None
         self._node = None
         self._pass_index = 0
+        self._begun: list[str] = []
+        self._unplanned = False
 
     def snapshot(self) -> dict:
         return {
@@ -165,6 +167,8 @@ class ProgressTracker:
             "node": self._node,
             "passes": self._passes,
             "pass_index": self._pass_index,
+            "begun": list(self._begun),
+            "unplanned": self._unplanned,
         }
 
     def restore(self, snapshot: dict) -> None:
@@ -180,6 +184,8 @@ class ProgressTracker:
         self._passes = max(1, int(snapshot.get("passes", self._passes)))
         began = 2 if self._banked else (1 if self._last_value is not None else 0)
         self._pass_index = int(snapshot.get("pass_index", began))
+        self._begun = [str(node) for node in snapshot.get("begun", [])]
+        self._unplanned = bool(snapshot.get("unplanned", False))
 
     def current(self) -> tuple[int, int]:
         if self._total <= 0:
@@ -206,6 +212,9 @@ class ProgressTracker:
             self._pass_index += 1
             self._begin_pass(node)
         self._last_value = value
+        grown = max(0, max_val - self._stage_max)
+        if self._unplanned:
+            self._total += grown * self._stage_seconds
         self._stage_max = max(self._stage_max, max_val)
         self._total = max(self._total,
                           self._banked + self._stage_max * self._stage_seconds)
@@ -219,6 +228,14 @@ class ProgressTracker:
     def _begin_pass(self, node: str | None) -> None:
         self._node = node
         self._stage_seconds = self._step_seconds.get(node, self._unbudgeted)
+        self._unplanned = self._outside_the_plan(node)
+        if node is not None:
+            self._begun.append(node)
+
+    def _outside_the_plan(self, node: str | None) -> bool:
+        if node is None or not self._step_seconds:
+            return False
+        return node not in self._step_seconds or node in self._begun
 
     def _reading(self, value: int) -> tuple[int, int]:
         done = min(self._banked + value * self._stage_seconds, self._total)

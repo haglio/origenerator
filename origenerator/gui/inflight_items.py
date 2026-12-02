@@ -112,7 +112,7 @@ class InFlightItems:
                     pass_progress=pass_progress,
                     stage=stage,
                     started_at=started,
-                    typical_seconds=self._typical_seconds(workflow_name, typical),
+                    typical_seconds=self._typical_seconds(workflow_name, typical, rows),
                 ),
                 reveal=reveal,
                 item_type=gallery.item_type_of(row),
@@ -178,11 +178,11 @@ class InFlightItems:
             )[:FOLDER_CELLS]
         return cache[folder_key]
 
-    def _typical_seconds(self, workflow_name: str, cache: dict):
+    @staticmethod
+    def _typical_seconds(workflow_name: str, cache: dict, rows: list[dict]):
         if workflow_name not in cache:
             cache[workflow_name] = timing.estimate_seconds(
-                self._db.recent_durations(workflow_name)
-            )
+                timing.recent_durations_among(rows, workflow_name))
         return cache[workflow_name]
 
 

@@ -45,9 +45,6 @@ class ReadsCounted(Database):
         self.asked.append("list_requests")
         return super().list_requests()
 
-    def recent_durations(self, workflow_name, limit=10):
-        self.asked.append("recent_durations")
-        return super().recent_durations(workflow_name, limit)
 
 
 class FakeJob:
@@ -412,14 +409,12 @@ def test_a_pass_lists_each_table_once_however_many_runs_the_queue_shows(build, s
         "a pass costs one listing of each table rather than a lookup per run")
 
 
-def test_a_pass_reads_a_workflows_usual_time_once_for_all_its_runs(build, sources):
-    sources = _three_runs_of_one_folder(sources)
+def test_a_workflows_usual_time_is_that_of_its_ten_newest_finished_runs(build):
+    finished = [_row(f"done-{n}", status="completed", duration_seconds=seconds, id=n)
+                for n, seconds in enumerate([90.0] * 5 + [30.0] * 10)]
+    items = build([*finished, _row("g1", status="running", id=99)])
 
-    build(sources_given=sources)
-
-    assert sources.db.asked.count("recent_durations") == 1, (
-        "the line often holds many runs of one workflow, so its usual time is worked out once "
-        "a pass")
+    assert items[0].reading.typical_seconds == pytest.approx(30.0)
 
 
 def test_a_pass_gathers_a_folders_thumbnails_once_for_all_its_runs(build, sources):

@@ -517,26 +517,6 @@ def _add_completed(db, prompt_id, workflow_name, duration):
     db.update_generation(prompt_id, status="completed", duration_seconds=duration)
 
 
-def test_recent_durations_filters_by_workflow_newest_first(tmp_path):
-    db = Database(tmp_path / "test.db")
-    _add_completed(db, "a", "sdxl_t2i", 10.0)
-    _add_completed(db, "b", "wan22_i2v", 900.0)
-    _add_completed(db, "c", "sdxl_t2i", 12.0)
-    db.insert_generation(NewGeneration(
-        prompt_id="d", workflow_name="sdxl_t2i", workflow_version="v002",
-        params_json="{}", workflow_json="{}",
-    ))
-
-    assert db.recent_durations("sdxl_t2i") == [12.0, 10.0]
-
-
-def test_recent_durations_respects_limit(tmp_path):
-    db = Database(tmp_path / "test.db")
-    for i in range(5):
-        _add_completed(db, f"r{i}", "sdxl_t2i", float(i))
-    assert db.recent_durations("sdxl_t2i", limit=2) == [4.0, 3.0]
-
-
 def test_completed_without_duration_selects_backfill_candidates(tmp_path):
     db = Database(tmp_path / "test.db")
     db.insert_generation(NewGeneration(prompt_id="needs", workflow_name="sdxl_t2i",

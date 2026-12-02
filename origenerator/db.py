@@ -141,9 +141,6 @@ class Database:
     def asked_when_finished(self) -> list[tuple[str, str]]:
         return self.generations.asked_when_finished()
 
-    def recent_durations(self, workflow_name: str, limit: int = 10) -> list[float]:
-        return self.generations.recent_durations(workflow_name, limit)
-
     def completed_without_duration(self) -> list[dict]:
         return self.generations.completed_without_duration()
 

@@ -323,19 +323,6 @@ class GenerationStore(Store):
         return ([(row[0], TRASH_WHEN_FINISHED) for row in rows if row[1]]
                 + [(row[0], ENHANCE_WHEN_FINISHED) for row in rows if row[2]])
 
-    def recent_durations(self, workflow_name: str, limit: int = 10) -> list[float]:
-        with self._connect() as conn:
-            rows = conn.execute(
-                """SELECT duration_seconds FROM generations
-                   WHERE workflow_name = ?
-                     AND status = ?
-                     AND duration_seconds IS NOT NULL
-                   ORDER BY id DESC
-                   LIMIT ?""",
-                (workflow_name, GenerationStatus.COMPLETED, limit),
-            ).fetchall()
-            return [r[0] for r in rows]
-
     def completed_without_duration(self) -> list[dict]:
         with self._connect() as conn:
             rows = conn.execute(

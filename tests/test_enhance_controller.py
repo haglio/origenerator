@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 from shared_ui.message_shape import ERROR, INFO, WARNING
 
-from origenerator import config, gallery
+from origenerator import config, gallery, timing
 from origenerator.db import Database
 from origenerator.enhance_presets import Preset
 from origenerator.gui import enhance_controller as module
@@ -689,7 +689,7 @@ def test_a_queued_job_shows_as_queued_rather_than_borrowing_a_frame(enhance,
                         lambda target, image, row: True)
     an_earlier_run = {"prompt_id": "earlier", "workflow_name": ENHANCE, "status": "completed",
                       "duration_seconds": 42.0}
-    controller, _host = enhance(db=stored([an_earlier_run]),
+    controller, _host = enhance(FakeHost(rows=[an_earlier_run]), db=stored([an_earlier_run]),
                                 jobs=FakeReroll([FakeJob("run-a", state="queued")]))
 
     run = controller.run_of(_image("i1"))
@@ -786,16 +786,6 @@ def test_which_image_a_run_is_of_is_worked_out_once_while_the_runs_stay_the_same
         "worked out again only when the set of runs changes")
 
 
-class _CountedDB(SpiedDB):
-    def __init__(self, path):
-        super().__init__(path)
-        self.durations_asked = []
-
-    def recent_durations(self, workflow_name, limit=10):
-        self.durations_asked.append(workflow_name)
-        return super().recent_durations(workflow_name, limit)
-
-
 def _enhancing_one_of_two(enhance, stored, *, kind=SpiedDB):
     rows = [_image("i1", files=("one.png",)), _image("i2", files=("two.png",))]
     db = stored(rows, kind=kind)
@@ -830,15 +820,18 @@ def test_a_frame_of_an_enhancement_redraws_only_the_tile_and_tab_of_its_image(en
     assert slideshows.frames == {"i1": b"frame"}
 
 
-def test_the_typical_seconds_of_an_enhancement_are_asked_once_however_many_frames_stream_in(
-        enhance, stored):
-    controller, db, _tab, _pane, _slideshows = _enhancing_one_of_two(
-        enhance, stored, kind=_CountedDB)
+def test_the_typical_seconds_of_an_enhancement_are_worked_out_once_however_many_frames_stream_in(
+        enhance, stored, monkeypatch):
+    worked_out = []
+    real = timing.recent_durations_among
+    monkeypatch.setattr(timing, "recent_durations_among",
+                        lambda rows, name, *more: worked_out.append(name) or real(rows, name, *more))
+    controller, _db, _tab, _pane, _slideshows = _enhancing_one_of_two(enhance, stored)
 
     for _frame in range(5):
         controller.show_the_frame_of("run-a")
 
-    assert db.durations_asked == [ENHANCE], (
+    assert worked_out == [ENHANCE], (
         "how long an enhancement takes changes only when one finishes, which the Job Queue "
         "says; frames come several times a second")
 

@@ -680,3 +680,12 @@ def test_a_flick_s_setter_button_opens_the_tool_for_flicks_and_a_video_s_the_one
         [(ItemType.FLICK, "vid"), (ItemType.VIDEO, "vid")],
         ["Set this flick's actions, then every flick that has none, one press apiece",
          "Set this video's actions, then every video that has none, one press apiece"])
+
+
+def test_a_flick_offers_no_finale_checkbox_and_a_video_does(action):
+    hidden = []
+    for workflow in ("wan22_flf2v_loop", "wan22_i2v"):
+        action.show_folder([dict(_video(), workflow_name=workflow)])
+        hidden.append(_box(action, MediaType.VIDEO, "third box").isHidden())
+
+    assert hidden == [True, False]

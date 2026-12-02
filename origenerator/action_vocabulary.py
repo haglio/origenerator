@@ -6,7 +6,7 @@ from funestra.video_families import normalized_text
 
 from origenerator.content import load_content
 from origenerator.item_actions import ItemActions
-from origenerator.media import MediaType
+from origenerator.media import ItemType, MediaType
 
 _BLOCKS = {MediaType.IMAGE: "image_actions", MediaType.VIDEO: "video_actions"}
 
@@ -129,6 +129,21 @@ def vocabulary(side: str, content: dict | None = None) -> Vocabulary:
 def _named_strings(listed) -> dict[str, str]:
     return {name.strip(): said.strip() for name, said in _table(listed).items()
             if isinstance(name, str) and isinstance(said, str) and said.strip()}
+
+
+def finale_checkbox() -> str:
+    return str(load_content().get("genau_finale_checkbox") or "")
+
+
+def checkboxes_for(item_type: str, checkboxes: tuple[str, ...]) -> tuple[str, ...]:
+    if item_type != ItemType.FLICK:
+        return checkboxes
+    return tuple(name for name in checkboxes if name != finale_checkbox())
+
+
+def vocabulary_for(item_type: str) -> Vocabulary:
+    words = vocabulary(ItemType(item_type).filed_as)
+    return words._replace(checkboxes=checkboxes_for(item_type, words.checkboxes))
 
 
 def actions_heard_as(content: dict | None = None) -> dict[str, tuple[str, ...]]:

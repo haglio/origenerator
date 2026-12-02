@@ -6,7 +6,7 @@ from shared_ui.spacing import GAP_MEDIUM
 from shared_ui.tick_control import TickControl
 
 from origenerator.action_setter_tool import the_setter_tool
-from origenerator.action_vocabulary import vocabulary
+from origenerator.action_vocabulary import checkboxes_for, vocabulary
 from origenerator.content import as_sentence, item_words
 from origenerator.gallery import media_type_of_row
 from origenerator.gallery.non_ai import started_from_no_image
@@ -115,6 +115,9 @@ class _Side(QWidget):
 
     def is_for(self, item_type: str) -> None:
         self._setter.setToolTip(setter_tip(item_type))
+        offered = checkboxes_for(item_type, tuple(self._boxes))
+        for name, box in self._boxes.items():
+            box.setHidden(name not in offered)
 
     def _name_the_setter(self) -> None:
         self._setter.setText(EDIT if self._pills.names() else ADD)

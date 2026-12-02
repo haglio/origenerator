@@ -8,6 +8,7 @@ from app_support import wrong_actions
 from PIL import Image
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
+from shared_ui.tick_control import TickControl
 
 from origenerator import config, gallery
 from origenerator.action_setter_tool import (
@@ -286,3 +287,17 @@ def test_with_nothing_waiting_the_tool_says_so_in_the_word_for_its_type_of_item(
     assert [the_setter_tool(item_type) for item_type in ItemType] == [
         "Every image already has its actions.", "Every video already has its actions.",
         "Every flick already has its actions."]
+
+
+def test_the_tool_for_flicks_offers_no_finale_checkbox_and_the_one_for_videos_does(
+        tmp_path, monkeypatch, qtbot):
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "gallery.db")
+    _a_finished_video(Database(config.DB_PATH), "vid")
+    _a_finished_video(Database(config.DB_PATH), "loop", workflow="wan22_flf2v_loop")
+    offered = []
+    for item_type in (ItemType.FLICK, ItemType.VIDEO):
+        window = the_setter_tool(item_type)
+        qtbot.addWidget(window)
+        offered.append([box.text() for box in window.findChildren(TickControl)])
+
+    assert offered == [[], ["third box"]]

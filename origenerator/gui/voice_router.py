@@ -23,6 +23,14 @@ from origenerator.voice.app_commands import (
     DRIVE_SWITCH as _DRIVE,
 )
 from origenerator.voice.app_commands import (
+    HUD_COLLAPSES,
+    SWITCHES_A_HOST_HOLDS,
+    AppCommand,
+    BarSetting,
+    GoToCollection,
+    phrases_heard_only_outright,
+)
+from origenerator.voice.app_commands import (
     MIC_SWITCH as _MIC,
 )
 from origenerator.voice.app_commands import (
@@ -36,13 +44,6 @@ from origenerator.voice.app_commands import (
 )
 from origenerator.voice.app_commands import (
     SWITCHES as _SWITCHES,
-)
-from origenerator.voice.app_commands import (
-    SWITCHES_A_HOST_HOLDS,
-    AppCommand,
-    BarSetting,
-    GoToCollection,
-    phrases_heard_only_outright,
 )
 from origenerator.voice.commands import (
     CollectionCommand,
@@ -256,6 +257,8 @@ class VoiceRouter(QObject):
             self._flip_switch(command)
         elif command is AppCommand.SWITCH:
             self._slideshows.switch_sides()
+        elif command in HUD_COLLAPSES:
+            self._collapse_the_hud(command)
         elif command in _MOTION:
             self._move_the_motion(command)
         elif self._slideshows.showing is not None and command in _ABOUT_THE_SLIDE:
@@ -274,6 +277,12 @@ class VoiceRouter(QObject):
             self._slideshows.note_voice_command(f"no {label} collection yet", kind=WARNING)
             return
         self._slideshows.note_voice_command(label)
+
+    def _collapse_the_hud(self, command: AppCommand) -> None:
+        minimized = HUD_COLLAPSES[command]
+        if not self._slideshows.collapse_the_shown_hud(minimized):
+            self._slideshows.note_voice_command(
+                f"No HUD to {'minimize' if minimized else 'restore'}", kind=WARNING)
 
     def _flip_switch(self, command: AppCommand) -> None:
         switch, want, name = _SWITCHES[command]

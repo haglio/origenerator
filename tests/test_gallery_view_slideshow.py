@@ -190,7 +190,7 @@ def test_the_item_picked_comes_first_though_another_in_the_folder_is_being_enhan
     slideshow.close()
 
 
-def _standalone_slideshow(qtbot, monkeypatch):
+def _standalone_view_and_slideshow(qtbot, monkeypatch):
     keep_rows_on_disk(monkeypatch)
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _image("i2", "a cat", 50, 2)]))
     qtbot.addWidget(view)
@@ -198,7 +198,11 @@ def _standalone_slideshow(qtbot, monkeypatch):
     _select_first_leaf(view)
     view.slideshows.start()
     funestra_of(view.slideshows.showing.shown)
-    return view.slideshows.showing
+    return view, view.slideshows.showing
+
+
+def _standalone_slideshow(qtbot, monkeypatch):
+    return _standalone_view_and_slideshow(qtbot, monkeypatch)[1]
 
 
 def test_a_standalone_slideshow_wears_the_funestras_own_hud(qtbot, monkeypatch):
@@ -216,6 +220,19 @@ def test_minimize_this_funestra_on_a_standalone_hud_minimizes_the_slideshows_win
     assert slideshow.shown.press(f"{slideshow.shown.hud_shape}_minimize")
 
     assert program_of(slideshow).window.minimized
+    slideshow.close()
+
+
+def test_minimize_hud_said_standalone_minimizes_the_slideshows_hud_and_restore_hud_brings_it_back(
+        qtbot, monkeypatch):
+    view, slideshow = _standalone_view_and_slideshow(qtbot, monkeypatch)
+    shape = slideshow.shown.hud_shape
+
+    assert view.run_spoken_command("minimize HUD")
+    assert view.hud_place(shape)[1] is True
+
+    assert view.run_spoken_command("restore HUD")
+    assert view.hud_place(shape)[1] is False
     slideshow.close()
 
 

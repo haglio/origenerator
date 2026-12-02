@@ -145,9 +145,14 @@ class FakeSlideshows:
         self.filters = []
         self.slide_words = []
         self.sides_switched = 0
+        self.huds_collapsed = []
 
     def switch_sides(self):
         self.sides_switched += 1
+
+    def collapse_the_shown_hud(self, minimized):
+        self.huds_collapsed.append(minimized)
+        return self.showing is not None
 
     def surface_for(self, shape):
         return self.by_shape.get(shape) if shape is not None else self.showing
@@ -469,6 +474,29 @@ def test_a_spoken_switch_flips_the_bank_switch_itself(router):
 
     assert radio.set_to == [True]
     assert slideshows.said == ["Origenerator Radio on"]
+
+
+@pytest.mark.parametrize(("said", "minimized"), [
+    ("minimize HUD", True), ("HUD minimize", True), ("collapse HUD", True),
+    ("restore HUD", False), ("HUD restore", False), ("maximize HUD", False),
+    ("expand HUD", False),
+])
+def test_the_words_fun_time_takes_for_the_hud_minimize_or_restore_the_slideshows_hud(
+        router, said, minimized):
+    voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=FakeSlideshow()))
+
+    voice.on_command(shaped_app_command(said))
+
+    assert slideshows.huds_collapsed == [minimized]
+
+
+def test_minimize_hud_with_no_slideshow_up_says_there_is_no_hud(router):
+    voice, _host, slideshows = router()
+
+    voice.on_command(shaped_app_command("minimize HUD"))
+
+    assert slideshows.said == ["No HUD to minimize"]
+    assert slideshows.kinds == [WARNING]
 
 
 def test_a_switch_this_window_does_not_have_says_the_session_owns_it(router):

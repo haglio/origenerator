@@ -180,3 +180,14 @@ def test_a_programs_clock_read_a_tick_behind_its_threads_gives_the_other_threads
                            computer_all=2.0)
 
     assert "the program's other threads for 0.00 s" in behind.said()
+
+
+def test_a_stretch_shares_its_seconds_among_the_functions_and_lines_each_look_found():
+    looks = LooksAtAThread(_WATCHED, frames=_every_threads_frames)
+    for _ in range(4):
+        looks.look()
+
+    inside, innermost = looks.seconds_inside(0.8)
+
+    assert inside == Counter({"gallery_view._build_ui": 0.8, "core.__init__": 0.8})
+    assert innermost == Counter({"gallery_view._build_ui line 1": 0.8})

@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QApplication
 from origenerator import single_instance
 from origenerator.freeze_watch import (
     CLOSED_WITHIN_S,
+    DURATIONS_NAMED_IN_A_MINUTE,
     HANDED_OVER_WITHIN_S,
     LATE_AFTER_S,
     STALL_LINES_A_MINUTE,
@@ -372,7 +373,29 @@ def test_a_minute_with_stalls_ends_in_a_line_summing_them_up(caplog):
     assert _said(caplog) == [
         f"Window stalls over 60 s: {STALL_LINES_A_MINUTE + 2}, "
         f"{0.3 * (STALL_LINES_A_MINUTE + 2):.2f} s in all, worst 0.30 s, "
-        "2 not written one by one"]
+        "2 not written one by one; those 2 lasted, longest first: 0.30, 0.30 s; "
+        "in them the window's thread had a processor for 0.30 s, the program's other threads "
+        "for 0.60 s, and the computer's processors were 25% busy; and how many of their "
+        "seconds were spent inside each function: gallery_view.refresh 0.60, app.run 0.60; "
+        "and at which line of its own code it stood innermost: "
+        "gallery_view.refresh line 1200 0.60"]
+
+
+def test_a_minute_of_more_stalls_than_its_line_lists_says_what_the_rest_add_up_to(caplog):
+    window = _Window()
+    stalls = _stalls(window)
+    unwritten = DURATIONS_NAMED_IN_A_MINUTE + 3
+    for _ in range(STALL_LINES_A_MINUTE + unwritten):
+        _busy_for(window, stalls, 0.3)
+
+    with caplog.at_level(logging.INFO, logger="origenerator.freeze_watch"):
+        caplog.clear()
+        _answering_until(window, stalls, 60.1)
+
+    [minute] = _said(caplog)
+    assert f"{unwritten} not written one by one; those {unwritten} lasted, longest first: " in minute
+    assert minute.count("0.30, ") == DURATIONS_NAMED_IN_A_MINUTE
+    assert ", and 3 more, 0.90 s in all; in them " in minute
 
 
 def test_a_minute_without_a_stall_writes_nothing(caplog):

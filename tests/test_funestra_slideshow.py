@@ -228,6 +228,23 @@ def test_a_file_the_funestra_would_not_open_is_stepped_past(qtbot, tmp_path):
         "cannot open would be a black screen for the rest of the slideshow")
 
 
+def test_stepping_past_a_file_says_which_file_and_whether_it_is_on_disk(qtbot, tmp_path, caplog):
+    kept, gone = tmp_path / "kept.png", tmp_path / "gone.png"
+    kept.write_bytes(b"made up")
+    slideshow = _slideshow_with_the_funestra_on(qtbot, tmp_path, video=str(kept))
+
+    with caplog.at_level("WARNING", logger=funestra_slideshow.__name__):
+        _says(slideshow, video=str(kept), idle=True)
+        slideshow.tick()
+        _says(slideshow, video=str(gone), loads=2, idle=True)
+        slideshow.tick()
+
+    assert [record.getMessage().split(": ", 1)[1] for record in caplog.records] == [
+        f"{kept}, which is on disk", f"{gone}, which is not on disk"], (
+        "the Funestra's own words go nowhere, so the warning is all there is to tell a file "
+        "missing from the library from one the Funestra refused")
+
+
 def test_each_file_that_would_not_open_is_stepped_past_once(qtbot, tmp_path):
     slideshow = _slideshow_with_the_funestra_on(qtbot, tmp_path, video="one.png")
     _says(slideshow, video="one.png", idle=True)

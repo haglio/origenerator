@@ -65,6 +65,10 @@ _POLL_MS = round(STATUS_INTERVAL_S * 1000)
 _NOT_HEARD_YET = object()
 
 
+def _on_disk_or_not(video: str) -> str:
+    return "on disk" if video and Path(video).is_file() else "not on disk"
+
+
 @dataclass(frozen=True)
 class OnTheFunestra:
     item: str = ""
@@ -313,7 +317,8 @@ class FunestraSlideshow(QObject):
         if self._refusal_checked or fields.get("idle") != "1" or status.paused:
             return
         self._refusal_checked = True
-        logger.warning("The %s Funestra would not open a file; stepping past it", self._shape)
+        logger.warning("The %s Funestra would not open a file; stepping past it: %s, which is %s",
+                       self._shape, status.video, _on_disk_or_not(status.video))
         self._unlock()
         self._send(NEXT)
 

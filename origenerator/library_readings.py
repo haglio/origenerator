@@ -153,6 +153,7 @@ class LibraryReadings:
                 library.rows, library.held_rows, library.image_index, library.readings)
         for shape in shapes:
             library.collection_counts(shape)
+        _ = library.files_made
         return Prepared(library, names, before, state, tuple(shapes),
                         _customs_by_shape(library, shapes),
                         self._db.list_requests())

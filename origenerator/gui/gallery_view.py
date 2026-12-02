@@ -316,6 +316,7 @@ class GalleryView(QWidget):
         self._edits_given = actions
         self._aims_held: bool | None = None
         self.rest_built = False
+        self._went_to: tuple[str | None, str] | None = None
         if not the_rest_later:
             self.build_the_rest()
 
@@ -2503,7 +2504,8 @@ class GalleryView(QWidget):
         self.go_to_generation(prompt_id)
 
     def go_to_file(self, path: str):
-        prompt_id = self._db.generation_of_file(path)
+        prompt_id = (self.library.reading.files_made.generation_of(path)
+                     or self._db.generation_of_file(path))
         if prompt_id is not None:
             self.show_generation(prompt_id)
 
@@ -2521,11 +2523,17 @@ class GalleryView(QWidget):
                 self._tree.setCurrentItem(item)
                 if not drawn_by_the_signal:
                     self._on_folder_selected(item, None)
-        self._on_thumbnail_clicked(prompt_id)
         revealed = self._gallery_pane.reveal_tile(prompt_id)
+        went = self._went_to = (self.selected_folder_key(), prompt_id)
+        self._after_painting(lambda: self._fill_in_where_it_went(went))
         logger.info("Went to %s: folder %s, %d items listed, tile shown %s",
                     prompt_id, self.selected_folder_key(),
                     len(self._gallery_pane.listed_prompt_ids()), revealed)
+
+    def _fill_in_where_it_went(self, went: tuple[str | None, str]) -> None:
+        here, prompt_id = went
+        if went is self._went_to and self.selected_folder_key() == here:
+            self._on_thumbnail_clicked(prompt_id)
 
     def _folder_row_for(self, prompt_id: str):
         leaf = self.toc.leaf_by_id.get(prompt_id)

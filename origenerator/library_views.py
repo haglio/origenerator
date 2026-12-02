@@ -146,6 +146,10 @@ class LibrarySnapshot:
         return FilesMade.of(self.video_rows)
 
     @cached_property
+    def files_made(self) -> FilesMade:
+        return FilesMade.of(self.rows)
+
+    @cached_property
     def recency(self) -> dict:
         return gallery.enhancement_recency(self.rows)
 

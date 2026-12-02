@@ -27,6 +27,7 @@ from origenerator.fun_time_bridge import (
 )
 from origenerator.fun_time_mode import majority_shape, region_for_items
 from origenerator.funscript import funscript_of
+from origenerator.gallery.collection import ALL_COLLECTIONS, folder_collection
 from origenerator.gallery.collection import (
     FAVORITES_KEY as _FAVORITES_KEY,
 )
@@ -34,7 +35,6 @@ from origenerator.gallery.collection import (
     LATEST_KEY as _LATEST_KEY,
 )
 from origenerator.gallery.collection import collection as _collection
-from origenerator.gallery.collection import folder_collection
 from origenerator.gallery.non_ai import video_kino_plays
 from origenerator.gallery.shapes import (
     SHAPES as _SHAPES,
@@ -340,8 +340,10 @@ class SlideshowDirector:
 
     def plays_what_is_listed(self) -> bool:
         listing = self._listing()
-        location = self._where_it_would_play(listing.location, None, listing.shape).location
-        return any(where == location and slideshow.is_showing()
+        played = self._where_it_would_play(listing.location, None, listing.shape)
+        switches = {played.switch} - {None}
+        return any(where == played.location and _collection_switches_on(slideshow.filters)
+                   == switches and slideshow.is_showing()
                    for slideshow, where in self._live_slideshows)
 
     @staticmethod
@@ -584,6 +586,7 @@ class SlideshowDirector:
         if filters is None:
             filters = self._filters if self._fun_time is None else SlideshowFilters()
         slideshow.take_up(filters, keep_the_slide=keep_the_slide)
+        self._slideshows_moved()
         if carrying.resume is not None:
             slideshow.resume(carrying.resume, opened_on_it=keep_the_slide)
         if not keep_the_slide:
@@ -690,6 +693,7 @@ class SlideshowDirector:
     def _note_filters(self, filters: SlideshowFilters) -> None:
         if self._fun_time is None:
             self._filters = filters
+        self._slideshows_moved()
 
     def pause_or_play_the_room(self) -> None:
         if self._fun_time is None:
@@ -1427,6 +1431,13 @@ class SlideshowDirector:
     def _is_enhanced(self, prompt_id: str) -> bool:
         return self._library().is_enhanced_id(prompt_id)
 
+
+_COLLECTION_SWITCHES = tuple(found.slideshow_filter for found in ALL_COLLECTIONS
+                             if found.slideshow_filter is not None)
+
+
+def _collection_switches_on(filters: SlideshowFilters) -> set[str]:
+    return {name for name in _COLLECTION_SWITCHES if getattr(filters, name)}
 
 def _plays_newest_first(location) -> bool:
     collection = folder_collection(_split_collection_key(location)[0])

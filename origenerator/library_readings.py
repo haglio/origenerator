@@ -137,8 +137,7 @@ class LibraryReadings:
 
     def show_sides(self, shapes) -> None:
         self._shapes = tuple(shapes)
-        self.customs_by_shape = {shape: self.reading.custom_collections(shape)
-                                 for shape in shapes}
+        self.customs_by_shape = _customs_by_shape(self.reading, shapes)
 
     def prepare(self, rows, meta, shapes, state: tuple[int, int]) -> Prepared:
         before = self.reading
@@ -155,7 +154,7 @@ class LibraryReadings:
         for shape in shapes:
             library.collection_counts(shape)
         return Prepared(library, names, before, state, tuple(shapes),
-                        {shape: library.custom_collections(shape) for shape in shapes},
+                        _customs_by_shape(library, shapes),
                         self._db.list_requests())
 
     def still_over(self, prepared: Prepared, shapes) -> bool:
@@ -194,6 +193,10 @@ class LibraryReadings:
             return row
         return next((held for held in self.reading.held_rows
                      if held["prompt_id"] == prompt_id), None)
+
+
+def _customs_by_shape(library: LibrarySnapshot, shapes) -> dict[str, list]:
+    return {shape: library.custom_collections(shape) for shape in shapes}
 
 
 def every_custom_collection(customs_by_shape: dict[str, list]) -> list:

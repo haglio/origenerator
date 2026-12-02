@@ -304,6 +304,14 @@ def test_a_run_of_generations_from_one_folder_is_stood_for_by_the_newest_of_them
     assert _ids(one_per_stretch(newest_first, image_index={})) == ["g5", "g3", "g2"]
 
 
+def test_every_video_no_model_made_stands_for_itself_however_many_sit_in_one_folder():
+    kept_on_disk = [{**_image(f"n{n}", "", seed=0), "source": "non_ai",
+                     "workflow_name": "non-ai:sample/full", "id": n} for n in (3, 2, 1)]
+
+    assert _ids(one_per_stretch(kept_on_disk, image_index={})) == ["n3", "n2", "n1"], (
+        "a scan files a folder of them one after another, which is no run of generations")
+
+
 def test_an_enhanced_version_belongs_to_its_run_like_any_other_item():
     better = _image("g3", "a red fox", seed=2)
     better["params_json"] = json.dumps({**json.loads(better["params_json"]), "enhance": True})

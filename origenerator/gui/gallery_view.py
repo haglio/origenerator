@@ -1104,6 +1104,31 @@ class GalleryView(QWidget):
                 self._re_aim_every_button()
 
     def _redraw(self, rows, meta, prepared: Prepared | None):
+        with self._standing_where_the_view_stood():
+            self.combine.offer_the_actions(rows)
+            trash_collection.settle_regenerations(self._db)
+            library = self.library.take(rows, meta, self._tree.shapes, prepared)
+            drawn_from = self.library.drawn_from
+            rows = library.rows
+            searched = drawn_from.searched
+            if searched is None or not self.search.index.take_worked_out(searched):
+                self.search.index.update(rows + library.held_rows, drawn_from.named_folders(),
+                                         item_name=drawn_from.name_of)
+            requests = self.library.requests
+            self._gallery_pane.set_model(library, requests=requests)
+            self._draw_the_toc(library)
+            self._selected_row = None
+            self.generate_pane.reconcile_previews(self.library.live_ids)
+            self.generate_pane.reread_names()
+            self.combine.reread_names()
+        self.job_queue.update(self.job_queue.items(rows=rows, requests=requests))
+        self._reconcile_generating()
+        for tab in self.generate_pane.generate_tabs():
+            tab.refresh_generate_caption()
+        self._folder_switches.take_in_the_arrivals()
+
+    @contextmanager
+    def _standing_where_the_view_stood(self):
         standing = self.toc.selected_folder_key()
         place = self._gallery_pane.place()
         toc_place = self.toc.place()
@@ -1114,27 +1139,7 @@ class GalleryView(QWidget):
         selected_gen = self.selected_generation()
         reroll_key = self._selected_reroll_key
         self._pending_key = self._pending_selection = None
-        self.combine.offer_the_actions(rows)
-        trash_collection.settle_regenerations(self._db)
-        library = self.library.take(rows, meta, self._tree.shapes, prepared)
-        drawn_from = self.library.drawn_from
-        rows = library.rows
-        trees = {shape: library.tree(shape) for shape in self._tree.shapes}
-        searched = drawn_from.searched
-        if searched is None or not self.search.index.take_worked_out(searched):
-            self.search.index.update(rows + library.held_rows, drawn_from.named_folders(),
-                                     item_name=drawn_from.name_of)
-        requests = self.library.requests
-        self._gallery_pane.set_model(library, requests=requests)
-        self.toc.populate(
-            self._build_sides(trees), folder_meta=meta,
-            recently_worked=gallery.recently_worked_folders(trees, rows, bumped=library.recency),
-        )
-        self.toc.picked_together = None
-        self._selected_row = None
-        self.generate_pane.reconcile_previews(self.library.live_ids)
-        self.generate_pane.reread_names()
-        self.combine.reread_names()
+        yield
         target = (self.toc.item_for(selected_key) if selected_key
                   else None) or self.toc.default_item()
         with self._navigation.off_the_record():
@@ -1153,11 +1158,15 @@ class GalleryView(QWidget):
         if standing is not None and self.toc.selected_folder_key() == standing:
             self._gallery_pane.return_to(place)
             self.toc.return_to(toc_place)
-        self.job_queue.update(self.job_queue.items(rows=rows, requests=requests))
-        self._reconcile_generating()
-        for tab in self.generate_pane.generate_tabs():
-            tab.refresh_generate_caption()
-        self._folder_switches.take_in_the_arrivals()
+
+    def _draw_the_toc(self, library) -> None:
+        trees = {shape: library.tree(shape) for shape in self._tree.shapes}
+        self.toc.populate(
+            self._build_sides(trees), folder_meta=self.library.folder_meta,
+            recently_worked=gallery.recently_worked_folders(trees, library.rows,
+                                                            bumped=library.recency),
+        )
+        self.toc.picked_together = None
 
     def _show_the_folder_again(self, item) -> None:
         if self._tree.is_current(item):
@@ -1191,8 +1200,13 @@ class GalleryView(QWidget):
         if not self.toc.built:
             return
         stop_spinning = spin_the_pointer()
-        self.refresh_off_the_window_thread(
-            lambda: (self._re_aim_every_button(), stop_spinning()))
+        try:
+            self.library.show_sides(self._tree.shapes)
+            with self._buttons_aimed_once_at_the_end(), self._standing_where_the_view_stood():
+                self._draw_the_toc(self.library.reading)
+                self._re_aim_every_button()
+        finally:
+            stop_spinning()
 
     def _reselect_generation(self, prompt_id: str | None):
         if not prompt_id or prompt_id not in self._gallery_pane.listed_prompt_ids():

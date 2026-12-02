@@ -135,6 +135,11 @@ class LibraryReadings:
         self.requests = prepared.requests
         return library
 
+    def show_sides(self, shapes) -> None:
+        self._shapes = tuple(shapes)
+        self.customs_by_shape = {shape: self.reading.custom_collections(shape)
+                                 for shape in shapes}
+
     def prepare(self, rows, meta, shapes, state: tuple[int, int]) -> Prepared:
         before = self.reading
         moved = state != self._lists_built_from

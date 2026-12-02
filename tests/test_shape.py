@@ -334,6 +334,45 @@ def test_the_radio_builds_no_list_it_has_already_built(qtbot, tmp_path, monkeypa
         "far more often than the radio moves, so Together's list is built when first drawn")
 
 
+def test_the_radio_draws_the_toc_from_the_library_it_holds_without_reading_it_again(
+        qtbot, tmp_path, monkeypatch):
+    tall = _thumbed(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    wide = _thumbed(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
+    db = database_of([tall, wide])
+    view = GalleryView(db)
+    qtbot.addWidget(view)
+    view.refresh()
+    reads = []
+    real_read = db.list_generations
+    monkeypatch.setattr(db, "list_generations", lambda *a, **k: reads.append(1) or real_read(*a, **k))
+
+    view._tree.together_button.click()
+    view._tree.separate_button.click()
+
+    assert reads == []
+    assert shaped_key(gallery.ALL_KEY, PORTRAIT) in view.toc.item_by_key
+    assert shaped_key(gallery.ALL_KEY, LANDSCAPE) in view.toc.item_by_key
+
+
+def test_a_side_shown_again_keeps_its_folders_rather_than_drawing_them_again(qtbot, tmp_path):
+    tall = _thumbed(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    wide = _thumbed(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
+    view = GalleryView(database_of([tall, wide]))
+    qtbot.addWidget(view)
+    view.refresh()
+    drawn = {side: view.toc.item_by_key[shaped_key(gallery.ALL_KEY, side)]
+             for side in (PORTRAIT, LANDSCAPE)}
+
+    view._tree.together_button.click()
+    hidden = [key for key in view.toc.item_by_key if shape_of(key) != BOTH]
+    view._tree.separate_button.click()
+
+    assert hidden == [], "the hidden sides' folders are not the ones a click or a search finds"
+    assert all(view.toc.item_by_key[shaped_key(gallery.ALL_KEY, side)] is item
+               for side, item in drawn.items()), (
+        "drawing a side's folders again is most of what the radio waits on")
+
+
 def test_a_library_that_has_changed_builds_its_lists_again(qtbot, tmp_path, monkeypatch):
     tall = _thumbed(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
     db = database_of([tall])

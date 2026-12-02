@@ -119,8 +119,8 @@ def test_a_running_run_reports_both_its_counts():
 
 
 def test_the_line_over_the_bar_names_what_the_app_is_doing():
-    running = RunReading(status=JobState.RUNNING, progress=(5, 20), stage="Upscaling")
-    assert "Upscaling" in running.caption()
+    running = RunReading(status=JobState.RUNNING, progress=(5, 20), stage="Upscale")
+    assert "Upscale" in running.caption()
 
 
 def test_the_cancel_hover_says_which_of_the_two_the_press_will_do():

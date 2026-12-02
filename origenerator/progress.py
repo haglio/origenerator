@@ -55,34 +55,34 @@ def _step_seconds(class_type: str, inputs: dict, frames: int) -> float:
 
 
 _STAGE_NAMES = {
-    "CLIPLoader": "Loading models",
-    "DualCLIPLoader": "Loading models",
-    "CLIPVisionLoader": "Loading models",
-    "VAELoader": "Loading models",
-    "UNETLoader": "Loading models",
-    "UnetLoaderGGUF": "Loading models",
-    "CheckpointLoaderSimple": "Loading models",
-    "ControlNetLoader": "Loading models",
-    "UpscaleModelLoader": "Loading models",
-    "LoraLoaderModelOnly": "Loading models",
-    "HunyuanModelLoader": "Loading models",
-    "HunyuanDependenciesLoader": "Loading models",
-    "DownloadAndLoadDepthAnythingV2Model": "Loading models",
-    "UltralyticsDetectorProvider": "Loading models",
-    "CLIPTextEncode": "Reading the prompt",
-    "LoadImage": "Loading the image",
-    "CLIPVisionEncode": "Reading the image",
-    "DepthAnything_V2": "Reading the depth",
-    "BboxDetectorSEGS": "Finding the parts",
-    "WanImageToVideo": "Preparing the video",
-    "WanFirstLastFrameToVideo": "Preparing the video",
-    "EmptyHunyuanLatentVideo": "Preparing the video",
-    "VAEEncode": "Preparing",
-    "ImageUpscaleWithModel": "Upscaling",
-    "VAEDecode": "Decoding frames",
-    "RIFE VFI": "Smoothing the motion",
-    "VHS_VideoCombine": "Writing the video",
-    "SaveImage": "Saving the image",
+    "CLIPLoader": "Load models",
+    "DualCLIPLoader": "Load models",
+    "CLIPVisionLoader": "Load models",
+    "VAELoader": "Load models",
+    "UNETLoader": "Load models",
+    "UnetLoaderGGUF": "Load models",
+    "CheckpointLoaderSimple": "Load models",
+    "ControlNetLoader": "Load models",
+    "UpscaleModelLoader": "Load models",
+    "LoraLoaderModelOnly": "Load models",
+    "HunyuanModelLoader": "Load models",
+    "HunyuanDependenciesLoader": "Load models",
+    "DownloadAndLoadDepthAnythingV2Model": "Load models",
+    "UltralyticsDetectorProvider": "Load models",
+    "CLIPTextEncode": "Read the prompt",
+    "LoadImage": "Load the image",
+    "CLIPVisionEncode": "Read the image",
+    "DepthAnything_V2": "Read the depth",
+    "BboxDetectorSEGS": "Find the parts",
+    "WanImageToVideo": "Prepare the video",
+    "WanFirstLastFrameToVideo": "Prepare the video",
+    "EmptyHunyuanLatentVideo": "Prepare the video",
+    "VAEEncode": "Prepare",
+    "ImageUpscaleWithModel": "Upscale",
+    "VAEDecode": "Decode frames",
+    "RIFE VFI": "Smooth the motion",
+    "VHS_VideoCombine": "Write the video",
+    "SaveImage": "Save the image",
 }
 
 
@@ -156,6 +156,7 @@ class ProgressTracker:
         self._pass_index = 0
         self._begun: list[str] = []
         self._unplanned = False
+        self._shown = 0.0
 
     def snapshot(self) -> dict:
         return {
@@ -169,6 +170,7 @@ class ProgressTracker:
             "pass_index": self._pass_index,
             "begun": list(self._begun),
             "unplanned": self._unplanned,
+            "shown": self._shown,
         }
 
     def restore(self, snapshot: dict) -> None:
@@ -186,6 +188,7 @@ class ProgressTracker:
         self._pass_index = int(snapshot.get("pass_index", began))
         self._begun = [str(node) for node in snapshot.get("begun", [])]
         self._unplanned = bool(snapshot.get("unplanned", False))
+        self._shown = float(snapshot.get("shown", 0.0))
 
     def current(self) -> tuple[int, int]:
         if self._total <= 0:
@@ -239,4 +242,5 @@ class ProgressTracker:
 
     def _reading(self, value: int) -> tuple[int, int]:
         done = min(self._banked + value * self._stage_seconds, self._total)
-        return round(done), max(1, round(self._total))
+        self._shown = max(self._shown, done / self._total)
+        return round(self._shown * self._total), max(1, round(self._total))

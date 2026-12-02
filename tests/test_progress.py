@@ -151,7 +151,7 @@ def test_a_restart_during_a_pass_nobody_budgeted_still_widens_the_bar_for_it():
     assert resumed.update(20, 20, "a") == (40, 40)
 
 
-def test_a_second_region_widens_the_total_rather_than_pinning_the_bar(
+def test_a_second_region_is_counted_on_the_thin_bar_while_the_big_one_holds(
         enhance_payload_on_any_machine):
     payload = enhance_payload_on_any_machine(
         enhance_steps=20, enhance_detail_fixes={"faces": 0.45, "hands": 0.5})
@@ -161,10 +161,11 @@ def test_a_second_region_widens_the_total_rather_than_pinning_the_bar(
     for node in (tail, faces, hands):
         tracker.update(1, 20, node)
         tracker.update(20, 20, node)
-    assert tracker.update(1, 20, hands) == (16, 19), (
+    assert tracker.update(1, 20, hands) == (19, 19), (
+        "the big bar never goes back, even when a pass turns up after it filled")
+    assert tracker.current_pass() == (1, 20), (
         "Impact Pack's detailer names the same node for every region it samples, "
         "so a count starting over is a new pass too")
-    assert tracker.update(20, 20, hands) == (19, 19)
 
 
 def test_two_passes_of_unequal_cost_are_told_apart_by_the_node_they_name():
@@ -202,12 +203,12 @@ def test_the_minutes_before_the_first_step_are_named_too():
     payload = _payload("wan22_i2v", steps=20, enable_audio=True)
     names = stage_names(payload)
     the_high_noise_model, *_ = _ids(payload, "UNETLoader")
-    assert names[the_high_noise_model] == "Loading models"
-    assert names["10"] == "Reading the prompt"
-    assert names["12"] == "Loading the image"
-    assert names["14"] == "Preparing the video"
-    assert names["17"] == "Decoding frames"
-    assert names["19"] == "Writing the video"
+    assert names[the_high_noise_model] == "Load models"
+    assert names["10"] == "Read the prompt"
+    assert names["12"] == "Load the image"
+    assert names["14"] == "Prepare the video"
+    assert names["17"] == "Decode frames"
+    assert names["19"] == "Write the video"
 
 
 def test_a_node_with_nothing_worth_saying_is_left_unnamed():
@@ -247,7 +248,7 @@ def test_a_band_grows_when_an_unbudgeted_second_pass_turns_up():
 def test_an_unbudgeted_pass_is_charged_at_the_cheapest_rate_the_job_knows():
     tracker = ProgressTracker(90, passes=2, step_seconds={"a": 40.0, "b": 0.1})
     tracker.update(2, 2, "a")
-    assert tracker.update(1, 200, "?") == (80, 110), (
+    assert tracker.update(1, 200, "?") == (98, 110), (
         "charged too dear, a pass nobody budgeted buries the real passes; "
         "too cheap, it only slows the tail")
     assert tracker.update(200, 200, "?") == (100, 110), (
@@ -290,9 +291,16 @@ def test_tracker_second_stage_continues_instead_of_resetting():
 def test_tracker_widens_the_total_for_a_pass_it_could_not_budget():
     tracker = ProgressTracker(20)
     tracker.update(10, 10)
-    assert tracker.update(1, 200) == (11, 210)
-    assert tracker.update(100, 200) == (110, 210)
+    assert tracker.update(1, 200) == (105, 210), "held where it was, never sent back"
+    assert tracker.update(150, 200) == (160, 210)
     assert tracker.update(200, 200) == (210, 210)
+
+
+def test_the_bar_never_goes_backwards_when_its_total_widens():
+    tracker = ProgressTracker(20)
+    tracker.update(10, 10)
+    done, total = tracker.update(1, 200)
+    assert done / total >= 10 / 20, "the user saw the big bar go back; only the thin one resets"
 
 
 def test_the_countdown_beside_the_bar_paces_off_the_trackers_numbers():

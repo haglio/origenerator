@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 from contextlib import closing
 
 import pytest
@@ -76,3 +77,30 @@ def test_the_version_moves_with_every_commit_though_the_watcher_never_writes(fil
     with file.connect() as conn:
         conn.execute("INSERT INTO notes (body) VALUES ('example')")
     assert file.version() != before
+
+
+def test_a_long_read_leaves_the_file_free_for_every_other_thread(file):
+    reading, done_reading = threading.Event(), threading.Event()
+
+    def read_for_a_long_time():
+        with file.reading() as conn:
+            conn.execute("SELECT id, body FROM notes").fetchall()
+            reading.set()
+            done_reading.wait()
+
+    long_read = threading.Thread(target=read_for_a_long_time, daemon=True)
+    long_read.start()
+    reading.wait()
+    try:
+        with file.connect() as conn:
+            assert conn.execute("SELECT COUNT(*) FROM notes").fetchone()[0] == 0
+    finally:
+        done_reading.set()
+        long_read.join()
+
+
+def test_a_read_inside_a_block_sees_what_the_block_has_written(file):
+    with file.connect() as conn:
+        conn.execute("INSERT INTO notes (body) VALUES ('example')")
+        with file.reading() as reader:
+            assert reader.execute("SELECT COUNT(*) FROM notes").fetchone()[0] == 1

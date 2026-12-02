@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import os
+import threading
 
 from app_support import origenerator_handoff as handoff
+from app_support.threading_utils import wait_until
+from PySide6.QtWidgets import QApplication
 
 from origenerator.fun_time_mode import Rect
+from origenerator.gui import fun_time_watch
 from origenerator.gui.fun_time_watch import FunTimeWatch
 
 
@@ -350,4 +354,21 @@ def test_a_sessions_claim_is_read_again_only_once_it_is_written_again(tmp_path):
     watch._answer_the_session()
 
     assert said == [True, True, False]
+    watch.withdraw()
+
+
+def test_a_look_at_the_files_that_hangs_leaves_the_window_answering(qapp, tmp_path, monkeypatch):
+    hanging, released = threading.Event(), threading.Event()
+
+    def a_slow_disk(state_dir, *, pid):
+        if threading.current_thread() is not threading.main_thread():
+            hanging.set()
+            released.wait()
+
+    monkeypatch.setattr(fun_time_watch, "take_the_takeover", a_slow_disk)
+    watch = FunTimeWatch(tmp_path, take_over=lambda session: None)
+    try:
+        wait_until(hanging.is_set, pump=QApplication.processEvents)
+    finally:
+        released.set()
     watch.withdraw()

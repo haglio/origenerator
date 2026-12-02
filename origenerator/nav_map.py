@@ -263,12 +263,18 @@ def beyond_the_row(current: dict, rows, *, image_index, additions: int = WIDEN_A
     return [scored[-1] for scored in ranked[:max(additions, 0)]]
 
 
+def _run_it_belongs_to(row, image_index) -> object:
+    if not made_here(row):
+        return object()
+    return gallery.settings_folder_key(row, image_index)
+
+
 def one_per_stretch(rows, *, image_index) -> list[dict]:
     made = sorted(rows, key=lambda row: row.get("id") or 0, reverse=True)
     stands_for_the_stretch: list[str] = []
     folder_of_the_stretch = object()
     for row in made:
-        folder = gallery.settings_folder_key(row, image_index)
+        folder = _run_it_belongs_to(row, image_index)
         if folder != folder_of_the_stretch:
             stands_for_the_stretch.append(row["prompt_id"])
             folder_of_the_stretch = folder

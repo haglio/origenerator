@@ -20,6 +20,7 @@ class Phrases(NamedTuple):
 class CommandAndRequestListener(QObject):
     error = Signal(str)
     heard = Signal(str)
+    missed = Signal(str)
     request = Signal(object)
 
     def __init__(self, *, hearing=None, command_matcher=None, bare_matcher=None,
@@ -86,6 +87,7 @@ class CommandAndRequestListener(QObject):
             self._execute_command(meaning, spoken_at)
         else:
             logger.info("Voice: a %d-word utterance matched no command", length)
+            self.missed.emit(text)
 
     def _meaning(self, text: str, spoken_at: float):
         spoken = self.push_dictation(text, spoken_at)

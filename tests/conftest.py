@@ -189,6 +189,7 @@ def recommended_loras(tmp_path, monkeypatch):
 class FakeCommandAndRequestListener(QObject):
     error = Signal(str)
     heard = Signal(str)
+    missed = Signal(str)
     request = Signal(object)
 
     def __init__(self, *, command_matcher=None, bare_matcher=None, dictation=None,

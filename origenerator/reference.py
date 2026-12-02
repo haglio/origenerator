@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+from funestra.hud_placement import HudCorner
+from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA
 from shared_ui.reference import CommandRef, ReferenceGroup, ReferenceSection
 
 from origenerator.gallery.collection import spoken_collections
 from origenerator.gallery.voice_commands import ENHANCE_COMMAND
 from origenerator.voice.app_commands import AppCommand, GoToCollection, said_as
+from origenerator.voice.commands import match_voice_command
 from origenerator.voice.dictation import CANCEL_WORD, LEAD_WORDS, RETRY_WORD, SUBMIT_WORD
+from origenerator.voice.said_to_a_funestra import ToTheSlideshow
 from origenerator.voice.slideshow_commands import SlideshowCommand, said_to_the_slideshow
 from origenerator.workflows.detail_parts import published_fix_phrases
 
@@ -29,6 +33,14 @@ def _as_written(phrase: str) -> str:
 def _said(*commands: AppCommand | GoToCollection) -> tuple[str, ...]:
     return tuple(dict.fromkeys(_as_written(phrase) for command in commands
                                for phrase in said_as(command)))
+
+
+def _heard_as(*verbs: str) -> tuple[str, ...]:
+    return tuple(phrase for phrase, verb in SAID_TO_A_FUNESTRA.items()
+                 if verb in verbs and isinstance(match_voice_command(phrase), ToTheSlideshow))
+
+
+_SPEEDS = tuple(f"speed_{percent}" for percent in (25, 50, 75, 100, 125, 150, 175, 200))
 
 
 def _core() -> ReferenceSection:
@@ -61,9 +73,6 @@ def _core() -> ReferenceSection:
         ReferenceGroup("Voice control", (
             _row("stop listening", said=_said(AppCommand.MIC_OFF)),
             _row("switch Core and the slideshow", said=_said(AppCommand.SWITCH)),
-            _row("minimize HUD — it collapses to a square with a plus on it, "
-                 "and the plus brings it back",
-                 said=_said(AppCommand.HUD_MINIMIZE, AppCommand.HUD_RESTORE)),
             _row(f"Request — say what to change about the image on screen, and end with "
                  f"“{SUBMIT_WORD}”, or with “{RETRY_WORD}” to say it again or “{CANCEL_WORD}” "
                  "to drop it",
@@ -127,23 +136,63 @@ def _slideshow() -> ReferenceSection:
             _row("up the nav map, to the previous action", ("Alt+Up", "Alt+W")),
             _row("down the nav map, to the next action", ("Alt+Down", "Alt+S")),
             _row("cycle loop mode", ("E", "Home")),
+            _row("previous / next video", said=_heard_as("prev", "next")),
+            _row("cycle action — same seed or initial image, another action",
+                 said=_heard_as("cycle_action")),
+            _row("cycle seed — same settings, another seed", said=_heard_as("cycle_seed")),
+            _row("cycle enhancement — the evolved version, the original it was made from, "
+                 "or an enhancement", said=_heard_as("cycle_version")),
+            _row("jump to funscript — skips ahead to where the scripting starts up again",
+                 said=_heard_as("funscript_jump")),
+            _row("next funscripted — the next scripted video, landing where its action begins",
+                 said=_heard_as("next_funscripted")),
+        )),
+        ReferenceGroup("Loops", (
+            _row("more seeds — widen the net to include seeds from very similar settings",
+                 said=_heard_as("more_seeds")),
+            _row("loop actions — same seed or initial image, all of its actions",
+                 said=_heard_as("action_loop")),
+            _row("loop seeds — same settings, all of their seeds", said=_heard_as("seed_loop")),
+            _row("stop looping — back to browsing, keeping the filter", said=_heard_as("no_loop")),
         )),
         ReferenceGroup("What is on screen", (
-            _row("delete it and move on", ("Up", "W"), said=_said(AppCommand.CULL)),
-            _row("lock / unlock it", ("Down", "S"), said=_said(AppCommand.LOCK, AppCommand.UNLOCK)),
+            _row("delete it and move on", ("Up", "W"),
+                 said=_said(AppCommand.CULL) + _heard_as("trash")),
+            _row("lock / unlock it", ("Down", "S"),
+                 said=_said(AppCommand.LOCK, AppCommand.UNLOCK) + _heard_as("lock_on", "lock_off")),
             _row("favorite it", said=_said(AppCommand.FAVORITE)),
+            _row("wrong action — the item's actions are wrong; send it back to the action "
+                 "setter tool to be set again", said=_heard_as("wrong_action")),
         )),
         ReferenceGroup("Filter", (
             _row("Enhanceds — show only the enhanced ones",
                  said=_said(AppCommand.ENHANCED_ON, AppCommand.ENHANCED_OFF)),
             _row("Favorites off — show the favorites and the rest",
                  said=_said(AppCommand.FAVORITES_OFF)),
-            _row("drop the filter", said=_said(AppCommand.FILTER_OFF)),
+            _row("Favorites on", said=_heard_as("favorites_on")),
+            _row("filter to the action on screen", said=_heard_as("lock_action")),
+            _row("drop the filter", said=_said(AppCommand.FILTER_OFF) + _heard_as("no_filter")),
         )),
-        ReferenceGroup("HUD", tuple(
-            _row(f"HUD {direction}", (f"Ctrl+{arrow}", f"Ctrl+{letter}"))
-            for direction, arrow, letter in (("left", "Left", "A"), ("right", "Right", "D"),
-                                             ("up", "Up", "W"), ("down", "Down", "S"))
+        ReferenceGroup("Playlist", (
+            _row("shuffle — reshuffle what it plays", said=_heard_as("shuffle")),
+            _row("reset — back to every default: no filter, no lock, no loop, the favorites "
+                 "and enhanced filters off, normal speed, shuffled from the top", said=_heard_as("reset")),
+        )),
+        ReferenceGroup("Audio", (
+            _row("volume down / up, in tenths", said=_heard_as("volume_down", "volume_up")),
+            _row("mute / unmute", said=_heard_as("mute", "unmute")),
+        )),
+        ReferenceGroup("Playback speed", (
+            _row("playback speed up / down", said=_heard_as("speed_up", "speed_down")),
+            _row("set playback speed — 0.25× to 2×", said=_heard_as(*_SPEEDS)),
+        )),
+        ReferenceGroup("HUD", (
+            *(_row(f"HUD {direction}", (f"Ctrl+{arrow}", f"Ctrl+{letter}"))
+              for direction, arrow, letter in (("left", "Left", "A"), ("right", "Right", "D"),
+                                               ("up", "Up", "W"), ("down", "Down", "S"))),
+            _row("move HUD to a corner", said=_heard_as(*(f"hud_{corner}" for corner in HudCorner))),
+            _row("minimize HUD — it collapses to a square with a plus on it, "
+                 "and the plus brings it back", said=_heard_as("hud_minimize", "hud_restore")),
         )),
     ), note=_SLIDESHOW_NOTE)
 

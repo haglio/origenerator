@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA
 from PySide6.QtGui import QKeySequence
 
 from origenerator.gui.motion_hud import apply_motion_key
 from origenerator.reference import reference_sections
 from origenerator.voice.app_commands import _PHRASES, BarSetting
+from origenerator.voice.commands import match_voice_command
+from origenerator.voice.said_to_a_funestra import ToTheSlideshow
 from origenerator.voice.slideshow_commands import SlideshowCommand, said_to_the_slideshow
 
 
@@ -38,6 +41,13 @@ def test_every_word_origenerator_answers_is_on_some_row():
 
 def test_every_spoken_slideshow_order_is_on_some_row():
     assert set(said_to_the_slideshow(*SlideshowCommand)) <= _said()
+
+
+def test_every_word_the_slideshow_takes_as_fun_time_does_is_on_some_row():
+    words = {phrase for phrase in SAID_TO_A_FUNESTRA
+             if isinstance(match_voice_command(phrase), ToTheSlideshow)}
+
+    assert words - _said() == set()
 
 
 def test_the_osr2_s_keys_are_the_ones_the_motion_answers():

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from typing import Protocol
 
 from PySide6.QtCore import QObject
@@ -329,23 +330,23 @@ class CombineController(QObject):
         run = self._combined_run(image_id, video_id, intent, category)
         if run is None:
             return
-        with self._db.in_one_go():
-            prompt_id = self._launch(run, category, send, checked)
-            if prompt_id:
-                combine_runs.note_the_video_it_used(self._db, prompt_id, category, intent,
-                                                    video_id)
+        self._launch(run, category, send, checked,
+                     noted=lambda prompt_id: combine_runs.note_the_video_it_used(
+                         self._db, prompt_id, category, intent, video_id))
 
     def _launch(self, run: CombineRun, category: str, send: bool,
-                checked: tuple[str, ...] = ()) -> str | None:
+                checked: tuple[str, ...] = (), *,
+                noted: Callable[[str], None] = lambda prompt_id: None) -> None:
         key = self._folder_of(run)
-        if self._already_making_one(key, send):
-            return None
-        prompt_id = combine_runs.launch(self._jobs, self._db, key, run, name=category,
-                                        checked=checked)
-        if prompt_id:
-            self._mark_for_sending(prompt_id, send)
+        with self._db.in_one_go():
+            going = self._already_making_one(key, send)
+            prompt_id = None if going else combine_runs.launch(
+                self._jobs, self._db, key, run, name=category, checked=checked)
+            if prompt_id:
+                self._mark_for_sending(prompt_id, send)
+                noted(prompt_id)
+        if going or prompt_id:
             self._host.reveal_launch(key)
-        return prompt_id
 
     def _folder_of(self, run: CombineRun) -> str:
         if run.video_id is None:
@@ -360,7 +361,6 @@ class CombineController(QObject):
         if send:
             self._mark_for_sending(going.prompt_id, send)
             self._slideshows.note_voice_run(None, ALREADY_MAKING_ONE, kind=INFO)
-        self._host.reveal_launch(key)
         return True
 
     def _say_no_past_video(self, category: str, intent: str) -> None:

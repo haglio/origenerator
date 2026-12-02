@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import urllib.request
 from types import SimpleNamespace
 
@@ -599,6 +600,42 @@ def test_a_dropped_pair_runs_the_videos_settings_on_the_image(combine, monkeypat
 
     assert [name for _key, name, _params in jobs.prepared] == [VIDEO_WORKFLOW]
     assert host.revealed == ["folder-of-clip"]
+
+
+class _RevealsAndAsksWhetherOthersCanRead(FakeHost):
+    def __init__(self, db):
+        super().__init__()
+        self._db = db
+        self.others_could_read = []
+
+    def reveal_launch(self, key):
+        super().reveal_launch(key)
+        answer = []
+
+        def try_to_read():
+            took = self._db.generations._file._owning.acquire(blocking=False)
+            if took:
+                self._db.generations._file._owning.release()
+            answer.append(took)
+
+        reader = threading.Thread(target=try_to_read)
+        reader.start()
+        reader.join()
+        self.others_could_read.extend(answer)
+
+
+def test_a_dropped_pair_opens_its_folder_only_once_the_library_is_free_again(
+        combine, monkeypatch, stored):
+    monkeypatch.setitem(WORKFLOW_REGISTRY, VIDEO_WORKFLOW, FakeWorkflow())
+    monkeypatch.setattr(module.gallery, "is_image_conditioned", lambda name: True)
+    monkeypatch.setattr(module.gallery, "combined_params", lambda v, i, wf: {"seed": 7})
+    db = stored([_image("img"), _video("clip")])
+    host = _RevealsAndAsksWhetherOthersCanRead(db)
+    controller, _host = combine(host, db=db)
+
+    controller._generate_combination("img", "clip")
+
+    assert host.others_could_read == [True]
 
 
 def test_a_dropped_pair_notes_the_lane_its_video_was_used_under(combine, monkeypatch, stored):

@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from funestra.hud import HUD_ALPHA, Hud, load_font, text_width
 from funestra.satellite_hud import ELLIPSIS, WORD_PAD, map_block_width
-from PIL import Image
+from PIL import Image, ImageDraw
 from shared_ui.palette import RED
 from shared_ui.type_scale import SIZE_TINY
 
@@ -778,3 +778,15 @@ def test_a_job_queue_taken_off_the_hud_and_brought_back_is_saved_again(tmp_path)
     foot = published.of(queue_section(items))
 
     assert Path(foot.file).exists()
+
+
+def test_the_bars_writing_stays_clear_of_the_substep_progress_bar():
+    draw = ImageDraw.Draw(Image.new("RGBA", (400, 40)))
+    caption = "50% · ~6:02 left · Enhance gjpq"
+    baseline = hud_queue._caption_baseline(draw, caption, 0, with_substep_bar=True)
+    _left, _top, _right, bottom = draw.textbbox(
+        (200, baseline), caption, font=load_font(SIZE_TINY), anchor="ms")
+
+    substep_bar_top = hud_queue._BAR_H - 1 - hud_queue._SUBSTEP_BAR_H
+    assert bottom <= substep_bar_top, (
+        "the user found the writing unreadable where it crossed the light blue substep progress bar")

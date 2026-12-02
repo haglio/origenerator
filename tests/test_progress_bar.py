@@ -154,7 +154,7 @@ def _foot(bar) -> int:
     return bar.height() - 4
 
 
-def test_the_pass_being_taken_reads_as_a_band_along_the_foot(styled_bar):
+def test_the_pass_being_taken_reads_as_a_substep_progress_bar_along_the_foot(styled_bar):
     styled_bar.show_progress("83%", (50, 60), (1, 20))
     image = styled_bar.grab().toImage()
     middle = styled_bar.width() // 2
@@ -168,7 +168,7 @@ def test_the_pass_being_taken_reads_as_a_band_along_the_foot(styled_bar):
         "far through the whole thing it is")
 
 
-def test_the_band_fills_with_the_pass_it_measures(styled_bar):
+def test_the_substep_progress_bar_fills_with_the_pass_it_measures(styled_bar):
     styled_bar.show_progress("83%", (50, 60), (18, 20))
     image = styled_bar.grab().toImage()
     foot = _foot(styled_bar)
@@ -187,14 +187,15 @@ def test_a_single_pass_run_keeps_the_whole_bar(styled_bar):
     assert image.pixelColor(8, _foot(styled_bar)) == BLUE
 
 
-def test_the_caption_is_written_over_the_band_not_under_it(styled_bar):
-    # Qt offscreen has no real fonts, so glyphs are squares; the size is raised until one reaches the band.
+def test_the_caption_stays_clear_of_the_substep_progress_bar(styled_bar):
+    # Qt offscreen has no real fonts, so glyphs are squares as tall as a letter's ascent; at
+    # 24 px they are as tall as a whole line of the app's Segoe UI on Windows, 19 px.
     font = QFont(styled_bar.font())
-    font.setPointSize(16)
+    font.setPixelSize(24)
     styled_bar.setFont(font)
     styled_bar.setFixedHeight(progress_bar.BAR_HEIGHT)
     styled_bar.parent().layout().activate()
-    styled_bar.show_progress("50%", (30, 60), (20, 20))
+    styled_bar.show_progress("50% · ~6:02 left · Enhance", (30, 60), (20, 20))
     image = styled_bar.grab().toImage()
 
     border_row = styled_bar.height() - progress_bar._BORDER_PX
@@ -202,12 +203,12 @@ def test_the_caption_is_written_over_the_band_not_under_it(styled_bar):
     clear_of_the_rounded_ends = range(styled_bar.width() // 3, styled_bar.width() * 2 // 3)
     written = [(x, y) for y in substep for x in clear_of_the_rounded_ends
                if image.pixelColor(x, y) not in (BLUE_LIGHT, BG_PRIMARY)]
-    assert written, (
-        "the band lies along the foot, where a line of text keeps its descenders: painted after "
-        "the caption, it would strike the foot of every letter out")
+    assert not written, (
+        "the user found the white letters unreadable where they crossed the light blue substep progress bar, "
+        "and asked for a bar tall enough that the writing sits wholly above it")
 
 
-def test_a_sweeping_bar_grows_no_band(styled_bar):
+def test_a_sweeping_bar_grows_no_substep_progress_bar(styled_bar):
     styled_bar.show_progress("Waiting on 2 jobs from another app", None, (3, 20))
     image = styled_bar.grab().toImage()
 

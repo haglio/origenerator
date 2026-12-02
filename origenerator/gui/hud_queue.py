@@ -122,6 +122,12 @@ _HEIGHT = _FRAME + BLOCK_GAP + 2 * _MARK_H + ROWS * _ROW_H
 
 
 @cache
+def _caption_baseline(draw, text: str, top: int, *, with_substep_bar: bool) -> float:
+    above_the_substep_bar = _BAR_H - (_SUBSTEP_BAR_H + 1 if with_substep_bar else 0)
+    _left, ink_top, _right, ink_bottom = draw.textbbox((0, 0), text, font=_tiny(), anchor="ms")
+    return top + above_the_substep_bar / 2 - (ink_top + ink_bottom) / 2
+
+
 def _tiny():
     return load_font(SIZE_TINY)
 
@@ -301,8 +307,9 @@ class QueueSection:
         caption = leader.caption
         if text_width(_tiny(), caption) > room:
             caption = leader.compact
-        draw.text((x + width / 2, y + _BAR_H / 2), fit_text(_tiny(), caption, room),
-                  font=_tiny(), anchor="mm", fill=(*TEXT_PRIMARY, 255))
+        fitted = fit_text(_tiny(), caption, room)
+        draw.text((x + width / 2, _caption_baseline(draw, fitted, y, with_substep_bar=substep is not None)),
+                  fitted, font=_tiny(), anchor="ms", fill=(*TEXT_PRIMARY, 255))
 
     def _paint_frame(self, canvas, x, y) -> int:
         image, draw = canvas.image, canvas.draw

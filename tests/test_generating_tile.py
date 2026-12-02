@@ -157,8 +157,9 @@ def test_the_bar_says_which_pass_is_being_taken(qtbot):
                   started_at=time.time() - 90.5)
     tile = GeneratingTile(job, typical_seconds=725.0)
     qtbot.addWidget(tile)
-    assert tile._bar.caption().startswith("49% · ") and tile._bar.caption().endswith(
-        " · Second pass"), "early in a long run the pass is the one thing it can report"
+    assert tile._bar.caption().startswith("49% · ")
+    assert tile._bar.caption().endswith(" · Second pass"), (
+        "early in a long run the pass is the one thing it can report")
 
 
 def test_the_tile_stands_what_the_run_is_made_from(qtbot, tmp_path):

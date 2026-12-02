@@ -52,3 +52,12 @@ def test_a_warning_qt_cannot_open_offers_no_work_on_this(qapp):
         alert.warning("Sample title", "A made-up warning.")
 
     assert windows.call_args.kwargs["work_on_this"] is None
+
+
+def test_an_error_only_the_user_can_act_on_offers_no_work_on_this_even_in_windows_own_window(qapp):
+    with alert_shown() as shown:
+        alert.error("Sample title", "Do a made-up thing only you can do.", work_on_this=False)
+    with alert_shown(side_effect=RuntimeError("no Qt today")), error_popup() as windows:
+        alert.error("Sample title", "Do a made-up thing only you can do.", work_on_this=False)
+
+    assert (shown.call_args.kwargs["work_on_this"], windows.call_args.kwargs["work_on_this"]) == (None, None)

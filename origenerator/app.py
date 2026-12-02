@@ -278,7 +278,7 @@ def _refuse_a_library_of_its_own(checkout: Path, fun_time) -> int:
     )
     print(f"Origenerator: {message}", file=sys.stderr)
     if fun_time is None:
-        alert.error("Origenerator: not the production copy", message)
+        alert.error("Origenerator: not the production copy", message, work_on_this=False)
     return 1
 
 

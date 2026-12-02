@@ -23,7 +23,7 @@ _SUBSTEP_BAR_TROUGH = BG_PRIMARY
 _SUBSTEP_BAR_FILL = BLUE_LIGHT
 
 
-BAR_HEIGHT = 26
+BAR_HEIGHT = 32
 
 
 class ProgressBar(QProgressBar):
@@ -113,9 +113,15 @@ class ProgressBar(QProgressBar):
         if self.isTextVisible() and caption:
             self._paint_caption(painter, caption)
 
+    def _caption_room(self) -> QRect:
+        if not self._shows_the_substep_bar():
+            return self.rect()
+        return self.rect().adjusted(0, 0, 0, -(_SUBSTEP_BAR_PX + _BORDER_PX))
+
     def _paint_caption(self, painter, caption: str) -> None:
+        room = self._caption_room()
         if not self.scrolling():
-            painter.drawItemText(self.rect(), Qt.AlignmentFlag.AlignCenter,
+            painter.drawItemText(room, Qt.AlignmentFlag.AlignCenter,
                                  self.palette(), self.isEnabled(), caption,
                                  self.foregroundRole())
             return
@@ -125,18 +131,20 @@ class ProgressBar(QProgressBar):
         left = _TEXT_MARGIN / 2 - self.scrolled()
         for start in (left, left + lap):
             painter.drawItemText(
-                QRect(round(start), 0, round(lap), self.height()),
+                QRect(round(start), room.y(), round(lap), room.height()),
                 Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                 self.palette(), self.isEnabled(), caption, self.foregroundRole(),
             )
         painter.restore()
 
+    def _shows_the_substep_bar(self) -> bool:
+        return (self._pass_progress is not None and self.maximum() > 0
+                and self._pass_progress[1] > 0)
+
     def _paint_substep_bar(self, painter):
-        if self._pass_progress is None or self.maximum() <= 0:
+        if not self._shows_the_substep_bar():
             return
         done, total = self._pass_progress
-        if total <= 0:
-            return
         inner = self.rect().adjusted(_BORDER_PX, _BORDER_PX, -_BORDER_PX, -_BORDER_PX)
         if inner.height() <= _SUBSTEP_BAR_PX or inner.width() <= 0:
             return

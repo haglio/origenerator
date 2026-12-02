@@ -12,6 +12,8 @@ from pathlib import Path
 from types import FrameType
 from typing import NamedTuple
 
+from app_support.computer_load import ComputerSeconds, read_computer_seconds
+
 PACKAGE_DIR = str(Path(__file__).resolve().parent)
 LOOK_EVERY_S = 0.1
 MOST_NAMED = 25
@@ -110,22 +112,17 @@ def _seconds_of(filetime: ctypes.c_uint64) -> float:
     return filetime.value / _FILETIME_TICKS_A_SECOND
 
 
-def _computer_seconds() -> tuple[float, float]:
-    idle, kernel_with_idle_in_it, user = ctypes.c_uint64(), ctypes.c_uint64(), ctypes.c_uint64()
-    _KERNEL32_KEEPING_THE_LOCK.GetSystemTimes(
-        ctypes.byref(idle), ctypes.byref(kernel_with_idle_in_it), ctypes.byref(user))
-    computer_all = _seconds_of(kernel_with_idle_in_it) + _seconds_of(user)
-    return computer_all - _seconds_of(idle), computer_all
-
-
 def read_seconds() -> Seconds:
-    computer_busy, computer_all = _computer_seconds()
+    computer = read_computer_seconds()
     return Seconds(wall=time.perf_counter(), this_program=time.process_time(),
-                   computer_busy=computer_busy, computer_all=computer_all)
+                   computer_busy=computer.busy, computer_all=computer.all)
+
+
+_NO_TIME = ComputerSeconds(busy=0.0, all=0.0)
 
 
 def _busy_share(computer_busy: float, computer_all: float) -> float:
-    return computer_busy / computer_all if computer_all else 0.0
+    return ComputerSeconds(busy=computer_busy, all=computer_all).busy_share_since(_NO_TIME)
 
 
 def spent_between(before: Seconds, after: Seconds) -> str:
@@ -179,7 +176,7 @@ class ThreadClock:
         _KERNEL32_KEEPING_THE_LOCK.GetThreadTimes(
             self._thread, ctypes.byref(created), ctypes.byref(ended), ctypes.byref(kernel),
             ctypes.byref(user))
-        computer_busy, computer_all = _computer_seconds()
+        computer = read_computer_seconds()
         return ProcessorTime(window_thread=_seconds_of(kernel) + _seconds_of(user),
-                             program=time.process_time(), computer_busy=computer_busy,
-                             computer_all=computer_all)
+                             program=time.process_time(), computer_busy=computer.busy,
+                             computer_all=computer.all)

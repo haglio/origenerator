@@ -7,7 +7,9 @@ from types import SimpleNamespace
 from origenerator.where_the_time_went import (
     PACKAGE_DIR,
     LooksAtAThread,
+    ProcessorTime,
     Seconds,
+    ThreadClock,
     functions_stood_in,
     innermost_stood_at,
     read_seconds,
@@ -140,3 +142,41 @@ def test_the_computers_clocks_never_run_backwards_and_busy_is_part_of_all():
     assert second.wall >= first.wall
     assert second.computer_all >= first.computer_all
     assert 0 <= second.computer_busy <= second.computer_all
+
+
+def test_what_a_stretch_cost_says_how_long_each_had_a_processor_and_how_busy_the_computer_was():
+    before = ProcessorTime(window_thread=1.0, program=3.0, computer_busy=100.0, computer_all=400.0)
+    after = ProcessorTime(window_thread=1.25, program=4.0, computer_busy=130.0, computer_all=440.0)
+
+    assert (after - before).said() == (
+        "the window's thread had a processor for 0.25 s, the program's other threads for "
+        "0.75 s, and the computer's processors were 75% busy")
+
+
+def test_what_several_stretches_cost_adds_up():
+    one = ProcessorTime(window_thread=0.1, program=0.3, computer_busy=1.0, computer_all=4.0)
+
+    assert one + one == ProcessorTime(window_thread=0.2, program=0.6, computer_busy=2.0,
+                                      computer_all=8.0)
+
+
+def test_a_stretch_with_no_time_on_the_computers_clocks_reads_as_no_share():
+    assert ProcessorTime().said().endswith("were 0% busy")
+
+
+def test_a_thread_that_works_moves_its_own_clock_and_the_programs_with_it():
+    read = ThreadClock(threading.get_native_id()).read
+    before = read()
+    spent = ProcessorTime()
+    while spent.program < 0.05:
+        spent = read() - before
+
+    assert spent.window_thread > 0
+    assert 0 <= spent.computer_busy <= spent.computer_all
+
+
+def test_a_programs_clock_read_a_tick_behind_its_threads_gives_the_other_threads_no_time():
+    behind = ProcessorTime(window_thread=0.0625, program=0.046875, computer_busy=1.0,
+                           computer_all=2.0)
+
+    assert "the program's other threads for 0.00 s" in behind.said()

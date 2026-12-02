@@ -6,6 +6,7 @@ import logging
 import sys
 import threading
 import time
+from collections.abc import Callable
 from ctypes import wintypes
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -13,7 +14,7 @@ from typing import NamedTuple
 
 from PySide6.QtCore import QObject, QTimer
 
-from origenerator.where_the_time_went import LooksAtAThread
+from origenerator.where_the_time_went import LooksAtAThread, ProcessorTime, ThreadClock
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +133,7 @@ class AnsweringWindow:
 class _Stall:
     began: float
     began_on_the_wall: float
+    began_reading: ProcessorTime
     looks: LooksAtAThread
 
 
@@ -149,10 +151,12 @@ class _Minute:
 
 
 class StallRecord:
-    def __init__(self, window: AnsweringWindow, window_thread: int, *, clock=time.monotonic,
-                 wall=time.time, frames=sys._current_frames, pause=None) -> None:
+    def __init__(self, window: AnsweringWindow, window_thread: int, *,
+                 read: Callable[[], ProcessorTime], clock=time.monotonic, wall=time.time,
+                 frames=sys._current_frames, pause=None) -> None:
         self._window = window
         self._window_thread = window_thread
+        self._read = read
         self._clock = clock
         self._wall = wall
         self._frames = frames
@@ -175,16 +179,16 @@ class StallRecord:
         return self._watching.is_alive()
 
     def watch_once(self) -> None:
-        asked_at, asked_on_the_wall = self._clock(), self._wall()
+        asked_at, asked_on_the_wall, reading = self._clock(), self._wall(), self._read()
         if not self._window.answers_within(LATE_AFTER_S):
             if self._stall is None:
-                self._stall = _Stall(asked_at, asked_on_the_wall,
+                self._stall = _Stall(asked_at, asked_on_the_wall, reading,
                                      LooksAtAThread(self._window_thread, frames=self._frames))
             self._stall.looks.look()
             return
         now = self._clock()
         if self._stall is not None:
-            self._note_the_stall(now - self._stall.began)
+            self._note_the_stall(now - self._stall.began, self._read() - self._stall.began_reading)
             self._stall = None
         if now - self._minute.began >= A_MINUTE_S:
             self._minute.sum_up(now)
@@ -198,13 +202,13 @@ class StallRecord:
         except OSError:
             logger.warning("Window stalls: the window it asks went away, so no more are written")
 
-    def _note_the_stall(self, lasted: float) -> None:
+    def _note_the_stall(self, lasted: float, spent: ProcessorTime) -> None:
         self._minute.stalls.append(lasted)
         if len(self._minute.stalls) > STALL_LINES_A_MINUTE:
             return
         began = datetime.fromtimestamp(self._stall.began_on_the_wall, UTC).astimezone()
-        logger.info("Window stall: %.2f s without answering, from %s; %s", lasted,
-                    began.strftime("%H:%M:%S.%f")[:-3],
+        logger.info("Window stall: %.2f s without answering, from %s; %s; %s", lasted,
+                    began.strftime("%H:%M:%S.%f")[:-3], spent.said(),
                     self._stall.looks.said_in_one_line(most=FUNCTIONS_NAMED_IN_A_STALL))
 
 
@@ -213,7 +217,8 @@ def _now() -> str:
 
 
 def watch_the_window(app, crash_log, timing: Timing = USUAL_TIMING) -> FreezeWatch:
-    stalls = StallRecord(AnsweringWindow(), threading.get_ident())
+    stalls = StallRecord(AnsweringWindow(), threading.get_ident(),
+                         read=ThreadClock(threading.get_native_id()).read)
     watch = FreezeWatch(crash_log, timing=timing, stalls=stalls, parent=app)
     stalls.start()
     logger.info("Window stalls: each over %.1f s is written, %d a minute at most, and a minute "

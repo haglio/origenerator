@@ -5,9 +5,8 @@ import shutil
 import sqlite3
 from contextlib import closing
 
-from app_support.gallery_rows import FAVORITE_BEFORE_ITS_RENAME
-
 from origenerator.db import Database, NewGeneration
+from origenerator.db_schema import FAVORITE_BEFORE_ITS_RENAME
 
 PAGE = 4096
 ONE_ROW_TO_A_PAGE = "x" * 2500

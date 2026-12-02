@@ -1036,7 +1036,8 @@
         "Restoring folder bookmarks",
         "Folder bookmark reconcile failed",
         "No bookmarks yet",
-        "\"__starred__\""
+        "\"__starred__\"",
+        "\"starred\""
       ]
     },
     {

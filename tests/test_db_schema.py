@@ -6,11 +6,10 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
-from app_support.gallery_rows import FAVORITE_BEFORE_ITS_RENAME
 
 from origenerator import db_schema
 from origenerator.db import Database
-from origenerator.db_schema import ADDED_COLUMNS, GENERATION_COLUMNS
+from origenerator.db_schema import ADDED_COLUMNS, FAVORITE_BEFORE_ITS_RENAME, GENERATION_COLUMNS
 
 SCHEMA = {
     "combine_video_uses": (

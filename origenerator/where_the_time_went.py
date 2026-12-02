@@ -6,6 +6,8 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Callable
+from ctypes import wintypes
+from dataclasses import astuple, dataclass
 from pathlib import Path
 from types import FrameType
 from typing import NamedTuple
@@ -101,18 +103,71 @@ def _seconds_of(filetime: ctypes.c_uint64) -> float:
     return filetime.value / _FILETIME_TICKS_A_SECOND
 
 
-def read_seconds() -> Seconds:
+def _computer_seconds() -> tuple[float, float]:
     idle, kernel_with_idle_in_it, user = ctypes.c_uint64(), ctypes.c_uint64(), ctypes.c_uint64()
     ctypes.windll.kernel32.GetSystemTimes(
         ctypes.byref(idle), ctypes.byref(kernel_with_idle_in_it), ctypes.byref(user))
     computer_all = _seconds_of(kernel_with_idle_in_it) + _seconds_of(user)
+    return computer_all - _seconds_of(idle), computer_all
+
+
+def read_seconds() -> Seconds:
+    computer_busy, computer_all = _computer_seconds()
     return Seconds(wall=time.perf_counter(), this_program=time.process_time(),
-                   computer_busy=computer_all - _seconds_of(idle), computer_all=computer_all)
+                   computer_busy=computer_busy, computer_all=computer_all)
+
+
+def _busy_share(computer_busy: float, computer_all: float) -> float:
+    return computer_busy / computer_all if computer_all else 0.0
 
 
 def spent_between(before: Seconds, after: Seconds) -> str:
-    computer_all = after.computer_all - before.computer_all
-    busy = (after.computer_busy - before.computer_busy) / computer_all if computer_all else 0.0
+    busy = _busy_share(after.computer_busy - before.computer_busy,
+                       after.computer_all - before.computer_all)
     return (f"{after.wall - before.wall:.1f} s passed, this program had a processor for "
             f"{after.this_program - before.this_program:.1f} s of them, "
             f"and the computer's processors were {busy:.0%} busy")
+
+
+@dataclass(frozen=True)
+class ProcessorTime:
+    window_thread: float = 0.0
+    program: float = 0.0
+    computer_busy: float = 0.0
+    computer_all: float = 0.0
+
+    def __add__(self, other: ProcessorTime) -> ProcessorTime:
+        return ProcessorTime(*(mine + theirs for mine, theirs in zip(astuple(self), astuple(other))))
+
+    def __sub__(self, other: ProcessorTime) -> ProcessorTime:
+        return ProcessorTime(*(mine - theirs for mine, theirs in zip(astuple(self), astuple(other))))
+
+    def said(self) -> str:
+        busy = _busy_share(self.computer_busy, self.computer_all)
+        return (f"the window's thread had a processor for {self.window_thread:.2f} s, "
+                f"the program's other threads for "
+                f"{max(0.0, self.program - self.window_thread):.2f} s, "
+                f"and the computer's processors were {busy:.0%} busy")
+
+
+_THREAD_QUERY_LIMITED_INFORMATION = 0x0800
+_KERNEL32 = ctypes.WinDLL("kernel32", use_last_error=True)
+_KERNEL32.OpenThread.restype = wintypes.HANDLE
+_KERNEL32.OpenThread.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+
+
+class ThreadClock:
+    def __init__(self, native_thread_id: int) -> None:
+        self._thread = _KERNEL32.OpenThread(_THREAD_QUERY_LIMITED_INFORMATION, False,
+                                            native_thread_id)
+        if not self._thread:
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    def read(self) -> ProcessorTime:
+        created, ended, kernel, user = (ctypes.c_uint64() for _ in range(4))
+        _KERNEL32.GetThreadTimes(self._thread, ctypes.byref(created), ctypes.byref(ended),
+                                 ctypes.byref(kernel), ctypes.byref(user))
+        computer_busy, computer_all = _computer_seconds()
+        return ProcessorTime(window_thread=_seconds_of(kernel) + _seconds_of(user),
+                             program=time.process_time(), computer_busy=computer_busy,
+                             computer_all=computer_all)

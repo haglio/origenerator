@@ -23,7 +23,7 @@ from origenerator.freeze_watch import (
     StallRecord,
     Timing,
 )
-from origenerator.where_the_time_went import PACKAGE_DIR
+from origenerator.where_the_time_went import PACKAGE_DIR, ProcessorTime
 from tests.children import run_python
 
 
@@ -280,9 +280,14 @@ _REFRESHING_THE_GALLERY = SimpleNamespace(
         f_lineno=40, f_back=None))
 
 
+def _half_the_time_on_a_processor(window):
+    return lambda: ProcessorTime(window_thread=window.now * 0.5, program=window.now * 1.5,
+                                 computer_busy=window.now * 2, computer_all=window.now * 8)
+
+
 def _stalls(window):
-    return StallRecord(window, _WINDOW_THREAD, clock=lambda: window.now,
-                       wall=lambda: _A_WALL_CLOCK + window.now,
+    return StallRecord(window, _WINDOW_THREAD, read=_half_the_time_on_a_processor(window),
+                       clock=lambda: window.now, wall=lambda: _A_WALL_CLOCK + window.now,
                        frames=lambda: {_WINDOW_THREAD: _REFRESHING_THE_GALLERY},
                        pause=window.wait)
 
@@ -337,7 +342,8 @@ def test_a_window_that_stops_answering_says_for_how_long_from_when_and_where_it_
 
     assert _said(caplog) == [
         f"Window stall: 0.34 s without answering, from {_clock_time(_A_WALL_CLOCK + 0.05)}; "
-        "3 looks at the thread, and how many found it inside each function: "
+        "the window's thread had a processor for 0.17 s, the program's other threads for "
+        "0.34 s, and the computer's processors were 25% busy; 3 looks at the thread, and how many found it inside each function: "
         "gallery_view.refresh 3, app.run 3; and at which line of its own code it stood "
         "innermost: gallery_view.refresh line 1200 3"]
 
@@ -393,7 +399,8 @@ def test_the_next_minute_writes_its_own_stalls_one_by_one_again(caplog):
 
     assert _said(caplog) == [
         f"Window stall: 0.35 s without answering, from {_clock_time(_A_WALL_CLOCK + began)}; "
-        "3 looks at the thread, and how many found it inside each function: "
+        "the window's thread had a processor for 0.18 s, the program's other threads for "
+        "0.35 s, and the computer's processors were 25% busy; 3 looks at the thread, and how many found it inside each function: "
         "gallery_view.refresh 3, app.run 3; and at which line of its own code it stood "
         "innermost: gallery_view.refresh line 1200 3"]
 
@@ -404,7 +411,7 @@ class _GoneWindow:
 
 
 def test_a_watch_whose_window_has_gone_ends_saying_so(caplog):
-    stalls = StallRecord(_GoneWindow(), _WINDOW_THREAD)
+    stalls = StallRecord(_GoneWindow(), _WINDOW_THREAD, read=ProcessorTime)
 
     with caplog.at_level(logging.WARNING, logger="origenerator.freeze_watch"):
         stalls.start()
@@ -415,7 +422,7 @@ def test_a_watch_whose_window_has_gone_ends_saying_so(caplog):
 
 def test_a_stopped_watch_asks_the_window_no_more():
     window = _Window()
-    stalls = StallRecord(window, _WINDOW_THREAD)
+    stalls = StallRecord(window, _WINDOW_THREAD, read=ProcessorTime)
     stalls.start()
     wait_until(lambda: window.asked)
 
@@ -428,7 +435,7 @@ def test_a_stopped_watch_asks_the_window_no_more():
 
 def test_once_the_window_has_closed_no_stall_is_looked_for(qapp):
     window = _Window()
-    stalls = StallRecord(window, _WINDOW_THREAD)
+    stalls = StallRecord(window, _WINDOW_THREAD, read=ProcessorTime)
     stalls.start()
     watch = FreezeWatch(io.StringIO(), timing=_TIMING, arm=_Faulthandler().arm, stalls=stalls)
 
@@ -484,6 +491,8 @@ def test_a_slot_holding_the_window_leaves_a_line_saying_how_long_and_where_it_wa
 
     assert "Window stalls: each over 0.1 s is written" in ran.stdout, ran.stdout + ran.stderr
     stall = re.search(r"Window stall: (\d+\.\d+) s without answering, from [\d:.]+; "
+                      r"the window's thread had a processor for (\d+\.\d+) s, .*; "
                       r"\d+ looks at the thread", ran.stdout)
     assert stall, ran.stdout + ran.stderr
     assert float(stall[1]) >= 1.4
+    assert float(stall[2]) < 0.5, "a slot that sleeps leaves its thread off the processor"

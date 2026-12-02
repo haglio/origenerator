@@ -429,7 +429,7 @@ class GenerationStore(Store):
                     f" AND prompt_id IN ({', '.join('?' * len(chunk))})", chunk)]
 
     def _read_listed(self, narrowed: str, among) -> list[dict]:
-        with self._connect() as conn:
+        with self._reading() as conn:
             rows = conn.execute(
                 f"SELECT * FROM generations WHERE {_OF_A_KNOWN_SOURCE}"
                 f" AND {_LISTED}{narrowed} ORDER BY id DESC",

@@ -17,6 +17,8 @@ class SqliteFile:
         self._seen_others_at: int | None = None
         self._told_of_writes: list = []
         self._in_a_transaction = False
+        self._transaction_thread: int | None = None
+        self._readers = threading.local()
 
     @contextmanager
     def connect(self, *, tells_of_writes: bool = True):
@@ -27,15 +29,31 @@ class SqliteFile:
                 return
             before = conn.total_changes
             self._in_a_transaction = True
+            self._transaction_thread = threading.get_ident()
             try:
                 with conn:
                     yield conn
             finally:
                 self._in_a_transaction = False
+                self._transaction_thread = None
             written = conn.total_changes != before
         if written and tells_of_writes:
             for told in list(self._told_of_writes):
                 told()
+
+    @contextmanager
+    def reading(self):
+        if self._transaction_thread == threading.get_ident():
+            with self.connect() as conn:
+                yield conn
+            return
+        reader = getattr(self._readers, "conn", None)
+        if reader is None:
+            reader = self._readers.conn = sqlite3.connect(self.path, check_same_thread=False)
+            reader.row_factory = sqlite3.Row
+            weakref.finalize(self, reader.close)
+        with reader:
+            yield reader
 
     def when_written(self, told) -> None:
         self._told_of_writes.append(told)
@@ -91,3 +109,4 @@ class ChangeLog:
 class Store:
     def __init__(self, file: SqliteFile):
         self._connect = file.connect
+        self._reading = file.reading

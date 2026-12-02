@@ -442,6 +442,27 @@ def test_locking_an_image_makes_its_waiting_enhancement_the_next_one_made(
     slideshow.close()
 
 
+def test_the_slideshow_button_is_lit_while_a_slideshow_plays_the_folder_in_view(
+        qtbot, monkeypatch):
+    keep_rows_on_disk(monkeypatch)
+    view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]))
+    qtbot.addWidget(view)
+    view.refresh()
+    _select_first_leaf(view)
+    assert not view._buttons.slideshow.isChecked()
+
+    view._buttons.slideshow.click()
+    assert view._buttons.slideshow.isChecked()
+
+    view._tree.setCurrentItem(_collection(view, LATEST_KEY))
+    assert not view._buttons.slideshow.isChecked(), "Latest is not what the slideshow plays"
+
+    _select_first_leaf(view)
+    assert view._buttons.slideshow.isChecked()
+    view.slideshows.showing.close()
+    assert not view._buttons.slideshow.isChecked()
+
+
 def test_the_slideshow_button_waits_until_there_is_something_to_play(qtbot):
     view = GalleryView(database_of([_running_row("in_flight", prompt="a cat")]))
     qtbot.addWidget(view)

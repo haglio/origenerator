@@ -101,10 +101,20 @@ class _AudioSwitch(QToolButton):
         self.setIcon(icons.radio_icon(lit_ink=BG_PRIMARY if frozen else None))
 
 
-class _PlayPause(QToolButton):
+class _LitOnlyByWhatItShows(QToolButton):
     def nextCheckState(self) -> None:
         pass
 
+
+def _lit_by_what_it_shows(icon, tooltip: str, handler, *,
+                          kind=_LitOnlyByWhatItShows) -> QToolButton:
+    button = _tool_button(icon, tooltip, handler, kind=kind)
+    button.setCheckable(True)
+    button.setStyleSheet(_LIT)
+    return button
+
+
+class _PlayPause(_LitOnlyByWhatItShows):
     def set_frozen(self, frozen: bool) -> None:
         self.setChecked(not frozen)
         self.setIcon(icons.play_icon() if frozen else icons.pause_icon())
@@ -149,7 +159,7 @@ class GalleryPaneButtons(QWidget):
         self.forward = _tool_button(icons.forward_icon(), "Forward", handlers.go_forward)
         self.undo = _tool_button(icons.undo_icon(), "Undo", handlers.undo)
         self.redo = _tool_button(icons.redo_icon(), "Redo", handlers.redo)
-        self.slideshow = _tool_button(
+        self.slideshow = _lit_by_what_it_shows(
             icons.slideshow_icon(), "Play this folder as a slideshow",
             handlers.start_slideshow)
         self.slideshow.hide()
@@ -174,10 +184,8 @@ class GalleryPaneButtons(QWidget):
         self.switch = None
         if not hosted:
             self.power = _tool_button(icons.power_icon(), "Quit", handlers.quit)
-            self.play_pause = _tool_button(icons.pause_icon(), "", handlers.pause_or_play,
-                                           kind=_PlayPause)
-            self.play_pause.setCheckable(True)
-            self.play_pause.setStyleSheet(_LIT)
+            self.play_pause = _lit_by_what_it_shows(icons.pause_icon(), "", handlers.pause_or_play,
+                                                    kind=_PlayPause)
             omnipause.holds(self.play_pause)
             self.reference = _reference_button()
             self.radio = _tool_button(

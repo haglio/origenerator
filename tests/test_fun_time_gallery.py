@@ -48,6 +48,7 @@ from tests.gallery_view_support import (
     _press_escape,
     _reroll_client,
     _row,
+    _select_first_leaf,
     _SignalMotion,
     _will_move_on,
 )
@@ -359,6 +360,23 @@ def test_a_slideshow_in_a_session_begins_on_the_one_item_picked(qtbot, tmp_path,
 
     slideshow = view.slideshows._region_slideshows["portrait"]
     assert slideshow._set.playlist.current().prompt_id == picked
+
+
+def test_in_fun_time_the_slideshow_button_is_lit_while_a_satellite_plays_the_folder_in_view(
+        qtbot, monkeypatch):
+    keep_rows_on_disk(monkeypatch)
+    view = _fun_time_view(qtbot, [_image("i1", "a cat", 50, 1)])
+    view.refresh()
+    _select_first_leaf(view)
+
+    view._buttons.slideshow.click()
+    assert view._buttons.slideshow.isChecked()
+
+    latest = view.toc.item_for(LATEST_KEY)
+    assert latest is not None
+    view._tree.setCurrentItem(latest)
+    assert "Latest" in view._buttons.slideshow.toolTip()
+    assert not view._buttons.slideshow.isChecked()
 
 
 def test_esc_reaching_a_gallery_in_a_session_asks_the_session_for_omnipause(

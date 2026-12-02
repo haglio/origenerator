@@ -285,6 +285,15 @@ CREATE TABLE IF NOT EXISTS combine_video_uses (
     generation_prompt_id TEXT,
     created_at           TEXT    NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Something he asked to be made (a press of Combine's Generate, a spoken Request), kept
+-- from the moment he asked until its run is in the line, so a close in between asks again.
+CREATE TABLE IF NOT EXISTS unstarted_asks (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind       TEXT    NOT NULL,
+    asked_json TEXT    NOT NULL,
+    asked_at   TEXT    NOT NULL DEFAULT (datetime('now'))
+);
 """
 
 ADDED_COLUMNS = {

@@ -159,6 +159,12 @@ SCHEMA = {
         ("created_at", "TEXT", 1, "datetime('now')", 0),
         ("media_type", "TEXT", 0, None, 0),
     ),
+    "unstarted_asks": (
+        ("id", "INTEGER", 0, None, 1),
+        ("kind", "TEXT", 1, None, 0),
+        ("asked_json", "TEXT", 1, None, 0),
+        ("asked_at", "TEXT", 1, "datetime('now')", 0),
+    ),
 }
 
 SQLITES_OWN_INDEXES = "sqlite_autoindex_"
@@ -287,6 +293,7 @@ COLUMNS_AS_FIRST_SHIPPED_AND_NEVER_EDITED = {
     "seed_uses": {
         "id", "kind", "seed_key", "seed", "width", "height", "thumbnail_path",
         "created_at"},
+    "unstarted_asks": {"id", "kind", "asked_json", "asked_at"},
 }
 
 

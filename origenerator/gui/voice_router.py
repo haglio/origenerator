@@ -60,9 +60,12 @@ from origenerator.voice.dictation import (
     RETRY_WORD,
     SUBMIT_WORD,
     RequestDictation,
+    SpokenRequest,
 )
 from origenerator.voice.listener import CommandAndRequestListener, Phrases
 from origenerator.workflows import WORKFLOW_REGISTRY
+
+REQUEST_KIND = "request"
 
 logger = logging.getLogger(__name__)
 
@@ -385,8 +388,13 @@ class VoiceRouter(QObject):
         if slideshow is not None:
             slideshow.note_request(message, spoken, working=working, kind=kind)
 
+    def ask_again_what_a_close_cut_off(self) -> None:
+        for kept, asked in self._db.unstarted(REQUEST_KIND):
+            spoken = SpokenRequest(COMPLETED, asked["text"], asked.get("heard") or "")
+            self._begin_request(asked["prompt_id"], spoken, asked.get("shape"), kept=kept)
+
     def _begin_request(self, prompt_id: str | None, spoken,
-                       shape: str | None = None) -> None:
+                       shape: str | None = None, *, kept: int | None = None) -> None:
         row = self._db.get_generation(prompt_id) if prompt_id else None
         slideshow = self._slideshows.surface_for(shape)
         if row is None:
@@ -400,6 +408,10 @@ class VoiceRouter(QObject):
                 spoken)
             return
         params = filled_params(row, workflow)
+        if kept is None:
+            kept = self._db.record_unstarted(REQUEST_KIND, {
+                "prompt_id": row["prompt_id"], "text": spoken.text,
+                "heard": spoken.heard, "shape": shape})
         self._answer_request(slideshow, f"working out “{spoken.text}”…", spoken,
                              working=True)
         standing = self._starting.show(**requested_of(row, workflow, params))
@@ -410,14 +422,16 @@ class VoiceRouter(QObject):
             in_scenes=workflow.tells_a_story(), weights=workflow.prompts_take_weights,
             owner=self,
             then=lambda revision, context=(row, workflow, params, spoken, shape, standing):
-                self._on_revised(context, revision))
+                self._on_revised(context, revision, kept=kept))
 
-    def _on_revised(self, context, revision) -> None:
+    def _on_revised(self, context, revision, *, kept: int | None = None) -> None:
         row, workflow, params, spoken, shape, standing = context
         try:
             self._answer_the_revision((row, workflow, params), spoken, shape, revision)
         finally:
             self._starting.drop(standing)
+            if kept is not None:
+                self._db.forget_unstarted(kept)
 
     def _answer_the_revision(self, asked: tuple, spoken, shape, revision) -> None:
         slideshow = self._slideshows.surface_for(shape)

@@ -19,6 +19,7 @@ from origenerator.db_requests import RequestStore
 from origenerator.db_schema import GENERATION_COLUMNS
 from origenerator.db_seed_uses import SeedUseStore
 from origenerator.db_trash import TrashStore
+from origenerator.db_unstarted_asks import UnstartedAskStore
 
 STORES = {
     "generations": (GenerationStore, lambda s: s.list_generations()),
@@ -29,6 +30,7 @@ STORES = {
     "seed_uses": (SeedUseStore, lambda s: s.list_seed_uses()),
     "combine_video_uses": (CombineVideoUseStore, lambda s: s.list_combine_video_uses()),
     "item_numbers": (ItemNumberStore, lambda s: s.list_item_numbers()),
+    "unstarted_asks": (UnstartedAskStore, lambda s: s.unstarted("combine")),
 }
 
 

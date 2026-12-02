@@ -14,6 +14,7 @@ from origenerator.db_salvage import salvage_if_malformed
 from origenerator.db_schema import SCHEMA, create
 from origenerator.db_seed_uses import NewSeedUse, SeedUseStore
 from origenerator.db_trash import TrashStore
+from origenerator.db_unstarted_asks import UnstartedAskStore
 
 
 class Database:
@@ -29,6 +30,7 @@ class Database:
         self.requests = RequestStore(file)
         self.seed_uses = SeedUseStore(file)
         self.combine_video_uses = CombineVideoUseStore(file)
+        self.unstarted_asks = UnstartedAskStore(file)
         self.folder_meta = FolderMetaStore(file)
         self.custom_collections = CustomCollectionStore(file)
         self.item_numbers = ItemNumberStore(file)
@@ -204,6 +206,15 @@ class Database:
 
     def list_combine_video_uses(self) -> list[dict]:
         return self.combine_video_uses.list_combine_video_uses()
+
+    def record_unstarted(self, kind: str, asked: dict) -> int:
+        return self.unstarted_asks.record_unstarted(kind, asked)
+
+    def forget_unstarted(self, number: int) -> None:
+        return self.unstarted_asks.forget_unstarted(number)
+
+    def unstarted(self, kind: str) -> list[tuple[int, dict]]:
+        return self.unstarted_asks.unstarted(kind)
 
     def record_trashed(self, prompt_id: str, row: dict, batch: dict, *,
                         deleted_at: str | None = None):

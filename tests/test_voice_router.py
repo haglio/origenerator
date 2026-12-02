@@ -15,7 +15,7 @@ from origenerator.gui import voice_router as module
 from origenerator.gui.gallery_pane_buttons import GROUP_TIP
 from origenerator.gui.picking import Picks
 from origenerator.gui.starting_rows import StartingRows
-from origenerator.gui.voice_router import VoiceRouter, VoiceSources, VoiceSwitches
+from origenerator.gui.voice_router import REQUEST_KIND, VoiceRouter, VoiceSources, VoiceSwitches
 from origenerator.setter_voice import setter_phrases
 from origenerator.voice.app_commands import (
     AppCommand,
@@ -914,6 +914,34 @@ def test_a_requests_row_in_the_job_queue_goes_whatever_its_answer(router, starti
     voice._on_revised((_row("g1"), object(), {}, Spoken("no hat"), None, standing.key), None)
 
     assert starting.rows() == []
+
+
+def test_a_spoken_request_is_kept_until_it_has_its_answer(router):
+    requests = AnswererThatAsksNoLocalModel()
+    voice, _host, _slideshows = router(rows=[_row("g1")], requests=requests)
+
+    voice._begin_request("g1", Spoken("no hat", heard="Request, no hat, submit."), "portrait")
+
+    assert [asked for _number, asked in voice._db.unstarted(REQUEST_KIND)] == [
+        {"prompt_id": "g1", "text": "no hat", "heard": "Request, no hat, submit.",
+         "shape": "portrait"}]
+    requests.then(None)
+    assert voice._db.unstarted(REQUEST_KIND) == []
+
+
+def test_a_spoken_request_a_close_cut_off_is_asked_again(router):
+    requests = AnswererThatAsksNoLocalModel()
+    voice, _host, _slideshows = router(rows=[_row("g1")], requests=requests)
+    voice._db.record_unstarted(REQUEST_KIND, {"prompt_id": "g1", "text": "no hat",
+                                              "heard": "Request, no hat, submit.",
+                                              "shape": None})
+
+    voice.ask_again_what_a_close_cut_off()
+
+    ((about, _positive, _negative, asked),) = requests.asked
+    assert (about, asked) == ("g1", "no hat")
+    requests.then(None)
+    assert voice._db.unstarted(REQUEST_KIND) == []
 
 
 def test_a_finished_request_is_asked_of_the_model_about_the_image_it_was_said_over(router):

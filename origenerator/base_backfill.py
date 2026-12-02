@@ -15,6 +15,7 @@ from origenerator.inflight import drop_in_flight
 from origenerator.library_filing import saving_into_its_run_folder
 from origenerator.media import MediaType
 from origenerator.output_places import OutputFolders
+from origenerator.timing import recent_durations_among
 from origenerator.workflows import WORKFLOW_REGISTRY
 
 logger = logging.getLogger(__name__)
@@ -60,12 +61,7 @@ def already_queued(rows: list[dict]) -> set[str]:
 
 
 def typical_seconds(rows: list[dict], workflow_name: str) -> float:
-    timed = [
-        row["duration_seconds"] for row in rows
-        if row.get("workflow_name") == workflow_name
-        and row.get("status") == GenerationStatus.COMPLETED
-        and row.get("duration_seconds")
-    ]
+    timed = recent_durations_among(rows, workflow_name, limit=None)
     return statistics.median(timed) if timed else UNTIMED_SECONDS
 
 

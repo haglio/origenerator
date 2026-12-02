@@ -430,7 +430,7 @@ class EnhanceController:
     def _typical_seconds_of(self, job) -> float | None:
         name = job.workflow.name
         if name not in self._typical_seconds:
-            self._typical_seconds[name] = typical_run_seconds(self._db, job)
+            self._typical_seconds[name] = typical_run_seconds(self._library.reading.rows, job)
         return self._typical_seconds[name]
 
     def show_the_frame_of(self, prompt_id: str) -> None:

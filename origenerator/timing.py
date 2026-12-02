@@ -5,6 +5,10 @@ import time
 from dataclasses import dataclass
 from typing import NamedTuple
 
+from origenerator.generation_state import GenerationStatus
+
+RECENT_RUNS = 10
+
 
 def execution_duration_seconds(history_data: dict) -> float | None:
     # ComfyUI's history lacks the start and success pair for a prompt that errored or is
@@ -34,8 +38,17 @@ def estimate_seconds(durations: list[float]) -> float | None:
     return statistics.median(durations)
 
 
-def typical_run_seconds(db, job) -> float | None:
-    return estimate_seconds(db.recent_durations(job.workflow.name))
+def recent_durations_among(rows: list[dict], workflow_name: str,
+                           limit: int | None = RECENT_RUNS) -> list[float]:
+    finished = [row for row in rows if row.get("workflow_name") == workflow_name
+                and row.get("status") == GenerationStatus.COMPLETED
+                and row.get("duration_seconds") is not None]
+    newest_first = sorted(finished, key=lambda row: row.get("id") or 0, reverse=True)
+    return [row["duration_seconds"] for row in newest_first[:limit]]
+
+
+def typical_run_seconds(rows: list[dict], job) -> float | None:
+    return estimate_seconds(recent_durations_among(rows, job.workflow.name))
 
 
 def average_seconds(durations: list[float]) -> float | None:

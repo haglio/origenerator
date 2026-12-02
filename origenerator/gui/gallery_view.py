@@ -1434,7 +1434,7 @@ class GalleryView(QWidget):
         if not durations:
             workflow = _group_workflow(group)
             if workflow:
-                durations = self._db.recent_durations(workflow)
+                durations = timing.recent_durations_among(self.library.reading.rows, workflow)
         label = timing.average_label(durations)
         self._avg_label.setText(f"Average time: {label}" if label else "")
 
@@ -1495,7 +1495,8 @@ class GalleryView(QWidget):
                               enhance=_enhance_of_a_run(job, row),
                               kind=job.workflow.item_type,
                               populating=self._populate.is_active(key),
-                              typical_seconds=timing.typical_run_seconds(self._db, job),
+                              typical_seconds=timing.typical_run_seconds(
+                                  self.library.reading.rows, job),
                               made_from=self._job_made_from(
                                   job, lambda source_video: source_video.get("thumbnail_path")))
         tile.set_selected(key == self._selected_reroll_key)

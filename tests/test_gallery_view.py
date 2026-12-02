@@ -600,8 +600,8 @@ def test_the_delete_key_on_images_deletes_nothing(qtbot):
 
 
 def test_images_lend_no_one_workflows_time_when_nothing_in_them_was_timed(qtbot):
-    db = database_of([_image("i1", "a cat", 50, 1)])
-    db.recent_durations = lambda workflow_name, limit=10: [600.0]
+    db = database_of([_image("i1", "a cat", 50, 1),
+                      dict(_i2v_video("t1", "styleA"), duration_seconds=600.0)])
     view = GalleryView(db)
     qtbot.addWidget(view)
     view.refresh()

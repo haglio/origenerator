@@ -11,6 +11,7 @@ from origenerator.timing import (
     estimate_seconds,
     execution_duration_seconds,
     queue_estimate_label,
+    recent_durations_among,
 )
 
 
@@ -229,3 +230,22 @@ def test_elapsed_since_a_run_that_never_began_is_nothing():
 
 def test_elapsed_since_floors_a_clock_that_went_backwards_at_zero():
     assert elapsed_since(1_000.0, now=lambda: 999.0) == 0.0
+
+
+def _finished(n, workflow_name, seconds):
+    return {"id": n, "workflow_name": workflow_name, "status": "completed",
+            "duration_seconds": seconds}
+
+
+def test_the_recent_run_lengths_are_one_workflows_finished_runs_newest_first():
+    rows = [_finished(1, "sdxl_t2i", 10.0), _finished(2, "wan22_i2v", 900.0),
+            _finished(3, "sdxl_t2i", 12.0),
+            {"id": 4, "workflow_name": "sdxl_t2i", "status": "pending", "duration_seconds": None}]
+
+    assert recent_durations_among(rows, "sdxl_t2i") == [12.0, 10.0]
+
+
+def test_the_recent_run_lengths_stop_at_the_limit():
+    rows = [_finished(n, "sdxl_t2i", float(n)) for n in range(5)]
+
+    assert recent_durations_among(rows, "sdxl_t2i", limit=2) == [4.0, 3.0]

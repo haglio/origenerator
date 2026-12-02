@@ -274,9 +274,10 @@ _A_WALL_CLOCK = 1_700_000_000.0
 _REFRESHING_THE_GALLERY = SimpleNamespace(
     f_code=SimpleNamespace(co_filename=str(Path(PACKAGE_DIR, "gui", "gallery_view.py")),
                            co_name="refresh"),
+    f_lineno=1200,
     f_back=SimpleNamespace(
         f_code=SimpleNamespace(co_filename=str(Path(PACKAGE_DIR, "app.py")), co_name="run"),
-        f_back=None))
+        f_lineno=40, f_back=None))
 
 
 def _stalls(window):
@@ -337,7 +338,8 @@ def test_a_window_that_stops_answering_says_for_how_long_from_when_and_where_it_
     assert _said(caplog) == [
         f"Window stall: 0.34 s without answering, from {_clock_time(_A_WALL_CLOCK + 0.05)}; "
         "3 looks at the thread, and how many found it inside each function: "
-        "gallery_view.refresh 3, app.run 3"]
+        "gallery_view.refresh 3, app.run 3; and at which line of its own code it stood "
+        "innermost: gallery_view.refresh line 1200 3"]
 
 
 def test_no_more_stalls_than_a_minute_allows_are_written_one_by_one(caplog):
@@ -392,7 +394,8 @@ def test_the_next_minute_writes_its_own_stalls_one_by_one_again(caplog):
     assert _said(caplog) == [
         f"Window stall: 0.35 s without answering, from {_clock_time(_A_WALL_CLOCK + began)}; "
         "3 looks at the thread, and how many found it inside each function: "
-        "gallery_view.refresh 3, app.run 3"]
+        "gallery_view.refresh 3, app.run 3; and at which line of its own code it stood "
+        "innermost: gallery_view.refresh line 1200 3"]
 
 
 class _GoneWindow:

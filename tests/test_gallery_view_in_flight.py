@@ -43,6 +43,7 @@ from origenerator.gui.inflight import InFlightItem, RunReading, cancel_tooltip
 from origenerator.item_shape import base_of
 from origenerator.media import ItemType
 from origenerator.output_places import OutputPlaces
+from origenerator.pressed_combine import PressedCombine
 from origenerator.slideshow import SlideshowFilters
 from origenerator.trash import Trash
 from tests.alert_windows import message_of, open_alerts
@@ -2352,7 +2353,8 @@ def test_the_stand_in_row_already_carries_the_action_that_was_picked(qtbot, tmp_
     view.refresh()
     monkeypatch.setattr(view.combine, "_after_painting", lambda work: None)
 
-    view.combine._on_generate_category("img", "dancing", action_settings.VIDEO)
+    view.combine._press(PressedCombine(image_id="img", video_id=None, category="dancing",
+                                       intent=action_settings.VIDEO, checked=(), send=False))
 
     item = view.job_queue.view._items[0]
     assert item.action == "dancing", (
@@ -2380,25 +2382,30 @@ def test_the_stand_in_row_shows_the_dropped_video(qtbot, tmp_path, monkeypatch):
     assert item.action == ""
 
 
-def test_the_stand_in_row_goes_when_the_action_has_no_past_video(qtbot, tmp_path, alerts_answered_by):
+def test_the_stand_in_row_goes_when_the_action_has_no_past_video(qtbot, tmp_path, alerts_answered_by,
+                                                                 monkeypatch):
     db = _combine_db(tmp_path)
     view = GalleryView(db, client=_reroll_client())
     qtbot.addWidget(view)
     view.refresh()
     alerts_answered_by(lambda *a, **k: None)
+    monkeypatch.setattr(view.combine, "_after_painting", lambda work: work())
 
-    view.combine._on_generate_category("img", "epsilon", action_settings.VIDEO)
+    view.combine._press(PressedCombine(image_id="img", video_id=None, category="epsilon",
+                                       intent=action_settings.VIDEO, checked=(), send=False))
 
     assert view.job_queue.view.rows() == []
     assert view._live_jobs == {}
 
 
-def test_the_stand_in_row_goes_when_the_dropped_image_is_gone(qtbot, tmp_path):
+def test_the_stand_in_row_goes_when_the_dropped_image_is_gone(qtbot, tmp_path, monkeypatch):
     view = GalleryView(_combine_db(tmp_path), client=_reroll_client())
     qtbot.addWidget(view)
     view.refresh()
+    monkeypatch.setattr(view.combine, "_after_painting", lambda work: work())
 
-    view.combine._on_generate_category("missing", "dancing", action_settings.VIDEO)
+    view.combine._press(PressedCombine(image_id="missing", video_id=None, category="dancing",
+                                       intent=action_settings.VIDEO, checked=(), send=False))
 
     assert view.job_queue.view.rows() == []
 

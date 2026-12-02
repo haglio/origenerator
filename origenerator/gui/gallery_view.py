@@ -2070,6 +2070,8 @@ class GalleryView(QWidget):
         self.enhance.take_up_trainings()
         self._look_training.take_up_trainings()
         self._jobs.reconnect_running(folder_key_of=self.library.folder_keys())
+        self.combine.carry_out_the_presses_a_close_cut_off()
+        self._voice.ask_again_what_a_close_cut_off()
         self._remakes.start()
 
     def _cancel_reroll(self, key: str):

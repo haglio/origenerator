@@ -43,6 +43,7 @@ from origenerator.outside_videos import (
     Record,
     rows_bringing_in,
 )
+from origenerator.pressed_combine import UNSTARTED_KIND, PressedCombine
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests.real_db import database_in, put_rows
 from tests.thumbnail_rows import square
@@ -148,6 +149,9 @@ class FakeWorkflow:
 
     def seed_keys(self):
         return ("seed",)
+
+    def enhance_keys(self):
+        return ()
 
     def default_params(self):
         return {}
@@ -636,6 +640,61 @@ def test_a_dropped_pair_opens_its_folder_only_once_the_library_is_free_again(
     controller._generate_combination("img", "clip")
 
     assert host.others_could_read == [True]
+
+
+def _a_pair_combine_can_make(monkeypatch):
+    monkeypatch.setitem(WORKFLOW_REGISTRY, VIDEO_WORKFLOW, FakeWorkflow())
+    monkeypatch.setattr(module.gallery, "is_image_conditioned", lambda name: True)
+    monkeypatch.setattr(module.gallery, "combined_params", lambda v, i, wf: {"seed": 7})
+
+
+def test_a_press_is_kept_before_anything_of_its_run_is_worked_out(combine, stored):
+    db = stored([_image("img"), _video("clip")])
+    controller, _host = combine(db=db)
+    controller._after_painting = lambda work: None
+
+    controller.widget.combine_requested.emit(CombineRequest(
+        image_id="img", video_id="clip", checked=("alpha",)))
+
+    assert [PressedCombine.from_asked(asked) for _number, asked in db.unstarted(UNSTARTED_KIND)] == [PressedCombine(
+        image_id="img", video_id="clip", category="", intent=action_settings.VIDEO,
+        checked=("alpha",), send=False)]
+
+
+def test_a_press_is_forgotten_once_its_run_is_in_the_line(combine, monkeypatch, stored):
+    _a_pair_combine_can_make(monkeypatch)
+    jobs = FakeReroll()
+    db = stored([_image("img"), _video("clip")])
+    controller, _host = combine(db=db, jobs=jobs)
+
+    controller.widget.combine_requested.emit(CombineRequest(image_id="img", video_id="clip"))
+
+    assert len(jobs.prepared) == 1
+    assert db.unstarted(UNSTARTED_KIND) == []
+
+
+def test_a_press_that_finds_nothing_to_make_is_forgotten_too(combine, stored):
+    db = stored([_image("img"), _video("clip", workflow_name="not_a_workflow")])
+    controller, _host = combine(db=db)
+
+    controller.widget.combine_requested.emit(CombineRequest(image_id="img", video_id="clip"))
+
+    assert db.unstarted(UNSTARTED_KIND) == []
+
+
+def test_a_press_a_close_cut_off_is_carried_out_and_forgotten(combine, monkeypatch, stored):
+    _a_pair_combine_can_make(monkeypatch)
+    jobs = FakeReroll()
+    db = stored([_image("img"), _video("clip")])
+    db.record_unstarted(UNSTARTED_KIND, PressedCombine(image_id="img", video_id="clip", category="",
+                                             intent=action_settings.VIDEO, checked=(),
+                                             send=False).as_asked())
+    controller, _host = combine(db=db, jobs=jobs)
+
+    controller.carry_out_the_presses_a_close_cut_off()
+
+    assert len(jobs.prepared) == 1
+    assert db.unstarted(UNSTARTED_KIND) == []
 
 
 def test_a_dropped_pair_notes_the_lane_its_video_was_used_under(combine, monkeypatch, stored):

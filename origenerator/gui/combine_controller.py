@@ -38,6 +38,7 @@ from origenerator.item_actions import actions_of
 from origenerator.item_names import ItemNames
 from origenerator.library_views import KeptUntilTheLibraryChanges
 from origenerator.media import ItemType, MediaType, media_type_from_filename
+from origenerator.pressed_combine import UNSTARTED_KIND, PressedCombine
 from origenerator.video_history import video_history
 
 logger = logging.getLogger(__name__)
@@ -240,28 +241,38 @@ class CombineController(QObject):
             else:
                 self._open_combination(request.image_id, request.video_id,
                                        intent=request.intent, checked=request.checked)
-        elif name:
-            self._on_generate_category(request.image_id, name, request.intent)
         else:
-            self._on_generate(request.image_id, request.video_id, request.intent,
-                              request.checked)
+            self._press(PressedCombine(
+                image_id=request.image_id, video_id=None if name else request.video_id,
+                category=name, intent=request.intent,
+                checked=() if name else tuple(request.checked), send=False))
 
-    def _on_generate(self, image_id: str, video_id: str, intent: str,
-                     checked: tuple[str, ...] = ()) -> None:
-        key = self._show_starting(image_id, video_id=video_id, intent=intent)
+    def _press(self, pressed: PressedCombine) -> None:
+        self._carry_out_later(self._db.record_unstarted(UNSTARTED_KIND, pressed.as_asked()), pressed)
 
-        def run():
-            try:
-                self._generate_combination(image_id, video_id, intent=intent, checked=checked)
-            finally:
-                self._starting.drop(key)
+    def carry_out_the_presses_a_close_cut_off(self) -> None:
+        for number, asked in self._db.unstarted(UNSTARTED_KIND):
+            self._carry_out_later(number, PressedCombine.from_asked(asked))
 
-        self._after_painting(run)
+    def _carry_out_later(self, number: int, pressed: PressedCombine) -> None:
+        starting = self._show_starting(
+            pressed.image_id, category=pressed.category, video_id=pressed.video_id,
+            intent=pressed.intent if pressed.video_id else action_settings.VIDEO)
+        self._after_painting(lambda: self._carry_out(number, pressed, starting))
 
-    def _on_generate_category(self, image_id: str, category: str, intent: str) -> None:
-        key = self._show_starting(image_id, category=category)
-        self._after_painting(lambda: self.generate_category(
-            image_id, category, intent, starting=key))
+    def _carry_out(self, number: int, pressed: PressedCombine,
+                   starting: str | None = None) -> None:
+        try:
+            if pressed.video_id:
+                self._generate_combination(pressed.image_id, pressed.video_id,
+                                           intent=pressed.intent, checked=pressed.checked,
+                                           press=number)
+            else:
+                self._generate_as(pressed.image_id, pressed.category, pressed.intent,
+                                  pressed.send, press=number)
+        finally:
+            self._starting.drop(starting)
+            self._db.forget_unstarted(number)
 
     def _after_painting(self, work) -> None:
         defer(self, work)
@@ -326,16 +337,16 @@ class CombineController(QObject):
     def _generate_combination(self, image_id: str, video_id: str, send: bool = False,
                               category: str = "",
                               intent: str = action_settings.VIDEO,
-                              checked: tuple[str, ...] = ()) -> None:
+                              checked: tuple[str, ...] = (), press: int | None = None) -> None:
         run = self._combined_run(image_id, video_id, intent, category)
         if run is None:
             return
-        self._launch(run, category, send, checked,
+        self._launch(run, category, send, checked, press=press,
                      noted=lambda prompt_id: combine_runs.note_the_video_it_used(
                          self._db, prompt_id, category, intent, video_id))
 
     def _launch(self, run: CombineRun, category: str, send: bool,
-                checked: tuple[str, ...] = (), *,
+                checked: tuple[str, ...] = (), *, press: int | None = None,
                 noted: Callable[[str], None] = lambda prompt_id: None) -> None:
         key = self._folder_of(run)
         with self._db.in_one_go():
@@ -345,6 +356,8 @@ class CombineController(QObject):
             if prompt_id:
                 self._mark_for_sending(prompt_id, send)
                 noted(prompt_id)
+            if press is not None:
+                self._db.forget_unstarted(press)
         if going or prompt_id:
             self._host.reveal_launch(key)
 
@@ -386,14 +399,13 @@ class CombineController(QObject):
             self._db.mark_genau_requested(prompt_id)
 
     def generate_category(self, image_id: str, category: str,
-                          intent: str = action_settings.VIDEO, send: bool = False,
-                          starting: str | None = None) -> None:
-        try:
-            self._generate_as(image_id, category, intent, send)
-        finally:
-            self._starting.drop(starting)
+                          intent: str = action_settings.VIDEO, send: bool = False) -> None:
+        pressed = PressedCombine(image_id=image_id, video_id=None, category=category,
+                                 intent=intent, checked=(), send=send)
+        self._carry_out(self._db.record_unstarted(UNSTARTED_KIND, pressed.as_asked()), pressed)
 
-    def _generate_as(self, image_id: str, category: str, intent: str, send: bool) -> None:
+    def _generate_as(self, image_id: str, category: str, intent: str, send: bool,
+                     press: int | None = None) -> None:
         reference = self._image_reference(image_id)
         if reference is None:
             return
@@ -402,7 +414,8 @@ class CombineController(QObject):
         if run is None:
             self._say_no_past_video(category, intent)
             return
-        self._launch(self._shaped_for_the_lane(run, intent, category, image_id), category, send)
+        self._launch(self._shaped_for_the_lane(run, intent, category, image_id), category, send,
+                     press=press)
 
     def _open_category(self, image_id: str, category: str,
                        intent: str = action_settings.VIDEO) -> None:

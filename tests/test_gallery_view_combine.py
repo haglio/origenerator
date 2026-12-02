@@ -38,6 +38,7 @@ from origenerator.gui.item_tile import ItemTile
 from origenerator.item_actions import ItemActions, actions_of
 from origenerator.media import MediaType
 from origenerator.output_places import OutputPlaces
+from origenerator.pressed_combine import UNSTARTED_KIND, PressedCombine
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests import drops
 from tests.gallery_view_support import (
@@ -858,6 +859,34 @@ def test_a_combine_left_running_comes_back_after_a_restart_in_its_folder(qtbot, 
         "a combine is kept under its settings folder, so after a restart it reconnects and lands "
         "in that folder exactly as a re-roll does")
     assert reopened._live_jobs[key].prompt_id == prompt_id
+
+
+def test_a_combine_pressed_just_before_a_close_is_started_when_it_opens_again(qtbot, tmp_path):
+    db = _combine_db(tmp_path)
+    db.record_unstarted(UNSTARTED_KIND, PressedCombine(image_id="img", video_id="vid", category="",
+                                             intent=action_settings.VIDEO, checked=(),
+                                             send=False).as_asked())
+    reopened = GalleryView(db, client=_reroll_client())
+    qtbot.addWidget(reopened)
+    reopened.refresh()
+
+    reopened.reconnect_running_jobs()
+
+    (key,) = reopened._live_jobs
+    assert db.get_generation(reopened._live_jobs[key].prompt_id) is not None
+    assert db.unstarted(UNSTARTED_KIND) == []
+
+
+
+def test_a_spoken_request_a_close_cut_off_is_asked_again_when_it_opens_again(qtbot, tmp_path):
+    reopened = GalleryView(_combine_db(tmp_path), client=_reroll_client())
+    qtbot.addWidget(reopened)
+    asked_again = []
+    reopened._voice.ask_again_what_a_close_cut_off = lambda: asked_again.append(True)
+
+    reopened.reconnect_running_jobs()
+
+    assert asked_again == [True]
 
 
 def test_combine_slot_predicates_gate_by_kind(qtbot, tmp_path):

@@ -23,7 +23,7 @@ from shared_ui.testing import icons_drawn
 from origenerator import gallery
 from origenerator.db import Database
 from origenerator.fun_time_mode import FunestraChannel, FunTimeSession, Rect
-from origenerator.gallery.collection import FAVORITES_KEY, LATEST_KEY
+from origenerator.gallery.collection import ENHANCED_KEY, FAVORITES_KEY, LATEST_KEY
 from origenerator.gallery.shapes import TOGETHER
 from origenerator.generation_state import GenerationSource
 from origenerator.gui.collapsible_section import FoldHeader
@@ -42,6 +42,8 @@ from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.detail_parts import part_table
 from origenerator.workflows.non_ai import non_ai_workflow
 from tests.gallery_view_support import (
+    _collection,
+    _enhanced_image,
     _FakeRadio,
     _image,
     _keys_are_the_gallerys,
@@ -378,6 +380,23 @@ def test_in_fun_time_the_slideshow_button_is_lit_while_a_satellite_plays_the_fol
     assert "Latest" in view._buttons.slideshow.toolTip()
     assert not view._buttons.slideshow.isChecked()
 
+
+
+def test_in_fun_time_a_favorites_slideshow_leaves_the_slideshow_button_gray_on_enhanced(
+        qtbot, monkeypatch):
+    keep_rows_on_disk(monkeypatch)
+    db = database_of([_image("i1", "a cat", 50, 1), _enhanced_image("i2", "a cat", 50, 2)])
+    db.set_generation_favorite("i1", True)
+    view = GalleryView(db, fun_time=_session())
+    qtbot.addWidget(view)
+    view.refresh()
+    view._tree.setCurrentItem(_collection(view, FAVORITES_KEY))
+    view._buttons.slideshow.click()
+    assert view._buttons.slideshow.isChecked()
+
+    view._tree.setCurrentItem(_collection(view, ENHANCED_KEY))
+
+    assert not view._buttons.slideshow.isChecked()
 
 def test_esc_reaching_a_gallery_in_a_session_asks_the_session_for_omnipause(
         qtbot, tmp_path, monkeypatch):

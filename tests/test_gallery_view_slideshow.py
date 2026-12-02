@@ -463,6 +463,25 @@ def test_the_slideshow_button_is_lit_while_a_slideshow_plays_the_folder_in_view(
     assert not view._buttons.slideshow.isChecked()
 
 
+def test_a_favorites_slideshow_leaves_the_slideshow_button_gray_on_enhanced(qtbot, monkeypatch):
+    keep_rows_on_disk(monkeypatch)
+    db = database_of([_image("i1", "a cat", 50, 1), _enhanced_image("i2", "a cat", 50, 2)])
+    db.set_generation_favorite("i1", True)
+    view = GalleryView(db)
+    qtbot.addWidget(view)
+    view.refresh()
+    view._tree.setCurrentItem(_collection(view, FAVORITES_KEY))
+    view._buttons.slideshow.click()
+    assert view._buttons.slideshow.isChecked()
+
+    view._tree.setCurrentItem(_collection(view, ENHANCED_KEY))
+
+    assert not view._buttons.slideshow.isChecked(), (
+        "Favorites and Enhanced both play the whole library through a switch of their own, "
+        "so the slideshow of one is not the slideshow of the other")
+    view.slideshows.showing.close()
+
+
 def test_the_slideshow_button_waits_until_there_is_something_to_play(qtbot):
     view = GalleryView(database_of([_running_row("in_flight", prompt="a cat")]))
     qtbot.addWidget(view)

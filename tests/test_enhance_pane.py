@@ -37,7 +37,7 @@ from shared_ui.tick_control import TickControl
 from shared_ui.toggle_switch import ToggleSwitch
 
 import origenerator.gui.enhance_pane as enhance_pane_module
-import origenerator.gui.enhance_versions as enhance_versions_module
+import origenerator.gui.enhancements as enhancements_module
 import origenerator.gui.training_controls as training_controls_module
 import origenerator.workflows.detail_parts as parts
 from origenerator import config, fix_training
@@ -57,18 +57,18 @@ from origenerator.gui.drag_thumbnail import THUMBNAIL_MAX
 from origenerator.gui.drags import under_way
 from origenerator.gui.drop_style import AIMED, LIT
 from origenerator.gui.enhance_pane import EnhancePane
-from origenerator.gui.enhance_versions import (
+from origenerator.gui.enhancements import (
     Dating,
+    Enhancements,
     EnhanceOffer,
-    EnhanceVersions,
     RunningEnhancement,
     _AddRow,
     _PendingRow,
     _scaled,
     _Thumbnails,
     _VersionRow,
-    enhance_version_mime,
     params_from_mime,
+    version_mime,
 )
 from origenerator.gui.prompt_marks import RESOLVE_IN_BOTH_PROMPTS, problem_to_resolve
 from origenerator.gui.stylesheet import build_stylesheet
@@ -860,14 +860,14 @@ def _facts(row):
 
 
 def test_an_unenhanced_image_shows_no_version_strip(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(0)))
     assert versions.isHidden()
 
 
 def test_a_lone_enhancement_is_still_worth_showing(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items([
         EnhanceVersion(1, "Enhancement 1/1", {"filename": "img.png"},
@@ -878,7 +878,7 @@ def test_a_lone_enhancement_is_still_worth_showing(qtbot):
 
 
 def test_versions_are_shown_newest_first(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(2)))
     assert not versions.isHidden()
@@ -886,7 +886,7 @@ def test_versions_are_shown_newest_first(qtbot):
 
 
 def test_clicking_a_version_reports_its_position(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(2)))
     picked = []
@@ -901,7 +901,7 @@ def test_clicking_a_version_reports_its_position(qtbot):
 
 
 def test_each_version_carries_its_own_file_and_created_rows(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1, {"enhance_scale": 2.0})),
                          dating=Dating("2026-08-01"))
@@ -915,7 +915,7 @@ def test_each_version_carries_its_own_file_and_created_rows(qtbot):
 
 
 def test_a_file_row_can_be_copied_and_revealed(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)))
 
@@ -925,7 +925,7 @@ def test_a_file_row_can_be_copied_and_revealed(qtbot):
 
 
 def test_a_versions_settings_are_each_a_field_of_its_row(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1, {"enhance_scale": 2.0, "enhance_steps": 20})))
     facts = _facts(_rows(versions)[0])
@@ -933,7 +933,7 @@ def test_a_versions_settings_are_each_a_field_of_its_row(qtbot):
 
 
 def test_rebuilding_for_another_image_drops_the_old_rows(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(2)))
     versions.show_versions(_items(_versions(1)))
@@ -947,7 +947,7 @@ def _click(qtbot, row, modifier=Qt.KeyboardModifier.NoModifier):
 
 
 def test_clicking_anywhere_on_a_row_picks_it(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)), dating=Dating("2026-08-01"))
     row = _rows(versions)[0]
@@ -959,7 +959,7 @@ def test_clicking_anywhere_on_a_row_picks_it(qtbot):
 
 
 def test_the_buttons_on_a_row_still_take_their_own_clicks(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)))
     row = _rows(versions)[0]
@@ -972,7 +972,7 @@ def test_the_buttons_on_a_row_still_take_their_own_clicks(qtbot):
 
 
 def test_a_rows_text_offers_no_copy_or_select_all_menu(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)), dating=Dating("2026-08-01"))
     row = _rows(versions)[0]
@@ -983,7 +983,7 @@ def test_a_rows_text_offers_no_copy_or_select_all_menu(qtbot):
 
 
 def test_a_plain_click_picks_one_version_at_a_time(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(2)))
 
@@ -994,7 +994,7 @@ def test_a_plain_click_picks_one_version_at_a_time(qtbot):
 
 
 def test_ctrl_click_adds_to_the_picking(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(2)))
     shown = []
@@ -1013,7 +1013,7 @@ def test_ctrl_click_adds_to_the_picking(qtbot):
                          [(0, 2, [0, 1, 2]), (3, 1, [1, 2, 3])], ids=["down", "up"])
 def test_shift_click_picks_the_run_from_the_version_last_clicked(qtbot, clicked,
                                                                shift_clicked, run):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(3)))
     shown = []
@@ -1029,7 +1029,7 @@ def test_shift_click_picks_the_run_from_the_version_last_clicked(qtbot, clicked,
 
 
 def test_an_arrow_after_a_shift_click_steps_on_from_the_version_shift_clicked(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(3)))
     shown = []
@@ -1044,7 +1044,7 @@ def test_an_arrow_after_a_shift_click_steps_on_from_the_version_shift_clicked(qt
 
 
 def _clicked_into(qtbot, position, count=2):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(count)))
     shown = []
@@ -1095,7 +1095,7 @@ def test_an_arrow_off_either_end_of_the_list_stays_where_it_is(qtbot, clicked, a
 
 
 def _clicked_under_the_enhance_row(qtbot, duplicate_of=None):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(2)), add=EnhanceOffer({"enhance_scale": 2.0, "enhance_steps": 20}, duplicate_of))
     (enhance_row,) = versions._host.findChildren(_AddRow)
@@ -1164,7 +1164,7 @@ def test_the_arrows_are_the_lists_only_while_a_version_was_the_last_thing_clicke
     window = QWidget()
     column = QVBoxLayout(window)
     field = QLineEdit()
-    versions = EnhanceVersions()
+    versions = Enhancements()
     column.addWidget(field)
     column.addWidget(versions)
     qtbot.addWidget(window)
@@ -1186,7 +1186,7 @@ def test_the_arrows_are_the_lists_only_while_a_version_was_the_last_thing_clicke
 
 def test_a_picked_version_is_filled_with_the_familys_blue(qtbot, sheet_put_back_for_later_tests):
     sheet_put_back_for_later_tests.setStyleSheet(build_stylesheet())
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)))
     with qtbot.waitExposed(versions):
@@ -1204,7 +1204,7 @@ def _ink(label) -> str:
 
 
 def test_a_picked_versions_facts_are_written_in_white(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1, {"enhance_scale": 2.0})))
     row = _rows(versions)[0]
@@ -1219,7 +1219,7 @@ def test_a_picked_versions_facts_are_written_in_white(qtbot):
 
 
 def test_a_version_let_go_of_has_its_facts_back_in_gray(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1, {"enhance_scale": 2.0})))
     first, second = _rows(versions)[:2]
@@ -1233,7 +1233,7 @@ def test_a_version_let_go_of_has_its_facts_back_in_gray(qtbot):
 
 def test_delete_and_backspace_trash_the_picked_versions(qtbot):
     for key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
-        versions = EnhanceVersions()
+        versions = Enhancements()
         qtbot.addWidget(versions)
         versions.show_versions(_items(_versions(2)))
         asked = []
@@ -1249,7 +1249,7 @@ def test_delete_and_backspace_trash_the_picked_versions(qtbot):
 
 
 def test_deleting_the_only_version_is_refused(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items([
         EnhanceVersion(1, "Enhance 1", {"filename": "img.png"}, {"enhance_scale": 2.0}),
@@ -1266,7 +1266,7 @@ def test_deleting_the_only_version_is_refused(qtbot):
 
 
 def test_delete_with_only_the_original_picked_trashes_nothing(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(2)))
     asked = []
@@ -1280,7 +1280,7 @@ def test_delete_with_only_the_original_picked_trashes_nothing(qtbot):
 
 
 def test_delete_with_the_original_picked_trashes_only_the_other_picked_versions(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(2)))
     asked = []
@@ -1295,7 +1295,7 @@ def test_delete_with_the_original_picked_trashes_only_the_other_picked_versions(
 
 
 def test_a_list_shown_as_not_deletable_ignores_the_delete_key(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)), deletable=False)
     asked = []
@@ -1309,7 +1309,7 @@ def test_a_list_shown_as_not_deletable_ignores_the_delete_key(qtbot):
 
 
 def test_the_context_menu_deletes_what_it_opened_over(qtbot, monkeypatch):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(2)))
     asked = []
@@ -1332,7 +1332,7 @@ def test_the_context_menu_deletes_what_it_opened_over(qtbot, monkeypatch):
 
 
 def test_the_menu_over_picks_that_include_the_original_deletes_the_others(qtbot, monkeypatch):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(2)))
     asked = []
@@ -1356,7 +1356,7 @@ def test_the_menu_over_picks_that_include_the_original_deletes_the_others(qtbot,
 
 
 def test_right_clicking_the_original_opens_no_menu(qtbot, monkeypatch):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(2)))
     opened = []
@@ -1368,7 +1368,7 @@ def test_right_clicking_the_original_opens_no_menu(qtbot, monkeypatch):
 
 
 def test_the_menus_delete_grays_out_when_it_would_empty_the_image(qtbot, monkeypatch):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items([
         EnhanceVersion(1, "Enhance 1", {"filename": "img.png"}, {"enhance_scale": 2.0}),
@@ -1395,7 +1395,7 @@ def test_the_menus_delete_grays_out_when_it_would_empty_the_image(qtbot, monkeyp
 
 
 def test_the_menu_says_a_videos_versions_are_not_deleted_from_here(qtbot, monkeypatch):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)), deletable=False)
     seen = {}
@@ -1419,7 +1419,7 @@ def _trash(row):
 
 
 def test_pressing_a_versions_trash_can_deletes_that_level(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(2)))
     with qtbot.waitExposed(versions):
@@ -1433,7 +1433,7 @@ def test_pressing_a_versions_trash_can_deletes_that_level(qtbot):
 
 
 def test_a_versions_trash_can_deletes_only_its_own_version_whatever_is_picked(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(2)))
     asked = []
@@ -1447,7 +1447,7 @@ def test_a_versions_trash_can_deletes_only_its_own_version_whatever_is_picked(qt
 
 
 def test_a_versions_trash_can_sits_beside_its_copy_button(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)))
     versions.resize(600, 400)
@@ -1463,7 +1463,7 @@ def test_a_versions_trash_can_sits_beside_its_copy_button(qtbot):
 
 
 def test_a_versions_trash_can_is_the_button_banks_red_can_at_the_copys_size(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)))
     row = _rows(versions)[0]
@@ -1477,7 +1477,7 @@ def test_a_versions_trash_can_is_the_button_banks_red_can_at_the_copys_size(qtbo
 def test_a_version_without_a_trash_can_keeps_the_gap_after_its_copy_button(qtbot):
     gaps = []
     for listed in (_versions(1), _versions(1)[:1]):
-        versions = EnhanceVersions()
+        versions = Enhancements()
         qtbot.addWidget(versions)
         versions.show_versions(_items(listed))
         versions.resize(600, 400)
@@ -1492,7 +1492,7 @@ def test_a_version_without_a_trash_can_keeps_the_gap_after_its_copy_button(qtbot
 
 
 def test_an_images_only_version_has_no_trash_can(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items([
         EnhanceVersion(1, "Enhance 1", {"filename": "img.png"}, {"enhance_scale": 2.0}),
@@ -1502,7 +1502,7 @@ def test_an_images_only_version_has_no_trash_can(qtbot):
 
 
 def test_a_videos_versions_have_no_trash_can(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)), deletable=False)
 
@@ -1510,7 +1510,7 @@ def test_a_videos_versions_have_no_trash_can(qtbot):
 
 
 def test_the_original_has_no_trash_can_beside_its_enhancements(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(2)))
 
@@ -1518,7 +1518,7 @@ def test_the_original_has_no_trash_can_beside_its_enhancements(qtbot):
 
 
 def test_a_deletable_versions_trash_can_says_what_it_does(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)))
 
@@ -1530,7 +1530,7 @@ def test_a_deletable_versions_trash_can_says_what_it_does(qtbot):
 
 
 def test_the_add_tile_leads_the_strip_and_reports_its_press(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)), add=EnhanceOffer({"enhance_scale": 2.0, "enhance_steps": 20}, None))
     tiles = [tile for tile in versions._host.findChildren(QWidget) if isinstance(tile, (_VersionRow, _AddRow))]
@@ -1543,7 +1543,7 @@ def test_the_add_tile_leads_the_strip_and_reports_its_press(qtbot):
 
 
 def test_a_running_enhance_takes_the_add_tiles_slot_rather_than_sitting_beside_it(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)), pending=RunningEnhancement("running", None, {"enhance_scale": 2.0}),
                          add=EnhanceOffer({"enhance_scale": 2.0}, None))
@@ -1560,7 +1560,7 @@ def _share_painted(image, color) -> float:
 
 
 def test_the_add_rows_thumbnail_is_the_yellow_press_and_the_row_beside_it_is_not(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)), add=EnhanceOffer({"enhance_scale": 2.0, "enhance_steps": 20}, None))
     versions.resize(420, 600)
@@ -1578,7 +1578,7 @@ def test_the_add_rows_thumbnail_is_the_yellow_press_and_the_row_beside_it_is_not
 
 
 def test_the_add_tiles_plus_is_drawn_big_in_its_tile(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)), add=EnhanceOffer({"enhance_scale": 2.0, "enhance_steps": 20}, None))
     (add_row,) = versions._host.findChildren(_AddRow)
@@ -1591,7 +1591,7 @@ def test_the_add_tiles_plus_is_drawn_big_in_its_tile(qtbot):
 
 
 def test_an_image_with_nothing_yet_still_gets_the_tile(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions([], add=EnhanceOffer({"enhance_scale": 2.0}, None))
     assert not versions.isHidden()
@@ -1599,7 +1599,7 @@ def test_an_image_with_nothing_yet_still_gets_the_tile(qtbot):
 
 
 def test_the_tile_dims_when_it_would_only_duplicate_a_version(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)), add=EnhanceOffer({"enhance_scale": 2.0, "enhance_steps": 20}, 0))
     (add_row,) = versions._host.findChildren(_AddRow)
@@ -1612,7 +1612,7 @@ def test_the_tile_dims_when_it_would_only_duplicate_a_version(qtbot):
 
 
 def test_hovering_the_dimmed_tile_outlines_the_version_it_would_duplicate_in_white(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(2)), add=EnhanceOffer({"enhance_scale": 2.0}, 1))
     (add_row,) = versions._host.findChildren(_AddRow)
@@ -1631,7 +1631,7 @@ def test_hovering_the_dimmed_tile_outlines_the_version_it_would_duplicate_in_whi
 
 def test_a_version_carries_its_settings_as_a_drag_payload():
     params = {"enhance_scale": 3.0, "enhance_steps": 40, "enhance_denoise": 0.35}
-    assert params_from_mime(enhance_version_mime(params)) == params
+    assert params_from_mime(version_mime(params)) == params
 
 
 def test_a_foreign_drag_carries_nothing_this_panel_wants():
@@ -1752,7 +1752,7 @@ def test_a_missing_file_drags_without_a_thumbnail(qtbot, monkeypatch):
 
 
 def test_a_running_enhance_leads_the_strip(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)), RunningEnhancement("running", None, {"enhance_scale": 2.0}))
     tiles = [tile for tile in versions._host.findChildren(QWidget) if isinstance(tile, (_PendingRow, _VersionRow))]
@@ -1760,14 +1760,14 @@ def test_a_running_enhance_leads_the_strip(qtbot):
 
 
 def test_a_first_enhance_brings_the_strip_out_on_its_own(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(0)), RunningEnhancement("queued", None, {"enhance_scale": 2.0}))
     assert not versions.isHidden()
 
 
 def test_the_live_tile_names_the_settings_it_is_running_at(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)),
                          RunningEnhancement("queued", None, {"enhance_scale": 3.0, "enhance_steps": 40, "enhance_denoise": 0.35}))
@@ -1780,7 +1780,7 @@ def test_the_live_tile_names_the_settings_it_is_running_at(qtbot):
 
 
 def test_a_new_frame_updates_the_tile_without_a_rebuild(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)), RunningEnhancement("running", None, {"enhance_scale": 2.0}))
     thumbnail = versions._pending
@@ -1800,7 +1800,7 @@ def test_dropping_a_version_absorbs_its_settings(qtbot):
     pane._auto.setChecked(True)
     edits.clear()
     # Held in a local: a QMimeData freed mid-event takes the handler with it.
-    mime = enhance_version_mime({"enhance_scale": 3.0, "enhance_steps": 40,
+    mime = version_mime({"enhance_scale": 3.0, "enhance_steps": 40,
                                "enhance_denoise": 0.35})
 
     dropped_on(pane, mime)
@@ -1821,7 +1821,7 @@ def test_a_dropped_version_leaves_the_panel_at_exactly_what_that_version_ran_wit
         "enhance_scale": 3.0, "enhance_detail_fixes": {"hands": 0.3},
         "enhance_fix_prompts": {"hands": {"prompt": "open palms", "avoid": "fists"}}}))
     ran = {"enhance_scale": 2.0, "enhance_detail_fixes": {"hands": 0.45}}
-    mime = enhance_version_mime(ran)
+    mime = version_mime(ran)
 
     dropped_on(pane, mime)
 
@@ -1853,7 +1853,7 @@ def test_the_panel_lights_while_a_version_it_would_take_is_dragged(qtbot):
     pane = _in_the_app(qtbot, _panel(qtbot)[0])
     assert _drop_styles_worn(pane) == {None}
 
-    under_way.started.emit(enhance_version_mime({"enhance_scale": 3.0}), None)
+    under_way.started.emit(version_mime({"enhance_scale": 3.0}), None)
 
     assert _drop_styles_worn(pane) == {LIT}
     under_way.ended.emit()
@@ -1861,7 +1861,7 @@ def test_the_panel_lights_while_a_version_it_would_take_is_dragged(qtbot):
 
 def test_the_panel_under_the_drag_lights_one_step_lighter(qtbot):
     pane = _in_the_app(qtbot, _panel(qtbot)[0])
-    mime = enhance_version_mime({"enhance_scale": 3.0})
+    mime = version_mime({"enhance_scale": 3.0})
     under_way.started.emit(mime, None)
 
     brought_over(pane, mime)
@@ -1883,7 +1883,7 @@ def test_the_panel_stays_as_it_is_while_anything_else_is_dragged(qtbot):
 
 
 def test_the_strip_folds_away_like_the_form_sections_above_it(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)), add=EnhanceOffer({"enhance_scale": 2.0}, None))
 
@@ -1897,7 +1897,7 @@ def test_the_strip_folds_away_like_the_form_sections_above_it(qtbot):
 
 
 def test_folding_survives_a_rebuild_for_another_image(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.set_collapsed(True)
     versions.show_versions(_items(_versions(2)), add=EnhanceOffer({"enhance_scale": 2.0}, None))
@@ -2638,7 +2638,7 @@ def test_a_second_load_clears_the_parts_the_first_one_ticked(qtbot):
 
 
 def test_a_new_frame_at_the_same_settings_leaves_the_rows_facts_in_place(qtbot):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items(_versions(1)), RunningEnhancement("running", None, {"enhance_scale": 2.0}))
     facts = versions._pending.findChildren(QLabel)
@@ -2667,7 +2667,7 @@ def test_showing_the_same_versions_again_decodes_none_of_their_files_again(qtbot
         decoded.append(path)
         return QImage(path)
 
-    versions = EnhanceVersions(read=reading)
+    versions = Enhancements(read=reading)
     qtbot.addWidget(versions)
     files = []
     for name in ("e1.png", "src.png"):
@@ -2689,9 +2689,9 @@ def test_showing_the_same_versions_again_decodes_none_of_their_files_again(qtbot
 def test_the_versions_list_shows_its_rows_before_their_files_are_decoded(qtbot, tmp_path,
                                                                         monkeypatch):
     held = []
-    monkeypatch.setattr(enhance_versions_module, "run_off_thread",
+    monkeypatch.setattr(enhancements_module, "run_off_thread",
                         lambda work, done, *, owner: held.append((work, done)))
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     files = [_an_image(tmp_path / name, (64, 48)) for name in ("e1.png", "src.png")]
 
@@ -2754,8 +2754,8 @@ def _again_button(versions):
     return row.findChild(QPushButton, "enhanceAgainButton")
 
 
-def _showing(qtbot, version) -> EnhanceVersions:
-    versions = EnhanceVersions()
+def _showing(qtbot, version) -> Enhancements:
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions(_items([version]))
     return versions
@@ -2861,7 +2861,7 @@ def test_the_fixes_and_their_label_keep_the_apps_own_background_while_their_row_
 
 
 def test_every_cell_of_the_file_line_shares_one_middle(qtbot, tmp_path):
-    versions = EnhanceVersions()
+    versions = Enhancements()
     qtbot.addWidget(versions)
     versions.show_versions([(_versions(1, {"enhance_scale": 2.0})[0], _an_image(tmp_path / "e1.png")),
                             (_versions(1)[1], None)])
@@ -2962,7 +2962,7 @@ def test_a_change_to_a_fix_shows_on_the_same_row_without_listing_the_versions_ag
 
 
 def test_a_redrawn_enhancement_shows_on_its_rows_thumbnail_without_its_file_being_read(qtbot):
-    versions = EnhanceVersions(read=lambda path: pytest.fail("the redrawn image is in memory"))
+    versions = Enhancements(read=lambda path: pytest.fail("the redrawn image is in memory"))
     qtbot.addWidget(versions)
     versions.show_versions(_items([_enhancement_with_fixes(_fix("faces"))]))
     (row,) = _rows(versions)

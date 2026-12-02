@@ -32,7 +32,6 @@ from origenerator.funscript import funscript_of
 from origenerator.gui import omnipause
 from origenerator.gui.announced_position import AnnouncedPosition
 from origenerator.gui.combination_view import CombinationView
-from origenerator.gui.contact_sheet import ContactSheet
 from origenerator.gui.corner_buttons import CornerButtons
 from origenerator.gui.drag_thumbnail import (
     DragOut,
@@ -40,6 +39,7 @@ from origenerator.gui.drag_thumbnail import (
     label_thumbnail,
 )
 from origenerator.gui.generation_drag import generation_mime
+from origenerator.gui.inline_gallery import InlineGallery
 from origenerator.gui.live_frames import pixmap_of
 from origenerator.gui.looping_preview import put_down
 from origenerator.gui.off_thread import run_off_thread
@@ -135,8 +135,8 @@ class Viewport(QWidget):
         self._player.metaDataChanged.connect(self._resolution_arrived)
 
         self._combination = _lets_the_mouse_through(CombinationView())
-        self._sheet = _lets_the_mouse_through(ContactSheet(make_player=make_player))
-        for page in (self._image_label, self._video, self._combination, self._sheet):
+        self._inline_gallery = _lets_the_mouse_through(InlineGallery(make_player=make_player))
+        for page in (self._image_label, self._video, self._combination, self._inline_gallery):
             self._stack.addWidget(page)
 
         self._stack.setCurrentWidget(self._image_label)
@@ -272,8 +272,8 @@ class Viewport(QWidget):
     def show_folder(self, files) -> None:
         self._take_the_pane(None)
         self._image_label.clear()
-        self._sheet.show_files(files)
-        self._stack.setCurrentWidget(self._sheet)
+        self._inline_gallery.show_files(files)
+        self._stack.setCurrentWidget(self._inline_gallery)
 
     def show_message(self, text: str, *, live: bool = False) -> None:
         self._take_the_pane(None, live=live)
@@ -486,13 +486,13 @@ class Viewport(QWidget):
         stop_and_let_go_of_the_file(self._player)
 
     def release_player(self) -> None:
-        self._sheet.clear()
+        self._inline_gallery.clear()
         release_media_player(self._player)
 
     def _set_movie(self, movie: QMovie | None, native_size=None) -> None:
         # Qt: the movie is parented to this widget so the label's pointer cannot dangle when Python drops the wrapper
         self._combination.clear()
-        self._sheet.clear()
+        self._inline_gallery.clear()
         if self._movie is not None:
             put_down(self._movie)
         self._movie = movie

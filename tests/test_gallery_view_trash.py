@@ -1472,7 +1472,7 @@ def test_each_trash_action_spins_the_pointer_until_the_gallery_is_redrawn(qtbot,
 
 def test_deleting_an_items_enhancement_versions_puts_the_delete_on_the_undo_button(qtbot):
     class DeletesVersions(FakeActions):
-        def delete_enhance_versions(self, row, filenames):
+        def delete_versions(self, row, filenames):
             self._label = "Delete 1 version"
             return True
 

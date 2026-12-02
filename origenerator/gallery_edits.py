@@ -11,7 +11,7 @@ from origenerator import non_ai_videos, trash_collection
 from origenerator.gallery import (
     counted,
     output_disk_files,
-    remove_enhance_versions,
+    remove_versions,
     resolve_preview,
     unreviewed_experiments,
 )
@@ -120,9 +120,9 @@ class GalleryEdits:
         self._history.push(UndoEntry(_delete_label(rows), undo,
                               redo=lambda: self.delete_rows(rows, pressed=pressed)))
 
-    def delete_enhance_versions(self, row: dict, filenames: list[str]) -> bool:
+    def delete_versions(self, row: dict, filenames: list[str]) -> bool:
         prompt_id = row["prompt_id"]
-        updates = remove_enhance_versions(row, filenames)
+        updates = remove_versions(row, filenames)
         if not updates:
             return False
         before = {
@@ -141,7 +141,7 @@ class GalleryEdits:
             return prompt_id
 
         self._history.push(UndoEntry(_version_label(len(filenames)), undo, batch.purge,
-                              redo=lambda: self.delete_enhance_versions(row, filenames)))
+                              redo=lambda: self.delete_versions(row, filenames)))
         return True
 
     def _redraw_thumbnail(self, prompt_id: str) -> None:

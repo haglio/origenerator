@@ -65,7 +65,7 @@ _ARROW_STEPS = {Qt.Key.Key_Up: -1, Qt.Key.Key_Left: -1,
 _ENHANCE_ROW = -1
 
 
-def enhance_version_mime(params: dict) -> QMimeData:
+def version_mime(params: dict) -> QMimeData:
     mime = QMimeData()
     mime.setData(ENHANCE_VERSION_MIME,
                  QByteArray(json.dumps(params).encode("utf-8")))
@@ -379,7 +379,7 @@ class _VersionRow(_Row):
     def mouseMoveEvent(self, event):
         if not self._params or not self.drag_out.should_start(event):
             return
-        self.drag_out.start(enhance_version_mime(self._params), self._drag_thumbnail)
+        self.drag_out.start(version_mime(self._params), self._drag_thumbnail)
 
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton and self.drag_out.pressed:
@@ -455,7 +455,7 @@ class _AddRow(_Row):
             self.press()
 
 
-class EnhanceVersions(QWidget):
+class Enhancements(QWidget):
     version_selected = Signal(int)
     enhance_requested = Signal()
     delete_requested = Signal(list)

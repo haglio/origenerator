@@ -364,7 +364,7 @@ def test_the_tile_opens_the_folders_prompt_in_a_tab_rather_than_launching(qtbot,
 
     tab = view.generate_pane.current_generate_tab()
     assert tab._modify_batch.folder_key == key
-    assert tab._viewport._stack.currentWidget() is tab._viewport._sheet
+    assert tab._viewport._stack.currentWidget() is tab._viewport._inline_gallery
     client.submit_job.assert_not_called()
 
 

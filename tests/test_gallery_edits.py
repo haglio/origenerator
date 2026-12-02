@@ -127,7 +127,7 @@ def test_a_version_whose_file_will_not_move_stays_listed(tmp_path, monkeypatch):
     monkeypatch.setattr("origenerator.trash._move", held_open)
 
     with pytest.raises(PermissionError):
-        actions.delete_enhance_versions(row, ["enhanced.png"])
+        actions.delete_versions(row, ["enhanced.png"])
 
     assert db.get_generation("p1")["output_files"] == row["output_files"]
 
@@ -502,7 +502,7 @@ def test_deleting_a_version_leaves_a_running_enhancement_alone(tmp_path):
     seen = []
     actions, db, output_dir = _actions(tmp_path, cancel_enhancements=seen.extend)
 
-    actions.delete_enhance_versions(_enhanced_row(db, output_dir), ["enhanced.png"])
+    actions.delete_versions(_enhanced_row(db, output_dir), ["enhanced.png"])
 
     assert seen == []
 
@@ -512,7 +512,7 @@ def test_deleting_a_version_lets_go_of_it_as_a_file_of_an_item_that_stays(tmp_pa
     actions, db, output_dir = _actions(
         tmp_path, release_files=lambda paths, **told: seen.append((list(paths), told)))
 
-    actions.delete_enhance_versions(_enhanced_row(db, output_dir), ["enhanced.png"])
+    actions.delete_versions(_enhanced_row(db, output_dir), ["enhanced.png"])
 
     assert seen == [([output_dir / "image" / "enhanced.png"], {"the_item_stays": True})]
 
@@ -592,7 +592,7 @@ def test_deleting_a_version_keeps_the_generation(tmp_path):
     actions, db, output_dir = _actions(tmp_path)
     row = _enhanced_row(db, output_dir)
 
-    assert actions.delete_enhance_versions(row, ["enhanced.png"]) is True
+    assert actions.delete_versions(row, ["enhanced.png"]) is True
 
     updated = db.get_generation("p1")
     assert updated is not None
@@ -605,7 +605,7 @@ def test_deleting_a_version_keeps_the_generation(tmp_path):
 
 def test_deleting_the_last_enhancement_leaves_a_plain_image(tmp_path):
     actions, db, output_dir = _actions(tmp_path)
-    actions.delete_enhance_versions(_enhanced_row(db, output_dir), ["enhanced.png"])
+    actions.delete_versions(_enhanced_row(db, output_dir), ["enhanced.png"])
 
     updated = db.get_generation("p1")
     assert updated["original_files"] is None
@@ -616,7 +616,7 @@ def test_deleting_the_last_enhancement_leaves_a_plain_image(tmp_path):
 
 def test_deleting_the_original_keeps_the_enhancement_readable(tmp_path):
     actions, db, output_dir = _actions(tmp_path)
-    actions.delete_enhance_versions(_enhanced_row(db, output_dir), ["base.png"])
+    actions.delete_versions(_enhanced_row(db, output_dir), ["base.png"])
 
     updated = db.get_generation("p1")
     (level,) = enhancement_versions(updated)
@@ -629,7 +629,7 @@ def test_deleting_every_version_is_refused(tmp_path):
     actions, db, output_dir = _actions(tmp_path)
     row = _enhanced_row(db, output_dir)
 
-    assert actions.delete_enhance_versions(row, ["enhanced.png", "base.png"]) is False, \
+    assert actions.delete_versions(row, ["enhanced.png", "base.png"]) is False, \
         "an image with no file left is a deleted item, which is the gallery's own delete"
 
     assert db.get_generation("p1")["output_files"] == row["output_files"]
@@ -641,7 +641,7 @@ def test_deleting_a_name_the_row_does_not_hold_deletes_nothing(tmp_path):
     actions, db, output_dir = _actions(tmp_path)
     row = _enhanced_row(db, output_dir)
 
-    assert actions.delete_enhance_versions(row, ["never_held.png"]) is False
+    assert actions.delete_versions(row, ["never_held.png"]) is False
 
     assert not actions.can_undo()
 
@@ -650,7 +650,7 @@ def test_deleting_a_version_files_nothing_in_the_trash_collection(tmp_path):
     actions, db, output_dir = _actions(tmp_path)
     row = _enhanced_row(db, output_dir)
 
-    actions.delete_enhance_versions(row, ["enhanced.png"])
+    actions.delete_versions(row, ["enhanced.png"])
 
     assert db.list_trashed() == [], "the Trash holds deleted items, and this item stays"
 
@@ -670,9 +670,9 @@ def test_a_versions_files_are_ended_once_its_undo_entry_falls_off_the_stack(tmp_
     def held():
         return [path for path in (tmp_path / "trash").rglob("*") if path.is_file()]
 
-    actions.delete_enhance_versions(first, ["enhanced.png"])
+    actions.delete_versions(first, ["enhanced.png"])
     assert len(held()) == 1
-    actions.delete_enhance_versions(second, ["enhanced2.png"])
+    actions.delete_versions(second, ["enhanced2.png"])
 
     assert len(held()) == 1
 
@@ -689,7 +689,7 @@ def test_deleting_the_version_a_thumbnail_shows_redraws_it_from_the_one_now_lead
                                  {"filename": "base.png", "subfolder": "image"}]),
         original_files=json.dumps([{"filename": "base.png", "subfolder": "image"}]))
 
-    actions.delete_enhance_versions(db.get_generation("p1"), ["enhanced.png"])
+    actions.delete_versions(db.get_generation("p1"), ["enhanced.png"])
 
     with Image.open(db.get_generation("p1")["thumbnail_path"]) as thumbnail:
         red, green, _blue = thumbnail.convert("RGB").getpixel((0, 0))
@@ -708,7 +708,7 @@ def test_a_thumbnail_that_cannot_be_redrawn_stays_as_it_was(tmp_path):
         original_files=json.dumps([{"filename": "base.png", "subfolder": "image"}]))
     before = db.get_generation("p1")["thumbnail_path"]
 
-    assert actions.delete_enhance_versions(db.get_generation("p1"), ["enhanced.png"]) is True
+    assert actions.delete_versions(db.get_generation("p1"), ["enhanced.png"]) is True
 
     assert db.get_generation("p1")["thumbnail_path"] == before
 
@@ -716,7 +716,7 @@ def test_a_thumbnail_that_cannot_be_redrawn_stays_as_it_was(tmp_path):
 def test_undoing_a_version_delete_puts_it_back(tmp_path):
     actions, db, output_dir = _actions(tmp_path)
     row = _enhanced_row(db, output_dir)
-    actions.delete_enhance_versions(row, ["enhanced.png"])
+    actions.delete_versions(row, ["enhanced.png"])
 
     actions.undo()
 
@@ -739,7 +739,7 @@ def test_undoing_a_version_delete_after_a_newer_image_took_its_name_lists_its_ne
         original_files=json.dumps([{"filename": "alpha_t2i_00004_.png", "subfolder": "image"}]),
         enhance_history=json.dumps([{"filename": "alpha_t2i_00005_.png", "params": {}}]),
     )
-    actions.delete_enhance_versions(db.get_generation("p1"), ["alpha_t2i_00005_.png"])
+    actions.delete_versions(db.get_generation("p1"), ["alpha_t2i_00005_.png"])
     (output_dir / "image" / "alpha_t2i_00005_.png").write_bytes(b"newer")
 
     actions.undo()
@@ -765,7 +765,7 @@ def test_a_version_delete_leaves_the_row_thumbnail_alone(tmp_path):
         original_files=json.dumps([{"filename": "base.png", "subfolder": "image"}]),
     )
 
-    actions.delete_enhance_versions(db.get_generation("p1"), ["enhanced.png"])
+    actions.delete_versions(db.get_generation("p1"), ["enhanced.png"])
 
     assert (tmp_path / "thumbs" / "p1.jpg").exists()
     assert row["thumbnail_path"] == str(tmp_path / "thumbs" / "p1.jpg")

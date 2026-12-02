@@ -11,7 +11,7 @@ from origenerator.gallery.enhance import (
     enhance_params_for,
     enhancement_versions,
     fix_params_for,
-    remove_enhance_versions,
+    remove_versions,
     version_matching_params,
     version_matching_settings,
 )
@@ -340,7 +340,7 @@ def _folded(tmp_path, count=1):
 
 def test_removing_an_enhancement_leaves_the_others(tmp_path):
     row = _folded(tmp_path, count=2)
-    updates = remove_enhance_versions(row, ["image_enhance_00002_.png"])
+    updates = remove_versions(row, ["image_enhance_00002_.png"])
     after = dict(row, **updates)
     assert [lvl.label for lvl in enhancement_versions(after)] == ["Enhancement 1/1", "Original"]
     older = json.loads(row["enhance_history"])[1]
@@ -353,7 +353,7 @@ def test_removing_an_enhancement_leaves_the_others(tmp_path):
 
 def test_removing_the_last_enhancement_leaves_a_plain_image(tmp_path):
     row = _folded(tmp_path, count=1)
-    after = dict(row, **remove_enhance_versions(row, ["image_enhance_00001_.png"]))
+    after = dict(row, **remove_versions(row, ["image_enhance_00001_.png"]))
     assert after["original_files"] is None
     assert after["enhance_history"] is None
     assert not gallery.is_enhanced_row(after)
@@ -362,7 +362,7 @@ def test_removing_the_last_enhancement_leaves_a_plain_image(tmp_path):
 
 def test_removing_the_original_keeps_every_enhancement_named(tmp_path):
     row = _folded(tmp_path, count=2)
-    after = dict(row, **remove_enhance_versions(row, ["sdxl_t2i_src.png"]))
+    after = dict(row, **remove_versions(row, ["sdxl_t2i_src.png"]))
     versions = enhancement_versions(after)
     assert [lvl.label for lvl in versions] == ["Enhancement 2/2", "Enhancement 1/2"]
     assert versions[0].params == {"enhance_scale": 3.0}
@@ -378,7 +378,7 @@ def test_removing_an_inline_tails_enhancement_untags_its_base_render():
             {"filename": "base.png", "subfolder": "image", "role": "original"},
         ]),
     )
-    after = dict(row, **remove_enhance_versions(row, ["enhanced.png"]))
+    after = dict(row, **remove_versions(row, ["enhanced.png"]))
     assert json.loads(after["output_files"]) == [
         {"filename": "base.png", "subfolder": "image"}
     ]
@@ -387,13 +387,13 @@ def test_removing_an_inline_tails_enhancement_untags_its_base_render():
 
 def test_removing_every_version_changes_nothing(tmp_path):
     row = _folded(tmp_path, count=1)
-    assert remove_enhance_versions(
+    assert remove_versions(
         row, ["image_enhance_00001_.png", "sdxl_t2i_src.png"]) == {}, \
         "an image with no file left is a deleted item, which is the gallery's own delete"
 
 
 def test_removing_a_name_the_row_never_held_changes_nothing(tmp_path):
-    assert remove_enhance_versions(_folded(tmp_path), ["someone_elses.png"]) == {}
+    assert remove_versions(_folded(tmp_path), ["someone_elses.png"]) == {}
 
 
 def test_describe_still_names_a_version_recorded_the_old_way():

@@ -44,7 +44,7 @@ from origenerator.gui import (
 from origenerator.gui.drag_thumbnail import DragOut
 from origenerator.gui.drop_style import LIT
 from origenerator.gui.enhance_controller import ALREADY_AT_THESE_SETTINGS
-from origenerator.gui.enhance_versions import _AddRow, _VersionRow, enhance_version_mime
+from origenerator.gui.enhancements import _AddRow, _VersionRow, version_mime
 from origenerator.gui.gallery_view import GalleryView
 from origenerator.gui.item_type_icon import ItemTypeIcon
 from origenerator.workflows import detail_parts
@@ -838,9 +838,9 @@ def test_a_version_dragged_onto_the_enhance_pane_grays_the_enhance_that_would_re
     view.refresh()
     _select_first_leaf(view)
     _pick_by_clicking(view, "g0")
-    versions = view.generate_pane.current_generate_tab()._versions
+    versions = view.generate_pane.current_generate_tab()._enhancements
     version = next(row for row in versions._host.findChildren(_VersionRow) if row._params)
-    mime = enhance_version_mime(version._params)
+    mime = version_mime(version._params)
 
     dropped_on(view.enhance.pane, mime)
 

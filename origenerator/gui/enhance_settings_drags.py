@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QAbstractButton
 from origenerator.gui.drag_thumbnail import DragOut
 from origenerator.gui.drags import carry
 from origenerator.gui.drop_target import DropTarget
-from origenerator.gui.enhance_versions import enhance_version_mime, params_from_mime
+from origenerator.gui.enhancements import params_from_mime, version_mime
 from origenerator.gui.folder_tree import folder_keys_in
 
 FoldersSettings = Callable[[list[str]], dict | None]
@@ -51,7 +51,7 @@ class EnhanceSettingsDrag(QObject):
 
     def _carry(self, params: dict) -> None:
         self._dragged = True
-        mime = enhance_version_mime(params)
+        mime = version_mime(params)
         drag = QDrag(self._widget)
         drag.setMimeData(mime)
         carry(drag, mime, self._widget, Qt.DropAction.CopyAction)

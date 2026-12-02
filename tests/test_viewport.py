@@ -1404,14 +1404,14 @@ def test_releasing_the_player_detaches_it_from_the_pane(make_preview):
     ]
 
 
-def test_a_folder_shown_fills_the_contact_sheet(make_preview, tmp_path):
+def test_a_folder_shown_fills_the_inline_gallery(make_preview, tmp_path):
     w = make_preview()
 
     w.show_folder([ShownFile(str(_make_png(tmp_path / "wall.png")), MediaType.IMAGE)])
 
-    assert w._sheet.count() == 1, (
-        "the pane is put down before the contact sheet is laid out, because putting it down "
-        "clears the contact sheet")
+    assert w._inline_gallery.count() == 1, (
+        "the pane is put down before the inline gallery is laid out, because putting it down "
+        "clears the inline gallery")
 
 
 def test_a_video_behind_another_tab_is_held_and_plays_again_once_in_front(make_preview, tmp_path):
@@ -1543,7 +1543,7 @@ def test_whatever_the_pane_shows_next_lets_go_of_the_videos_of_the_folder_it_sho
 
     w.show_message("Every video already has its actions.")
 
-    assert w._sheet.count() == 0
+    assert w._inline_gallery.count() == 0
 
 
 def test_letting_go_of_the_player_at_quitting_lets_go_of_the_folders_videos_too(
@@ -1553,7 +1553,7 @@ def test_letting_go_of_the_player_at_quitting_lets_go_of_the_folders_videos_too(
 
     w.release_player()
 
-    assert w._sheet.count() == 0
+    assert w._inline_gallery.count() == 0
 
 
 def test_a_redrawn_image_shows_at_once_without_its_file_being_read(make_preview, tmp_path,

@@ -154,7 +154,7 @@ def displayed_versions(row: dict, upscale: Path | None = None) -> list[EnhanceVe
     return enhancement_versions(row) or [EnhanceVersion(0, "Original", files[0])]
 
 
-def remove_enhance_versions(row: dict, filenames) -> dict:
+def remove_versions(row: dict, filenames) -> dict:
     doomed = {name for name in filenames if name}
     files = row_output_files(row)
     kept = [f for f in files if f.get("filename") not in doomed]

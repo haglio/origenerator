@@ -8,7 +8,7 @@ from PIL import Image
 from PySide6.QtCore import QRect
 
 from origenerator.gui import omnipause
-from origenerator.gui.contact_sheet import ContactSheet, row_counts, rows_for
+from origenerator.gui.inline_gallery import InlineGallery, row_counts, rows_for
 from origenerator.gui.video_surface import VideoSurface
 from origenerator.media import MediaType, ShownFile
 from tests.media_files import write_mp4
@@ -21,8 +21,8 @@ def _thumbnail(path, color=(200, 40, 40), size=(16, 12)):
     return str(path)
 
 
-def _show_images(sheet, paths):
-    sheet.show_files([ShownFile(path, MediaType.IMAGE) for path in paths])
+def _show_images(gallery, paths):
+    gallery.show_files([ShownFile(path, MediaType.IMAGE) for path in paths])
 
 
 def test_nothing_to_tile_lays_out_no_grid():
@@ -60,51 +60,51 @@ def test_the_last_rows_share_the_remainder_rather_than_leaving_a_gap():
     assert sum(row_counts(17, 5)) == 17
 
 
-def test_the_sheet_tiles_every_readable_thumbnail(qtbot, tmp_path):
-    sheet = ContactSheet()
-    qtbot.addWidget(sheet)
-    sheet.resize(400, 300)
-    _show_images(sheet, [_thumbnail(tmp_path / f"p{n}.png") for n in range(6)])
+def test_the_inline_gallery_tiles_every_readable_thumbnail(qtbot, tmp_path):
+    gallery = InlineGallery()
+    qtbot.addWidget(gallery)
+    gallery.resize(400, 300)
+    _show_images(gallery, [_thumbnail(tmp_path / f"p{n}.png") for n in range(6)])
 
-    assert sheet.count() == 6
-    assert len(sheet.cells()) == 6
+    assert gallery.count() == 6
+    assert len(gallery.cells()) == 6
 
 
 def test_two_landscape_thumbnails_are_stacked_into_two_landscape_halves(qtbot, tmp_path):
-    sheet = ContactSheet()
-    qtbot.addWidget(sheet)
-    sheet.resize(400, 300)
-    _show_images(sheet, [_thumbnail(tmp_path / f"p{n}.png", size=(32, 18)) for n in range(2)])
+    gallery = InlineGallery()
+    qtbot.addWidget(gallery)
+    gallery.resize(400, 300)
+    _show_images(gallery, [_thumbnail(tmp_path / f"p{n}.png", size=(32, 18)) for n in range(2)])
 
-    assert [(c.width(), c.height()) for c in sheet.cells()] == [(400, 150), (400, 150)]
+    assert [(c.width(), c.height()) for c in gallery.cells()] == [(400, 150), (400, 150)]
 
 
 def test_two_portrait_thumbnails_stand_side_by_side_in_two_portrait_halves(qtbot, tmp_path):
-    sheet = ContactSheet()
-    qtbot.addWidget(sheet)
-    sheet.resize(400, 300)
-    _show_images(sheet, [_thumbnail(tmp_path / f"p{n}.png", size=(18, 32)) for n in range(2)])
+    gallery = InlineGallery()
+    qtbot.addWidget(gallery)
+    gallery.resize(400, 300)
+    _show_images(gallery, [_thumbnail(tmp_path / f"p{n}.png", size=(18, 32)) for n in range(2)])
 
-    assert [(c.width(), c.height()) for c in sheet.cells()] == [(200, 300), (200, 300)]
+    assert [(c.width(), c.height()) for c in gallery.cells()] == [(200, 300), (200, 300)]
 
 
 def test_a_thumbnail_the_library_has_moved_is_left_out_rather_than_drawn_as_a_gap(
         qtbot, tmp_path):
-    sheet = ContactSheet()
-    qtbot.addWidget(sheet)
-    sheet.resize(400, 300)
-    _show_images(sheet, [_thumbnail(tmp_path / "here.png"), str(tmp_path / "gone.png"), None])
+    gallery = InlineGallery()
+    qtbot.addWidget(gallery)
+    gallery.resize(400, 300)
+    _show_images(gallery, [_thumbnail(tmp_path / "here.png"), str(tmp_path / "gone.png"), None])
 
-    assert sheet.count() == 1
+    assert gallery.count() == 1
 
 
 def test_the_tiles_fill_the_pane_edge_to_edge(qtbot, tmp_path):
-    sheet = ContactSheet()
-    qtbot.addWidget(sheet)
-    sheet.resize(400, 300)
-    _show_images(sheet, [_thumbnail(tmp_path / f"p{n}.png") for n in range(5)])
+    gallery = InlineGallery()
+    qtbot.addWidget(gallery)
+    gallery.resize(400, 300)
+    _show_images(gallery, [_thumbnail(tmp_path / f"p{n}.png") for n in range(5)])
 
-    cells = sheet.cells()
+    cells = gallery.cells()
     assert min(c.left() for c in cells) == 0
     assert min(c.top() for c in cells) == 0
     assert max(c.right() for c in cells) == 399
@@ -112,16 +112,16 @@ def test_the_tiles_fill_the_pane_edge_to_edge(qtbot, tmp_path):
     assert sum(c.width() * c.height() for c in cells) == 400 * 300
 
 
-def test_clearing_the_sheet_lets_go_of_its_thumbnails(qtbot, tmp_path):
-    sheet = ContactSheet()
-    qtbot.addWidget(sheet)
-    sheet.resize(400, 300)
-    _show_images(sheet, [_thumbnail(tmp_path / "p.png")])
+def test_clearing_the_inline_gallery_lets_go_of_its_thumbnails(qtbot, tmp_path):
+    gallery = InlineGallery()
+    qtbot.addWidget(gallery)
+    gallery.resize(400, 300)
+    _show_images(gallery, [_thumbnail(tmp_path / "p.png")])
 
-    sheet.clear()
+    gallery.clear()
 
-    assert sheet.count() == 0
-    assert sheet.cells() == []
+    assert gallery.count() == 0
+    assert gallery.cells() == []
 
 
 def _banded(path, size):
@@ -137,14 +137,14 @@ def _near(color, rgb) -> bool:
     return max(abs(a - b) for a, b in zip((color.red(), color.green(), color.blue()), rgb, strict=True)) < 40
 
 
-def test_a_portrait_item_alone_on_a_landscape_sheet_is_drawn_whole_in_its_own_shape(
+def test_a_portrait_item_alone_on_a_landscape_inline_gallery_is_drawn_whole_in_its_own_shape(
         qtbot, tmp_path):
-    sheet = ContactSheet()
-    qtbot.addWidget(sheet)
-    sheet.resize(400, 300)
-    _show_images(sheet, [_banded(tmp_path / "tall.png", (90, 160))])
+    gallery = InlineGallery()
+    qtbot.addWidget(gallery)
+    gallery.resize(400, 300)
+    _show_images(gallery, [_banded(tmp_path / "tall.png", (90, 160))])
 
-    drawn = sheet.grab().toImage()
+    drawn = gallery.grab().toImage()
 
     assert (_near(drawn.pixelColor(200, 4), (40, 40, 200)),
             _near(drawn.pixelColor(200, 296), (40, 200, 40)),
@@ -153,28 +153,28 @@ def test_a_portrait_item_alone_on_a_landscape_sheet_is_drawn_whole_in_its_own_sh
 
 
 # The real Qt Multimedia backend deadlocks at session shutdown once a player has started
-def _sheet_of_players(qtbot):
+def _inline_gallery_of_players(qtbot):
     players = []
 
     def make_player(_parent):
         players.append(MagicMock())
         return players[-1]
 
-    sheet = ContactSheet(make_player=make_player)
-    qtbot.addWidget(sheet)
-    sheet.resize(400, 300)
-    return sheet, players
+    gallery = InlineGallery(make_player=make_player)
+    qtbot.addWidget(gallery)
+    gallery.resize(400, 300)
+    return gallery, players
 
 
-def test_a_video_on_the_sheet_plays_its_own_file_whole_in_its_own_shape(qtbot, tmp_path):
+def test_a_video_on_the_inline_gallery_plays_its_own_file_whole_in_its_own_shape(qtbot, tmp_path):
     video = str(write_mp4(tmp_path / "tall.mp4", width=90, height=160))
-    sheet, players = _sheet_of_players(qtbot)
+    gallery, players = _inline_gallery_of_players(qtbot)
 
-    sheet.show_files([ShownFile(video, MediaType.VIDEO, _thumbnail(tmp_path / "tall.jpg",
+    gallery.show_files([ShownFile(video, MediaType.VIDEO, _thumbnail(tmp_path / "tall.jpg",
                                                                    size=(90, 160)))])
 
     [player] = players
-    [surface] = sheet.findChildren(VideoSurface)
+    [surface] = gallery.findChildren(VideoSurface)
     assert (Path(player.setSource.call_args.args[0].toLocalFile()), player.play.called,
             player.setVideoOutput.call_args.args[0] is surface.video_sink(),
             surface.geometry()) == (Path(video), True, True, QRect(116, 0, 168, 300))
@@ -182,22 +182,22 @@ def test_a_video_on_the_sheet_plays_its_own_file_whole_in_its_own_shape(qtbot, t
 
 def _playing_a_video(qtbot, tmp_path):
     video = write_mp4(tmp_path / "wide.mp4", width=32, height=18)
-    sheet, players = _sheet_of_players(qtbot)
-    sheet.show_files([ShownFile(str(video), MediaType.VIDEO)])
-    return sheet, players[0]
+    gallery, players = _inline_gallery_of_players(qtbot)
+    gallery.show_files([ShownFile(str(video), MediaType.VIDEO)])
+    return gallery, players[0]
 
 
-def test_clearing_the_sheet_lets_go_of_its_videos_so_they_can_be_thrown_away(qtbot, tmp_path):
-    sheet, player = _playing_a_video(qtbot, tmp_path)
+def test_clearing_the_inline_gallery_lets_go_of_its_videos_so_they_can_be_thrown_away(qtbot, tmp_path):
+    gallery, player = _playing_a_video(qtbot, tmp_path)
 
-    sheet.clear()
+    gallery.clear()
 
     assert (player.stop.called, player.setSource.call_args.args[0].isEmpty(),
-            player.setVideoOutput.call_args.args[0], sheet.count()) == (True, True, None, 0)
+            player.setVideoOutput.call_args.args[0], gallery.count()) == (True, True, None, 0)
 
 
-def test_the_videos_on_the_sheet_pause_and_play_with_the_whole_room(qtbot, tmp_path):
-    _sheet, player = _playing_a_video(qtbot, tmp_path)
+def test_the_videos_on_the_inline_gallery_pause_and_play_with_the_whole_room(qtbot, tmp_path):
+    _gallery, player = _playing_a_video(qtbot, tmp_path)
     player.reset_mock()
 
     omnipause.freeze(True)
@@ -211,11 +211,11 @@ def test_the_videos_on_the_sheet_pause_and_play_with_the_whole_room(qtbot, tmp_p
 
 def test_a_video_shown_while_everything_is_paused_is_held_on_its_first_frame(qtbot, tmp_path):
     video = write_mp4(tmp_path / "wide.mp4", width=32, height=18)
-    sheet, players = _sheet_of_players(qtbot)
+    gallery, players = _inline_gallery_of_players(qtbot)
 
     omnipause.freeze(True)
     try:
-        sheet.show_files([ShownFile(str(video), MediaType.VIDEO)])
+        gallery.show_files([ShownFile(str(video), MediaType.VIDEO)])
     finally:
         omnipause.freeze(False)
 

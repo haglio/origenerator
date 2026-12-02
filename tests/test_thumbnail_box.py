@@ -5,7 +5,7 @@ from PySide6.QtGui import QColor, QImage
 
 from origenerator.gallery.enhance import EnhanceVersion
 from origenerator.gui.drop_zone import DropZone, ZoneLookups
-from origenerator.gui.enhance_versions import _scaled, _Thumbnails, _VersionRow
+from origenerator.gui.enhancements import _scaled, _Thumbnails, _VersionRow
 from origenerator.gui.source_tile import SourceTile
 from origenerator.media import MediaType
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 import dataclasses
 import random
 from collections.abc import Callable, Sequence
-from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtWidgets import (
@@ -31,7 +30,7 @@ from origenerator.gui.collapsible_section import CollapsibleSection
 from origenerator.gui.copy_button import CopyButton, shown_while_hovered
 from origenerator.gui.drop_zone import DropZone
 from origenerator.gui.eliding import ElidingButton, ElidingLabel
-from origenerator.gui.file_pick import pick_a_file
+from origenerator.gui.file_pick import pick_a_file, where_to_start
 from origenerator.gui.label_cells import LabelCell, LabelColumn
 from origenerator.gui.no_wheel import NoWheelSpinBox
 from origenerator.gui.one_change_per_fill import OneChangePerFill
@@ -816,23 +815,9 @@ class ParamForm(QWidget):
     def _browse_file(self, key: str):
         pd = self._defs[key]
         path = pick_a_file(self, pd.label, self._kind(pd).browse_filter,
-                           self._initial_browse_path(str(self._read_field(pd)), pd.browse_dir))
+                           where_to_start(str(self._read_field(pd)), pd.browse_dir))
         if path:
             self._write_field(pd, path)
-
-    @staticmethod
-    def _initial_browse_path(current: str, home: Path | None = None) -> str:
-        if current:
-            full = Path(current)
-            if full.is_file():
-                return str(full)
-            in_input = COMFYUI_INPUT_DIR / current
-            if in_input.is_file():
-                return str(in_input)
-        # Qt: a file dialog pointed at a path that is missing opens wherever it likes.
-        if home is not None and home.is_dir():
-            return str(home)
-        return str(COMFYUI_INPUT_DIR)
 
     def _kind(self, pd: ParamDef):
         return field_kind(pd, self._heights, self._seed_history,

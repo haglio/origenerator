@@ -338,7 +338,12 @@ class GalleryView(QWidget):
                 job_queue=self.job_queue, fun_time=self._fun_time,
                 radio=self._radio, buttons_of=lambda: self._buttons,
                 enhancing_of=lambda: self.enhance,
-                two_screens=self._two_screens, genau=Genau.in_folder(GENAU_DIR)))
+                two_screens=self._two_screens, genau=Genau.in_folder(GENAU_DIR),
+                slideshows_moved=self._slideshows_moved))
+
+    def _slideshows_moved(self) -> None:
+        if self.rest_built:
+            self._re_aim_every_button()
 
     def _in_flight_items(self, rows=None, requests=None) -> list:
         if self._gallery_pane is None:
@@ -1738,7 +1743,8 @@ class GalleryView(QWidget):
             slideshow=(Button(enabled=False, tip="Trash doesn't play as a slideshow")
                        if self._in_the_trash()
                        else Button(visible=self.slideshows.anything_to_play(),
-                                   tip=f"Play {self.slideshow_subject()} as a slideshow")),
+                                   tip=f"Play {self.slideshow_subject()} as a slideshow",
+                                   checked=self.slideshows.plays_what_is_listed())),
             populate=self._populate_switch(),
             populate_tip=self._populate_elsewhere_tip(),
         )

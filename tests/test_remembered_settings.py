@@ -86,7 +86,9 @@ NO_SETTING = {
      " could run unnoticed"): lambda view: [view._buttons.populate],
     "the pause Esc and play/pause share, which a restart leaves playing":
         lambda view: [view._buttons.play_pause],
-    "the reference, a window opened to look something up": lambda view: [view._buttons.reference],
+    "the slideshow button, lit only while a slideshow plays the folder in view":
+        lambda view: [view._buttons.slideshow],
+    "the reference, a window opened to look something up":lambda view: [view._buttons.reference],
     "where the TOC is scrolled to, which a press moves once": lambda view: [
         view._tree.current_folder_button, view._tree.top_button],
     ("the star and Enhance at the top, which show the open folder's own switches, kept with the"

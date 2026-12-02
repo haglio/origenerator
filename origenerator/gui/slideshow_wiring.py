@@ -121,6 +121,7 @@ class DirectorSurroundings:
     two_screens: object = None
     own_funestras: object = None
     genau: object = None
+    slideshows_moved: Callable[[], None] = lambda: None
 
 
 @dataclass(frozen=True)

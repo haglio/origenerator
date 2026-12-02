@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass, replace
 from functools import cached_property, partial
 from pathlib import Path
 from random import randrange
-from typing import Protocol
+from typing import NamedTuple, Protocol
 
 from app_support.gallery_rows import source_of
 from funestra.hud_placement import HudCorner
@@ -140,6 +140,13 @@ class SlideshowHost(Protocol):
     def set_room_paused(self, paused: bool) -> None: ...
 
 
+class _PlayedFrom(NamedTuple):
+    location: object
+    shape: str | None
+    switch: str | None = None
+    collection_location: object = None
+
+
 @dataclass(frozen=True)
 class HeldSlideshow:
     items: tuple
@@ -214,7 +221,8 @@ class SlideshowDirector:
         self._host = host
         self._radio = surroundings.radio
         self._genau = surroundings.genau
-        self._buttons_of = surroundings.buttons_of
+        self._buttons_of, self._slideshows_moved = (surroundings.buttons_of,
+                                                    surroundings.slideshows_moved)
         self._enhancing_of = surroundings.enhancing_of
         self._volume_left_at: VolumeHud | None = None
         self._db = sources.db
@@ -330,17 +338,30 @@ class SlideshowDirector:
     def anything_to_play(self) -> bool:
         return self._what_can_play.anything_in(self._listing().rows)
 
-    def start(self, *, shape: str | None = None):
+    def plays_what_is_listed(self) -> bool:
         listing = self._listing()
-        location = listing.location
+        location = self._where_it_would_play(listing.location, None, listing.shape).location
+        return any(where == location and slideshow.is_showing()
+                   for slideshow, where in self._live_slideshows)
+
+    @staticmethod
+    def _where_it_would_play(location, shape: str | None, listed_shape: str | None) -> _PlayedFrom:
         base, located_on = _split_collection_key(location)
         collection = folder_collection(base)
         shape = shape or located_on
         switch = _collection(collection.which).slideshow_filter if collection is not None else None
+        if switch is None:
+            return _PlayedFrom(location, shape)
+        shape = shape or listed_shape
+        return _PlayedFrom(shaped_key(collection.folder, shape), shape, switch,
+                           shaped_key(collection.key, shape))
+
+    def start(self, *, shape: str | None = None):
+        listing = self._listing()
+        location, shape, switch, collection_location = self._where_it_would_play(
+            listing.location, shape, listing.shape)
         if switch is not None:
-            shape = shape or listing.shape
-            location = shaped_key(collection.folder, shape)
-            rows = together(self.rows_at(location), self.rows_at(shaped_key(collection.key, shape)))
+            rows = together(self.rows_at(location), self.rows_at(collection_location))
         else:
             rows = self._one_per_run_where_the_order_is_newest_first(location, listing.rows)
         items = self.items_of(rows)
@@ -578,6 +599,7 @@ class SlideshowDirector:
         self._live_slideshows = [entry for entry in self._live_slideshows
                                  if entry[0] is not slideshow]
         self._live_slideshows.append((slideshow, location))
+        self._slideshows_moved()
         if not already_live:
             slideshow.open_requested.connect(self._pick_where_it_played)
             slideshow.closed.connect(lambda s=slideshow: self._on_closed(s))
@@ -909,6 +931,7 @@ class SlideshowDirector:
                             if entry[0] is not slideshow]
         if slideshow is None or self._slideshow is slideshow:
             self._slideshow = next((s for s, _loc in reversed(self._live_slideshows)), None)
+        self._slideshows_moved()
         self._osr2.reconcile()
         if shape is not None:
             self._region_slideshows[shape] = None
@@ -1139,6 +1162,7 @@ class SlideshowDirector:
     def _repoint(self, slideshow, key: str) -> None:
         self._live_slideshows = [(live, key if live is slideshow else where)
                             for live, where in self._live_slideshows]
+        self._slideshows_moved()
 
     def _base_side(self, slideshow) -> str | None:
         if self._fun_time is not None:

@@ -6,6 +6,7 @@ import logging
 import sys
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable
 from ctypes import wintypes
 from dataclasses import dataclass, field
@@ -14,7 +15,12 @@ from typing import NamedTuple
 
 from PySide6.QtCore import QObject, QTimer
 
-from origenerator.where_the_time_went import LooksAtAThread, ProcessorTime, ThreadClock
+from origenerator.where_the_time_went import (
+    LooksAtAThread,
+    ProcessorTime,
+    ThreadClock,
+    most_often_first,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +32,9 @@ LATE_AFTER_S = 0.1
 ASKED_AGAIN_AFTER_S = 0.05
 STALL_LINES_A_MINUTE = 4
 FUNCTIONS_NAMED_IN_A_STALL = 12
+DURATIONS_NAMED_IN_A_MINUTE = 60
+FUNCTIONS_NAMED_IN_A_MINUTE = 25
+LINES_NAMED_IN_A_MINUTE = 10
 A_MINUTE_S = 60.0
 
 
@@ -138,16 +147,48 @@ class _Stall:
 
 
 @dataclass
+class _Unwritten:
+    lasted: list[float] = field(default_factory=list)
+    spent: ProcessorTime = field(default_factory=ProcessorTime)
+    inside: Counter = field(default_factory=Counter)
+    innermost: Counter = field(default_factory=Counter)
+
+    def add(self, lasted: float, spent: ProcessorTime, looks: LooksAtAThread) -> None:
+        inside, innermost = looks.seconds_inside(lasted)
+        self.lasted.append(lasted)
+        self.spent += spent
+        self.inside += inside
+        self.innermost += innermost
+
+    def said(self) -> str:
+        longest_first = sorted(self.lasted, reverse=True)
+        listed, rest = (longest_first[:DURATIONS_NAMED_IN_A_MINUTE],
+                        longest_first[DURATIONS_NAMED_IN_A_MINUTE:])
+        durations = ", ".join(f"{lasted:.2f}" for lasted in listed)
+        if rest:
+            durations += f", and {len(rest)} more, {sum(rest):.2f} s in all"
+        else:
+            durations += " s"
+        return (f"; those {len(self.lasted)} lasted, longest first: {durations}; "
+                f"in them {self.spent.said()}; and how many of their seconds were spent "
+                f"inside each function: "
+                f"{most_often_first(self.inside, FUNCTIONS_NAMED_IN_A_MINUTE, '{:.2f}')}; "
+                f"and at which line of its own code it stood innermost: "
+                f"{most_often_first(self.innermost, LINES_NAMED_IN_A_MINUTE, '{:.2f}')}")
+
+
+@dataclass
 class _Minute:
     began: float
     stalls: list[float] = field(default_factory=list)
+    unwritten: _Unwritten = field(default_factory=_Unwritten)
 
     def sum_up(self, now: float) -> None:
         if self.stalls:
             logger.info("Window stalls over %.0f s: %d, %.2f s in all, worst %.2f s, "
-                        "%d not written one by one", now - self.began, len(self.stalls),
-                        sum(self.stalls), max(self.stalls),
-                        max(0, len(self.stalls) - STALL_LINES_A_MINUTE))
+                        "%d not written one by one%s", now - self.began, len(self.stalls),
+                        sum(self.stalls), max(self.stalls), len(self.unwritten.lasted),
+                        self.unwritten.said() if self.unwritten.lasted else "")
 
 
 class StallRecord:
@@ -205,6 +246,7 @@ class StallRecord:
     def _note_the_stall(self, lasted: float, spent: ProcessorTime) -> None:
         self._minute.stalls.append(lasted)
         if len(self._minute.stalls) > STALL_LINES_A_MINUTE:
+            self._minute.unwritten.add(lasted, spent, self._stall.looks)
             return
         began = datetime.fromtimestamp(self._stall.began_on_the_wall, UTC).astimezone()
         logger.info("Window stall: %.2f s without answering, from %s; %s; %s", lasted,

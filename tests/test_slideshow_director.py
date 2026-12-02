@@ -2868,6 +2868,19 @@ def test_a_lock_on_a_hosted_slideshow_puts_the_generation_it_holds_in_front_of_h
     assert host.followed == []
 
 
+def test_a_lock_on_a_standalone_slideshow_puts_what_it_holds_in_front_of_him_too(
+        slideshows, tmp_path):
+    video = _animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path)
+    rows = [_image("g1", "a red fox", seed=1), video]
+    director, host, made = slideshows(FakeHost(rows=rows), db=_db_of(rows))
+    director.open(director.items_of(rows), location="a-folder", shape="portrait")
+
+    made[0].actions.lock("g1")
+    made[0].actions.lock("v1")
+
+    assert host.shown == ["g1", "v1"]
+
+
 def _a_video_locked_in_a_session(slideshows, tmp_path, row):
     session = FakeSession()
     session.dashboard_cmd_file = tmp_path / "dashboard_cmd.txt"

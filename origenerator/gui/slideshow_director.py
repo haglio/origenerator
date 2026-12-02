@@ -610,10 +610,9 @@ class SlideshowDirector:
             is_favorite=self._is_favorite,
             is_enhanced=self._is_enhanced,
             unfavorite=partial(self._host.favorite_generation, favorite=False),
-            lock=(partial(lock_held, LockedOn(self._row_for, self._host.show_generation,
-                                              self._host.favorite_generation), self.items_of,
-                          partial(tell_of_a_lock, self._session_channel, shape))
-                  if self._fun_time is not None else None),
+            lock=partial(lock_held, LockedOn(self._row_for, self._host.show_generation,
+                                             self._host.favorite_generation), self.items_of,
+                         partial(tell_of_a_lock, self._session_channel, shape)),
             reset=(self.reset_region if self._fun_time is not None else None),
             at_base=(at_its_regions_base if self._fun_time is not None else None),
             reorder=self.reorder_slideshow,

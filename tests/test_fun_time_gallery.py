@@ -974,7 +974,7 @@ def test_a_lock_on_a_hosted_slideshow_asks_the_room_to_show_this_app_once(
     assert lines.count("origenerator_activate") == 1
 
 
-def test_a_standalone_slideshow_lock_opens_no_tab(qtbot, tmp_path, monkeypatch):
+def test_a_standalone_slideshow_lock_shows_its_item_in_core(qtbot, tmp_path, monkeypatch):
     row = _image("id-tall-0", "a cat", 50, 1)
     view = GalleryView(database_of([row]))
     qtbot.addWidget(view)
@@ -989,7 +989,8 @@ def test_a_standalone_slideshow_lock_opens_no_tab(qtbot, tmp_path, monkeypatch):
     slideshow.tick()
 
     assert slideshow.hud_is_favorite
-    assert opened == []
+    assert opened == ["id-tall-0"]
+    assert view.selected_folder_key().startswith(view.library.folder_key_of(row) + "::")
 
 
 def test_closing_the_gallery_closes_the_slideshow_it_opened(qtbot, tmp_path, monkeypatch):

@@ -77,7 +77,7 @@ class _Video(NamedTuple):
         return self.shape
 
 
-class ContactSheet(QWidget):
+class InlineGallery(QWidget):
     def __init__(self, parent=None, *, make_player=QMediaPlayer):
         super().__init__(parent)
         self._make_player = make_player

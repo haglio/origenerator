@@ -1234,6 +1234,23 @@
       ]
     },
     {
+      "id": "enhancements",
+      "thing": "the section on an image's tab that lists its versions, one row each, with the Enhance row under them",
+      "screen": [
+        "Enhancements"
+      ],
+      "his_word": null,
+      "code_today": [
+        "enhancements"
+      ],
+      "code_word": "enhancements",
+      "status": "ruled",
+      "ruled": "2026-12-02, his words: 'make sure the code matches the UI names here too'; the section's title is Enhancements, and each row in it stays a version",
+      "retired": [
+        "enhance versions"
+      ]
+    },
+    {
       "id": "metadata_section",
       "thing": "the block of facts at the top of a tab: Name, File, Created, Workflow version, Action",
       "screen": [
@@ -1276,16 +1293,19 @@
       "status": "agreed"
     },
     {
-      "id": "contact_sheet",
+      "id": "inline_gallery",
       "thing": "the preview of a whole folder on a folder's tab: every thumbnail, edge to edge",
       "screen": null,
-      "his_word": "none: 'call it whatever' (2026-10-30)",
+      "his_word": "inline gallery (2026-12-02); none before: 'call it whatever' (2026-10-30)",
       "code_today": [
-        "contact sheet"
+        "inline gallery"
       ],
-      "code_word": "contact sheet",
-      "status": "kept",
-      "ruled": "2026-10-30: he has no word for it, so the code keeps its own"
+      "code_word": "inline gallery",
+      "status": "ruled",
+      "ruled": "2026-12-02, his words: 'can we rename this to \"inline gallery\"?'",
+      "retired": [
+        "contact sheet"
+      ]
     },
     {
       "id": "dropdown",

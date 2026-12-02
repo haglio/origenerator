@@ -21,7 +21,7 @@ from origenerator.gallery.enhance_settings import basic_enhance_settings
 from origenerator.generation_config import randomize_seeds
 from origenerator.generation_state import GenerationSource
 from origenerator.gui.enhance_pane import EnhancePane
-from origenerator.gui.enhance_versions import RunningEnhancement
+from origenerator.gui.enhancements import RunningEnhancement
 from origenerator.gui.generation_job import display_status
 from origenerator.gui.inflight import RunReading
 from origenerator.gui.training_run import TrainingRun

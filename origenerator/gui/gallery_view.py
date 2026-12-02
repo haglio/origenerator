@@ -754,7 +754,7 @@ class GalleryView(QWidget):
         tab.displayed_changed.connect(self._reconcile_generating)
         tab.enhance_requested.connect(lambda pid: self.enhance.enhance_items([pid]))
         tab.versions_delete_requested.connect(lambda prompt_id, filenames: self.edit_versions(
-            prompt_id, lambda row: self._edits.delete_enhance_versions(row, filenames)))
+            prompt_id, lambda row: self._edits.delete_versions(row, filenames)))
         tab.fix_change_requested.connect(self.choosing_fixes.change)
         tab.enhance_again_requested.connect(
             self.choosing_fixes.settled_before(self.enhance.enhance_again))

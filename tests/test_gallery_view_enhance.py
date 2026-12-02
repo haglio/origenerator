@@ -24,7 +24,7 @@ from origenerator.gallery.collection import (
 from origenerator.gui import gallery_view as gallery_view_module
 from origenerator.gui import generate_tab as generate_tab_module
 from origenerator.gui.enhance_controller import NOTHING_LEFT_TO_ENHANCE
-from origenerator.gui.enhance_versions import _AddRow, _PendingRow, _VersionRow
+from origenerator.gui.enhancements import _AddRow, _PendingRow, _VersionRow
 from origenerator.gui.gallery_view import GalleryView
 from origenerator.output_places import OutputPlaces
 from tests.gallery_view_support import (
@@ -124,15 +124,15 @@ def test_a_finished_enhancement_reaches_the_open_tabs_version_list(qtbot, tmp_pa
     view.refresh()
     view._on_thumbnail_clicked("g0")
     tab = view.generate_pane.current_generate_tab()
-    assert len(tab._versions._host.findChildren(_VersionRow)) == 1
+    assert len(tab._enhancements._host.findChildren(_VersionRow)) == 1
     view.enhance_items(["g0"])
     (job,) = view._jobs.all_jobs
 
     client.job_completed.emit(job.prompt_id, _ENHANCE_HISTORY)
 
-    rows = tab._versions._host.findChildren(_VersionRow)
+    rows = tab._enhancements._host.findChildren(_VersionRow)
     assert len(rows) == 2
-    assert not tab._versions._host.findChildren(_PendingRow)
+    assert not tab._enhancements._host.findChildren(_PendingRow)
     assert tab.displayed_row()["prompt_id"] == "g0"
 
 
@@ -149,7 +149,7 @@ def test_a_finished_enhancement_leaves_a_tab_on_another_image_alone(qtbot, tmp_p
     client.job_completed.emit(job.prompt_id, _ENHANCE_HISTORY)
 
     assert tab.displayed_row()["prompt_id"] == "g1"
-    assert len(tab._versions._host.findChildren(_VersionRow)) == 1
+    assert len(tab._enhancements._host.findChildren(_VersionRow)) == 1
 
 
 def test_a_queue_rows_shield_keeps_its_run_going_for_the_image_asked_for_after_it(
@@ -199,15 +199,15 @@ def test_an_enhancement_that_ends_unfinished_leaves_its_tab_as_before_the_press(
     view.refresh()
     view._on_thumbnail_clicked("g0")
     tab = view.generate_pane.current_generate_tab()
-    (plus,) = tab._versions._host.findChildren(_AddRow)
+    (plus,) = tab._enhancements._host.findChildren(_AddRow)
     qtbot.mouseClick(plus, Qt.MouseButton.LeftButton)
     (job,) = view._jobs.all_jobs
     client.preview_image.emit(job.prompt_id, _png_bytes())
 
     end_unfinished(view, job)
 
-    assert not tab._versions._host.findChildren(_PendingRow)
-    assert tab._versions._host.findChildren(_AddRow)
+    assert not tab._enhancements._host.findChildren(_PendingRow)
+    assert tab._enhancements._host.findChildren(_AddRow)
     assert not tab._viewport._live
     assert tab._viewport.is_showing_any([image])
 
@@ -223,7 +223,7 @@ def test_binning_a_version_reaches_a_tab_on_that_image_that_is_not_in_front(qtbo
     view.enhance_items(["g0"])
     (job,) = view._jobs.all_jobs
     client.job_completed.emit(job.prompt_id, _ENHANCE_HISTORY)
-    assert len(first_tab._versions._host.findChildren(_VersionRow)) == 2
+    assert len(first_tab._enhancements._host.findChildren(_VersionRow)) == 2
     view.generate_pane.pin_current_tab()
     view.generate_pane.open_config("sdxl_t2i", {"positive_prompt": "a dog"})
     assert view.generate_pane.current_generate_tab() is not first_tab
@@ -232,7 +232,7 @@ def test_binning_a_version_reaches_a_tab_on_that_image_that_is_not_in_front(qtbo
 
     first_tab.versions_delete_requested.emit("g0", ["image_enhance_00001_.png"])
 
-    assert len(first_tab._versions._host.findChildren(_VersionRow)) == 1
+    assert len(first_tab._enhancements._host.findChildren(_VersionRow)) == 1
 
 
 def test_binning_a_version_tells_the_slideshows_what_the_image_has_left(qtbot, tmp_path):
@@ -280,7 +280,7 @@ def test_a_change_made_to_a_fix_on_an_enhancements_row_goes_to_the_choosing_of_f
     view.choosing_fixes._fixes.change = lambda row, *change: asked.append(
         (row["prompt_id"], *change))
 
-    view.generate_pane.current_generate_tab()._versions.fix_change_requested.emit(
+    view.generate_pane.current_generate_tab()._enhancements.fix_change_requested.emit(
         0, "faces", "on", False)
 
     assert asked == [("g0", "image_enhance_00001_.png", "faces", "on", False)]
@@ -511,7 +511,7 @@ def test_a_running_enhance_shows_in_the_strip_of_the_tab_showing_that_image(qtbo
 
     view.enhance_items(["g0"])
 
-    assert tab._versions._host.findChildren(_PendingRow)
+    assert tab._enhancements._host.findChildren(_PendingRow)
     (job,) = view._live_jobs.values()
     view._client.preview_image.emit(job.prompt_id, b"a frame")
     status, frame, params = tab._pending_enhancement
@@ -788,7 +788,7 @@ def test_the_version_lists_delete_trashes_that_level_and_keeps_the_image(qtbot, 
     tab = view.generate_pane.current_generate_tab()
     tab.show_saved_generation(row, view.library.reading.image_rows)
 
-    tab._versions.delete_requested.emit([0])
+    tab._enhancements.delete_requested.emit([0])
 
     updated = db.get_generation("g0")
     assert json.loads(updated["output_files"]) == [
@@ -808,7 +808,7 @@ def test_pressing_a_versions_trash_can_trashes_that_level_and_the_last_one_has_n
     view.refresh()
     tab = view.generate_pane.current_generate_tab()
     tab.show_saved_generation(row, view.library.reading.image_rows)
-    enhancement = tab._versions._host.findChildren(_VersionRow)[0]
+    enhancement = tab._enhancements._host.findChildren(_VersionRow)[0]
 
     enhancement.findChild(QPushButton, "deleteButton").click()
 
@@ -817,7 +817,7 @@ def test_pressing_a_versions_trash_can_trashes_that_level_and_the_last_one_has_n
         {"filename": "sdxl_t2i_g0.png", "subfolder": "image"}
     ]
     assert view._edits.can_undo()
-    (original,) = tab._versions._host.findChildren(_VersionRow)
+    (original,) = tab._enhancements._host.findChildren(_VersionRow)
     assert original.findChild(QPushButton, "deleteButton") is None
 
 
@@ -866,7 +866,7 @@ def test_the_add_tile_enhances_the_image_the_tab_is_showing(qtbot, tmp_path):
     tab.show_saved_generation(db.get_generation("g0"), view.library.reading.image_rows)
     _set_enhance(view, params={"enhance_steps": 29})
 
-    tab._versions.enhance_requested.emit()
+    tab._enhancements.enhance_requested.emit()
 
     (job,) = view._live_jobs.values()
     assert job.workflow.name == "image_enhance"
@@ -881,11 +881,11 @@ def test_a_tab_turned_to_an_image_being_enhanced_shows_that_run(qtbot, tmp_path)
     tab = view.generate_pane.current_generate_tab()
     tab.show_saved_generation(db.get_generation("g1"), view.library.reading.image_rows)
     view.enhance_items(["g0"])
-    assert not tab._versions._host.findChildren(_PendingRow)
+    assert not tab._enhancements._host.findChildren(_PendingRow)
 
     tab.show_saved_generation(db.get_generation("g0"), view.library.reading.image_rows)
 
-    assert tab._versions._host.findChildren(_PendingRow)
+    assert tab._enhancements._host.findChildren(_PendingRow)
 
 
 def test_a_tick_tells_a_locked_slide_its_run_began_though_no_frame_has_come(qtbot, tmp_path,
@@ -988,7 +988,7 @@ def test_an_enhancement_made_again_is_listed_as_a_new_one_and_the_old_one_stays(
     db = _enhanceable_db(tmp_path, count=1)
     actions = FakeActions()
     deleted = []
-    actions.delete_enhance_versions = (
+    actions.delete_versions = (
         lambda row, filenames: deleted.append((row["prompt_id"], list(filenames))) or True)
     view = GalleryView(db, client=client, actions=actions)
     qtbot.addWidget(view)

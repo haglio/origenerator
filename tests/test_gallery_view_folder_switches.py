@@ -10,7 +10,7 @@ from origenerator import branch_session, gallery
 from origenerator.db import NewGeneration
 from origenerator.gallery.collection import FAVORITES_KEY
 from origenerator.gui import enhance_settings_drags
-from origenerator.gui.enhance_versions import enhance_version_mime, params_from_mime
+from origenerator.gui.enhancements import params_from_mime, version_mime
 from origenerator.gui.folder_tree import TREE_KEY_ROLE, folder_keys_mime
 from origenerator.gui.gallery_view import GalleryView
 from tests.drops import dropped_on
@@ -259,7 +259,7 @@ def test_settings_dropped_on_an_unlit_enhance_button_switch_its_folder_on_with_t
         qtbot, tmp_path):
     view, _db, _leaf = _enhancing_view(qtbot, tmp_path)
     _pane_set_to(view, 23)
-    mime = enhance_version_mime(_steps(30))
+    mime = version_mime(_steps(30))
 
     dropped_on(view._buttons.enhance, mime)
 
@@ -282,7 +282,7 @@ def test_settings_dropped_on_the_lit_enhance_button_become_its_folders(qtbot, tm
     view, db, _leaf = _enhancing_view(qtbot, tmp_path)
     _pane_set_to(view, 11)
     view._buttons.enhance.click()
-    mime = enhance_version_mime(_steps(30))
+    mime = version_mime(_steps(30))
 
     dropped_on(view._buttons.enhance, mime)
     _an_image_arrives(db, "g9", 9)

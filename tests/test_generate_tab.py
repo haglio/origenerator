@@ -78,7 +78,7 @@ from origenerator.gui.combination import Combination
 from origenerator.gui.drags import under_way
 from origenerator.gui.drop_style import LIT
 from origenerator.gui.eliding import ElidingLabel
-from origenerator.gui.enhance_versions import RunningEnhancement, _AddRow, _PendingRow, _VersionRow
+from origenerator.gui.enhancements import RunningEnhancement, _AddRow, _PendingRow, _VersionRow
 from origenerator.gui.gallery_view import GalleryView
 from origenerator.gui.gallery_view_parts import Shared
 from origenerator.gui.generate_button import GenerateButton
@@ -415,7 +415,7 @@ def _layout_containing(root, widget):
 
 def test_the_settings_scroll_nearest_the_preview_with_the_item_under_a_border(tab):
     for widget in (tab._metadata_section, tab._related._requests,
-                   tab._related._animations, tab._versions):
+                   tab._related._animations, tab._enhancements):
         assert _is_descendant(widget, tab._item_scroll)
     assert _is_descendant(tab._param_form, tab._settings_scroll)
     split = tab._settings_split
@@ -483,7 +483,7 @@ def test_every_sections_labels_end_at_one_right_edge(app_chrome, installed_model
 def test_the_metadata_leads_the_items_area_with_its_related_media_below(tab):
     body = tab._item_scroll.widget().layout()
     assert (body.indexOf(tab._metadata_section), body.indexOf(tab._related),
-            body.indexOf(tab._versions)) == (0, 1, 2)
+            body.indexOf(tab._enhancements)) == (0, 1, 2)
 
 
 def test_the_lane_button_shares_the_button_bank_with_generate_and_cancel(tab):
@@ -1833,7 +1833,7 @@ def test_a_fresh_tab_shows_no_footer(saved_panel):
     tab, _db = saved_panel
     assert tab._displayed_row is None
     assert _shown_metadata(tab) == [TYPICAL_TIME]
-    assert tab._versions.isHidden()
+    assert tab._enhancements.isHidden()
     assert tab._related._animations.isHidden()
     assert source_tile(tab._related).isHidden()
     assert tab._lane_button.isHidden()
@@ -1862,7 +1862,7 @@ def _fold_enhancement(db, prompt_id="img1"):
 
 
 def _version_rows(tab):
-    return tab._versions._host.findChildren(_VersionRow)
+    return tab._enhancements._host.findChildren(_VersionRow)
 
 
 def _row_texts(row):
@@ -1911,13 +1911,13 @@ def test_an_unenhanced_image_still_shows_its_original_and_the_add_tile(saved_pan
     tab, db = saved_panel
     image = _image_row(db, "img1")
     tab.show_saved_generation(image, [image])
-    assert not tab._versions.isHidden(), (
+    assert not tab._enhancements.isHidden(), (
         "the list of versions has to be somewhere the user can already see before the first "
         "enhancement makes a second one, not least because an enhancement just launched "
         "replaces the list's only other content while it runs")
     (row,) = _version_rows(tab)
     assert "Original" in _row_texts(row)
-    assert tab._versions._host.findChildren(_AddRow)
+    assert tab._enhancements._host.findChildren(_AddRow)
 
 
 _WELL_BEFORE_ITS_UPSCALE = (1_000_000, 1_000_000)
@@ -1984,7 +1984,7 @@ def test_an_upscaled_videos_versions_offer_no_enhance_row(saved_panel, monkeypat
     tab.show_saved_generation(video, [])
 
     assert len(_version_rows(tab)) == 2
-    assert tab._versions._host.findChildren(_AddRow) == [], (
+    assert tab._enhancements._host.findChildren(_AddRow) == [], (
         "the enhancer takes images, so a video's versions have no + Enhance row to press")
 
 
@@ -1993,7 +1993,7 @@ def test_an_enhanced_image_lists_its_levels_newest_first(saved_panel):
     image = _enhanced_image_row(db)
     tab.show_saved_generation(image, [image])
 
-    assert not tab._versions.isHidden()
+    assert not tab._enhancements.isHidden()
     rows = _version_rows(tab)
     first = " / ".join(t for t in _row_texts(rows[0]) if t and t != "—")
     assert first.startswith("Enhancement 1/1")
@@ -2048,18 +2048,18 @@ def test_an_enhancement_in_flight_shows_in_the_strip(saved_panel):
     tab, db = saved_panel
     image = _image_row(db, "img1")
     tab.show_saved_generation(image, [image])
-    assert not tab._versions._host.findChildren(_PendingRow)
+    assert not tab._enhancements._host.findChildren(_PendingRow)
 
     tab.set_pending_enhancement(RunningEnhancement("running", None, {"enhance_scale": 2.0, "enhance_steps": 20, "enhance_denoise": 0.15}))
 
-    assert not tab._versions.isHidden()
-    assert tab._versions._host.findChildren(_PendingRow)
+    assert not tab._enhancements.isHidden()
+    assert tab._enhancements._host.findChildren(_PendingRow)
     assert _version_rows(tab), (
         "the original stays beside the one being made: the base render is out and worth looking "
         "at while its enhancement is made")
 
     tab.set_pending_enhancement(None)
-    assert not tab._versions._host.findChildren(_PendingRow)
+    assert not tab._enhancements._host.findChildren(_PendingRow)
 
 
 def test_a_running_enhancement_streams_into_the_preview(saved_panel, tmp_path,
@@ -2094,7 +2094,7 @@ def test_picked_levels_are_deleted_by_filename(saved_panel):
     asked = []
     tab.versions_delete_requested.connect(lambda pid, names: asked.append((pid, names)))
 
-    tab._versions.delete_requested.emit([0])
+    tab._enhancements.delete_requested.emit([0])
 
     assert asked == [("img1", ["image_enhance_00001_.png"])], (
         "a position is good only while the list it was read from lasts, so a delete is passed "
@@ -2233,7 +2233,7 @@ def test_a_deleted_images_version_says_how_long_it_has_been_in_the_trash(saved_p
 
 def _version_texts(tab):
     return [lbl.text().replace("\u200b", "")
-            for lbl in tab._versions.findChildren(QLabel)]
+            for lbl in tab._enhancements.findChildren(QLabel)]
 
 
 def test_showing_a_saved_generation_arms_the_preview_drag(saved_panel, kept, tmp_path):
@@ -2269,13 +2269,13 @@ def test_a_tab_with_nothing_to_autoshow_clears_the_last_selections_footer(
     tab, db = saved_panel
     image = _image_row(db, "img1", filename="sdxl_img1.png")
     tab.show_saved_generation(image, [image])
-    assert not tab._versions.isHidden()
+    assert not tab._enhancements.isHidden()
 
     monkeypatch.setattr(tab, "_recent_matching_row", lambda: None)
     tab.show_recent_preview()
 
     assert _shown_metadata(tab) == [TYPICAL_TIME]
-    assert tab._versions.isHidden()
+    assert tab._enhancements.isHidden()
     assert source_tile(tab._related).isHidden()
     assert tab._lane_button.isHidden()
 
@@ -2513,7 +2513,7 @@ def test_completed_result_shows_output_and_footer_and_keeps_the_edit_in_flight(s
 
     assert tab._param_form.get_values()["positive_prompt"] == "a wizard mid-edit"
     assert tab._displayed_row is image
-    assert not tab._versions.isHidden()
+    assert not tab._enhancements.isHidden()
 
 
 def test_a_seed_pinned_while_the_run_was_in_flight_stays_pinned_when_it_lands(saved_panel):
@@ -4133,7 +4133,7 @@ def test_a_modify_batch_cannot_be_edited_after_the_tab_opens_on_it():
 
 def test_a_modify_batch_tab_shows_the_whole_folder_in_its_preview(modify_batch_tab):
     preview = modify_batch_tab._viewport
-    assert (preview._stack.currentWidget() is preview._sheet, preview._sheet.count()) == (True, 3), (
+    assert (preview._stack.currentWidget() is preview._inline_gallery, preview._inline_gallery.count()) == (True, 3), (
         "a rewrite lands on every item in the folder, so the preview has to be every item: "
         "showing the newest one alone would say the edit was about that item")
 
@@ -4315,7 +4315,7 @@ def test_a_landed_run_does_not_take_the_wall_of_images_away(modify_batch_tab):
     modify_batch_tab.show_completed_result(row, [])
 
     assert modify_batch_tab.displayed_row() is None
-    assert modify_batch_tab._viewport._stack.currentWidget() is modify_batch_tab._viewport._sheet
+    assert modify_batch_tab._viewport._stack.currentWidget() is modify_batch_tab._viewport._inline_gallery
 
 
 
@@ -5689,7 +5689,7 @@ def test_a_switched_fix_shows_on_the_tab_from_memory_with_its_rows_left_standing
     assert (path, on_screen.width(), prompt_id) == (enhanced_file, 4, "img1")
     assert not rows[0]._thumbnail.pixmap().isNull(), "the row's own thumbnail follows the switch"
     tab._viewport.show_media.assert_not_called()
-    assert tab._versions.selected_positions() == [0]
+    assert tab._enhancements.selected_positions() == [0]
 
 
 def test_a_fix_marked_as_bad_leaves_the_image_on_the_tab_alone(showing_an_enhancement_with_a_fix):

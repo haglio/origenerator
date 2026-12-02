@@ -76,10 +76,10 @@ from origenerator.gui.corner_buttons import enhance_state
 from origenerator.gui.drawn_images import as_qimage
 from origenerator.gui.drop_zone import DropZone, DropZones
 from origenerator.gui.eliding import ElidingLabel
-from origenerator.gui.enhance_versions import (
+from origenerator.gui.enhancements import (
     Dating,
+    Enhancements,
     EnhanceOffer,
-    EnhanceVersions,
     RunningEnhancement,
 )
 from origenerator.gui.forms_ahead import FormsAhead
@@ -327,7 +327,7 @@ class GenerateTab(DropZones):
         settings_body.addStretch(1)
         self._settings_pane = self._build_settings_pane()
         ItemArea(self._item_pane,
-                 (self._metadata_section, self._related, self._versions),
+                 (self._metadata_section, self._related, self._enhancements),
                  self._settings_split,
                  dragged=lambda: self._settings_split.dragged_sizes() is not None)
         self._media_split.addWidget(self._settings_pane)
@@ -408,18 +408,18 @@ class GenerateTab(DropZones):
             requests_about=self._db.requests_about))
         self._related.link_clicked.connect(self.link_clicked)
         body.addWidget(self._related)
-        self._versions = EnhanceVersions()
+        self._enhancements = Enhancements()
         self._listed_versions = []
         self._fixes_not_yet_recorded: dict[tuple, dict] = {}
-        self._versions.version_selected.connect(self._show_version)
-        self._versions.enhance_requested.connect(self._on_enhance_requested)
-        self._versions.delete_requested.connect(self._on_versions_delete_requested)
-        self._versions.fix_change_requested.connect(
+        self._enhancements.version_selected.connect(self._show_version)
+        self._enhancements.enhance_requested.connect(self._on_enhance_requested)
+        self._enhancements.delete_requested.connect(self._on_versions_delete_requested)
+        self._enhancements.fix_change_requested.connect(
             lambda position, part, what, to: self._ask_of_the_version(
                 position, self.fix_change_requested, part, what, to))
-        self._versions.enhance_again_requested.connect(
+        self._enhancements.enhance_again_requested.connect(
             lambda position: self._ask_of_the_version(position, self.enhance_again_requested))
-        body.addWidget(self._versions)
+        body.addWidget(self._enhancements)
 
     def _build_settings_pane(self) -> QWidget:
         settings_pane = QWidget()
@@ -1149,7 +1149,7 @@ class GenerateTab(DropZones):
             self._settings_border_sizes = (self._settings_split.dragged_sizes()
                                            or self._settings_border_sizes)
         return {"folds": self._param_form.folds() if self._param_form else {},
-                "enhancement_levels_folded": self._versions.is_collapsed(),
+                "enhancement_levels_folded": self._enhancements.is_collapsed(),
                 "details_folded": self._metadata_section.is_folded(),
                 "related_folds": self._related.folds(),
                 "media_border": self._media_border,
@@ -1162,7 +1162,7 @@ class GenerateTab(DropZones):
         if self._param_form and isinstance(folds, dict):
             self._param_form.set_folds(folds)
         if isinstance(saved.get("enhancement_levels_folded"), bool):
-            self._versions.set_collapsed(saved["enhancement_levels_folded"])
+            self._enhancements.set_collapsed(saved["enhancement_levels_folded"])
         if isinstance(saved.get("details_folded"), bool):
             self._metadata_section.set_folded(saved["details_folded"])
         if isinstance(saved.get("related_folds"), dict):
@@ -1243,20 +1243,20 @@ class GenerateTab(DropZones):
             self._fixes_not_yet_recorded[(prompt_id, filename)] = shown.file
             self._listed_versions[position] = dataclasses.replace(
                 self._listed_versions[position], file=shown.file)
-        self._versions.show_fixes(position, self._listed_versions[position])
+        self._enhancements.show_fixes(position, self._listed_versions[position])
         if shown is None:
             return
         if shown.image is not None:
             redrawn = as_qimage(shown.image)
-            self._versions.pick(position)
-            self._versions.show_redrawn(position, redrawn)
+            self._enhancements.pick(position)
+            self._enhancements.show_redrawn(position, redrawn)
             self._viewport.show_redrawn(shown.path, redrawn, prompt_id)
             self._arm_preview_actions()
         elif not self._viewport.is_showing_any([shown.path]):
-            self._versions.pick_and_show(position)
+            self._enhancements.pick_and_show(position)
 
     def pointer_is_on_the_fixes(self) -> bool:
-        return self._versions.pointer_is_on_the_fixes()
+        return self._enhancements.pointer_is_on_the_fixes()
 
     def _with_the_fixes_not_yet_recorded(self, row: dict, versions: list) -> list:
         chosen = self._fixes_not_yet_recorded
@@ -1277,7 +1277,7 @@ class GenerateTab(DropZones):
             version = recorded.get(listed.file.get("filename"))
             if version is not None:
                 self._listed_versions[position] = version
-                self._versions.show_fixes(position, version)
+                self._enhancements.show_fixes(position, version)
 
     def _position_listed(self, prompt_id: str, filename: str) -> int | None:
         shown = self._displayed_row
@@ -1637,7 +1637,7 @@ class GenerateTab(DropZones):
         self._action.clear()
         self._reflect_metadata()
         self._related.clear()
-        self._versions.hide()
+        self._enhancements.hide()
         self._pending_enhancement = None
         self._update_lane_button(None)
 
@@ -1672,7 +1672,7 @@ class GenerateTab(DropZones):
                 self._viewport.show_frame(frame, enhancing=True)
         elif was_running:
             self._restore_preview()
-        if self._versions.update_pending(pending):
+        if self._enhancements.update_pending(pending):
             return
         self._refresh_versions()
 
@@ -1734,11 +1734,11 @@ class GenerateTab(DropZones):
         row = self._displayed_row
         if row is None:
             self._listed_versions = []
-            self._versions.show_versions([])
+            self._enhancements.show_versions([])
             return
         if media_type_of_row(row) != MediaType.IMAGE:
             self._listed_versions = displayed_versions(row, self._upscale_of(row))
-            self._versions.show_versions(
+            self._enhancements.show_versions(
                 [(version, row.get("thumbnail_path")) for version in self._listed_versions],
                 dating=Dating(str(row.get("created_at", "")), row.get("days_in_trash")),
                 deletable=False,
@@ -1746,7 +1746,7 @@ class GenerateTab(DropZones):
             return
         self._listed_versions = self._with_the_fixes_not_yet_recorded(
             row, displayed_versions(row))
-        self._versions.show_versions(
+        self._enhancements.show_versions(
             [(version, self._version_path(version)) for version in self._listed_versions],
             self._pending_enhancement, self._add_row_for(row),
             Dating(str(row.get("created_at", "")), row.get("days_in_trash")),

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from funestra.dashboard import ALREADY_DONE
-from funestra.funestra_verbs import SET_VOLUME, SHOW, SPEED_DOWN, SPEED_UP
+from funestra.funestra_verbs import SHOW, playback_rate, set_volume
 from funestra.genau_buttons import NEXT_FLICK, PREV_FLICK, TRASH_FLICK
 from funestra.hud_kinds import MODE_BUTTONS, minimize_funestra_button
 from funestra.hud_placement import HudCorner
@@ -16,7 +16,7 @@ from funestra.pointer import OMNIPAUSE_TOGGLE, PRESSED_AGAIN
 from funestra.program.asks import FOCUSED, KEY
 from funestra.session_quit import SESSION_QUIT
 from funestra.status import parse_status
-from funestra.volume import VolumeHud
+from funestra.volume import SOUND_CHANGES, VolumeHud, changed_by, sound_message
 from PySide6.QtCore import QObject, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QWidget
@@ -44,7 +44,7 @@ from origenerator.slideshow_buttons import (
 
 logger = logging.getLogger(__name__)
 
-_RATE_STEPS = {"speed_up": SPEED_UP, "speed_down": SPEED_DOWN}
+_CORNERS = {f"hud_{corner}": corner for corner in HudCorner}
 _ARROW_DIRECTIONS = {
     Qt.Key.Key_Left: "left",
     Qt.Key.Key_Right: "right",
@@ -93,6 +93,7 @@ class HudWear:
     minimized: bool = False
     collapse: object = None
     open_in: object = None
+    put_in: object = None
 
 
 NO_WEAR = HudWear()
@@ -166,7 +167,7 @@ class OnItsOwnFunestra(QObject):
         self._clock = wiring.clock
         self._hud_shape = shape
         self._corner, self._minimized = HudCorner.UPPER_LEFT, False
-        self._collapse = self._open_in = None
+        self._collapse = self._open_in = self._put_in = None
         self._slideshow = None
         self._paused = False
         self._up = True
@@ -181,7 +182,7 @@ class OnItsOwnFunestra(QObject):
         opens_at = wiring.volume if wiring.volume is not None else VolumeHud()
         self._volume_told: VolumeHud | None = opens_at
         self._volume_heard: VolumeHud | None = None
-        program.channel.send(f"{SET_VOLUME} {opens_at.volume} {int(opens_at.muted)}")
+        program.channel.send(set_volume(opens_at.volume, muted=opens_at.muted))
         self._note = message if message is not None else MessageWindow()
         self._request_note = ""
         self._promise = RequestPromise()
@@ -216,7 +217,7 @@ class OnItsOwnFunestra(QObject):
         self._hud_shape = shape
         self._hud.wear(shape)
         self._corner, self._minimized = wear.corner, wear.minimized
-        self._collapse, self._open_in = wear.collapse, wear.open_in
+        self._collapse, self._open_in, self._put_in = wear.collapse, wear.open_in, wear.put_in
         self.hud_changed()
 
     @property
@@ -328,8 +329,13 @@ class OnItsOwnFunestra(QObject):
         elif action in THE_SLIDESHOWS_OWN:
             self._about_the_slide(action, said_at)
             answer(self._slideshow, action, path)
-        elif action in _RATE_STEPS:
-            self.channel.send(_RATE_STEPS[action])
+        elif action in _CORNERS:
+            if self._put_in is not None:
+                self._put_in(_CORNERS[action])
+        elif action in SOUND_CHANGES:
+            self._change_the_sound(action)
+        elif (rate := playback_rate(action)) is not None:
+            self.channel.send(rate)
         elif command == minimize_funestra_button(self._hud_shape).command:
             self._program.minimize()
         else:
@@ -382,6 +388,14 @@ class OnItsOwnFunestra(QObject):
     def loop_came_round(self) -> None:
         if self._genau is not None:
             self._genau.loop_came_round()
+
+    def _change_the_sound(self, change: str) -> None:
+        sound = changed_by(self._volume_told or self._volume_heard or VolumeHud(), change)
+        self._volume_told = sound
+        self.channel.send(set_volume(sound.volume, muted=sound.muted))
+        if self._actions.volume_moved is not None:
+            self._actions.volume_moved(sound)
+        self.flash(sound_message(sound))
 
     def _mind_the_volume(self, volume: VolumeHud) -> None:
         heard, self._volume_heard = self._volume_heard, volume

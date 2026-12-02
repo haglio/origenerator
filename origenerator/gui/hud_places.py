@@ -40,6 +40,10 @@ def collapsed(places: HudPlaces, shape: str, minimized: bool) -> None:
     places.minimized[shape] = minimized
 
 
+def put_in(places: HudPlaces, shape: str, corner: HudCorner) -> None:
+    places.corners[shape] = corner
+
+
 def opened_in(places: HudPlaces, shape: str, corner: HudCorner) -> None:
     places.corners[shape] = corner
     places.minimized[shape] = False

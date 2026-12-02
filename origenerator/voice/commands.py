@@ -8,6 +8,11 @@ from origenerator.gallery.voice_commands import command_phrases, match_command
 from origenerator.voice.app_commands import match_app_command, phrases_answered_when_hosted
 from origenerator.voice.app_commands import spoken_phrases as app_command_phrases
 from origenerator.voice.dictation import LEAD_WORDS
+from origenerator.voice.said_to_a_funestra import (
+    ToTheSlideshow,
+    match_said_to_the_slideshow,
+    phrases_said_to_the_slideshow,
+)
 from origenerator.voice.slideshow_commands import (
     SlideshowCommand,
     match_slideshow_command,
@@ -42,7 +47,8 @@ class SlideshowControl(NamedTuple):
     shape: str | None = None
 
 
-def match_voice_command(text: str) -> CollectionCommand | SlideshowControl | SurfaceCommand | None:
+def match_voice_command(
+        text: str) -> CollectionCommand | SlideshowControl | SurfaceCommand | ToTheSlideshow | None:
     shape, spoken = split_shape(text)
     rest = spoken.split()
     if not rest and shape is None:
@@ -59,7 +65,7 @@ def match_voice_command(text: str) -> CollectionCommand | SlideshowControl | Sur
     surface = match_command(spoken)
     if surface is not None:
         return SurfaceCommand(surface, shape)
-    return None
+    return None if shaped_app_command(text) is not None else match_said_to_the_slideshow(text)
 
 
 def split_shape(text: str) -> tuple[str | None, str]:
@@ -99,4 +105,5 @@ def hosted_phrases() -> frozenset[str]:
 
 
 def _what_is_said_to_a_surface() -> frozenset[str]:
-    return command_phrases() | slideshow_command_phrases() | frozenset(_collection_words())
+    return (command_phrases() | slideshow_command_phrases() | frozenset(_collection_words())
+            | phrases_said_to_the_slideshow())

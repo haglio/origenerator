@@ -7,6 +7,7 @@ from typing import NamedTuple
 
 import pytest
 from app_support.funscript import read_actions
+from funestra.hud_placement import HudCorner
 from funestra.hud_title import LATEST_LABEL
 from funestra.session_quit import SESSION_QUIT
 from funestra.volume import VolumeHud
@@ -30,6 +31,7 @@ from origenerator import osr2_driver
 from origenerator.gui.funestra_slideshow import Playing
 from origenerator.gui.hud_nav_map import NavMapNeighbors, NavMapRow
 from origenerator.gui.inflight import InFlightItem, RunReading
+from origenerator.gui.on_its_own_funestra import HudWear
 from origenerator.gui.slideshow_pace import SlideshowPace
 from origenerator.gui.slideshow_wiring import HudFacts, SlideshowActions
 from origenerator.osr2_driver import DriveScripts
@@ -3186,3 +3188,42 @@ def test_a_minimized_slideshow_shown_again_says_so(qtbot, caplog):
         view.resize(1280, 720)
 
     assert "Showing the slideshow's Funestra again after it was minimized" in caplog.messages
+
+
+@pytest.mark.parametrize(("said", "speed"), [("portrait_speed_50", 0.5), ("speed_200", 2.0)])
+def test_a_playback_speed_said_to_the_slideshow_sets_the_rate_it_plays_at(qtbot, said, speed):
+    view = _on_screen_wearing_its_hud(qtbot, _view(qtbot, _KEYED))
+
+    assert view.press(said)
+    view.tick_the_funestra()
+
+    assert _engine(view).speed == speed
+
+
+@pytest.mark.parametrize(("said", "sound", "message"), [
+    ("portrait_volume_up", VolumeHud(volume=50), "Volume 50%"),
+    ("volume_down", VolumeHud(volume=30), "Volume 30%"),
+    ("portrait_mute", VolumeHud(volume=40, muted=True), "Muted"),
+])
+def test_a_sound_change_said_to_the_slideshow_moves_its_sound_and_says_where_it_went(
+        qtbot, said, sound, message):
+    moved = []
+    view = _on_screen_wearing_its_hud(qtbot, _view(
+        qtbot, _KEYED, volume=VolumeHud(volume=40, muted=False), on_volume_moved=moved.append))
+
+    assert view.press(said)
+    view.tick_the_funestra()
+
+    assert (_engine(view).volume, _engine(view).muted) == (sound.volume, sound.muted)
+    assert moved == [sound], "the slideshow opens at it next time, as after a click on its speaker"
+    assert message in view._note.text()
+
+
+def test_a_corner_said_to_the_slideshow_puts_its_hud_there(qtbot):
+    put = []
+    view = _on_screen_wearing_its_hud(qtbot, _view(qtbot, _KEYED))
+    view.wear_the_hud("portrait", HudWear(put_in=put.append))
+
+    assert view.press("portrait_hud_lower_right")
+
+    assert put == [HudCorner.LOWER_RIGHT]

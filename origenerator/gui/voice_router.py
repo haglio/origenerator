@@ -4,6 +4,7 @@ import logging
 from typing import Protocol
 
 from funestra.on_screen_history import OnScreenHistory
+from funestra.said_to_a_funestra import missed
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
 from shared_ui.message_shape import ERROR, INFO, WARNING, answering_what_he_said
@@ -23,14 +24,6 @@ from origenerator.voice.app_commands import (
     DRIVE_SWITCH as _DRIVE,
 )
 from origenerator.voice.app_commands import (
-    HUD_COLLAPSES,
-    SWITCHES_A_HOST_HOLDS,
-    AppCommand,
-    BarSetting,
-    GoToCollection,
-    phrases_heard_only_outright,
-)
-from origenerator.voice.app_commands import (
     MIC_SWITCH as _MIC,
 )
 from origenerator.voice.app_commands import (
@@ -44,6 +37,13 @@ from origenerator.voice.app_commands import (
 )
 from origenerator.voice.app_commands import (
     SWITCHES as _SWITCHES,
+)
+from origenerator.voice.app_commands import (
+    SWITCHES_A_HOST_HOLDS,
+    AppCommand,
+    BarSetting,
+    GoToCollection,
+    phrases_heard_only_outright,
 )
 from origenerator.voice.commands import (
     CollectionCommand,
@@ -64,6 +64,7 @@ from origenerator.voice.dictation import (
     SpokenRequest,
 )
 from origenerator.voice.listener import CommandAndRequestListener, Phrases
+from origenerator.voice.said_to_a_funestra import ToTheSlideshow
 from origenerator.workflows import WORKFLOW_REGISTRY
 
 REQUEST_KIND = "request"
@@ -128,6 +129,7 @@ class VoiceRouter(QObject):
                             said_in),
         )
         self.listener.heard.connect(self._on_heard)
+        self.listener.missed.connect(self._on_missed)
         self.listener.error.connect(self._on_error)
         self.listener.request.connect(self.on_spoken_request)
         self.requests = sources.requests or RequestAnswerer(
@@ -190,6 +192,9 @@ class VoiceRouter(QObject):
             self._slideshows.note_voice_command(
                 f"heard: “{gallery.recognized_spelling(text) or text}”")
 
+    def _on_missed(self, text: str) -> None:
+        self._slideshows.note_voice_command(missed(text), kind=WARNING)
+
     def _on_error(self, message: str) -> None:
         self._slideshows.note_voice_command(message, kind=ERROR)
 
@@ -240,6 +245,8 @@ class VoiceRouter(QObject):
             self._run_app_command(matched, said_at=said_at)
         elif isinstance(matched, BarSetting):
             self._set_motion_bar(matched)
+        elif isinstance(matched, ToTheSlideshow):
+            self._say_to_the_slideshow(matched, said_at)
         else:
             logger.warning("Voice: no arm for a matched %s", type(matched).__name__)
 
@@ -257,8 +264,6 @@ class VoiceRouter(QObject):
             self._flip_switch(command)
         elif command is AppCommand.SWITCH:
             self._slideshows.switch_sides()
-        elif command in HUD_COLLAPSES:
-            self._collapse_the_hud(command)
         elif command in _MOTION:
             self._move_the_motion(command)
         elif self._slideshows.showing is not None and command in _ABOUT_THE_SLIDE:
@@ -278,11 +283,10 @@ class VoiceRouter(QObject):
             return
         self._slideshows.note_voice_command(label)
 
-    def _collapse_the_hud(self, command: AppCommand) -> None:
-        minimized = HUD_COLLAPSES[command]
-        if not self._slideshows.collapse_the_shown_hud(minimized):
-            self._slideshows.note_voice_command(
-                f"No HUD to {'minimize' if minimized else 'restore'}", kind=WARNING)
+    def _say_to_the_slideshow(self, said: ToTheSlideshow, said_at: float | None) -> None:
+        if not self._slideshows.press_on_the_slideshow(said.verb, said.shape, said_at):
+            showing = f"{said.shape} slideshow" if said.shape else "slideshow"
+            self._slideshows.note_voice_command(f"No {showing} showing", kind=WARNING)
 
     def _flip_switch(self, command: AppCommand) -> None:
         switch, want, name = _SWITCHES[command]

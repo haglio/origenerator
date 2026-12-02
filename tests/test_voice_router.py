@@ -54,6 +54,7 @@ class FakeListener:
     def __init__(self, **kwargs):
         self.built_with = kwargs
         self.heard = FakeSignal()
+        self.missed = FakeSignal()
         self.error = FakeSignal()
         self.request = FakeSignal()
         self.commands_on = False
@@ -145,13 +146,13 @@ class FakeSlideshows:
         self.filters = []
         self.slide_words = []
         self.sides_switched = 0
-        self.huds_collapsed = []
+        self.presses = []
 
     def switch_sides(self):
         self.sides_switched += 1
 
-    def collapse_the_shown_hud(self, minimized):
-        self.huds_collapsed.append(minimized)
+    def press_on_the_slideshow(self, verb, shape, said_at=None):
+        self.presses.append((verb, shape))
         return self.showing is not None
 
     def surface_for(self, shape):
@@ -476,26 +477,29 @@ def test_a_spoken_switch_flips_the_bank_switch_itself(router):
     assert slideshows.said == ["Origenerator Radio on"]
 
 
-@pytest.mark.parametrize(("said", "minimized"), [
-    ("minimize HUD", True), ("HUD minimize", True), ("collapse HUD", True),
-    ("restore HUD", False), ("HUD restore", False), ("maximize HUD", False),
-    ("expand HUD", False),
+@pytest.mark.parametrize(("said", "pressed"), [
+    ("minimize HUD", ("hud_minimize", None)),
+    ("restore portrait HUD", ("hud_restore", "portrait")),
+    ("landscape half speed", ("speed_50", "landscape")),
+    ("louder", ("volume_up", None)),
+    ("change seed", ("cycle_seed", None)),
 ])
-def test_the_words_fun_time_takes_for_the_hud_minimize_or_restore_the_slideshows_hud(
-        router, said, minimized):
+def test_a_command_fun_time_takes_for_a_satellite_is_pressed_on_the_slideshow(
+        router, said, pressed):
     voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=FakeSlideshow()))
 
-    voice.on_command(shaped_app_command(said))
+    assert voice.run_spoken_command(said)
 
-    assert slideshows.huds_collapsed == [minimized]
+    assert slideshows.presses == [pressed]
+    assert slideshows.said == []
 
 
-def test_minimize_hud_with_no_slideshow_up_says_there_is_no_hud(router):
+def test_a_command_for_the_slideshow_with_none_showing_says_so(router):
     voice, _host, slideshows = router()
 
-    voice.on_command(shaped_app_command("minimize HUD"))
+    voice.run_spoken_command("portrait mute")
 
-    assert slideshows.said == ["No HUD to minimize"]
+    assert slideshows.said == ["No portrait slideshow showing"]
     assert slideshows.kinds == [WARNING]
 
 
@@ -1150,3 +1154,12 @@ def test_the_word_switch_trades_the_monitors_core_and_the_slideshow_are_on(route
     voice.on_command(AppCommand.SWITCH)
 
     assert slideshows.sides_switched == 1
+
+
+def test_words_the_mic_heard_that_mean_nothing_are_shown_in_yellow_as_fun_time_shows_them(router):
+    voice, _host, slideshows = router()
+
+    voice.listener.missed.emit("put the kettle on")
+
+    assert slideshows.said == ["unrecognized voice command: put the kettle on"]
+    assert slideshows.kinds == [WARNING]

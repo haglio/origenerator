@@ -114,13 +114,14 @@ def test_words_that_miss_every_command_go_to_the_screen_and_only_their_count_to_
         qtbot, caplog):
     listener, hearing = _listener(says="put the kettle on")
     listener.start_commands(_ignore)
-    shown = []
+    shown, missed = [], []
     listener.heard.connect(appending_to(shown))
+    listener.missed.connect(appending_to(missed))
 
     with caplog.at_level(logging.DEBUG):
         hearing.hear()
 
-    assert shown == ["put the kettle on"]
+    assert shown == missed == ["put the kettle on"]
     assert caplog.messages == ["Voice: a 4-word utterance matched no command"]
 
 

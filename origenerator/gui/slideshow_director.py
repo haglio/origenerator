@@ -71,6 +71,7 @@ from origenerator.gui.hud_places import (
     moved,
     opened_in,
     place_of,
+    put_in,
     restore,
     told,
 )
@@ -931,13 +932,18 @@ class SlideshowDirector:
         collapsed(self._huds, shape, minimized)
         self._tell_the_slideshow_wearing_it(shape)
 
-    def collapse_the_shown_hud(self, minimized: bool) -> bool:
+    def press_on_the_slideshow(self, verb: str, shape: str | None,
+                               said_at: float | None = None) -> bool:
         up = self._window_up()
-        shape = getattr(up.shown, "hud_shape", "") if up is not None else ""
-        if not shape:
+        shown = getattr(up, "shown", None)
+        wearing = getattr(shown, "hud_shape", "")
+        if not wearing or (shape is not None and not shape_holds(wearing, shape)):
             return False
-        self.collapse_the_hud(minimized, shape=shape)
-        return True
+        return shown.press(verb, said_at)
+
+    def put_the_hud_in(self, corner: HudCorner, *, shape: str) -> None:
+        put_in(self._huds, shape, corner)
+        self._tell_the_slideshow_wearing_it(shape)
 
     def open_the_hud_in(self, corner: HudCorner, *, shape: str) -> None:
         opened_in(self._huds, shape, corner)
@@ -956,7 +962,8 @@ class SlideshowDirector:
         shown.wear_the_hud(shape, HudWear(
             corner=corner, minimized=minimized,
             collapse=partial(self.collapse_the_hud, shape=shape),
-            open_in=partial(self.open_the_hud_in, shape=shape)))
+            open_in=partial(self.open_the_hud_in, shape=shape),
+            put_in=partial(self.put_the_hud_in, shape=shape)))
 
     @property
     def _session_channel(self):

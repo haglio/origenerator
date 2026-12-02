@@ -3,6 +3,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 from app_support.testing import error_popup
+from app_support.work_on_this import WorkOnThis
 from shared_ui.alert import Level
 from shared_ui.testing import alert_shown
 
@@ -35,4 +36,19 @@ def test_an_alert_qt_cannot_open_is_said_in_a_windows_window_instead(qapp):
     with alert_shown(side_effect=RuntimeError("no Qt today")), error_popup() as windows:
         alert.error("Sample title", "A made-up error.")
 
-    windows.assert_called_once_with("Sample title", "A made-up error.", app_icon=alert.ICON_FILE)
+    windows.assert_called_once_with("Sample title", "A made-up error.", app_icon=alert.ICON_FILE,
+                                    work_on_this=alert.WORK_ON_THIS)
+
+
+def test_an_error_offers_work_on_this_in_origenerators_checkout(qapp):
+    with alert_shown() as shown:
+        alert.error("Sample title", "A made-up error.")
+
+    assert shown.call_args.kwargs["work_on_this"] == WorkOnThis("Origenerator", alert.CHECKOUT)
+
+
+def test_a_warning_qt_cannot_open_offers_no_work_on_this(qapp):
+    with alert_shown(side_effect=RuntimeError("no Qt today")), error_popup() as windows:
+        alert.warning("Sample title", "A made-up warning.")
+
+    assert windows.call_args.kwargs["work_on_this"] is None

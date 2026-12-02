@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QPushButton, QWidget
 
 from origenerator.gui.generation_failed import TITLE, GenerationFailed, worded
 from tests.alert_windows import message_of, open_alerts
@@ -22,6 +22,16 @@ def test_a_failure_is_said_in_the_familys_alert_window(qtbot):
     (shown,) = open_alerts(window)
     assert shown.windowTitle() == TITLE
     assert message_of(shown) == "no such model"
+
+
+def test_a_failure_window_offers_work_on_this(qtbot):
+    window = QWidget()
+    qtbot.addWidget(window)
+
+    GenerationFailed(window).say("no such model")
+
+    (shown,) = open_alerts(window)
+    assert "Work on this" in [button.text() for button in shown.findChildren(QPushButton)]
 
 
 def test_failures_while_it_is_open_leave_one_window_saying_them_all(qtbot):

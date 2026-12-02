@@ -5,10 +5,13 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from app_support.work_on_this import WorkOnThis
+
 log = logging.getLogger(__name__)
 
 CHECKOUT = Path(__file__).resolve().parent.parent
 ICON_FILE = CHECKOUT / "icon.ico"
+WORK_ON_THIS = WorkOnThis("Origenerator", CHECKOUT)
 
 
 def error(title: str, message: str) -> None:
@@ -31,17 +34,19 @@ def _show(title: str, message: str, *, error: bool) -> None:
     try:
         from shared_ui import alert  # noqa: PLC0415
 
-        show = alert.show_error if error else alert.show_warning
-        show(title, message, icon=window_icon())
+        if error:
+            alert.show_error(title, message, icon=window_icon(), work_on_this=WORK_ON_THIS)
+        else:
+            alert.show_warning(title, message, icon=window_icon())
     except Exception:
         log.exception("Could not open the alert window: %s", title)
-        _fall_back_to_windows(title, message)
+        _fall_back_to_windows(title, message, WORK_ON_THIS if error else None)
 
 
-def _fall_back_to_windows(title: str, message: str) -> None:
+def _fall_back_to_windows(title: str, message: str, work_on_this: WorkOnThis | None) -> None:
     try:
         from app_support.win32 import show_error_popup  # noqa: PLC0415
 
-        show_error_popup(title, message, app_icon=ICON_FILE)
+        show_error_popup(title, message, app_icon=ICON_FILE, work_on_this=work_on_this)
     except Exception:
         log.exception("Could not open the Windows window either: %s", title)

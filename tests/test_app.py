@@ -2170,6 +2170,19 @@ def test_the_launch_check_is_no_launch_in_the_crash_log(qapp, monkeypatch):
     armed.assert_not_called()
 
 
+def test_the_launch_check_tells_only_the_program_that_asked_for_it(qapp, monkeypatch):
+    logging_set_up = MagicMock()
+    monkeypatch.setattr("origenerator.app._configure_logging", logging_set_up)
+    monkeypatch.setattr(sys, "excepthook", sys.__excepthook__)
+
+    with _a_faked_boot([]):
+        assert main(["--check-launch"]) == 0
+
+    assert (logging_set_up.call_count, sys.excepthook) == (0, sys.__excepthook__), (
+        "a preview's launch check runs this checkout with other copies of the shared code, so "
+        "what stops it goes to the stderr Fun Time reads, never into this checkout's log")
+
+
 def test_the_launch_watches_the_gallery_for_the_phones_file_as_it_opens_the_library(
         library, monkeypatch):
     watched = []

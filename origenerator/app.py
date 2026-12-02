@@ -108,6 +108,14 @@ def _configure_logging(state_dir: Path):
     return logger
 
 
+def _log_the_check_to_stderr():
+    import logging
+
+    logging.basicConfig(level=logging.INFO,
+                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    return logging.getLogger(__name__)
+
+
 def _arm_the_crash_log(state_dir: Path, logger):
     import faulthandler
     from datetime import UTC, datetime
@@ -498,7 +506,8 @@ def _boot_and_run(app, app_args, preview) -> int:
     if config.STARTS_A_LIBRARY_OF_ITS_OWN:
         return _refuse_a_library_of_its_own(config.PROJECT_DIR, fun_time)
 
-    logger = _configure_logging(STATE_DIR)
+    logger = (_log_the_check_to_stderr() if app_args.check_launch
+              else _configure_logging(STATE_DIR))
     _say_what_evolver_no_longer_agrees_with(fun_time)
     from origenerator.gui.stylesheet import dress_application
     dress_application(app, preview)

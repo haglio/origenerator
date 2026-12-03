@@ -1290,7 +1290,7 @@ def test_a_collection_square_wears_the_mark_its_row_wears(qtbot, db):
             if label.toolTip() == "Trash" and not label.pixmap().isNull()]
 
 
-def test_a_folders_items_come_first_then_its_collections_then_its_folders_each_behind_a_line(
+def test_a_folders_items_come_first_then_its_collections_under_folders_then_its_folders(
         qtbot, db):
     rows = [_made_with("a1", "alpha.safetensors")]
     tree = gallery.build_gallery_tree(rows)
@@ -1304,8 +1304,8 @@ def test_a_folders_items_come_first_then_its_collections_then_its_folders_each_b
     after_the_item = [widget.objectName()
                       for widget in shown[[w.objectName() for w in shown].index("tileGroupHeading", 1):]]
     assert after_the_item == ["tileGroupHeading", "folderTile", "tileGroupHeading", "folderTile"]
-    assert [pane.listed_prompt_ids(), [not w.text().strip() for w in shown
-            if w.objectName() == "tileGroupHeading"]] == [["a1"], [True, True]]
+    assert [pane.listed_prompt_ids(), [w.text().strip() for w in shown
+            if w.objectName() == "tileGroupHeading"]] == [["a1"], ["Folders", ""]]
 
 
 def test_a_slideshow_closing_with_the_app_marks_no_folder_square_in_an_empty_pane(qtbot, db):

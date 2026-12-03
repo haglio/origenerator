@@ -215,11 +215,12 @@ def _time_heading(text: str) -> QLabel:
     return heading
 
 
-def _rule_off(flow) -> None:
-    flow.add_full_row(_time_heading("\u00a0"))
+def _rule_off(flow, heading: str = "\u00a0") -> None:
+    flow.add_full_row(_time_heading(heading))
 
 
 _NOW_HEADING = "Now"
+_FOLDERS_HEADING = "Folders"
 
 
 def _open_sections(flow, headings, *, opens_now=False, draw_leading=lambda: None):
@@ -467,7 +468,7 @@ class GalleryPane(QObject):
                    folder=group.key)
             for group in groups)
         if after_items and entries:
-            entries.insert(0, _Entry(partial(_rule_off, flow)))
+            entries.insert(0, _Entry(partial(_rule_off, flow, _FOLDERS_HEADING)))
         return entries
 
     def _add_collection_tile(self, flow, key: str):

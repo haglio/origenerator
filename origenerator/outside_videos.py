@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import NamedTuple
 
-from app_support import kino_folder
+from app_support import kino_folder, library_layout
 from app_support.gallery_records import PLACES, recorded_block
 from app_support.gallery_rows import VideoRows, made_here, source_of
 from app_support.video_names import stem_as_made
@@ -91,10 +91,26 @@ class Places:
     thumb_dir: Path
     skip_sources: frozenset[str]
     library_root: Path
+    reorganized: bool = False
 
     @property
     def upscaled_dir(self) -> Path:
         return kino_folder.upscales_in(self.kino)
+
+    def filed_by_site(self) -> list[tuple[str, Path]]:
+        if not self.reorganized:
+            return filed_upscales(self.upscaled_dir)
+        enhanced = Path(self.library_root, library_layout.ITEMS, library_layout.ENHANCED)
+        return [(video.parent.name, video) for video in sorted(enhanced.glob(
+            f"*/{library_layout.FLAT}/*/{library_layout.AI}/{library_layout.EXTERNAL_SITE}/*/*"))]
+
+    def site_of(self, video: Path) -> str | None:
+        if not self.reorganized:
+            return filed_under(self.upscaled_dir, video)
+        filed = library_layout.place_filed_at(video)
+        of_a_site = (filed is not None and filed.stage == library_layout.ENHANCED
+                     and filed.category == library_layout.EXTERNAL_SITE)
+        return filed.subcategory if of_a_site else None
 
 
 def places_here() -> Places:
@@ -102,7 +118,8 @@ def places_here() -> Places:
                   frames_dir=config.STARTING_FRAMES_DIR, thumb_dir=config.THUMB_DIR,
                   skip_sources=frozenset(source for source in (config.EVOLVER_SOURCE,
                                                                config.GENAU_SOURCE) if source),
-                  library_root=config.LIBRARY_ROOT)
+                  library_root=config.LIBRARY_ROOT,
+                  reorganized=config.OUTPUT_PLACES.reorganized_library is not None)
 
 
 def turn_at(db, *, wait_s: float = WAIT_S) -> Turn:
@@ -125,7 +142,7 @@ def bring_in_one(db, video: Path, *, places=_LOOK_FOR_THEM, grab=first_frame_of)
 
 
 def _brought_in_alone(db, video: Path, places: Places | None, record: Record, grab) -> bool:
-    source = None if places is None else filed_under(places.upscaled_dir, video)
+    source = None if places is None else places.site_of(video)
     return source is not None and scan(
         db, places, grab=grab, only=(OutsideVideo(video, source), record)) > 0
 
@@ -181,7 +198,7 @@ def scan(db, places: Places, *, grab=first_frame_of,
          only: tuple[OutsideVideo, Record] | None = None) -> int:
     rows = db.list_generations()
     new = [only] if only is not None else [(video, Record()) for video in outside_videos(
-        places.upscaled_dir, skip_sources=places.skip_sources, rows=rows,
+        places.filed_by_site(), skip_sources=places.skip_sources, rows=rows,
         held=db.library_paths() | db.trashed_library_paths())]
 
     kinds = _kinds_by_site(rows, new)
@@ -465,10 +482,10 @@ def seed_number(seed: str | None) -> int | None:
         return None
 
 
-def outside_videos(upscaled_dir, *, skip_sources, rows: list[dict],
+def outside_videos(filed_by_site: list[tuple[str, Path]], *, skip_sources, rows: list[dict],
                    held: set[str]) -> list[OutsideVideo]:
     made_here = generations_by_stem(rows)
-    return [OutsideVideo(path, source) for source, path in filed_upscales(upscaled_dir)
+    return [OutsideVideo(path, source) for source, path in filed_by_site
             if source not in skip_sources
             and media_type_from_filename(path.name) == MediaType.VIDEO
             and could_be_a_finished_video(path.name)

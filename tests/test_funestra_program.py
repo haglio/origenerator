@@ -67,6 +67,15 @@ def test_it_starts_the_funestra_program_hidden_with_no_console_and_ending_with_t
     assert started.how[0]["creationflags"] == subprocess.CREATE_NO_WINDOW
 
 
+def test_the_program_is_told_which_folders_hold_vr_videos_so_it_never_zooms_one(tmp_path):
+    program, started = _program(tmp_path, vr_folders=(Path("C:/made_up/vr"), Path("C:/made_up/vr_too")))
+
+    program.start()
+
+    args = build_parser().parse_args(started.commands[0][3:])
+    assert [Path(folder) for folder in args.vr_folder] == [Path("C:/made_up/vr"), Path("C:/made_up/vr_too")]
+
+
 def test_the_program_is_handed_the_files_the_app_reaches_it_through(tmp_path):
     program, started = _program(tmp_path)
 

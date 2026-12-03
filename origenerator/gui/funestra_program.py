@@ -27,7 +27,7 @@ from funestra.program.window_verbs import (
 )
 from PySide6.QtWidgets import QApplication
 
-from origenerator.config import PROJECT_DIR
+from origenerator.config import PROJECT_DIR, VR_FOLDERS
 from origenerator.fun_time_mode import FunestraChannel, Rect
 from origenerator.funestras_engine import offer_the_copy_beside_the_checkouts
 from origenerator.gui.taskbar_identity import TaskbarIdentity
@@ -79,11 +79,12 @@ class FunestraProgram:
     def __init__(self, folder: Path, *, wearing: Wearing = AS_IT_COMES, python_exe: Path | None = None,
                  popen=subprocess.Popen, app_pid: int | None = None,
                  let_it_take_the_keyboard=_let_a_program_take_the_keyboard,
-                 free_port=a_free_port) -> None:
+                 free_port=a_free_port, vr_folders: tuple[Path, ...] = VR_FOLDERS) -> None:
         self._folder = Path(folder)
         self.wearing = wearing
         self._python_exe = python_exe
         self._popen = popen
+        self._vr_folders = vr_folders
         self._app_pid = app_pid
         self._process = None
         self._let_it_take_the_keyboard = let_it_take_the_keyboard
@@ -111,7 +112,8 @@ class FunestraProgram:
             WindowPlacement(title=self.wearing.title, icon=self.wearing.icon,
                             taskbar_identity=self.wearing.taskbar_identity),
             Asked(hidden=True, keys=True,
-                  ends_with=os.getpid() if self._app_pid is None else self._app_pid),
+                  ends_with=os.getpid() if self._app_pid is None else self._app_pid,
+                  vr_folders=self._vr_folders),
             genau=self.genau)
         self._process = self._popen(
             command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,

@@ -37,5 +37,9 @@ def in_sight(row: dict) -> bool:
     return source_of(row) not in OUT_OF_SIGHT
 
 
+def made_by_no_model(row: dict) -> bool:
+    return source_of(row) == GenerationSource.NON_AI
+
+
 def on_the_map(row: dict) -> bool:
     return in_sight(row) or source_of(row) == GenerationSource.STARTING_FRAME

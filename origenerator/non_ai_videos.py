@@ -19,7 +19,7 @@ from app_support.video_names import (
 
 from origenerator import config, content
 from origenerator.evolver_export import could_be_a_finished_video
-from origenerator.generation_state import GenerationSource, GenerationStatus
+from origenerator.generation_state import GenerationSource, GenerationStatus, made_by_no_model
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.one_at_a_time import WAIT_S
 from origenerator.output_files import library_paths_in
@@ -135,7 +135,7 @@ def take_up_what_the_records_say(db, places: NonAiPlaces) -> int:
 def follow_enhanced_copies(db) -> int:
     followed = 0
     for row in db.list_generations():
-        if row["source"] != GenerationSource.NON_AI:
+        if not made_by_no_model(row):
             continue
         files = json.loads(row["output_files"] or "[]")
         now = [_the_copy_that_plays(entry) for entry in files]
@@ -150,7 +150,7 @@ def _fold_moved_videos_into_their_items(db) -> int:
     gone, there = {}, {}
     for row in rows:
         given = (json.loads(row["params_json"]).get(VIDEO_ID_KEY)
-                 if row["source"] == GenerationSource.NON_AI else None)
+                 if made_by_no_model(row) else None)
         if given:
             files = library_paths_in(row["output_files"])
             (there if any(Path(video).exists() for video in files) else gone)[given] = row
@@ -190,7 +190,7 @@ def _enhanced_version_that_plays_in_place_of(video: Path) -> Path | None:
 
 def _take_up_the_records(db, places: NonAiPlaces) -> int:
     recorded = [(row, Path(video), places.record_of(Path(video)))
-                for row in db.list_generations() if row["source"] == GenerationSource.NON_AI
+                for row in db.list_generations() if made_by_no_model(row)
                 for video in library_paths_in(row["output_files"])]
     item_of = {given: row["prompt_id"] for row, _video, record in recorded
                if (given := video_ids.recorded_id(record)) is not None}
@@ -224,7 +224,7 @@ def _take_up_its_name_and_favorite(db, row: dict, video: Path, record: dict) -> 
 def tell_fun_time_of_favorites(rows, favorite: bool, records: Path, *,
                                libraries_elsewhere: tuple[Path, ...] = ()) -> None:
     for row in rows:
-        if row["source"] == GenerationSource.NON_AI:
+        if made_by_no_model(row):
             for video in library_paths_in(row["output_files"]):
                 favorites.mark(record_path(Path(video), records, more_roots=libraries_elsewhere),
                                favorite)

@@ -24,8 +24,7 @@ from PySide6.QtWidgets import (
 from shared_ui.colors import BLACK, WHITE, YELLOW
 from shared_ui.fonts import SIZE_SMALL, make_font
 from shared_ui.icons import qt_icon
-from shared_ui.palette import BLUE, as_hex
-from shared_ui.spacing import BUTTON_RADIUS, GAP_MEDIUM, MARGIN_STANDARD
+from shared_ui.spacing import GAP_MEDIUM, MARGIN_STANDARD
 from shared_ui.tick_control import TickControl
 
 from origenerator.branch_session import titled
@@ -35,6 +34,7 @@ from origenerator.gui import omnipause
 from origenerator.gui.app_keys import esc_pauses_or_plays
 from origenerator.gui.deleting import asked_to_delete, deleting_a_folder
 from origenerator.gui.kept_room import kept_room_while_hidden
+from origenerator.gui.lit_buttons import LIT
 from origenerator.gui.style_property import set_style_property
 from origenerator.gui.text_color import color_text
 from origenerator.item_actions import ItemActions
@@ -66,7 +66,6 @@ _SET_BEFORE = "set_before"
 _SCROLLBAR_ROOM = 28
 _YELLOW_BOX = (f'QToolButton[{_SET_BEFORE}="true"] {{ border: 1px solid {YELLOW.name()};'
                f' background-color: {YELLOW.name()}; color: {BLACK.name()}; }}')
-_LIT = f"QToolButton:checked {{ background-color: {as_hex(BLUE)}; border-radius: {BUTTON_RADIUS}px; }}"
 
 
 def action_button(name: str) -> str:
@@ -252,7 +251,7 @@ class ActionSetterWindow(QWidget):
         held = QToolButton(objectName=lock(name))
         held.setCheckable(True)
         held.setIcon(qt_icon("lock"))
-        held.setStyleSheet(_LIT)
+        held.setStyleSheet(LIT)
         held.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         held.setChecked(name in self._locks.held(self._session.side))
         held.setToolTip(_lock_tip(held.isChecked()))

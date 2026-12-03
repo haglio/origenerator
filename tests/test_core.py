@@ -187,7 +187,7 @@ def test_the_power_button_asks_first_and_closes_on_yes(
     win = _window(qtbot, tmp_path)
     win.show()
 
-    win._gallery_view._buttons.power.click()
+    win._gallery_view._app_buttons.power.click()
 
     assert len(asked) == 1
     assert not win.isVisible()
@@ -417,7 +417,7 @@ def test_saying_yes_to_the_power_button_reminds_him_to_turn_the_osr2_off(
     win = _window(qtbot, tmp_path)
     win.show()
 
-    win._gallery_view._buttons.power.click()
+    win._gallery_view._app_buttons.power.click()
 
     assert reminders == [True]
 
@@ -2509,7 +2509,7 @@ def test_a_switch_sends_core_to_the_portrait_monitor_and_keeps_it_showing(
     win = _window(qtbot, tmp_path)
     win.show()
 
-    win._gallery_view._buttons.switch.click()
+    win._gallery_view._app_buttons.switch.click()
 
     assert (_fills(win, PORTRAIT_MONITOR), win.isVisible()) == (True, True)
 
@@ -2517,7 +2517,7 @@ def test_a_switch_sends_core_to_the_portrait_monitor_and_keeps_it_showing(
 def test_core_comes_back_on_the_monitor_it_was_switched_to(qtbot, tmp_path, his_two_monitors):
     path = tmp_path / "ui.json"
     first = _window(qtbot, tmp_path, AppState(path))
-    first._gallery_view._buttons.switch.click()
+    first._gallery_view._app_buttons.switch.click()
     first.close()
 
     assert _fills(_window(qtbot, tmp_path, AppState(path)), PORTRAIT_MONITOR)

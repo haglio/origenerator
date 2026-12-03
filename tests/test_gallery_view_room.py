@@ -338,10 +338,10 @@ def test_the_radio_switch_tunes_the_radio_in_and_silences_it(qtbot):
     view.show()
     assert (radio.starts, radio.stops) == (0, 0)
 
-    view._buttons.radio.setChecked(True)
+    view._app_buttons.radio.setChecked(True)
     assert radio.starts == 1
 
-    view._buttons.radio.setChecked(False)
+    view._app_buttons.radio.setChecked(False)
     assert radio.stops == 1
 
 
@@ -353,7 +353,7 @@ def test_the_radio_switch_round_trips_for_persistence(qtbot):
     view.set_radio_enabled(True)
 
     assert view.radio_enabled() is True
-    assert view._buttons.radio.isChecked()
+    assert view._app_buttons.radio.isChecked()
     assert radio.starts == 1
 
 
@@ -551,7 +551,7 @@ def test_a_move_of_a_standing_slideshows_volume_turns_the_radio_on(qtbot, monkey
 
     slideshow._actions.volume_moved(VolumeHud(volume=40, muted=False))
 
-    assert view._buttons.radio.isChecked()
+    assert view._app_buttons.radio.isChecked()
     assert radio.starts == 1
 
 
@@ -832,7 +832,7 @@ def _a_gallery_with_its_slideshow_in_front(qtbot, tmp_path, monkeypatch):
     view.refresh()
     _select_first_leaf(view)
     view.show()
-    view._buttons.radio.setChecked(True)
+    view._app_buttons.radio.setChecked(True)
     view.slideshows.start()
     slideshow = view.slideshows.showing
     return view, radio, slideshow
@@ -848,7 +848,7 @@ def test_esc_at_a_standalone_slideshow_pauses_the_whole_room_and_leaves_it_up(
     assert radio.frozen
     assert view.slideshows.showing is slideshow
     assert slideshow.is_showing()
-    assert view._buttons.radio.isChecked()
+    assert view._app_buttons.radio.isChecked()
 
 
 def test_esc_at_a_standalone_slideshow_has_cores_osr2_line_say_parked_until_a_second_plays(
@@ -882,13 +882,13 @@ def test_esc_in_the_gallery_pauses_the_whole_room_and_a_second_plays_it_again(
     view, radio, key = _startable_view(qtbot, tmp_path, monkeypatch)
     del view.keys.other_window_owns_keys
     view._toggle_populate(True)
-    view._buttons.radio.setChecked(True)
+    view._app_buttons.radio.setChecked(True)
 
     _press_escape_at_the_gallery(view)
     assert omnipause.frozen()
     assert radio.frozen
     assert view._populate.is_active(key)
-    assert view._buttons.radio.isChecked()
+    assert view._app_buttons.radio.isChecked()
 
     _press_escape_at_the_gallery(view)
     assert not omnipause.frozen()
@@ -899,13 +899,13 @@ def test_esc_in_the_gallery_lights_the_sound_switch_yellow_and_a_second_blue_aga
         qtbot, tmp_path, monkeypatch):
     view, _bed, _key = _startable_view(qtbot, tmp_path, monkeypatch)
     del view.keys.other_window_owns_keys
-    view._buttons.radio.setChecked(True)
+    view._app_buttons.radio.setChecked(True)
 
     _press_escape_at_the_gallery(view)
-    assert lit_in(view._buttons.radio) == "yellow"
+    assert lit_in(view._app_buttons.radio) == "yellow"
 
     _press_escape_at_the_gallery(view)
-    assert lit_in(view._buttons.radio) == "blue"
+    assert lit_in(view._app_buttons.radio) == "blue"
 
 
 def _startable_view(qtbot, tmp_path, monkeypatch):
@@ -949,12 +949,12 @@ def test_shift_esc_in_core_opens_no_slideshow_and_leaves_the_room_playing(
 def test_esc_leaves_the_mic_listening(qtbot, tmp_path, monkeypatch):
     view, _bed, _key = _startable_view(qtbot, tmp_path, monkeypatch)
     del view.keys.other_window_owns_keys
-    view._buttons.mic.setChecked(True)
+    view._app_buttons.mic.setChecked(True)
 
     _press_escape_at_the_gallery(view)
 
     assert omnipause.frozen()
-    assert view._buttons.mic.isChecked(), (
+    assert view._app_buttons.mic.isChecked(), (
         "speaking is how anything gets going again without reaching for the keyboard")
     assert view._voice.listener.commands_on
 

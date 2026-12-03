@@ -977,7 +977,7 @@ def _requesting_view(qtbot, tmp_path, monkeypatch, **kw):
     qtbot.addWidget(view)
     view._voice.requests._work_out = _worked_out_by_a_fake_model
     view._voice.requests._wait_for_the_graphics_card = lambda comfyui, holder, **settings: True
-    view._buttons.mic.setChecked(True)
+    view._app_buttons.mic.setChecked(True)
     view.refresh()
     _select_first_leaf(view)
     view.slideshows.start()

@@ -234,8 +234,8 @@ class SlideshowDirector:
         self._take_the_sources(sources)
         self._radio = surroundings.radio
         self._genau = surroundings.genau
-        self._buttons_of, self._slideshows_moved = (surroundings.buttons_of,
-                                                    surroundings.slideshows_moved)
+        self._turn_the_radio_on, self._slideshows_moved = (surroundings.turn_the_radio_on,
+                                                           surroundings.slideshows_moved)
         self._enhancing_of = surroundings.enhancing_of
         self._volume_left_at: VolumeHud | None = None
         self._runs_being_made: dict[str, dict] = {}
@@ -715,8 +715,8 @@ class SlideshowDirector:
 
     def _volume_moved(self, volume: VolumeHud) -> None:
         self._volume_left_at = volume
-        if self._buttons_of is not None:
-            self._buttons_of().turn_the_radio_on()
+        if self._turn_the_radio_on is not None:
+            self._turn_the_radio_on()
 
 
     def _note_filters(self, filters: SlideshowFilters) -> None:

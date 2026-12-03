@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from typing import Protocol
 
+from funestra.as_he_reads_it import as_he_reads_it
 from funestra.on_screen_history import OnScreenHistory
 from funestra.said_to_a_funestra import missed
 from PySide6.QtCore import QObject
@@ -43,6 +44,7 @@ from origenerator.voice.app_commands import (
     AppCommand,
     BarSetting,
     GoToCollection,
+    app_command_spelling,
     phrases_heard_only_outright,
 )
 from origenerator.voice.commands import (
@@ -189,8 +191,8 @@ class VoiceRouter(QObject):
 
     def _on_heard(self, text: str) -> None:
         if any(char.isalpha() for char in text):
-            self._slideshows.note_voice_command(
-                f"heard: “{gallery.recognized_spelling(text) or text}”")
+            spelled = gallery.recognized_spelling(text) or app_command_spelling(text) or text
+            self._slideshows.note_voice_command(f"heard: “{as_he_reads_it(spelled)}”")
 
     def _on_missed(self, text: str) -> None:
         self._slideshows.note_voice_command(missed(text), kind=WARNING)

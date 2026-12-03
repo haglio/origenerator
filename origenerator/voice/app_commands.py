@@ -3,10 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from voice_core.spelling import numbers_as_digits
-
 from origenerator.gallery.collection import collection, spoken_collections
-from origenerator.voice.text import words
+from origenerator.voice.spoken_spelling import run_together
 
 
 class AppCommand(Enum):
@@ -140,8 +138,8 @@ _say(AppCommand.CENTER_DOWN, "center down")
 _say(AppCommand.NEXT_SHAPE, "next shape")
 _say(AppCommand.PREVIOUS_SHAPE, "previous shape")
 _say(AppCommand.LEARNED, "human inspired")
-_say(AppCommand.LEARNED_ON, "human inspired on", "hi on")
-_say(AppCommand.LEARNED_OFF, "human inspired off", "hi off")
+_say(AppCommand.LEARNED_ON, "human inspired on", "h i on")
+_say(AppCommand.LEARNED_OFF, "human inspired off", "h i off")
 
 MOTION_MOVES: dict[AppCommand, tuple[str, int | bool | None]] = {
     AppCommand.SPEED_UP: ("adjust_speed", 5),
@@ -217,11 +215,11 @@ def phrases_answered_when_hosted() -> frozenset[str]:
 
 
 def match_app_command(text: str) -> AppCommand | BarSetting | GoToCollection | None:
-    return _PHRASES_IN_DIGITS.get(_in_digits(text))
+    return _PHRASES.get(app_command_spelling(text))
 
 
-def _in_digits(text: str | None) -> str:
-    return " ".join(numbers_as_digits(words(text, keep_digits=True)))
+def app_command_spelling(text: str) -> str | None:
+    return _PHRASES_RUN_TOGETHER.get(run_together(text))
 
 
-_PHRASES_IN_DIGITS = {_in_digits(phrase): command for phrase, command in _PHRASES.items()}
+_PHRASES_RUN_TOGETHER = {run_together(phrase): phrase for phrase in _PHRASES}

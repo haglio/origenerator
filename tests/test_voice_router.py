@@ -436,6 +436,15 @@ def test_words_that_are_no_command_show_for_a_moment_and_are_logged_nowhere(rout
     assert caplog.messages == []
 
 
+@pytest.mark.parametrize(("heard", "shown"), [("h i on", "H I on"), ("Hi on.", "H I on"), ("un park", "unpark")])
+def test_a_heard_command_is_shown_in_the_spelling_the_help_gives_it(router, heard, shown):
+    voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=FakeSlideshow()))
+
+    voice.listener.heard.emit(heard)
+
+    assert slideshows.said == [f"heard: “{shown}”"]
+
+
 def test_a_transcription_with_no_letters_in_it_says_nothing(router):
     voice, _host, slideshows = router()
 

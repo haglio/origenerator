@@ -276,8 +276,18 @@ def test_switch_is_a_word_of_its_own():
     ("un park", AppCommand.DRIVE_ON),
     ("oh es are two control off", AppCommand.DRIVE_OFF),
     ("oh es are two control on", AppCommand.DRIVE_ON),
-    ("hi on", AppCommand.LEARNED_ON),
-    ("hi off", AppCommand.LEARNED_OFF),
+    ("h i on", AppCommand.LEARNED_ON),
+    ("h i off", AppCommand.LEARNED_OFF),
 ])
 def test_fun_times_words_for_the_same_thing_mean_it_here_too(said, wanted):
     assert match_app_command(said) is wanted
+
+
+@pytest.mark.parametrize(("written", "wanted"), [
+    ("Unpark.", AppCommand.DRIVE_ON),
+    ("unpause", AppCommand.PLAY),
+    ("HI on", AppCommand.LEARNED_ON),
+    ("H.I. off", AppCommand.LEARNED_OFF),
+])
+def test_a_command_is_known_however_its_words_are_run_together_in_writing(written, wanted):
+    assert match_app_command(written) is wanted

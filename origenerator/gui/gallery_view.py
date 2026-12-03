@@ -44,7 +44,6 @@ from origenerator.config import (
     NON_AI_DIR,
     OUTPUT_PLACES,
     THUMB_DIR,
-    TRASH_DIR,
     VIDEO_RECORDS_DIR,
     VR_DIR,
 )
@@ -82,7 +81,11 @@ from origenerator.gallery.shapes import (
 from origenerator.gallery.shapes import (
     shape_holding as _shape_holding,
 )
-from origenerator.gallery_edits import GalleryEdits, GalleryEnvironment
+from origenerator.gallery_edits import (
+    GalleryEdits,
+    GalleryEnvironment,
+    where_other_versions_are_kept,
+)
 from origenerator.generation_config import (
     filled_params,
     randomize_seeds,
@@ -381,13 +384,15 @@ class GalleryView(QWidget):
     def _build_the_edits(self) -> None:
         db = self._db
         self._edits = self._edits_given or GalleryEdits(
-            db, OUTPUT_PLACES, Trash(TRASH_DIR),
+            db, OUTPUT_PLACES, Trash.of(OUTPUT_PLACES),
             environment=GalleryEnvironment(
                 release_files=self._release_held_media, thumb_dir=THUMB_DIR,
                 cancel_enhancements=self.enhance.cancel_for_delete,
-                kino=Kino(KINO_UPSCALES_DIR, KINO_TRASH_DIR, EVOLVER_SOURCE, non_ai=NON_AI_DIR),
-                genau=Genau.in_folder(GENAU_DIR),
-                vr=KeptBesideItsTrash(VR_DIR) if VR_DIR is not None else None,
+                **where_other_versions_are_kept(
+                    OUTPUT_PLACES,
+                    kino=Kino(KINO_UPSCALES_DIR, KINO_TRASH_DIR, EVOLVER_SOURCE, non_ai=NON_AI_DIR),
+                    genau=Genau.in_folder(GENAU_DIR),
+                    vr=KeptBesideItsTrash(VR_DIR) if VR_DIR is not None else None),
                 bring_in=partial(outside_videos.bring_in_one, db),
                 delete_for_good=delete_through_evolver,
                 video_records=VIDEO_RECORDS_DIR,
@@ -454,8 +459,7 @@ class GalleryView(QWidget):
 
     def _build_the_queue_of_runs(self, db, client):
         self._jobs = JobQueue(db, client)
-        self._remakes = RemakesInTheQueue(db, self._jobs, client=client, places=OUTPUT_PLACES,
-                                          trash_dir=TRASH_DIR)
+        self._remakes = RemakesInTheQueue(db, self._jobs, client=client, places=OUTPUT_PLACES)
         self._jobs.changed.connect(self._rerender_current_leaf)
         self._jobs.changed.connect(self._reconcile_generating)
         self._jobs.preview.connect(self._on_reroll_preview)

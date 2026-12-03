@@ -409,3 +409,18 @@ def test_a_finished_video_is_filed_where_the_reorganized_library_keeps_it(tmp_pa
     assert asked == [("video", waiting)]
     assert filed == [{"filename": "beta_i2v_00001.mp4", "subfolder": its_place, "type": "output"}]
     assert (tmp_path / "library" / its_place / "beta_i2v_00001.mp4").read_bytes() == b"new"
+
+
+def test_a_number_a_video_in_the_reorganized_library_s_trash_still_holds_is_passed_over(tmp_path):
+    places = replace(_places(tmp_path), reorganized_library=tmp_path / "library")
+    home = "items/originals/videos/2D/portrait/AI/origenerator/example_workflow"
+    deleted = places.folder(home) / "alpha_i2v_00042_.mp4"
+    deleted.parent.mkdir(parents=True)
+    deleted.write_bytes(b"deleted")
+    Trash(places.trash).store([deleted])
+    _saved_by_comfyui(places, "run-one", "video", "alpha_i2v_00001_.mp4")
+
+    filed = file_into_library([_listed("run-one", "video", "alpha_i2v_00001_.mp4")], places, "run-one",
+                              home_of=lambda kind, saved: home)
+
+    assert filed[0]["filename"] == "alpha_i2v_00043_.mp4"

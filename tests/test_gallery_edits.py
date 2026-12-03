@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -10,9 +11,13 @@ from PIL import Image
 import origenerator.trash as trash_mod
 from origenerator.db import Database, NewGeneration
 from origenerator.gallery import enhancement_versions, is_enhanced_row
-from origenerator.gallery_edits import GalleryEdits, GalleryEnvironment
+from origenerator.gallery_edits import (
+    GalleryEdits,
+    GalleryEnvironment,
+    where_other_versions_are_kept,
+)
 from origenerator.output_places import OutputPlaces
-from origenerator.trash import Genau, KeptBesideItsTrash, Kino, Trash
+from origenerator.trash import Genau, KeptBesideItsTrash, Kino, TheLibrarysStages, Trash
 from origenerator.workflows.non_ai import non_ai_workflow
 
 
@@ -1048,3 +1053,53 @@ def test_deleting_many_items_and_undoing_it_each_tell_the_gallery_once(tmp_path)
 
     assert (deleted, len(told)) == (1, 2)
     assert [db.get_generation(f"p{n}") is not None for n in range(3)] == [True] * 3
+
+
+_FILED = "videos/2D/portrait/AI/origenerator/example_workflow"
+
+
+def _a_video_filed_in_a_reorganized_library(tmp_path):
+    library = tmp_path / "library"
+    db = Database(tmp_path / "test.db")
+    places = replace(OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash"), reorganized_library=library)
+    actions = GalleryEdits(db, places, Trash.of(places), environment=GalleryEnvironment(
+        library=TheLibrarysStages(library, own_source="origenerator")))
+    _completed_row(db, library, "v1", f"items/originals/{_FILED}/wan22_i2v_00007_.mp4")
+    others = [library / "items/enhanced" / _FILED / "wan22_i2v_00007__topaz.mp4",
+              library / "items/inbox" / _FILED.replace("portrait", "unspecified_geometry") / "wan22_i2v_00007_.mp4"]
+    for other in others:
+        other.parent.mkdir(parents=True)
+        other.write_bytes(other.parent.parts[-7].encode())
+    return actions, db, library, others
+
+
+def test_a_deleted_video_s_enhanced_version_and_sent_copy_go_to_the_library_s_trash_with_it(tmp_path):
+    actions, db, library, others = _a_video_filed_in_a_reorganized_library(tmp_path)
+
+    actions.delete_rows([db.get_generation("v1")])
+
+    assert sorted(left.name for left in (library / "items").rglob("*.mp4") if "trash" not in left.parts) == []
+    assert sorted(held.name for held in (library / "items/trash").rglob("*.mp4")) == [
+        "wan22_i2v_00007_.mp4", "wan22_i2v_00007_.mp4", "wan22_i2v_00007__topaz.mp4"]
+    assert not any(other.exists() for other in others)
+
+
+def test_restoring_it_puts_every_version_back_in_the_stage_it_was_in(tmp_path):
+    actions, db, library, others = _a_video_filed_in_a_reorganized_library(tmp_path)
+    actions.delete_rows([db.get_generation("v1")])
+
+    actions.restore_deleted(["v1"])
+
+    assert [other.read_bytes() for other in others] == [b"enhanced", b"inbox"]
+    assert (library / "items/originals" / _FILED / "wan22_i2v_00007_.mp4").is_file()
+
+
+def test_other_versions_are_kept_in_the_library_s_stages_once_it_is_reorganized_and_by_kino_and_genau_until_then(
+        tmp_path):
+    today = OutputPlaces.in_one_folder(tmp_path / "output")
+    kino = Kino(library=tmp_path / "upscaled", trash=tmp_path / "kino trash", own_source="origenerator")
+    asked = {"kino": kino, "genau": None, "vr": None}
+
+    assert where_other_versions_are_kept(today, **asked) == asked
+    assert where_other_versions_are_kept(replace(today, reorganized_library=tmp_path / "library"), **asked) == {
+        "library": TheLibrarysStages(tmp_path / "library", own_source="origenerator")}

@@ -87,7 +87,7 @@ def test_a_request_asked_of_an_item_of_another_workflow_starts_a_chain_of_its_ow
 
 
 def _places(tmp_path):
-    return OutputPlaces.in_one_folder(tmp_path / "output")
+    return OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash")
 
 
 def _on_disk(tmp_path, row_or_entry, made: bytes):
@@ -341,8 +341,7 @@ class _Jobs:
 
 
 def _in_the_queue(db, tmp_path, jobs):
-    return RemakesInTheQueue(db, jobs, client=object(), places=_places(tmp_path),
-                             trash_dir=tmp_path / "trash", why_not=lambda _item: None)
+    return RemakesInTheQueue(db, jobs, client=object(), places=_places(tmp_path), why_not=lambda _item: None)
 
 
 def test_the_app_puts_each_remake_in_its_job_queue_as_a_remake(tmp_path):
@@ -377,7 +376,6 @@ def test_with_no_comfyui_nothing_is_put_in_the_job_queue(tmp_path):
     _asked(db, "second", "first")
     jobs = _Jobs(db)
 
-    RemakesInTheQueue(db, jobs, client=None, places=_places(tmp_path),
-                      trash_dir=tmp_path / "trash").start()
+    RemakesInTheQueue(db, jobs, client=None, places=_places(tmp_path)).start()
 
     assert jobs.started == []

@@ -8,6 +8,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app_support import library_layout, library_trash
 from app_support.file_channel import retried_while_held
 from app_support.flick_folder import flicks_folder_in, trash_folder_beside
 from app_support.trash_names import spot_in_trash
@@ -31,14 +32,11 @@ class TrashedBatch:
     def restore(self) -> dict[str, str]:
         renamed = self._renamed_where_taken()
         for original, trashed in self.moves:
-            back = renamed.get(original, original)
-            back.parent.mkdir(parents=True, exist_ok=True)
-            _move(trashed, back)
+            _out_of_the_trash(trashed, renamed.get(original, original))
         self._discard_subdir()
         for original, held in self.out_of_play:
             if held.is_file() and not original.exists():
-                original.parent.mkdir(parents=True, exist_ok=True)
-                _move(held, original)
+                _out_of_the_trash(held, original)
         return {original.name: back.name for original, back in renamed.items()}
 
     def _renamed_where_taken(self) -> dict[Path, Path]:
@@ -57,6 +55,10 @@ class TrashedBatch:
         return renamed
 
     def purge(self) -> None:
+        for trashed in self.trashed_files():
+            if library_trash.where_it_was(trashed) is not None:
+                for held in (trashed, library_layout.kept_for(trashed)[0]):
+                    held.unlink(missing_ok=True)
         if self.subdir is not None:
             shutil.rmtree(self.subdir, ignore_errors=True)
 
@@ -99,8 +101,13 @@ class TrashedBatch:
 
 
 class Trash:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, reorganized_library: Path | None = None):
         self.root = Path(root)
+        self._reorganized_library = reorganized_library
+
+    @classmethod
+    def of(cls, places) -> Trash:
+        return cls(places.trash, reorganized_library=places.reorganized_library)
 
     def store(self, paths) -> TrashedBatch:
         paths = [Path(p) for p in paths]
@@ -111,9 +118,7 @@ class Trash:
         batch = TrashedBatch(moves=[], subdir=subdir)
         try:
             for i, path in enumerate(paths):
-                dest = subdir / _held_as(i, path.name)
-                _move(path, dest)
-                batch.moves.append((path, dest))
+                batch.moves.append((path, _into_the_trash(path, subdir / _held_as(i, path.name))))
         except OSError:
             batch.restore()
             raise
@@ -130,7 +135,14 @@ class Trash:
         return stored
 
     def held_names(self) -> set[str]:
-        return {_name_before(held) for batch in self._batches() for held in os.listdir(batch)}
+        return ({_name_before(held) for batch in self._batches() for held in os.listdir(batch)}
+                | self._names_in_the_library_s_trash())
+
+    def _names_in_the_library_s_trash(self) -> set[str]:
+        if self._reorganized_library is None:
+            return set()
+        trash = Path(self._reorganized_library, library_layout.ITEMS, library_layout.TRASH)
+        return {name for _where, _folders, names in os.walk(trash) for name in names}
 
     def purge_orphans(self, keep) -> int:
         held = {_spelled_alike(path) for path in keep if path}
@@ -196,6 +208,21 @@ class Genau:
                       for name in names)
 
 
+def _into_the_trash(path: Path, held_by_the_app: Path) -> Path:
+    if library_layout.place_filed_at(path) is None:
+        _move(path, held_by_the_app)
+        return held_by_the_app
+    return _while_held(lambda: library_trash.to_the_trash(path))
+
+
+def _out_of_the_trash(trashed: Path, back: Path) -> None:
+    if library_trash.where_it_was(trashed) == back:
+        _while_held(lambda: library_trash.restore(trashed))
+        return
+    back.parent.mkdir(parents=True, exist_ok=True)
+    _move(trashed, back)
+
+
 def _spelled_alike(path) -> str:
     return os.path.normcase(os.path.abspath(path))
 
@@ -215,13 +242,35 @@ class KeptBesideItsTrash:
         return self.trash / video.relative_to(self.folder)
 
 
-def take_out_of_play(place: Kino | Genau | KeptBesideItsTrash,
-                     video: Path) -> tuple[Path, Path] | None:
+@dataclass(frozen=True)
+class TheLibrarysStages:
+    library: Path
+    own_source: str
+
+    def upscales(self) -> EvolverUpscales:
+        return EvolverUpscales.among_the_enhanced(self.library, self.own_source)
+
+    def other_versions_of(self, original: Path, upscales: EvolverUpscales) -> list[Path]:
+        versions = (upscales.upscale_of(original), library_layout.sent_copy_of(original))
+        return [version for version in versions if version is not None and is_file(version)]
+
+    def take(self, video: Path) -> Path:
+        return _while_held(lambda: library_trash.to_the_trash(video))
+
+
+def _taken_to_the_trash_beside(place: Kino | Genau | KeptBesideItsTrash, video: Path) -> Path:
     waits = place.waits_at(video)
     held = spot_in_trash(waits.parent, waits.name)
+    held.parent.mkdir(parents=True, exist_ok=True)
+    _move(video, held)
+    return held
+
+
+def take_out_of_play(place: Kino | Genau | KeptBesideItsTrash | TheLibrarysStages,
+                     video: Path) -> tuple[Path, Path] | None:
     try:
-        held.parent.mkdir(parents=True, exist_ok=True)
-        _move(video, held)
+        held = (place.take(video) if isinstance(place, TheLibrarysStages)
+                else _taken_to_the_trash_beside(place, video))
     except OSError:
         logger.warning("Could not take %s out of %s; it stays there", video.name,
                        type(place).__name__, exc_info=True)
@@ -253,9 +302,12 @@ def _name_before(held: str) -> str:
 def _move(src: Path, dest: Path) -> None:
     # Retry briefly: Qt's media backend closes a source on its own thread a beat after release, and Windows AV scanners or the indexer can lock any file
     try:
-        retried_while_held(lambda: shutil.move(str(src), str(dest)),
-                           attempts=_MOVE_ATTEMPTS, delay_s=_MOVE_RETRY_DELAY)
+        _while_held(lambda: shutil.move(str(src), str(dest)))
     except OSError:
         if Path(src).exists():
             Path(dest).unlink(missing_ok=True)
         raise
+
+
+def _while_held(move):
+    return retried_while_held(move, attempts=_MOVE_ATTEMPTS, delay_s=_MOVE_RETRY_DELAY)

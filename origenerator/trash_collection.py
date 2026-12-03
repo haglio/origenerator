@@ -231,7 +231,7 @@ def _regenerate(db, jobs, records: list[dict], image_index: dict) -> str | None:
 
 
 def tend_the_trash(db, places: OutputPlaces, *, environ=os.environ) -> int:
-    reclaimed = reclaim_orphans(db, Trash(places.trash))
+    reclaimed = reclaim_orphans(db, Trash.of(places))
     if reclaimed:
         logger.info("Trash: reclaimed %d unreachable batch folder(s)", reclaimed)
     settle_regenerations(db)

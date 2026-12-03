@@ -727,8 +727,7 @@ def test_a_locked_slide_says_queued_until_comfyui_picks_its_run_up(qtbot, tmp_pa
 
 def test_deleting_an_image_cancels_the_enhance_being_made_of_it(qtbot, monkeypatch,
                                                                 tmp_path):
-    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path / "output"))
-    monkeypatch.setattr(gallery_view_module, "TRASH_DIR", tmp_path / "state" / "trash")
+    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "state" / "trash"))
     db = _enhanceable_db(tmp_path, count=2)
     view = GalleryView(db, client=_reroll_client())
     qtbot.addWidget(view)
@@ -747,8 +746,7 @@ def test_deleting_an_image_cancels_the_enhance_being_made_of_it(qtbot, monkeypat
 
 def test_a_re_enhance_is_cancelled_by_deleting_its_image_too(qtbot, monkeypatch,
                                                              tmp_path):
-    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path / "output"))
-    monkeypatch.setattr(gallery_view_module, "TRASH_DIR", tmp_path / "state" / "trash")
+    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "state" / "trash"))
     db = _enhanceable_db(tmp_path, count=1)
     db.update_generation(
         "g0",
@@ -774,8 +772,7 @@ def test_a_re_enhance_is_cancelled_by_deleting_its_image_too(qtbot, monkeypatch,
 
 def test_rejecting_an_experiment_cancels_the_enhance_being_made_of_it(qtbot, monkeypatch,
                                                                       tmp_path):
-    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path / "output"))
-    monkeypatch.setattr(gallery_view_module, "TRASH_DIR", tmp_path / "state" / "trash")
+    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "state" / "trash"))
     db = Database(tmp_path / "test.db")
     db.insert_generation(NewGeneration(
         prompt_id="g0", workflow_name="sdxl_t2i", workflow_version="v002",

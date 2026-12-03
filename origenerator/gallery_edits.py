@@ -23,7 +23,14 @@ from origenerator.one_look import looking_once
 from origenerator.output_files import library_paths_in
 from origenerator.output_places import OutputPlaces
 from origenerator.thumbnail import generate_thumbnail
-from origenerator.trash import Genau, KeptBesideItsTrash, Kino, TrashedBatch, take_out_of_play
+from origenerator.trash import (
+    Genau,
+    KeptBesideItsTrash,
+    Kino,
+    TheLibrarysStages,
+    TrashedBatch,
+    take_out_of_play,
+)
 from origenerator.undo_stack import UndoEntry, UndoStack
 
 logger = logging.getLogger(__name__)
@@ -37,10 +44,18 @@ class GalleryEnvironment:
     kino: Kino | None = None
     genau: Genau | None = None
     vr: KeptBesideItsTrash | None = None
+    library: TheLibrarysStages | None = None
     bring_in: Callable[[Path], bool] | None = None
     delete_for_good: Callable[[list[Path]], None] | None = None
     video_records: Path | None = None
     libraries_elsewhere: tuple[Path, ...] = ()
+
+
+def where_other_versions_are_kept(places: OutputPlaces, *, kino: Kino | None, genau: Genau | None,
+                              vr: KeptBesideItsTrash | None) -> dict:
+    if places.reorganized_library is None or kino is None:
+        return {"kino": kino, "genau": genau, "vr": vr}
+    return {"library": TheLibrarysStages(places.reorganized_library, own_source=kino.own_source)}
 
 
 @dataclass(frozen=True)
@@ -185,10 +200,20 @@ class GalleryEdits:
         upscales = kino.upscales() if kino is not None else None
         genau_videos = genau.videos() if genau is not None else []
         pressed_now = [pressed.video] if pressed is not None and pressed.already_at is None else []
+        library = self._environment.library
+        enhanced = library.upscales() if library is not None else None
         return [[*self._in_kino(row, upscales, pressed_now),
                  *_in_genau(genau, row, genau_videos, pressed_now),
-                 *_kept_by(self._environment.vr, row)]
+                 *_kept_by(self._environment.vr, row),
+                 *self._in_the_librarys_stages(row, enhanced)]
                 for row in rows]
+
+    def _in_the_librarys_stages(self, row: dict, enhanced) -> list[tuple]:
+        library = self._environment.library
+        preview = resolve_preview(row, self._places) if library is not None else None
+        if preview is None:
+            return []
+        return [(library, version) for version in library.other_versions_of(preview[0], enhanced)]
 
     def _in_kino(self, row: dict, upscales, pressed_now: list[Path]) -> list[tuple]:
         kino = self._environment.kino

@@ -1508,7 +1508,7 @@ def test_a_soundless_copy_sent_down_a_lane_has_its_video_sent_there_as_it_folds(
             [{"filename": filename, "subfolder": "video", "type": "output"}]))
     db.mark_genau_exported("copy")
     inbox = tmp_path / "0_inbox"
-    library = Library(db=db, client=None, places=OutputPlaces.in_one_folder(output),
+    library = Library(db=db, client=None, places=OutputPlaces.in_one_folder(output, trash=tmp_path / "trash"),
                       thumb_dir=tmp_path / "thumbs",
                       log_dir=tmp_path / "logs", inbox=EvolverInbox(inbox))
 
@@ -1523,7 +1523,6 @@ def test_an_enhancement_of_a_deleted_image_goes_to_the_trash_at_startup(tmp_path
     output = tmp_path / "output"
     (output / "image").mkdir(parents=True)
     (output / "image" / "image_enhance_00001_.png").write_bytes(b"enhanced")
-    monkeypatch.setattr(config, "TRASH_DIR", tmp_path / "trash")
     monkeypatch.setattr(config, "COMFYUI_INPUT_DIR", tmp_path / "input")
     db = Database(tmp_path / "t.db")
     db.insert_generation(NewGeneration(prompt_id="enhancement", workflow_name="image_enhance",
@@ -1531,7 +1530,7 @@ def test_an_enhancement_of_a_deleted_image_goes_to_the_trash_at_startup(tmp_path
                          params_json=json.dumps({"input_image": "image/deleted.png [output]"})))
     db.update_generation("enhancement", status="completed", output_files=json.dumps(
         [{"filename": "image_enhance_00001_.png", "subfolder": "image", "type": "output"}]))
-    library = Library(db=db, client=None, places=OutputPlaces.in_one_folder(output),
+    library = Library(db=db, client=None, places=OutputPlaces.in_one_folder(output, trash=tmp_path / "trash"),
                       thumb_dir=tmp_path / "thumbs",
                       log_dir=tmp_path / "logs", inbox=None)
 
@@ -1548,7 +1547,6 @@ def test_a_videos_first_frame_filed_in_another_folder_goes_to_the_trash_at_start
     for subfolder, filename in (("video", "scene_one_00001.mp4"), ("image", "scene_one_00001.png")):
         (output / subfolder).mkdir(parents=True)
         (output / subfolder / filename).write_bytes(b"one run")
-    monkeypatch.setattr(config, "TRASH_DIR", tmp_path / "trash")
     db = Database(tmp_path / "t.db")
     graph = json.dumps({"1": {"class_type": "WanFirstLastFrameToVideo", "inputs": {}}})
     for prompt_id, subfolder, filename in (("video", "video", "scene_one_00001.mp4"),
@@ -1558,7 +1556,7 @@ def test_a_videos_first_frame_filed_in_another_folder_goes_to_the_trash_at_start
                              workflow_json=graph, source="imported"))
         db.update_generation(prompt_id, status="completed", output_files=json.dumps(
             [{"filename": filename, "subfolder": subfolder, "type": "output"}]))
-    library = Library(db=db, client=None, places=OutputPlaces.in_one_folder(output),
+    library = Library(db=db, client=None, places=OutputPlaces.in_one_folder(output, trash=tmp_path / "trash"),
                       thumb_dir=tmp_path / "thumbs",
                       log_dir=tmp_path / "logs", inbox=None)
 

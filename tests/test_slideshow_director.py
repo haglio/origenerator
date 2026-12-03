@@ -2141,7 +2141,7 @@ def test_the_transport_words_step_the_slide_and_say_which_way(slideshows):
 
     assert made[0].steps == [1, -1]
     assert made[0].done == []
-    assert made[0].said == ["next", "back"]
+    assert made[0].said == ["next", "previous"]
     assert made[0].said_kinds == [INFO, INFO]
 
 
@@ -2154,7 +2154,7 @@ def test_a_step_said_over_a_slide_the_show_has_since_left_by_itself_is_already_d
     director.run_on_slide(AppCommand.BACK, said_at=7.5)
 
     assert made[0].steps == []
-    assert made[0].said == ["next", "back"]
+    assert made[0].said == ["next", "previous"]
 
 
 def test_a_lock_said_over_a_slide_since_left_puts_that_slide_back_and_locks_it(slideshows):

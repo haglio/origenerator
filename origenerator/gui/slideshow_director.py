@@ -1460,7 +1460,7 @@ class SlideshowDirector:
         if command is AppCommand.BACK:
             if not already_done:
                 slideshow.slideshow_step(-1)
-            said = "back"
+            said = "previous"
         elif command is AppCommand.FORWARD:
             if not already_done:
                 slideshow.slideshow_step(1)

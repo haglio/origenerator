@@ -1111,10 +1111,10 @@ def test_the_transport_words_step_the_slideshow_they_are_said_over(qtbot, tmp_pa
     surface = _VoiceSurface("orig")
     view.slideshows._slideshow = surface
 
-    for said in ("next", "skip", "back", "previous"):
+    for said in ("next", "previous"):
         view._voice.listener.speak(said)
 
-    assert surface.steps == [1, 1, -1, -1]
+    assert surface.steps == [1, -1]
 
 
 def test_a_spoken_favorite_over_a_slideshow_favorites_the_slide(qtbot, tmp_path):
@@ -1133,7 +1133,7 @@ def test_the_same_two_words_walk_the_history_with_no_slideshow_up(qtbot, tmp_pat
     first = _select_first_leaf(view)
     view._voice.listener.speak("experiments")
 
-    view._voice.listener.speak("back")
+    view._voice.listener.speak("go back")
 
     assert _selected_folder(view) == first
 

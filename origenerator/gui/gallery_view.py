@@ -2111,7 +2111,10 @@ class GalleryView(QWidget):
     def reconnect_running_jobs(self):
         self.enhance.take_up_trainings()
         self._look_training.take_up_trainings()
-        self._jobs.reconnect_running(folder_key_of=self.library.folder_keys())
+        self._jobs.reconnect_running(folder_key_of=self.library.folder_keys(),
+                                     run=self.off_thread, then=self._after_the_running_jobs)
+
+    def _after_the_running_jobs(self):
         self.combine.carry_out_the_presses_a_close_cut_off()
         self._voice.ask_again_what_a_close_cut_off()
         self._remakes.start()

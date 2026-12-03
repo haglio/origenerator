@@ -51,15 +51,22 @@ def _image_size(saved: Path) -> tuple[int, int] | None:
 
 def home_of_what_a_workflow_makes(*, workflow_name: str, shown_as: str, videos_are_kept_among: str,
                                   folders: WorkflowFolders,
-                                  shape_of: Callable[[Path], str | None]) -> Callable[[str, Path], str]:
+                                  shape_of: Callable[[Path], str | None],
+                                  stage: str = library_layout.ORIGINALS,
+                                  enhanced_from: Path | None = None) -> Callable[[str, Path], str]:
     kept_among = {IMAGES: library_layout.IMAGES, VIDEOS_KIND: videos_are_kept_among}
 
     def home_of(kind: str, saved: Path) -> str:
         if kind not in kept_among:
             return kind
-        filed = library_layout.Place(
-            library_layout.ORIGINALS, kept_among[kind], library_layout.FLAT,
+        filed = _enhanced_place_of(enhanced_from) or library_layout.Place(
+            stage, kept_among[kind], library_layout.FLAT,
             shape_of(saved) or _SHAPE_OF_WHAT_CANNOT_BE_MEASURED, library_layout.AI, MADE_HERE,
             folders.of(workflow_name, shown_as=shown_as))
         return "/".join((library_layout.ITEMS, *astuple(filed)))
     return home_of
+
+
+def _enhanced_place_of(enhanced_from: Path | None) -> library_layout.Place | None:
+    filed = None if enhanced_from is None else library_layout.place_filed_at(enhanced_from)
+    return None if filed is None else filed.enhanced()

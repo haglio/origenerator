@@ -8,8 +8,10 @@ from pathlib import Path
 from app_support import library_layout
 
 from origenerator import content, fixes_kept, reorganized_homes
-from origenerator.config import OUTPUT_PLACES
+from origenerator.config import COMFYUI_INPUT_DIR, COMFYUI_TEMP_DIR, OUTPUT_PLACES
+from origenerator.file_refs import reference_place
 from origenerator.fix_switches import FIXES_KEY, KEPT_KEY
+from origenerator.gallery.enhance_settings import ENHANCE_WORKFLOW
 from origenerator.gallery.output import output_file_path
 from origenerator.generation_state import GenerationStatus
 from origenerator.item_shape import shape_its_files_say
@@ -24,11 +26,12 @@ from origenerator.workflows.fix_finding import parts_found_by, saved_before_each
 logger = logging.getLogger(__name__)
 
 
-def extract_completion(workflow, history_data, folders: OutputFolders, prompt_id):
+def extract_completion(workflow, history_data, folders: OutputFolders, prompt_id, *,
+                       params: dict | None = None):
     places, thumb_dir = folders
     made = _with_what_each_fix_redrew(workflow.extract_output_info(history_data), history_data,
                                       places, fixes_kept.folder_beside(thumb_dir), prompt_id)
-    files = file_into_library(made, places, prompt_id, home_of=_home_of_what_it_makes(workflow, folders))
+    files = file_into_library(made, places, prompt_id, home_of=_home_of_what_it_makes(workflow, folders, params or {}))
     thumb = _make_thumbnail(workflow, files, places, thumb_dir, prompt_id)
     source = _first_output_file(files, places)
     if source is not None:
@@ -41,7 +44,7 @@ def extract_completion(workflow, history_data, folders: OutputFolders, prompt_id
     return files, thumb, duration
 
 
-def _home_of_what_it_makes(workflow, folders: OutputFolders) -> HomeOf | None:
+def _home_of_what_it_makes(workflow, folders: OutputFolders, params: dict) -> HomeOf | None:
     places, thumb_dir = folders
     if places.reorganized_library is None:
         return None
@@ -50,7 +53,14 @@ def _home_of_what_it_makes(workflow, folders: OutputFolders) -> HomeOf | None:
         workflow_name=workflow.name, shown_as=workflow.display_name,
         videos_are_kept_among=many_flicks if workflow.item_type is ItemType.FLICK else library_layout.VIDEOS,
         folders=reorganized_homes.WorkflowFolders.kept_beside(thumb_dir),
-        shape_of=reorganized_homes.shape_of_a_saved_file)
+        shape_of=reorganized_homes.shape_of_a_saved_file,
+        **(_among_the_enhanced_of_its_image(params, places) if workflow.name == ENHANCE_WORKFLOW else {}))
+
+
+def _among_the_enhanced_of_its_image(params: dict, places: OutputPlaces) -> dict:
+    return {"stage": library_layout.ENHANCED,
+            "enhanced_from": reference_place(params.get("input_image"), places=places,
+                                             input_dir=COMFYUI_INPUT_DIR, temp_dir=COMFYUI_TEMP_DIR)}
 
 
 def _with_what_each_fix_redrew(made: list[dict], history_data: dict, places: OutputPlaces,

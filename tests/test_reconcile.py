@@ -69,6 +69,28 @@ def test_finished_row_is_finalized_from_history(tmp_path):
     assert summary["finalized"] == 1
 
 
+def test_an_enhancement_that_finished_while_the_app_was_closed_is_filed_among_the_enhanced_of_its_image(tmp_path):
+    db = Database(tmp_path / "t.db")
+    filed_as = "images/2D/landscape/AI/origenerator/A_Workflow"
+    db.insert_generation(NewGeneration(
+        prompt_id="p1", workflow_name="image_enhance", workflow_version="v", workflow_json="{}",
+        params_json=json.dumps({"input_image": f"items/originals/{filed_as}/image one.png [output]"})))
+    db.update_generation("p1", status="running")
+    library = tmp_path / "library"
+    places = OutputPlaces(comfyui=tmp_path / "comfyui saves", images=library / "images",
+                          videos=library / "videos", scripts=library / "scripts",
+                          audio=library / "sounds", reorganized_library=library)
+    (places.run("p1") / "image").mkdir(parents=True)
+    Image.new("RGB", (16, 8), (1, 2, 3)).save(places.run("p1") / "image" / "a.png")
+    saved = {"outputs": {"12": {"images": [
+        {"filename": "a.png", "subfolder": "origenerator/p1/image", "type": "output"}]}}}
+
+    reconcile_in_flight(db, FakeComfy(histories={"p1": saved}),
+                        OutputFolders(places, tmp_path / "records" / "thumbs"))
+
+    assert (library / "items/enhanced" / filed_as / "a.png").is_file()
+
+
 def test_still_queued_row_is_left_running(tmp_path):
     db = Database(tmp_path / "t.db")
     _insert_in_flight(db, "p1")

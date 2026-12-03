@@ -678,8 +678,7 @@ def test_a_branch_session_deletes_into_the_shared_trash_through_the_actions_the_
     output_dir.mkdir()
     file_path = output_dir / "sdxl_t2i_i1.png"
     file_path.write_bytes(b"data")
-    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output_dir))
-    monkeypatch.setattr(gallery_view_module, "TRASH_DIR", tmp_path / "trash")
+    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output_dir, trash=tmp_path / "trash"))
     db = database_of([_image("i1", "a cat", 50, 1)])
     view = GalleryView(db)
     qtbot.addWidget(view)

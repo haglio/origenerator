@@ -5,7 +5,6 @@ import logging
 import os
 import uuid
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from origenerator import gallery
 from origenerator.branch_session import is_branch_session
@@ -90,12 +89,11 @@ class Tally:
 
 
 class RemakesInTheQueue:
-    def __init__(self, db, jobs, *, client, places: OutputPlaces, trash_dir: Path, why_not=None):
+    def __init__(self, db, jobs, *, client, places: OutputPlaces, why_not=None):
         self._db = db
         self._jobs = jobs
         self._client = client
         self._places = places
-        self._trash_dir = trash_dir
         self._why_not = why_not or (lambda item: why_it_cannot_be_made_again(item, client.folders))
         jobs.finished.connect(self._landed)
 
@@ -115,7 +113,7 @@ class RemakesInTheQueue:
             put_in_place(self._db, run, places=self._places, trash=self._trash)
 
     def _trash(self, rows: list[dict]) -> None:
-        GalleryEdits(self._db, self._places, Trash(self._trash_dir)).delete_rows(rows)
+        GalleryEdits(self._db, self._places, Trash.of(self._places)).delete_rows(rows)
 
 
 def remake_what_took_the_wrong_seed(db, *, queue, places: OutputPlaces, trash, why_not,

@@ -192,11 +192,11 @@ def setter_window(waits: WhatWaits, heard=_nobody_listening, *, host: SetterHost
 
 
 def _its_own_trash(db) -> ThrownInto:
-    from origenerator.config import OUTPUT_PLACES, TRASH_DIR
+    from origenerator.config import OUTPUT_PLACES
     from origenerator.gallery_edits import GalleryEdits
     from origenerator.trash import Trash
 
-    edits = GalleryEdits(db, OUTPUT_PLACES, Trash(TRASH_DIR))
+    edits = GalleryEdits(db, OUTPUT_PLACES, Trash.of(OUTPUT_PLACES))
     return ThrownInto(db, edits.delete_rows, edits.restore_deleted)
 
 

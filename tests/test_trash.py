@@ -241,3 +241,57 @@ def test_genaus_videos_are_read_from_its_folders_listing(tmp_path, monkeypatch):
 
     assert len(genau.videos()) == 4
     assert asked == []
+
+
+FILED = "videos/2D/portrait/AI/origenerator/example_workflow"
+
+
+def _filed_in(library, tree_and_stage, name, data=b"x"):
+    return _file(library / tree_and_stage / FILED / name, data)
+
+
+def test_an_item_filed_in_a_reorganized_library_goes_to_the_library_s_trash_with_its_record(tmp_path):
+    video = _filed_in(tmp_path, "items/originals", "made_00001_.mp4")
+    record = _filed_in(tmp_path, "metadata/originals", "made_00001_.json", b"{}")
+    thumbnail = _file(tmp_path / "thumbs" / "made.jpg")
+
+    batch = Trash(tmp_path / "app_trash").store([video, thumbnail])
+
+    assert batch.holding(video) == tmp_path / "items/trash" / FILED / "made_00001_.mp4"
+    assert batch.holding(video).is_file()
+    assert (tmp_path / "metadata/trash" / FILED / "made_00001_.json").is_file()
+    assert not video.exists()
+    assert not record.exists()
+    assert batch.holding(thumbnail).parent == batch.subdir, (
+        "what is filed nowhere in the library, as a thumbnail is, waits in the app's own folder as before")
+
+
+def test_restoring_it_puts_the_item_and_its_record_back_where_they_were(tmp_path):
+    video = _filed_in(tmp_path, "items/originals", "made_00001_.mp4")
+    record = _filed_in(tmp_path, "metadata/originals", "made_00001_.json", b'{"kept": 1}')
+    batch = Trash(tmp_path / "app_trash").store([video])
+
+    TrashedBatch.from_record(batch.record()).restore()
+
+    assert video.is_file()
+    assert json.loads(record.read_text(encoding="utf-8")) == {"kept": 1}
+    assert not list((tmp_path / "items/trash").rglob("*.mp4"))
+
+
+def test_purging_it_deletes_the_item_and_its_record_from_the_library_s_trash(tmp_path):
+    video = _filed_in(tmp_path, "items/originals", "made_00001_.mp4")
+    _filed_in(tmp_path, "metadata/originals", "made_00001_.json", b"{}")
+    batch = Trash(tmp_path / "app_trash").store([video])
+
+    TrashedBatch.from_record(batch.record()).purge()
+
+    assert [left for tree in ("items", "metadata") for left in (tmp_path / tree).rglob("*") if left.is_file()] == []
+
+
+def test_a_number_held_in_the_library_s_trash_is_not_given_out_again(tmp_path):
+    video = _filed_in(tmp_path, "items/originals", "made_00001_.mp4")
+    trash = Trash(tmp_path / "app_trash", reorganized_library=tmp_path)
+
+    trash.store([video])
+
+    assert "made_00001_.mp4" in trash.held_names()

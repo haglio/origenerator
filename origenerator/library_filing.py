@@ -106,7 +106,7 @@ def _numbers_given(places: OutputPlaces) -> NumbersGiven:
 
 
 def _held_in_trash(places: OutputPlaces) -> set[str]:
-    return Trash(places.trash).held_names() if places.trash is not None else set()
+    return Trash.of(places).held_names() if places.trash is not None else set()
 
 
 def _names_down_the_lanes(places: OutputPlaces) -> set[str]:

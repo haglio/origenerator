@@ -29,9 +29,8 @@ from origenerator.gui.progress_bar import ProgressBar
 from origenerator.gui.style_property import set_style_property
 from origenerator.gui.tile_rules import CAPTION, ITEM_TILE, SEED_BUTTON, SELECTED, THUMBNAIL
 from origenerator.gui.tile_status_scrim import TileStatusScrim
-from origenerator.media import ItemType
-from origenerator.timing import clock_duration
 from origenerator.trash_collection import why_it_cannot_be_restored
+from origenerator.video_lengths import length_said
 
 _IMAGE_SIZE = tile_shape.thumbnail_size()
 _BORDER_PX = 2
@@ -55,15 +54,6 @@ class TileAppearance:
     enhancing: RunReading | None = None
     corner_buttons: list[CornerButton] | None = None
     restore: RestoreOffer | None = None
-
-
-def _length_said(appearance: TileAppearance) -> str:
-    if appearance.item_type == ItemType.FLICK:
-        frames = appearance.video_frames
-        return f"{frames} frame{'' if frames == 1 else 's'}" if frames else ""
-    if appearance.item_type == ItemType.VIDEO and appearance.video_seconds:
-        return clock_duration(round(appearance.video_seconds))
-    return ""
 
 
 PLAIN_APPEARANCE = TileAppearance()
@@ -173,7 +163,8 @@ class ItemTile(QWidget):
         if not appearance.item_type:
             return None
         mark = ItemTypeIcon(appearance.item_type, self)
-        length = _length_said(appearance)
+        length = length_said(appearance.item_type, appearance.video_seconds,
+                             appearance.video_frames)
         if length:
             VideoLength(length, mark)
         return mark

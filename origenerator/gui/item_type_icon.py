@@ -63,6 +63,11 @@ class VideoLength(QLabel):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.raise_()
 
+    def say(self, said: str) -> None:
+        self.setText(said)
+        self.setVisible(bool(said))
+        self.draw_at_the_huds_scale_again()
+
     def draw_at_the_huds_scale_again(self) -> None:
         beside = self._beside
         self.setFixedHeight(beside.height())

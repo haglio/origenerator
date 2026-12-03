@@ -26,7 +26,7 @@ from origenerator.gui.drags import under_way
 from origenerator.gui.drop_style import AIMED, EDGE, LIT
 from origenerator.gui.drop_zone import DropZone, ZoneLookups
 from origenerator.gui.generation_drag import generation_mime
-from origenerator.gui.item_type_icon import ItemTypeIcon
+from origenerator.gui.item_type_icon import ItemTypeIcon, VideoLength
 from origenerator.gui.stylesheet import build_stylesheet
 from origenerator.gui.tile_rules import CORNER_FACE
 from tests.drop_style_seen import worn
@@ -497,3 +497,30 @@ def test_the_remove_button_sits_in_the_lower_left_corner_of_the_image_as_a_tiles
     image, remove = zone._label.geometry(), _remove(zone).geometry()
 
     assert (remove.left() - image.left(), image.bottom() - remove.bottom()) == (corner_inset(), corner_inset())
+
+
+def _length_shown(zone):
+    (length,) = zone.findChildren(VideoLength)
+    return length.text() if length.isVisibleTo(zone) else None
+
+
+def test_a_held_video_shows_its_length_just_right_of_its_video_mark(qtbot):
+    zone = _zone(qtbot, "video", lookups=replace(_NO_LOOKUPS, length_of={"vid1": "1:05"}.get))
+
+    zone.set_item("vid1")
+
+    (length,), (mark,) = zone.findChildren(VideoLength), zone.findChildren(ItemTypeIcon)
+    assert (_length_shown(zone), length.y(), length.x() > mark.geometry().right()) == (
+        "1:05", mark.y(), True)
+
+
+def test_the_length_goes_when_the_zone_is_emptied_or_holds_one_whose_length_is_not_known(qtbot):
+    lengths = {"vid1": "1:05", "vid2": ""}
+    zone = _zone(qtbot, "video", lookups=replace(_NO_LOOKUPS, length_of=lengths.get))
+    shown = [_length_shown(zone)]
+    for held in ("vid1", "vid2", "vid1"):
+        zone.set_item(held)
+        shown.append(_length_shown(zone))
+    zone.clear()
+
+    assert [*shown, _length_shown(zone)] == [None, "1:05", None, "1:05", None]

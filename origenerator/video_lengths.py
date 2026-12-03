@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from origenerator import gallery
 from origenerator.generation_state import GenerationStatus
-from origenerator.media import MediaType, VideoHeader, video_header
+from origenerator.media import ItemType, MediaType, VideoHeader, video_header
 from origenerator.output_places import OutputPlaces
+from origenerator.timing import clock_duration
 
 
 def video_length_of(row: dict, places: OutputPlaces) -> VideoHeader | None:
@@ -11,6 +12,19 @@ def video_length_of(row: dict, places: OutputPlaces) -> VideoHeader | None:
         return None
     video = gallery.video_file_of(row, places)
     return video_header(video) if video is not None else None
+
+
+def length_said(item_type: str | None, seconds: float | None, frames: int | None) -> str:
+    if item_type == ItemType.FLICK:
+        return f"{frames} frame{'' if frames == 1 else 's'}" if frames else ""
+    if item_type == ItemType.VIDEO and seconds:
+        return clock_duration(round(seconds))
+    return ""
+
+
+def length_said_of(row: dict) -> str:
+    return length_said(gallery.item_type_of(row), row.get("video_seconds"),
+                       row.get("video_frames"))
 
 
 def as_recorded(length: VideoHeader) -> dict:

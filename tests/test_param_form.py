@@ -43,6 +43,7 @@ from origenerator.gui.collapsible_section import CollapsibleSection
 from origenerator.gui.drop_zone import DropZone
 from origenerator.gui.eliding import ElidingLabel
 from origenerator.gui.generation_drag import generation_mime
+from origenerator.gui.item_type_icon import VideoLength
 from origenerator.gui.param_fields import NO_TRAITS, FormHelpers, WorkflowRow, WorkflowTraits
 from origenerator.gui.param_form import (
     AUDIO_OFF_HELP,
@@ -2680,6 +2681,9 @@ class _Lends:
     def preview(self, held):
         return (None, None)
 
+    def length_of(self, held):
+        return "1:05" if held.startswith("video/") else ""
+
 
 def _let_go(zone, prompt_id):
     mime = generation_mime(prompt_id)
@@ -2701,6 +2705,19 @@ def test_an_image_or_video_input_is_a_drop_zone_that_reads_back_what_it_holds(qt
 
     assert zone.current_id() == "C:/somewhere/scene one.mp4"
     assert form.get_values()["source"] == "C:/somewhere/scene one.mp4"
+
+
+def test_a_video_dropped_on_a_form_s_video_zone_shows_its_length_there(qtbot):
+    form = ParamForm([ParamDef("input_image", "Image", "image", ""),
+                      ParamDef("video", "Video to perform", "video", "")],
+                     helpers=FormHelpers(items=_Lends()))
+    qtbot.addWidget(form)
+
+    _let_go(form._widgets["input_image"], "image1")
+    _let_go(form._widgets["video"], "video1")
+
+    lengths = [form._widgets[key].findChild(VideoLength) for key in ("input_image", "video")]
+    assert [length.text() for length in lengths] == ["", "1:05"]
 
 
 def test_a_dropped_item_lends_the_zone_the_file_the_gallery_says(qtbot):

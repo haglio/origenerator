@@ -27,6 +27,7 @@ def library(tmp_path):
     db = Database(tmp_path / "t.db")
     _row(db, "gen-pic", "image/pic_00001_.png", thumb)
     _row(db, "gen-run", "video/run_00002_.mp4", thumb)
+    db.fill_in("video_seconds", {"gen-run": 65.4})
     _row(db, "gen-made", "video/made_00003_.mp4", thumb,
          params={"input_image": "image/pic_00001_.png [output]"})
     names = ItemNames.from_rows(db, db.list_generations())
@@ -105,6 +106,18 @@ def test_a_video_from_outside_shows_a_still_made_from_it(library, tmp_path):
     assert Path(still).parent == tmp_path / "thumbs"
     assert Path(still).is_file()
     assert items.name_of(video) == "scene one.mp4"
+
+
+def test_a_held_video_says_its_length_from_the_gallery_and_one_from_outside_from_its_file(
+        library, tmp_path):
+    items, _names, output_dir, _thumb = library
+    outside = str(write_mp4(tmp_path / "scene one.mp4", seconds=2))
+
+    said = [items.length_of(held) for held in (
+        str(output_dir / "video" / "run_00002_.mp4"), outside,
+        "image/pic_00001_.png [output]", square(tmp_path, "green"), "nowhere.mp4")]
+
+    assert said == ["1:05", "0:02", "", "", ""]
 
 
 def test_a_pasted_name_means_the_item_wearing_it(library):

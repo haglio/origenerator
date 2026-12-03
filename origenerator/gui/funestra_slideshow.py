@@ -121,6 +121,7 @@ class FunestraSlideshow(QObject):
                     and (at_base is None or at_base(self)))
 
         self.transport = FunestraTransport(send=self._send, publish=self._publish,
+                                           refuse=partial(self._flash, kind=WARNING),
                                            at_defaults=at_defaults)
         self.action_presses = ActionPresses(lambda: self._set, lambda: self._actions,
                                             flash=self._flash, jump_to=self._jump_to,

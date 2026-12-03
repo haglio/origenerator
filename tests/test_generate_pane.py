@@ -880,7 +880,8 @@ def test_stop_watching_puts_the_displayed_generation_back(tabs, tmp_path):
     tab.stop_watching()
 
     assert tab.watched_key() is None
-    tab._viewport.show_media.assert_called_once_with(tmp_path / "cat.png", "image", cat["prompt_id"])
+    tab._viewport.show_media.assert_called_once_with(tmp_path / "cat.png", "image", cat["prompt_id"],
+                                                     past_black_margins=False)
 
 
 def test_stop_watching_a_blank_tab_leaves_it_blank(tabs):
@@ -903,7 +904,8 @@ def test_stop_watching_a_tab_with_settings_shows_their_newest_result(tabs, tmp_p
 
     tab.stop_watching()
 
-    tab._viewport.show_media.assert_called_once_with(tmp_path / "cat.png", "image", cat["prompt_id"])
+    tab._viewport.show_media.assert_called_once_with(tmp_path / "cat.png", "image", cat["prompt_id"],
+                                                     past_black_margins=False)
 
 
 def test_pointing_a_tab_at_a_saved_generation_ends_its_watch(tabs):
@@ -943,7 +945,8 @@ def test_a_landed_image_ends_the_wait_it_was_standing_on(tabs, tmp_path):
     tab.show_finished_media(cat)
 
     assert not tab.is_awaiting_frame()
-    tab._viewport.show_media.assert_called_once_with(tmp_path / "cat.png", "image", cat["prompt_id"])
+    tab._viewport.show_media.assert_called_once_with(tmp_path / "cat.png", "image", cat["prompt_id"],
+                                                     past_black_margins=False)
 
 
 def test_a_resting_tab_following_a_run_stays_blank_for_the_next_click(tabs, tmp_path):

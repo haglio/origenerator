@@ -1408,7 +1408,7 @@ def test_prefill_shows_the_recent_match_in_the_preview(qtbot, tmp_path, monkeypa
     qtbot.addWidget(tab)
     shown = []
     monkeypatch.setattr(tab._viewport, "show_media",
-                        lambda path, mt, generation: shown.append((path, mt, generation)))
+                        lambda path, mt, generation, **_how: shown.append((path, mt, generation)))
 
     tab.prefill("sdxl_t2i", _wiz_params())
 
@@ -1983,7 +1983,7 @@ def test_picking_the_evolved_version_plays_it_in_the_preview(saved_panel, monkey
 
     tab._show_version(0)
 
-    tab._viewport.show_media.assert_called_once_with(upscale, "video", "vid1")
+    tab._viewport.show_media.assert_called_once_with(upscale, "video", "vid1", past_black_margins=False)
 
 
 def test_an_upscaled_videos_versions_have_no_trash_can(saved_panel, monkeypatch, tmp_path):
@@ -2105,7 +2105,7 @@ def test_a_running_enhancement_streams_into_the_preview(saved_panel, tmp_path,
 
     tab.set_pending_enhancement(None)
     tab._viewport.show_media.assert_called_once_with(
-        output_dir / "image" / "sdxl_img1.png", "image", "img1"
+        output_dir / "image" / "sdxl_img1.png", "image", "img1", past_black_margins=False
     )
 
 
@@ -2164,7 +2164,7 @@ def test_picking_a_level_swaps_the_preview_without_changing_the_selection(saved_
     tab._show_version(1)
 
     tab._viewport.show_media.assert_called_once_with(
-        output_dir / "image" / "sdxl_img1.png", "image", "img1"
+        output_dir / "image" / "sdxl_img1.png", "image", "img1", past_black_margins=False
     )
     assert tab._displayed_row["prompt_id"] == "img1"
 
@@ -2182,7 +2182,7 @@ def test_an_arrow_after_a_level_is_clicked_puts_the_next_level_in_the_preview(
     qtbot.keyClick(newest, Qt.Key.Key_Down)
 
     tab._viewport.show_media.assert_called_once_with(
-        output_dir / "image" / "sdxl_img1.png", "image", "img1"
+        output_dir / "image" / "sdxl_img1.png", "image", "img1", past_black_margins=False
     )
 
 
@@ -2565,6 +2565,22 @@ def test_showing_a_saved_generation_shows_its_preview_over_the_autoshow(saved_pa
 
     assert tab._viewport.show_media.call_args.args == (tmp_path / "kept" / "vid1.mp4", "video",
                                                          "vid1")
+
+
+def test_a_video_no_model_made_is_shown_past_the_black_margins_drawn_into_it(saved_panel, kept):
+    tab, db = saved_panel
+
+    tab.show_saved_generation({**kept(db, _video_row(db, "vid1")), "source": GenerationSource.NON_AI}, [])
+
+    assert tab._viewport.show_media.call_args.kwargs == {"past_black_margins": True}
+
+
+def test_a_video_a_model_made_is_shown_whole_black_margins_and_all(saved_panel, kept):
+    tab, db = saved_panel
+
+    tab.show_saved_generation(kept(db, _video_row(db, "vid1")), [])
+
+    assert tab._viewport.show_media.call_args.kwargs == {"past_black_margins": False}
 
 
 def test_a_click_puts_up_only_the_image_it_was_on(qtbot, tmp_path, monkeypatch):
@@ -5428,7 +5444,7 @@ def test_a_prefill_on_the_same_workflow_shows_the_newest_result(
     tab.prefill("sdxl_t2i", {**_wiz_params(), "positive_prompt": "settings no folder holds"})
     shown = []
     monkeypatch.setattr(tab._viewport, "show_media",
-                        lambda path, mt, generation: shown.append((path, mt, generation)))
+                        lambda path, mt, generation, **_how: shown.append((path, mt, generation)))
 
     tab.prefill("sdxl_t2i", _wiz_params())
 

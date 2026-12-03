@@ -3,7 +3,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from app_support.black_margins import Picture
 from app_support.funscript import read_actions
+from funestra.zoom_to_fit import ZOOMS_NOTHING
 from PySide6.QtCore import (
     QEvent,
     QPoint,
@@ -87,10 +89,14 @@ class Viewport(QWidget):
     media_resized = Signal()
     action_triggered = Signal(str, str)
     context_requested = Signal(str, QPoint)
+    _margins_measured = Signal(object, object)
 
     def __init__(self, parent=None, *, player: QMediaPlayer | None = None,
-                 make_player=QMediaPlayer, show_scrubber: bool = False):
+                 make_player=QMediaPlayer, show_scrubber: bool = False, zoom=ZOOMS_NOTHING):
         super().__init__(parent)
+        self._zoom = zoom
+        self._picture: Picture | None = None
+        self._margins_measured.connect(self._zoom_once_measured)
         self._pixmap: QPixmap | None = None
         self._image_size: QSize | None = None
         self._movie: QMovie | None = None
@@ -117,29 +123,12 @@ class Viewport(QWidget):
         outer.setSpacing(0)
         self._media_host = media_host = QWidget()
         outer.addWidget(media_host, 1)
-        self._stack = QStackedLayout(media_host)
-        self._stack.setContentsMargins(0, 0, 0, 0)
-
-        self._image_label = _lets_the_mouse_through(QLabel(_PLACEHOLDER))
-        self._image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._image_label.setMinimumHeight(240)
-        # Qt: a word-wrapped label's width sets a wide minimum on the pane unless it can wrap
-        self._image_label.setWordWrap(True)
-        self._image_label.installEventFilter(self)
+        self._build_the_pages(media_host, make_player)
         media_host.installEventFilter(self)
-
-        self._video = _lets_the_mouse_through(VideoSurface())
         self._player.setVideoOutput(self._video.video_sink())
         self._player.setLoops(QMediaPlayer.Loops.Infinite)
 
         self._player.metaDataChanged.connect(self._resolution_arrived)
-
-        self._combination = _lets_the_mouse_through(CombinationView())
-        self._inline_gallery = _lets_the_mouse_through(InlineGallery(make_player=make_player))
-        for page in (self._image_label, self._video, self._combination, self._inline_gallery):
-            self._stack.addWidget(page)
-
-        self._stack.setCurrentWidget(self._image_label)
 
         self._message = _message_over(media_host)
 
@@ -154,6 +143,22 @@ class Viewport(QWidget):
             app.aboutToQuit.connect(self.release_player)
 
         omnipause.holds(self)
+
+    def _build_the_pages(self, media_host: QWidget, make_player) -> None:
+        self._stack = QStackedLayout(media_host)
+        self._stack.setContentsMargins(0, 0, 0, 0)
+        self._image_label = _lets_the_mouse_through(QLabel(_PLACEHOLDER))
+        self._image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._image_label.setMinimumHeight(240)
+        # Qt: a word-wrapped label's width sets a wide minimum on the pane unless it can wrap
+        self._image_label.setWordWrap(True)
+        self._image_label.installEventFilter(self)
+        self._video = _lets_the_mouse_through(VideoSurface())
+        self._combination = _lets_the_mouse_through(CombinationView())
+        self._inline_gallery = _lets_the_mouse_through(InlineGallery(make_player=make_player))
+        for page in (self._image_label, self._video, self._combination, self._inline_gallery):
+            self._stack.addWidget(page)
+        self._stack.setCurrentWidget(self._image_label)
 
     def _scrubber_under(self, outer: QVBoxLayout) -> Scrubber:
         scrubber = Scrubber()
@@ -177,6 +182,7 @@ class Viewport(QWidget):
                        live: bool = False) -> None:
         self._set_movie(None)
         self._pixmap = self._image_size = None
+        self._show_only(None)
         self._hide_scrubber()
         if stop_player:
             self._stop_playback()
@@ -186,9 +192,10 @@ class Viewport(QWidget):
         self._media, self._generation = media, generation
         self._live = live
 
-    def show_media(self, path, media_type: str, generation: str | None = None) -> None:
+    def show_media(self, path, media_type: str, generation: str | None = None, *,
+                   past_black_margins: bool = False) -> None:
         if media_type == MediaType.VIDEO:
-            self.show_video(path, generation)
+            self.show_video(path, generation, past_black_margins=past_black_margins)
         else:
             self.show_image(path, generation)
 
@@ -240,9 +247,11 @@ class Viewport(QWidget):
         self._rescale()
         self._stack.setCurrentWidget(self._image_label)
 
-    def show_video(self, path, generation: str | None = None) -> None:
+    def show_video(self, path, generation: str | None = None, *, past_black_margins: bool = False) -> None:
         self._take_the_pane((path, MediaType.VIDEO), generation=generation,
                             stop_player=False)
+        if past_black_margins:
+            self._zoom_past_black_margins(path)
         crash_notes.note(f"a viewport shows the video of item {generation}" if generation
                          else "a viewport shows a video that is no item")
         self._image_label.clear()
@@ -336,7 +345,25 @@ class Viewport(QWidget):
         rect.moveCenter(self._media_host.geometry().center())
         return rect
 
+    def _zoom_past_black_margins(self, video) -> None:
+        picture = self._zoom.picture(video)
+        if picture is not None:
+            self._show_only(picture)
+            return
+        self._zoom.measure_later(video, then=self._margins_measured.emit)
+
+    def _zoom_once_measured(self, video, picture: Picture | None) -> None:
+        if picture is not None and self._media == (video, MediaType.VIDEO):
+            self._show_only(picture)
+
+    def _show_only(self, picture: Picture | None) -> None:
+        if picture is None and self._picture is None:
+            return
+        self._picture = picture
+        self._video.show_only(picture, None if picture is None else self._video_resolution())
+
     def _resolution_arrived(self) -> None:
+        self._video.show_only(self._picture, self._video_resolution())
         self._place_controls()
         self.media_resized.emit()
 
@@ -345,9 +372,14 @@ class Viewport(QWidget):
         resolution = self._player.metaData().value(QMediaMetaData.Key.Resolution)
         return resolution if isinstance(resolution, QSize) and resolution.isValid() else None
 
+    def _shown_resolution(self) -> QSize | None:
+        if self._picture is not None:
+            return QSize(self._picture.width, self._picture.height)
+        return self._video_resolution()
+
     def _drawn_size(self):
         if self.is_showing_video():
-            resolution = self._video_resolution()
+            resolution = self._shown_resolution()
             return None if resolution is None else resolution.scaled(
                 self._video.size(), Qt.AspectRatioMode.KeepAspectRatio)
         if self._movie is not None:
@@ -396,7 +428,7 @@ class Viewport(QWidget):
 
     def media_size(self) -> tuple[int, int] | None:
         if self.is_showing_video():
-            resolution = self._video_resolution()
+            resolution = self._shown_resolution()
             return None if resolution is None else (resolution.width(), resolution.height())
         if self._movie is not None:
             frame = self._movie.currentPixmap()

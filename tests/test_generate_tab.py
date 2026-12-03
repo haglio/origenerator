@@ -5045,7 +5045,7 @@ def test_the_image_zone_holds_a_dropped_item_and_leads_back_to_it(qtbot, tmp_pat
     db = Database(tmp_path / "t.db")
     _image_row(db, "img1", filename="sdxl_img1.png")
     tab = GenerateTab(ComfyUIClient(folders=SUITE_FOLDERS), db,
-                       views=TabViews(names=ItemNames.from_library(db)))
+                       views=TabViews(names=ItemNames.from_rows(db, db.list_generations())))
     qtbot.addWidget(tab)
     tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "wan22_i2v"))
     zone = tab._param_form._widgets["input_image"]

@@ -107,7 +107,7 @@ def test_read_straight_from_the_database_the_trash_keeps_its_place_too(db):
     db.record_trashed("gen-one", trashed, {"moves": [], "subdir": None})
     db.delete_generation("gen-one")
 
-    names = ItemNames.from_library(db)
+    names = ItemNames.from_rows(db, db.list_generations())
 
     assert names.of("gen-two") == f"{_code(kept)} 001"
 

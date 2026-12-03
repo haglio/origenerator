@@ -10,7 +10,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from shared_ui.tick_control import TickControl
 
-from origenerator import config, gallery
+from origenerator import action_setter, config, gallery
 from origenerator.action_setter_tool import (
     ON_ITS_OWN,
     AnswersTold,
@@ -301,3 +301,36 @@ def test_the_tool_for_flicks_offers_no_finale_checkbox_and_the_one_for_videos_do
         offered.append([box.text() for box in window.findChildren(TickControl)])
 
     assert offered == [[], ["third box"]]
+
+
+def test_the_files_of_the_items_waiting_are_found_by_listing_each_folder_once(
+        tmp_path, monkeypatch):
+    db = Database(tmp_path / "gallery.db")
+    for n in range(4):
+        _a_finished_image(db, f"gen-{n}", n)
+    asked_one_by_one = []
+    real_is_file = Path.is_file
+    monkeypatch.setattr(Path, "is_file",
+                        lambda path: asked_one_by_one.append(path) or real_is_file(path))
+
+    _waiting(db, tmp_path)
+
+    assert [path for path in asked_one_by_one if tmp_path in path.parents] == []
+
+
+def test_opening_the_tool_reads_the_library_once_and_works_out_who_holds_actions_once(
+        tmp_path, monkeypatch):
+    db = Database(tmp_path / "gallery.db")
+    _a_finished_image(db, "gen-one", 1)
+    _a_finished_image(db, "gen-two", 2)
+    asked = []
+    real_listing, real_holders = db.list_generations, action_setter.holders
+    monkeypatch.setattr(db, "list_generations",
+                        lambda *args, **kwargs: asked.append("listed") or real_listing(
+                            *args, **kwargs))
+    monkeypatch.setattr(action_setter, "holders",
+                        lambda *args: asked.append("held") or real_holders(*args))
+
+    _waiting(db, tmp_path)
+
+    assert sorted(asked) == ["held", "listed"]

@@ -572,6 +572,28 @@ def test_a_running_enhance_also_streams_onto_the_images_own_tile(qtbot, tmp_path
     assert tile._enhancing is None
 
 
+def test_an_enhancing_tiles_bar_names_a_step_that_sends_no_frame(qtbot, tmp_path, monkeypatch):
+    keep_rows_on_disk(monkeypatch)
+    db = _enhanceable_db(tmp_path, count=1)
+    keep_on_disk(db)
+    client = _reroll_client()
+    view = GalleryView(db, client=client)
+    qtbot.addWidget(view)
+    view.refresh()
+    _select_first_leaf(view)
+    view.enhance_items(["g0"])
+    (job,) = view._jobs.all_jobs
+    upscale = next(node for node, step in job._stages.items() if step == "Upscale")
+
+    client.node_executing.emit(job.prompt_id, upscale)
+    client.progress.emit(job.prompt_id, upscale, 1, 4)
+    view._poll()
+
+    assert view._gallery_pane._thumb_widgets["g0"]._enhancing.stage == "Upscale", (
+        "the Job Queue names the Upscale step, and the image's tile in the Gallery is the same "
+        "run, so its bar says the same though the step sends no frame")
+
+
 def test_right_clicking_an_enhancing_tile_offers_to_cancel_the_enhancement(
         qtbot, tmp_path, monkeypatch):
     db = _enhanceable_db(tmp_path, count=2)

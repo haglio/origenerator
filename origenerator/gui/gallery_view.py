@@ -1093,7 +1093,7 @@ class GalleryView(QWidget):
                 self._gallery_pane.refresh_inflight(rows=read.rows, requests=read.requests)
             self.job_queue.update(
                 self.job_queue.items(rows=read.rows, requests=read.requests))
-            self.enhance.tell_the_slideshows()
+            self.enhance.show_where_each_run_is()
             self._refresh_wait_note()
         finally:
             self._poll_inflight = False

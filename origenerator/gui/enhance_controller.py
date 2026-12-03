@@ -480,6 +480,13 @@ class EnhanceController:
                 for row in self._library.reading.image_rows
                 if self._of_row(job, row)
             }
+        self._show_the_runs_on_their_tiles()
+
+    def show_where_each_run_is(self) -> None:
+        self._show_the_runs_on_their_tiles()
+        self.tell_the_slideshows()
+
+    def _show_the_runs_on_their_tiles(self) -> None:
         self._gallery_pane.show_enhancing({
             prompt_id: self._as_run(job)
             for prompt_id, job in self._by_prompt.items()

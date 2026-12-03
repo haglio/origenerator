@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from app_support import provenance as family
 
 from origenerator import provenance
 from origenerator.db import Database, NewGeneration
@@ -395,3 +396,14 @@ def test_the_stamp_keeps_what_ran_under_the_keys_it_was_first_written_with():
     assert (WORKFLOW, WORKFLOW_VERSION, BASIS) == (
         "recipe", "recipe_version", "recipe_version_basis"), (
         "every row's block, and every library video's sidecar, holds these keys already")
+
+
+def test_a_press_on_generate_after_the_commit_was_read_behind_the_window_asks_git_nothing():
+    family._code_version.cache_clear()
+    provenance.read_which_commit_this_copy_runs()
+    asked_git = family._code_version.cache_info().misses
+
+    stamped = provenance.at_launch(WORKFLOW_REGISTRY["sdxl_t2i"])
+
+    assert (stamped["app_commit"] is not None,
+            family._code_version.cache_info().misses) == (True, asked_git)

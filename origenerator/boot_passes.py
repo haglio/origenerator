@@ -143,6 +143,12 @@ def _record_workflow_versions(library: Library):
     return stamp_unstamped(library.db)
 
 
+def _read_which_commit_this_copy_runs(_library: Library):
+    from origenerator.provenance import read_which_commit_this_copy_runs
+
+    read_which_commit_this_copy_runs()
+
+
 def _record_shapes(library: Library):
     from origenerator.item_shape import record_shapes
 
@@ -180,6 +186,8 @@ def _reconcile_favorites(library: Library):
 
 
 MAINTENANCE = (
+    BootPass(None, _read_which_commit_this_copy_runs,
+             failure="Reading which commit this copy runs failed: %s"),
     BootPass("Backing up the records...", copy_the_records_for_backup,
              counted="Copied %d record file(s) for backup",
              failure="Copying the records for backup failed: %s"),

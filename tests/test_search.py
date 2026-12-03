@@ -437,6 +437,23 @@ def test_a_search_that_is_a_folders_whole_name_finds_the_folder_and_not_what_it_
     assert _hits(index, "I2V WAN 2.2") == [], "the folder stands for what it holds"
 
 
+def _times_the_query_is_split(monkeypatch, folder_count):
+    rows = [_row("v1", "a dance")]
+    index = _folders_index(rows, *((f"f{n}", f"folder {n}", ("v1",)) for n in range(folder_count)))
+    split = []
+    real_words = search._words
+    monkeypatch.setattr(search, "_words",
+                        lambda text: split.append(text) or real_words(text))
+
+    index.search("a dance")
+
+    return split.count("a dance")
+
+
+def test_a_search_splits_its_words_as_often_however_many_folders_the_toc_holds(monkeypatch):
+    assert _times_the_query_is_split(monkeypatch, 1) == _times_the_query_is_split(monkeypatch, 50)
+
+
 def test_a_search_that_is_only_part_of_a_folders_name_finds_its_items():
     rows = [_row("v1", "a dance"), _row("v2", "a walk")]
     index = _folders_index(rows, ("wan", "I2V WAN 2.2", ("v1", "v2")))

@@ -145,17 +145,34 @@ class SetterHost(NamedTuple):
     pause_or_play: Callable[[], None]
 
 
+class WhatWaits(NamedTuple):
+    db: object
+    folders: list[dict]
+    item_type: str
+    first: str
+
+
+def what_waits(item_type: str = ItemType.IMAGE, first: str = "") -> WhatWaits:
+    from origenerator.config import DB_PATH, OUTPUT_PLACES
+    from origenerator.db import Database
+
+    db = Database(DB_PATH)
+    return WhatWaits(db, waiting_folders(db, OUTPUT_PLACES, item_type, first), item_type, first)
+
+
 def the_setter_tool(item_type: str = ItemType.IMAGE, first: str = "", heard=_nobody_listening, *,
                     host: SetterHost | None = None):
+    return setter_window(what_waits(item_type, first), heard, host=host)
+
+
+def setter_window(waits: WhatWaits, heard=_nobody_listening, *, host: SetterHost | None = None):
     from origenerator.action_drawings import drawing_for
     from origenerator.action_setter import Locks, SetterSession
     from origenerator.action_vocabulary import vocabulary_for
-    from origenerator.config import DB_PATH, OUTPUT_PLACES, STATE_DIR
-    from origenerator.db import Database
+    from origenerator.config import STATE_DIR
     from origenerator.gui.action_setter_window import ActionSetterWindow
 
-    db = Database(DB_PATH)
-    waiting = waiting_folders(db, OUTPUT_PLACES, item_type, first)
+    db, waiting, item_type, first = waits
     if not waiting:
         return nothing_waiting(item_type)
     named = vocabulary_for(item_type)
@@ -197,6 +214,14 @@ def _pausing_its_own_videos() -> None:
 
 
 ON_ITS_OWN = SetterHost(_its_own_trash, _listening_while_open, _pausing_its_own_videos)
+
+
+class SetterTool(NamedTuple):
+    read: Callable[[str, str], object]
+    window: Callable[..., object]
+
+
+THE_SETTER_TOOL = SetterTool(what_waits, setter_window)
 
 
 def main() -> int:

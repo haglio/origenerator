@@ -6,6 +6,7 @@ import pytest
 from PySide6.QtWidgets import QToolButton, QWidget
 
 from origenerator import gallery
+from origenerator.action_setter_tool import SetterTool
 from origenerator.db import Database, NewGeneration
 from origenerator.gui.action_row import action_pills
 from origenerator.gui.folder_actions import FolderActions
@@ -37,7 +38,7 @@ def library(tmp_path):
 @pytest.fixture
 def folder_actions(qtbot, library):
     made = FolderActions(library, checkboxes=_BOXES, actions=_ACTIONS,
-                         open_setter=lambda *_args, **_kwargs: QWidget())
+                         open_setter=SetterTool(lambda *_args: None, lambda *_args, **_kwargs: QWidget()))
     qtbot.addWidget(made)
     return made
 

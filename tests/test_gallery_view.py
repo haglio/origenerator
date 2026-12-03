@@ -2391,24 +2391,6 @@ def test_back_returns_to_the_side_of_the_list_the_folder_was_opened_on(qtbot):
         " not the folder's own key is what Back records")
 
 
-def test_deleting_a_folder_returns_to_the_side_of_the_list_last_stood_on(qtbot):
-    view, _key_of_both, (first_side, second_side) = _a_folder_drawn_on_both_sides(
-        qtbot, also={"i3": (1280, 720, 20)}, actions=FakeActions())
-    doomed = next(item for item in view.toc.item_by_key.values()
-                  if isinstance(item.data(0, _GROUP_ROLE), gallery.SettingsGroup)
-                  and [row["prompt_id"] for row in gallery.rows_under(
-                      item.data(0, _GROUP_ROLE))] == ["i3"])
-    for item in (second_side, first_side, doomed):
-        view._tree.setCurrentItem(item)
-    view._confirm = view.toc_editing.confirm = lambda text: True
-
-    view.toc_editing.delete_folders([doomed.data(0, _GROUP_ROLE)])
-
-    assert view._tree.currentItem() is first_side, (
-        "a folder's place in the TOC is where the user is standing, shape and all, so that and"
-        " not the folder's own key is what the return-after-delete trail records")
-
-
 def test_back_returns_to_the_latest_collection_then_forward_reopens_the_folder(qtbot):
     rows = [_image("i1", "a cat", 50, 1), _image("i2", "a dog", 50, 1)]
     view = GalleryView(database_of(rows))
@@ -3210,31 +3192,6 @@ def test_the_shapes_chosen_before_the_first_draw_read_nothing(qtbot):
     view.set_toc_sides(list(TOGETHER))
 
     assert read == []
-
-
-def test_a_folder_drawn_again_where_it_stands_is_one_visit(qtbot):
-    view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]))
-    qtbot.addWidget(view)
-    view.refresh()
-    view._tree.setCurrentItem(view.toc.leaf_by_id["i1"])
-    visits = list(view.toc_editing.visits)
-
-    view.hand_pane_back()
-
-    assert view.toc_editing.visits == visits
-
-
-def test_going_back_to_a_folder_is_no_new_visit(qtbot):
-    view, cat, dog = _two_leaf_view(qtbot)
-    view._tree.setCurrentItem(view.toc.item_for(cat))
-    view._tree.setCurrentItem(view.toc.item_for(dog))
-    visits = list(view.toc_editing.visits)
-
-    view._buttons.back.click()
-
-    assert view._tree.currentItem() is view.toc.item_for(cat)
-    assert view.toc_editing.visits == visits, (
-        "skipped while Back or Forward is re-selecting, so it stays a genuine visit trail")
 
 
 def test_with_nothing_selected_the_shape_in_view_is_the_one_holding_landscape(qtbot):

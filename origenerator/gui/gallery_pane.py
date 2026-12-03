@@ -215,7 +215,7 @@ def _time_heading(text: str) -> QLabel:
     return heading
 
 
-def _rule_off(flow, heading: str = "\u00a0") -> None:
+def _heading_row(flow, heading: str) -> None:
     flow.add_full_row(_time_heading(heading))
 
 
@@ -461,14 +461,12 @@ class GalleryPane(QObject):
         groups, collections = under
         groups = sort_order.folders_in_order(list(groups), sort)
         entries = [_Entry(partial(self._add_collection_tile, flow, key)) for key in collections]
-        if collections and groups:
-            entries.append(_Entry(partial(_rule_off, flow)))
         entries.extend(
             _Entry(partial(self._add_folder_tile, flow, group, favorite=group.favorite),
                    folder=group.key)
             for group in groups)
         if after_items and entries:
-            entries.insert(0, _Entry(partial(_rule_off, flow, _FOLDERS_HEADING)))
+            entries.insert(0, _Entry(partial(_heading_row, flow, _FOLDERS_HEADING)))
         return entries
 
     def _add_collection_tile(self, flow, key: str):

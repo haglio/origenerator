@@ -147,6 +147,7 @@ class FakeSlideshows:
         self.slide_words = []
         self.sides_switched = 0
         self.presses = []
+        self.room_asked = []
 
     def switch_sides(self):
         self.sides_switched += 1
@@ -167,6 +168,9 @@ class FakeSlideshows:
 
     def run_slideshow_command(self, command, shape):
         self.slideshow_commands.append((command, shape))
+
+    def set_the_room_paused(self, paused):
+        self.room_asked.append(paused)
 
     def set_enhanced_filter(self, shape, on):
         self.filters.append(("enhanced" if on else "enhanced off", shape))
@@ -492,6 +496,15 @@ def test_a_command_fun_time_takes_for_a_satellite_is_pressed_on_the_slideshow(
 
     assert slideshows.presses == [pressed]
     assert slideshows.said == []
+
+
+@pytest.mark.parametrize(("command", "paused"), [(AppCommand.PAUSE, True), (AppCommand.PLAY, False)])
+def test_pause_and_play_pause_and_play_the_whole_room_as_in_fun_time(router, command, paused):
+    voice, _host, slideshows = router()
+
+    voice.on_command(command)
+
+    assert slideshows.room_asked == [paused]
 
 
 def test_a_command_for_the_slideshow_with_none_showing_says_so(router):

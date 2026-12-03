@@ -257,3 +257,22 @@ def test_two_equal_bar_settings_built_apart_agree_rather_than_collide():
 
 def test_switch_is_a_word_of_its_own():
     assert match_app_command("switch") is AppCommand.SWITCH
+
+
+@pytest.mark.parametrize(("said", "wanted"), [
+    ("pause", AppCommand.PAUSE),
+    ("omni pause", AppCommand.PAUSE),
+    ("play", AppCommand.PLAY),
+    ("resume", AppCommand.PLAY),
+    ("un pause", AppCommand.PLAY),
+    ("omni play", AppCommand.PLAY),
+    ("park", AppCommand.DRIVE_OFF),
+    ("park it", AppCommand.DRIVE_OFF),
+    ("un park", AppCommand.DRIVE_ON),
+    ("oh es are two control off", AppCommand.DRIVE_OFF),
+    ("oh es are two control on", AppCommand.DRIVE_ON),
+    ("hi on", AppCommand.LEARNED_ON),
+    ("hi off", AppCommand.LEARNED_OFF),
+])
+def test_fun_times_words_for_the_same_thing_mean_it_here_too(said, wanted):
+    assert match_app_command(said) is wanted

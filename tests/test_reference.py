@@ -4,7 +4,7 @@ from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA
 from PySide6.QtGui import QKeySequence
 
 from origenerator.gui.motion_hud import apply_motion_key
-from origenerator.reference import reference_sections
+from origenerator.reference import as_written, reference_sections
 from origenerator.voice.app_commands import _PHRASES, BarSetting
 from origenerator.voice.commands import match_voice_command
 from origenerator.voice.said_to_a_funestra import ToTheSlideshow
@@ -19,10 +19,6 @@ def _said() -> set[str]:
     return {phrase for row in _rows() for phrase in row.voice}
 
 
-def _written(phrase: str) -> str:
-    return phrase.replace("o s r two", "OSR2").replace("osr two", "OSR2")
-
-
 def _section(title: str):
     return next(section for section in reference_sections() if section.title == title)
 
@@ -33,7 +29,7 @@ def test_the_sections_are_core_the_image_on_screen_the_osr2_and_the_slideshow():
 
 
 def test_every_word_origenerator_answers_is_on_some_row():
-    words = {_written(phrase) for phrase, meant in _PHRASES.items()
+    words = {as_written(phrase) for phrase, meant in _PHRASES.items()
              if not isinstance(meant, BarSetting)}
 
     assert words - _said() == set()

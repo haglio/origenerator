@@ -3783,3 +3783,15 @@ def test_the_slideshow_the_app_brings_up_by_itself_goes_back_to_genau_where_he_l
     director.two_screens.core_is_up.emit()
 
     assert _shown_in_genau(made[0])
+
+
+def test_a_spoken_pause_pauses_the_room_once_and_play_plays_it_again(slideshows):
+    director, host, made = slideshows()
+    director.open([("a.png", "image", "g1", None)])
+
+    director.set_the_room_paused(True)
+    director.set_the_room_paused(True)
+    director.set_the_room_paused(False)
+
+    assert host.room_paused == [True, False]
+    assert made[0].paused is False

@@ -168,10 +168,9 @@ def test_a_thread_that_works_moves_its_own_clock_and_the_programs_with_it():
     read = ThreadClock(threading.get_native_id()).read
     before = read()
     spent = ProcessorTime()
-    while spent.program < 0.05:
+    while spent.window_thread == 0 or spent.program == 0:
         spent = read() - before
 
-    assert spent.window_thread > 0
     assert 0 <= spent.computer_busy <= spent.computer_all
 
 

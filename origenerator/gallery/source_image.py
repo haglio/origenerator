@@ -44,7 +44,26 @@ def source_image_of(row: dict, image_rows: list[dict]) -> dict | None:
     return _image_named(_start_frame_of(row), image_rows)
 
 
+class _LastLookup:
+    def __init__(self) -> None:
+        self._kept: tuple[list[dict] | None, Callable | None] = (None, None)
+
+    def among(self, rows: list[dict], build: Callable[[list[dict]], Callable]) -> Callable:
+        kept_rows, lookup = self._kept
+        if kept_rows is not rows or lookup is None:
+            lookup = build(rows)
+            self._kept = (rows, lookup)
+        return lookup
+
+
+_LAST_START_IMAGES = _LastLookup()
+
+
 def start_images_among(image_rows: list[dict]) -> Callable[[dict], dict | None]:
+    return _LAST_START_IMAGES.among(image_rows, _start_images_in)
+
+
+def _start_images_in(image_rows: list[dict]) -> Callable[[dict], dict | None]:
     by_frame: dict[str, dict] = {}
     for image in image_rows:
         for name in frame_names_of(image.get("output_files")):

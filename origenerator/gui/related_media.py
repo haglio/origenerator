@@ -12,6 +12,7 @@ from origenerator.content import as_sentence, item_words, non_ai_clip_heading
 from origenerator.gallery import (
     item_type_of,
     media_type_of_row,
+    source_image_of,
     start_images_among,
     videos_from_source_image,
     was_made_from,
@@ -143,7 +144,11 @@ class RelatedMedia(QWidget):
         self.setVisible(any(not row.isHidden() for row in self._rows()))
 
     def show_row(self, row: dict, image_rows: list[dict]) -> None:
-        start_image_of = start_images_among([*image_rows, *self._held_of_kind(MediaType.IMAGE)])
+        in_the_library = start_images_among(image_rows)
+        held = self._held_of_kind(MediaType.IMAGE)
+
+        def start_image_of(item: dict) -> dict | None:
+            return in_the_library(item) or source_image_of(item, held)
         videos = [video for video in (*self._video_rows(), *self._held_of_kind(MediaType.VIDEO))
                   if produced_output(video)]
         prompt_id = row.get("prompt_id")

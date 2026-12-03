@@ -11,9 +11,10 @@ from app_support.comfy_file_refs import reference_basename, unannotated
 from origenerator import gallery
 from origenerator.file_refs import reference_path
 from origenerator.library_views import LibraryViews
-from origenerator.media import MediaType, media_type_from_filename
+from origenerator.media import ItemType, MediaType, media_type_from_filename, video_header
 from origenerator.output_places import OutputPlaces
 from origenerator.thumbnail import generate_thumbnail
+from origenerator.video_lengths import length_said, length_said_of
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,13 @@ class FilesOnly:
         if path is None or media_type_from_filename(path.name) != MediaType.IMAGE:
             return (None, None)
         return (str(path), None)
+
+    def length_of(self, held: str) -> str:
+        path = self.path_of(held)
+        if path is None or media_type_from_filename(path.name) != MediaType.VIDEO:
+            return ""
+        header = video_header(path)
+        return length_said(ItemType.VIDEO, header.seconds, None) if header is not None else ""
 
     def path_of(self, held: str) -> Path | None:
         return reference_path(held, places=self._places, input_dir=self._input_dir)
@@ -91,6 +99,10 @@ class ZoneItems(FilesOnly):
         if path is not None and media_type_from_filename(path.name) == MediaType.VIDEO:
             return (self._still_of(path), None)
         return super().preview(held)
+
+    def length_of(self, held: str) -> str:
+        row = self._row_of(held)
+        return length_said_of(row) if row is not None else super().length_of(held)
 
     def _row_of(self, held: str) -> dict | None:
         library = self._library.now()

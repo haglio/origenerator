@@ -18,7 +18,7 @@ from origenerator.gui.drags import under_way
 from origenerator.gui.drop_style import AIMED, BROWSING, LIT
 from origenerator.gui.generation_drag import dragged_generation
 from origenerator.gui.grayscale import grayscale_pixmap
-from origenerator.gui.item_type_icon import ItemTypeIcon
+from origenerator.gui.item_type_icon import ItemTypeIcon, VideoLength
 from origenerator.gui.looping_preview import play_gray_in, play_in, put_down
 from origenerator.gui.style_property import set_style_property
 from origenerator.gui.thumbnail_box import THUMBNAIL_BOX, fitted_in_the_box
@@ -91,6 +91,7 @@ class ZoneLookups:
     name_of: Callable[[str], str] = lambda held: ""
     browse: Callable[[], None] | None = None
     leads_to: Callable[[str], str | None] = lambda held: held
+    length_of: Callable[[str], str] = lambda held: ""
 
 
 class DropZone(DropZones):
@@ -112,6 +113,7 @@ class DropZone(DropZones):
         self._name_of = lookups.name_of
         self._browse = lookups.browse
         self._leads_to = lookups.leads_to
+        self._length_of = lookups.length_of
         self._kind = kind
         self._grayscale = grayscale
         self._current_id: str | None = None
@@ -137,6 +139,7 @@ class DropZone(DropZones):
         tile_shape.style_caption(self._caption)
         layout.addWidget(self._caption)
         self._item_type_icon = ItemTypeIcon(kind, self)
+        self._length = VideoLength("", self._item_type_icon)
         self._remove = CornerButtonFace(self, lambda armed: icons.corner_remove_icon(armed=armed))
         self._remove.clicked.connect(self.clear)
         self._label.installEventFilter(self)
@@ -183,7 +186,9 @@ class DropZone(DropZones):
     def _render(self):
         self._stop_movie()
         self._show_what_is_held()
-        self._item_type_icon.setVisible(self._current_id is not None)
+        held = self._current_id
+        self._item_type_icon.setVisible(held is not None)
+        self._length.say(self._length_of(held) if held is not None else "")
         self.reread_name()
 
     def _show_what_is_held(self):

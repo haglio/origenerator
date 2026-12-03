@@ -40,6 +40,7 @@ from origenerator.library_views import KeptUntilTheLibraryChanges
 from origenerator.media import ItemType, MediaType, media_type_from_filename
 from origenerator.pressed_combine import UNSTARTED_KIND, PressedCombine
 from origenerator.video_history import video_history
+from origenerator.video_lengths import length_said_of
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +80,8 @@ class CombineController(QObject):
                   "name_of": self._name_of, "leads_to": self._item_held}
         self.widget = Combine(
             ZoneLookups(self._image_lent_by, browse=self._browse_image, **shared),
-            ZoneLookups(self._video_lent_by, browse=self._browse_video, **shared),
+            ZoneLookups(self._video_lent_by, browse=self._browse_video,
+                        length_of=self._length_of, **shared),
             self._video_history)
         self.widget.video_used.connect(self._db.record_combine_video_use)
         self.widget.combine_requested.connect(self._on_request)
@@ -171,6 +173,10 @@ class CombineController(QObject):
         if row is None:
             return self._files.preview(prompt_id)
         return (row.get("thumbnail_path"), self._host.animated_preview(row))
+
+    def _length_of(self, held: str) -> str:
+        row = self._db.get_generation(held)
+        return length_said_of(row) if row is not None else ""
 
     def _video_history(self, intent: str) -> list[RecentVideo]:
         videos = [row for row in self._rebuildable_videos() if gallery.produced_output(row)]

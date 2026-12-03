@@ -77,6 +77,7 @@ class FakePanel:
         self.video_lent_by = video_lookups.lent_by
         self.browse_image = image_lookups.browse
         self.browse_video = video_lookups.browse
+        self.video_length_of = video_lookups.length_of
         self.image_zone = self._Slot()
         self.video_zone = self._Slot()
         self.intent = action_settings.VIDEO
@@ -1564,3 +1565,14 @@ def test_the_second_slot_takes_a_video_or_a_flick_whichever_combine_is_making(co
 
     assert (making_videos, [controller._accepts_video(item) for item in ("full", "loop")]) == (
         [True, False], [False, True])
+
+
+def test_the_video_zone_says_a_video_s_length_and_a_flick_s_frames_as_their_tiles_do(combine):
+    video = {**_video("clip"), "video_seconds": 5.06, "video_frames": 81}
+    flick = {**_video("loop", workflow_name=LOOP_WORKFLOW), "video_seconds": 1.76,
+             "video_frames": 197}
+    controller, _host = combine(rows=[video, flick])
+
+    said = [controller.widget.video_length_of(held) for held in ("clip", "loop", "gone")]
+
+    assert said == ["0:05", "197 frames", ""]

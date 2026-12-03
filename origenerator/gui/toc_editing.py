@@ -136,11 +136,6 @@ class TocEditing:
         self._folder_switches = folder_switches
         self._screen = screen
         self._asks_over = asks_over
-        self.visits: list[str] = []
-
-    def note_visit(self, key: str) -> None:
-        if not self.visits or self.visits[-1] != key:
-            self.visits.append(key)
 
     def confirm(self, text: str) -> bool:
         return asked_to_delete(self._asks_over, text)
@@ -243,9 +238,6 @@ class TocEditing:
 
     def _post_delete_target(self, groups):
         doomed = set().union(*(self._keys_under(group) for group in groups))
-        for key in reversed(self.visits):
-            if key not in doomed and (item := self._toc.item_by_key.get(key)) is not None:
-                return item
         item = self._toc.item_for(groups[0].key)
         while item is not None and item.data(0, TREE_KEY_ROLE) in doomed:
             item = item.parent()

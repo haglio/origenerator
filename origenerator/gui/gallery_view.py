@@ -1005,7 +1005,6 @@ class GalleryView(QWidget):
             return False
         with self._navigation.off_the_record():
             self._tree.setCurrentItem(item)
-        self._note_folder_visit(self.toc.selected_folder_key())
         self._select_reroll(key)
         self._navigation.record()
         return True
@@ -1374,7 +1373,6 @@ class GalleryView(QWidget):
             return
         group = current.data(0, _GROUP_ROLE)
         here = self.toc.selected_folder_key()
-        self._note_folder_visit(here if group is not None else None)
         self._folder_path.show_folder(self.toc.path_steps(current))
         self._update_folder_average(group)
         self._show_group_contents(group, current)
@@ -1411,7 +1409,6 @@ class GalleryView(QWidget):
         if folder is None:
             self._avg_label.setText("")
         else:
-            self._note_folder_visit(item.data(0, _TREE_KEY_ROLE))
             self._update_folder_average(folder)
         self._clear_metadata()
         self._gallery_pane.show_collection(
@@ -1471,10 +1468,6 @@ class GalleryView(QWidget):
         finally:
             self._tree.blockSignals(False)
         self._on_tree_selection_changed()
-
-    def _note_folder_visit(self, key: str | None):
-        if not self._navigation.suppressed and key is not None:
-            self.toc_editing.note_visit(key)
 
     def _update_folder_average(self, group):
         durations = [

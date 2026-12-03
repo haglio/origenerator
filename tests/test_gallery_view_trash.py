@@ -963,7 +963,7 @@ def test_deleting_a_folder_lands_on_the_parent_not_the_top(qtbot, tmp_path):
     assert isinstance(current, gallery.LoraGroup)
 
 
-def test_deleting_a_folder_returns_to_the_most_recent_one_still_there(qtbot, tmp_path):
+def test_deleting_a_folder_lands_on_its_parent_whatever_was_open_before(qtbot, tmp_path):
     db = Database(tmp_path / "g.db")
     out = tmp_path / "output"
     out.mkdir()
@@ -985,7 +985,7 @@ def test_deleting_a_folder_returns_to_the_most_recent_one_still_there(qtbot, tmp
     view.refresh()
     lora = _at(_image_workflow(view._tree), 0, 0)
     first_leaf, second_leaf = _at(lora, 0), _at(lora, 1)
-    first_key = first_leaf.data(0, _GROUP_ROLE).key
+    lora_key = lora.data(0, _GROUP_ROLE).key
     view._tree.setCurrentItem(first_leaf)
     view._tree.setCurrentItem(second_leaf)
     _click_off(view)
@@ -993,9 +993,8 @@ def test_deleting_a_folder_returns_to_the_most_recent_one_still_there(qtbot, tmp
 
     view._delete_selection()
 
-    current = view._tree.currentItem().data(0, _GROUP_ROLE)
-    assert isinstance(current, gallery.SettingsGroup)
-    assert current.key == first_key
+    assert view._tree.currentItem().data(0, _GROUP_ROLE).key == lora_key, (
+        "the folder opened before may be far off in the TOC; the parent is where the deleted one stood")
 
 
 def test_delete_folder_refuses_a_workflow_group(qtbot):

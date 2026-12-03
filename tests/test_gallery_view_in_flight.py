@@ -2824,19 +2824,17 @@ def test_a_job_with_no_request_behind_it_stands_on_the_frame_it_starts_from(qtbo
     assert view._job_source_image(_JobFromAFrame(frame)) == str(frame)
 
 
-def test_going_to_a_runs_folder_is_a_stop_and_a_visit(qtbot, tmp_path):
+def test_going_to_a_runs_folder_is_a_stop_back_returns_from(qtbot, tmp_path):
     view = GalleryView(_seeded_db(tmp_path), client=_reroll_client())
     qtbot.addWidget(view)
     view.refresh()
     key, _job = _running_reroll(view)
     workflow = _image_workflow(view._tree)
     view._tree.setCurrentItem(workflow)
-    view.toc_editing.visits.clear()
 
     view._reveal_reroll(key)
 
-    assert [base_of(visit) for visit in view.toc_editing.visits] == [key], (
-        "the folder is a stop and a visit all the same, both recorded once the tile is picked")
+    assert base_of(view.toc.selected_folder_key()) == key
     view._navigation.go_back()
     assert view._tree.currentItem() is _image_workflow(view._tree)
 

@@ -62,7 +62,10 @@ class LibraryRedraws:
         if asked.over != self._drawn_version():
             self._begin(asked)
             return
-        drew = self._draw(read, even_unmoved=asked.even_unmoved)
-        for then in asked.after:
-            if then is not None:
-                then(drew)
+        drew = False
+        try:
+            drew = self._draw(read, even_unmoved=asked.even_unmoved)
+        finally:
+            for then in asked.after:
+                if then is not None:
+                    then(drew)

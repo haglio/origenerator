@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import threading
+from collections import Counter
 from unittest.mock import ANY, MagicMock
 
 import pytest
@@ -33,7 +34,9 @@ from origenerator.gui.modify_batch_tile import ModifyBatchTile
 from origenerator.gui.new_tile import NewTile
 from origenerator.gui.progress_bar import ProgressBar
 from origenerator.item_shape import base_of
+from origenerator.one_look import once_a_look
 from origenerator.prompt_edit import work_out
+from origenerator.workflows import model_files
 from tests.gallery_view_support import (
     _REROLL_HISTORY,
     _SDXL,
@@ -160,6 +163,24 @@ def test_a_folder_made_with_a_lora_no_longer_installed_grays_populate_and_says_w
 
     assert not view._buttons.populate.isEnabled()
     assert view._buttons.populate.toolTip() == _new_tile(view).toolTip()
+
+
+def test_a_click_on_a_folder_looks_through_each_models_folder_once_for_each_signal_of_the_toc(
+        qtbot, installed_models, monkeypatch):
+    rows = [_row("i1", "sdxl_t2i", {"positive_prompt": "a cat", "seed": 1,
+                                    "lora": "retired_look.safetensors"}, "i1.png")]
+    view = GalleryView(database_of(rows), client=_reroll_client())
+    qtbot.addWidget(view)
+    view.refresh()
+    view._tree.setCurrentItem(None)
+    walked = Counter()
+    walk = model_files._folder_stamp.__wrapped__
+    monkeypatch.setattr(model_files, "_folder_stamp",
+                        once_a_look(lambda folder: walked.update([folder]) or walk(folder)))
+
+    _select_first_leaf(view)
+
+    assert set(walked.values()) == {2}, "one look as the selection changes, one as the folder opens"
 
 
 def test_reroll_of_sparse_import_fills_params_from_defaults(qtbot, tmp_path):

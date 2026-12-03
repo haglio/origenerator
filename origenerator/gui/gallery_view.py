@@ -1312,7 +1312,12 @@ class GalleryView(QWidget):
     def _showing_search(self) -> bool:
         return self._gallery_pane.showing_search()
 
+    @looking_once
     def _on_folder_selected(self, current, _previous):
+        with self._buttons_aimed_once_at_the_end():
+            self._show_the_selected_folder(current)
+
+    def _show_the_selected_folder(self, current):
         if self.toc.picked_together is not None:
             return
         self.search.sync_placeholder()
@@ -1713,6 +1718,7 @@ class GalleryView(QWidget):
             return self.toc.folder_path(self._tree.currentItem())
         return "this folder"
 
+    @looking_once
     def _re_aim_every_button(self) -> None:
         if self._aims_held is not None:
             self._aims_held = True

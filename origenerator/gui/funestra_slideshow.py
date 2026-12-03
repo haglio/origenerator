@@ -434,9 +434,8 @@ class FunestraSlideshow(QObject):
         if showing is None:
             return
         index, item = showing
-        if item is not self._set.playlist.current() and self._comparing:
-            self._comparing = False
-            self._send(FORGET_VERSIONS)
+        if item is not self._set.playlist.current():
+            self._leave_the_versions()
         self._set.come_to(index)
         self.media_changed.emit()
 

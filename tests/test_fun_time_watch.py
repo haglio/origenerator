@@ -4,6 +4,7 @@ import os
 import threading
 
 from app_support import origenerator_handoff as handoff
+from app_support.file_channel import write_whole
 from app_support.threading_utils import wait_until
 from PySide6.QtWidgets import QApplication
 
@@ -150,15 +151,17 @@ def test_a_claim_left_by_a_session_that_died_holds_nothing(qtbot, tmp_path):
     watch.withdraw()
 
 
+def _offered_by_this_process(state_dir):
+    return handoff.the_offer_in(state_dir) == handoff.Offer(handoff.this_process(), starting=False)
+
+
 def test_an_offer_deleted_under_an_open_window_is_put_back(qtbot, tmp_path):
     watch = FunTimeWatch(tmp_path, take_over=lambda session: None)
     offer = tmp_path / handoff.OFFER
 
     offer.unlink()
-    qtbot.waitUntil(offer.exists)
+    qtbot.waitUntil(lambda: _offered_by_this_process(tmp_path))
 
-    assert offer.read_text(encoding="utf-8").split() == [
-        str(os.getpid()), str(handoff.this_process().created_at)]
     watch.withdraw()
 
 
@@ -166,8 +169,8 @@ def test_an_offer_another_instance_overwrote_is_taken_back(qtbot, tmp_path):
     watch = FunTimeWatch(tmp_path, take_over=lambda session: None)
     offer = tmp_path / handoff.OFFER
 
-    offer.write_text("999999 12345", encoding="utf-8")
-    qtbot.waitUntil(lambda: offer.read_text(encoding="utf-8").startswith(f"{os.getpid()} "))
+    write_whole(offer, "999999 12345")
+    qtbot.waitUntil(lambda: _offered_by_this_process(tmp_path))
 
     watch.withdraw()
 
@@ -191,9 +194,8 @@ def test_an_offer_another_instance_overwrote_is_recorded_when_it_is_taken_back(
 
     with caplog.at_level("INFO", logger="origenerator.gui.fun_time_watch"):
         caplog.clear()
-        offer.write_text("999999 12345", encoding="utf-8")
-        qtbot.waitUntil(lambda: offer.read_text(encoding="utf-8").startswith(
-            f"{os.getpid()} "))
+        write_whole(offer, "999999 12345")
+        qtbot.waitUntil(lambda: _offered_by_this_process(tmp_path))
 
     assert [record.message for record in caplog.records] == [
         "The offer to Fun Time named someone else; standing ours again"]

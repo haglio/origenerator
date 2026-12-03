@@ -151,6 +151,7 @@ class JobQueue(QObject):
         self._model_stays.timeout.connect(self._send_the_model_away)
         self._enhance = None
         self._closed = False
+        self._still_to_take_up: Callable[[], None] | None = None
 
     def close(self) -> None:
         self._closed = True
@@ -491,6 +492,8 @@ class JobQueue(QObject):
 
     def flush_to_server(self) -> int:
         self.close()
+        if self._still_to_take_up is not None:
+            self._still_to_take_up()
         for sending in list(self._sending):
             sending.settle()
         self._settle_the_filings()
@@ -612,11 +615,18 @@ class JobQueue(QObject):
             then()
             return
 
-        def take_up(read: tuple[set[str] | None, list[dict]] | None) -> None:
-            self._take_up_what_was_running(*(read or (None, [])), folder_key_of)
-            then()
+        def read() -> tuple[set[str] | None, list[dict]]:
+            return self._what_comfyui_is_making(), self._db.list_generations()
 
-        run(lambda: (self._what_comfyui_is_making(), self._db.list_generations()), take_up)
+        def take_up(read_then: tuple[set[str] | None, list[dict]] | None) -> bool:
+            if self._still_to_take_up is None:
+                return False
+            self._still_to_take_up = None
+            self._take_up_what_was_running(*(read_then or (None, [])), folder_key_of)
+            return True
+
+        self._still_to_take_up = lambda: take_up(read())
+        run(read, lambda read_then: take_up(read_then) and then())
 
     def _take_up_what_was_running(self, making: set[str] | None, rows: list[dict],
                                   folder_key_of: Callable[[dict], str]) -> None:

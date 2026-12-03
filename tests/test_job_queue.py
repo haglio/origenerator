@@ -1034,6 +1034,27 @@ def test_what_was_running_is_read_off_the_window_thread_and_taken_up_back_on_it(
     assert queue.queue_order == ["held-1"]
 
 
+def test_a_close_before_the_running_jobs_were_read_still_hands_comfyui_the_waiting_line(
+        qtbot, tmp_path):
+    client = _client()
+    db = Database(tmp_path / "test.db")
+    queue = JobQueue(db, client)
+    _pending_row(db, "held-1")
+    sent = []
+    carried_on = []
+    queue.reconnect_running(folder_key_of=gallery.settings_folder_key,
+                            run=lambda work, done: sent.append((work, done)),
+                            then=lambda: carried_on.append(True))
+
+    queue.close()
+    queue.flush_to_server()
+    [(work, done)] = sent
+    done(work())
+
+    assert [call.args[1] for call in client.submit_job.call_args_list] == ["held-1"]
+    assert carried_on == [], "what follows taking up the jobs is no work to start while closing"
+
+
 def test_a_re_adopted_queue_starts_moving_again_at_once(qtbot, tmp_path):
     client = _client()
     db = Database(tmp_path / "test.db")

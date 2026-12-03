@@ -11,7 +11,12 @@ from app_support.video_names import stem_as_made
 from origenerator.file_numbers import NUMBERED, next_number, numbered
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.numbers_given import NumbersGiven
-from origenerator.output_places import OutputPlaces, files_under, folders_in
+from origenerator.output_places import (
+    ITEMS_OF_THE_REORGANIZED_LIBRARY,
+    OutputPlaces,
+    files_under,
+    folders_in,
+)
 from origenerator.trash import Trash
 from origenerator.workflows.base import silent_copies_of
 from origenerator.workflows.video_writer import VIDEO_WRITER
@@ -110,8 +115,14 @@ def _held_in_trash(places: OutputPlaces) -> set[str]:
 
 
 def _names_down_the_lanes(places: OutputPlaces) -> set[str]:
-    return {stem_as_made(path) + path.suffix for lane in places.down_the_lanes
+    return {stem_as_made(path) + path.suffix for lane in _where_a_filed_name_may_be_worn(places)
             for path in Path(lane).rglob("*")}
+
+
+def _where_a_filed_name_may_be_worn(places: OutputPlaces) -> tuple[Path, ...]:
+    if places.reorganized_library is not None:
+        return (places.reorganized_library / ITEMS_OF_THE_REORGANIZED_LIBRARY,)
+    return places.down_the_lanes
 
 
 def _file_everything_under(top: Path, places: OutputPlaces, held: NumbersGiven,

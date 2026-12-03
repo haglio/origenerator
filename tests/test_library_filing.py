@@ -142,6 +142,20 @@ def test_a_finished_video_passes_over_every_number_a_video_in_kinos_library_wear
     assert filed[0]["filename"] == "beta_i2v_00007_.mp4"
 
 
+def test_in_a_reorganized_library_a_finished_video_passes_over_every_number_worn_anywhere_among_the_items(tmp_path):
+    library = tmp_path / "library"
+    places = replace(_places(tmp_path), reorganized_library=library)
+    for worn in ("items/enhanced/videos/2D/portrait/AI/origenerator/a_workflow/beta_i2v_00006__topaz.mp4",
+                 "items/inbox/videos/2D/unspecified_geometry/AI/origenerator/a_workflow/beta_i2v_00004_.mp4"):
+        (library / worn).parent.mkdir(parents=True)
+        (library / worn).write_bytes(b"filed")
+    _saved_by_comfyui(places, "run-two", "video", "beta_i2v_00001_.mp4")
+
+    filed = file_into_library([_listed("run-two", "video", "beta_i2v_00001_.mp4")], places, "run-two")
+
+    assert filed[0]["filename"] == "beta_i2v_00007_.mp4"
+
+
 def test_a_finished_video_passes_over_every_number_a_copy_still_down_a_lane_wears(tmp_path):
     lanes = (tmp_path / "evolver", tmp_path / "genau")
     places = replace(_places(tmp_path), down_the_lanes=lanes)

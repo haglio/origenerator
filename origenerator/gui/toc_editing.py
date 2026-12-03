@@ -25,6 +25,7 @@ class AroundAnEdit:
     current_group: Callable[[], object]
     showing_search: Callable[[], bool]
     draw_folder_favorite: Callable[[str, bool], None]
+    forget_folders: Callable[[set[str]], None]
 
 
 def _kept_on_removal(custom) -> str:
@@ -231,14 +232,15 @@ class TocEditing:
         if not self.confirm(deleting_a_folder(groups[0].label, gallery.counted(rows)) if len(groups) == 1
                              else deleting_folders(len(groups), gallery.counted(rows))):
             return
-        target = self._post_delete_target(groups)
+        doomed = set().union(*(self._keys_under(group) for group in groups))
+        target = self._parent_left_standing(groups[0], doomed)
         if target is not None:
             self._tree.setCurrentItem(target)
+        self._screen.forget_folders(doomed)
         self._screen.delete_rows(rows)
 
-    def _post_delete_target(self, groups):
-        doomed = set().union(*(self._keys_under(group) for group in groups))
-        item = self._toc.item_for(groups[0].key)
+    def _parent_left_standing(self, group, doomed: set[str]):
+        item = self._toc.item_for(group.key)
         while item is not None and item.data(0, TREE_KEY_ROLE) in doomed:
             item = item.parent()
         return item

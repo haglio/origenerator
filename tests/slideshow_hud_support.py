@@ -65,7 +65,7 @@ def button_on_screen(slideshow, command) -> tuple[int, int]:
 
 
 def thumbnail_on_screen(slideshow, path) -> tuple[int, int]:
-    rect, = [rect for rect, target in hud_targets(slideshow).click if target == path]
+    rect = next(rect for rect, target in hud_targets(slideshow).click if target == path)
     return _on_screen(slideshow, rect)
 
 

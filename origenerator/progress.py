@@ -215,27 +215,15 @@ class ProgressTracker:
     def begin_step(self, node: str) -> None:
         if self._total <= 0 or node == self._node:
             return
-        if self._last_value is None:
-            self._pass_index = 1
-        else:
-            self._banked += self._stage_max * self._stage_seconds
-            self._stage_max = 0
-            self._pass_index += 1
-        self._begin_pass(node)
+        self._advance_pass(node)
         self._last_value = 0
 
     def update(self, value: int, max_val: int,
                node: str | None = SAME_PASS_AS_BEFORE) -> tuple[int, int]:
         if self._total <= 0:
             return value, max_val
-        if self._last_value is None:
-            self._pass_index = 1
-            self._begin_pass(node)
-        elif self._is_new_pass(value, node):
-            self._banked += self._stage_max * self._stage_seconds
-            self._stage_max = 0
-            self._pass_index += 1
-            self._begin_pass(node)
+        if self._last_value is None or self._is_new_pass(value, node):
+            self._advance_pass(node)
         self._last_value = value
         if self._stage_max <= 0 < max_val:
             self._counted += 1
@@ -246,6 +234,15 @@ class ProgressTracker:
         self._total = max(self._total,
                           self._banked + self._stage_max * self._stage_seconds)
         return self._reading(value)
+
+    def _advance_pass(self, node: str | None) -> None:
+        if self._last_value is None:
+            self._pass_index = 1
+        else:
+            self._banked += self._stage_max * self._stage_seconds
+            self._stage_max = 0
+            self._pass_index += 1
+        self._begin_pass(node)
 
     def _is_new_pass(self, value: int, node: str | None) -> bool:
         if node is not SAME_PASS_AS_BEFORE and self._node is not None and node != self._node:

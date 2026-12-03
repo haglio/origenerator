@@ -373,7 +373,8 @@ class GallerySearch:
         terms = parse_query(query, synonyms=self._synonyms)
         if not terms:
             return SearchOutcome((), ())
-        named = [folder for folder in self._folders if folder.name == tuple(_words(query))
+        whole_name = tuple(_words(query))
+        named = [folder for folder in self._folders if folder.name == whole_name
                  and (folder.prompt_ids if within is None else folder.prompt_ids & within)]
         inside_a_named_folder = frozenset().union(*(folder.prompt_ids for folder in named))
         results = []

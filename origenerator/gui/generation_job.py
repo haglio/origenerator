@@ -381,6 +381,11 @@ class GenerationJob(QObject):
             return
         self._mark_running()
         self._note_stage(node_id)
+        if node_id in self._stages:
+            self._progress_tracker.begin_step(node_id)
+            self._last_progress = self._progress_tracker.current()
+            self._last_pass_progress = self._progress_tracker.current_pass()
+            self.progress.emit(*self._last_progress)
 
     def _note_stage(self, node_id: str) -> None:
         stage = self._stages.get(node_id)

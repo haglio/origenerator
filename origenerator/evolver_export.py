@@ -6,9 +6,10 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from app_support import library_layout
 from app_support.mirrored_tree import PCLOUDS_MARK_ON_A_CONFLICTED_COPY
 
-from origenerator.config import EVOLVER_INBOX_DIR
+from origenerator import config
 
 
 @dataclass(frozen=True)
@@ -26,17 +27,43 @@ class EvolverInbox:
                                        for waiting in folder.iterdir())
 
 
-def default_inbox() -> EvolverInbox:
-    return EvolverInbox(EVOLVER_INBOX_DIR)
+class InboxOfAReorganizedLibrary:
+    def hand_over(self, video: Path, source: str, *, funscript: Path | None = None) -> Path:
+        waiting = self._where_its_copy_waits(video)
+        if waiting is None:
+            raise ValueError(f"{Path(video).name} is not filed in the library")
+        if not waiting.is_file():
+            _copy_whole(((Path(video), waiting),))
+        return waiting
+
+    def holds(self, video: Path, source: str) -> bool:
+        waiting = self._where_its_copy_waits(video)
+        return waiting is not None and waiting.is_file()
+
+    @staticmethod
+    def _where_its_copy_waits(video: Path) -> Path | None:
+        return library_layout.filed_again(Path(video), stage=library_layout.INBOX,
+                                          geometry=library_layout.UNSPECIFIED_GEOMETRY)
+
+
+def default_inbox() -> EvolverInbox | InboxOfAReorganizedLibrary:
+    if config.OUTPUT_PLACES.reorganized_library is not None:
+        return InboxOfAReorganizedLibrary()
+    return EvolverInbox(config.EVOLVER_INBOX_DIR)
 
 
 def export_video(src: Path, dest_dir: Path, *, funscript: Path | None = None) -> Path:
-    dest_dir = Path(dest_dir)
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    final = _unique_path(dest_dir / Path(src).name)
+    final = _unique_path(Path(dest_dir) / Path(src).name)
     copies = [(Path(src), final)]
     if funscript is not None:
         copies.append((Path(funscript), final.with_suffix(FUNSCRIPT_SUFFIX)))
+    _copy_whole(copies)
+    return final
+
+
+def _copy_whole(copies) -> None:
+    for _, destination in copies:
+        destination.parent.mkdir(parents=True, exist_ok=True)
     try:
         for source, destination in copies:
             shutil.copy2(source, partial_name(destination))
@@ -46,7 +73,6 @@ def export_video(src: Path, dest_dir: Path, *, funscript: Path | None = None) ->
         raise
     for _, destination in copies:
         os.replace(partial_name(destination), destination)
-    return final
 
 
 PARTIAL_MARKER = ".partial."

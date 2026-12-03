@@ -99,16 +99,22 @@ def test_a_detail_fix_costs_less_per_step_than_the_render_it_patches(
 
 
 def test_expected_pass_count_is_one_for_a_lone_sampler():
-    assert expected_pass_count(_payload("flux_t2i_upscaled")) == 1
+    assert expected_pass_count(_payload("sdxl_t2i")) == 1
+
+
+def test_expected_pass_count_counts_an_upscale_beside_its_sampler():
+    assert expected_pass_count(_payload("flux_t2i_upscaled")) == 2, (
+        "ComfyUI counts an upscale's tiles, so it is a step the thin bar can show")
 
 
 def test_expected_pass_count_counts_the_tail_and_each_fix(enhance_payload_on_any_machine):
     payload = enhance_payload_on_any_machine(enhance_detail_fixes={"faces": 0.45, "hands": 0.5})
-    assert expected_pass_count(payload) == 3, (
-        "a part with no installed detector builds no pass at all, so the fixture installs the "
+    assert expected_pass_count(payload) == 4, (
+        "the upscale, the tail and one pass per fix; a part with no installed detector builds no "
+        "pass at all, so the fixture installs the "
         "face and hand detectors on any machine rather than leaving the count to whatever "
         "this machine's ComfyUI has")
-    assert expected_pass_count(enhance_payload_on_any_machine(enhance_detail_fixes={})) == 1
+    assert expected_pass_count(enhance_payload_on_any_machine(enhance_detail_fixes={})) == 2
 
 
 def test_the_bar_does_not_refill_once_per_fix(enhance_payload_on_any_machine):
@@ -140,6 +146,31 @@ def test_the_upscaling_before_an_enhancement_leaves_the_bar_room_for_the_passes_
     unfinished = [done for done, total in readings[:-1] if done >= total]
     assert not unfinished, "only the last pass may fill the bar"
     assert readings[-1][0] == readings[-1][1]
+
+
+def test_the_upscaling_before_a_lone_enhance_pass_has_a_thin_bar_from_the_start(
+        enhance_payload_on_any_machine):
+    payload = enhance_payload_on_any_machine(enhance_steps=20, enhance_detail_fixes={})
+    upscaling = _ids(payload, "ImageUpscaleWithModel")[0]
+    tracker = ProgressTracker.for_payload(payload)
+    tracker.begin_step(upscaling)
+    assert tracker.current_pass() == (0, 1), (
+        "Upscale counts its own tiles, so it is a step of its own beside Enhance")
+    tracker.update(3, 9, upscaling)
+    assert tracker.current_pass() == (3, 9)
+
+
+def test_a_lone_pass_gets_no_thin_bar_however_many_steps_lead_up_to_it():
+    payload = _payload("sdxl_t2i")
+    sampler = next(iter(sampler_costs(payload)))
+    tracker = ProgressTracker.for_payload(payload)
+    for node, item in payload.items():
+        if node != sampler and item["class_type"] in ("CLIPTextEncode", "VAEDecode"):
+            tracker.begin_step(node)
+    tracker.begin_step(sampler)
+    tracker.update(5, 20, sampler)
+    assert tracker.current_pass() is None, (
+        "with one counted step the thin bar would only repeat the big one")
 
 
 def test_a_restart_during_a_pass_nobody_budgeted_still_widens_the_bar_for_it():

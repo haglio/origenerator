@@ -126,8 +126,13 @@ def expected_sampling_seconds(payload: dict) -> int:
     return round(sum(steps * cost for steps, cost in sampler_costs(payload).values()))
 
 
+_STEPS_COUNTED_BUT_NOT_BUDGETED = {"ImageUpscaleWithModel"}
+
+
 def expected_pass_count(payload: dict) -> int:
-    return len(sampler_costs(payload))
+    counted = sum(1 for node in payload.values()
+                  if node.get("class_type") in _STEPS_COUNTED_BUT_NOT_BUDGETED)
+    return len(sampler_costs(payload)) + counted
 
 
 SAME_PASS_AS_BEFORE = None
@@ -157,6 +162,7 @@ class ProgressTracker:
         self._begun: list[str] = []
         self._unplanned = False
         self._shown = 0.0
+        self._counted = 0
 
     def snapshot(self) -> dict:
         return {
@@ -171,6 +177,7 @@ class ProgressTracker:
             "begun": list(self._begun),
             "unplanned": self._unplanned,
             "shown": self._shown,
+            "counted": self._counted,
         }
 
     def restore(self, snapshot: dict) -> None:
@@ -189,6 +196,7 @@ class ProgressTracker:
         self._begun = [str(node) for node in snapshot.get("begun", [])]
         self._unplanned = bool(snapshot.get("unplanned", False))
         self._shown = float(snapshot.get("shown", 0.0))
+        self._counted = int(snapshot.get("counted", self._pass_index))
 
     def current(self) -> tuple[int, int]:
         if self._total <= 0:
@@ -198,9 +206,23 @@ class ProgressTracker:
     def current_pass(self) -> tuple[int, int] | None:
         if self._total <= 0 or self._pass_index == 0:
             return None
-        if self._passes <= 1 and self._pass_index <= 1:
+        if self._passes <= 1 and self._counted <= 1:
             return None
+        if self._stage_max <= 0:
+            return 0, 1
         return min(self._last_value or 0, self._stage_max), self._stage_max
+
+    def begin_step(self, node: str) -> None:
+        if self._total <= 0 or node == self._node:
+            return
+        if self._last_value is None:
+            self._pass_index = 1
+        else:
+            self._banked += self._stage_max * self._stage_seconds
+            self._stage_max = 0
+            self._pass_index += 1
+        self._begin_pass(node)
+        self._last_value = 0
 
     def update(self, value: int, max_val: int,
                node: str | None = SAME_PASS_AS_BEFORE) -> tuple[int, int]:
@@ -215,6 +237,8 @@ class ProgressTracker:
             self._pass_index += 1
             self._begin_pass(node)
         self._last_value = value
+        if self._stage_max <= 0 < max_val:
+            self._counted += 1
         grown = max(0, max_val - self._stage_max)
         if self._unplanned:
             self._total += grown * self._stage_seconds

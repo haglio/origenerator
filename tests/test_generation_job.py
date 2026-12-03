@@ -166,15 +166,18 @@ def test_progress_accumulates_across_sampler_stages(qtbot, tmp_path):
 
 
 def test_a_single_pass_job_reports_no_pass_of_its_own(qtbot, tmp_path):
-    wf = WORKFLOW_REGISTRY["flux_t2i_upscaled"]
+    wf = WORKFLOW_REGISTRY["sdxl_t2i"]
     client = _client()
     job = GenerationJob(client, JobSpec(wf, wf.default_params(), prompt_id="comfy-A"), JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
     job.start()
 
-    client.progress.emit("comfy-A", "8", 5, 20)
-    assert job.last_progress == (2, 10), (
-        "a still's 20 steps are budgeted at half a second each, and five of them are done")
-    assert job.last_pass_progress is None
+    client.node_executing.emit("comfy-A", "4")
+    client.progress.emit("comfy-A", "5", 10, 50)
+    assert job.last_progress == (5, 25), (
+        "a still's 50 steps are budgeted at half a second each, and ten of them are done")
+    assert job.last_pass_progress is None, (
+        "with one counted step the thin bar would only repeat the big one, however many "
+        "steps lead up to it")
 
 
 def test_the_stage_is_named_from_the_first_node_long_before_any_step(qtbot, tmp_path):
@@ -193,6 +196,23 @@ def test_the_stage_is_named_from_the_first_node_long_before_any_step(qtbot, tmp_
         "a caption that empties between two named stages reads as a run that lost its way")
     client.node_executing.emit("comfy-A", "17")
     assert job.last_stage == "Decode frames"
+
+
+def test_a_step_that_counts_nothing_yet_shows_the_whole_jobs_percentage_and_an_empty_thin_bar(
+        qtbot, tmp_path):
+    wf = WORKFLOW_REGISTRY["wan22_i2v"]
+    client = _client()
+    job = GenerationJob(client, JobSpec(wf, {**wf.default_params(), "steps": 20}, prompt_id="comfy-A"), JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job.start()
+
+    client.node_executing.emit("comfy-A", "4")
+    assert job.last_progress == (0, 810), (
+        "the user asked why reading the prompt and upscaling showed no percentage: the bar "
+        "says 0% of the whole job from its first step, before ComfyUI counts any step")
+    assert job.last_pass_progress == (0, 1), (
+        "each step gets the thin bar, empty until ComfyUI counts it")
+    client.progress.emit("comfy-A", "15", 4, 10)
+    assert job.last_pass_progress == (4, 10)
 
 
 def test_node_executing_for_our_id_marks_started(qtbot, tmp_path):

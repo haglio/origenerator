@@ -961,13 +961,35 @@ def test_skip_ahead_is_faded_until_the_session_says_this_funestra_has_the_osr2(q
 
 
 def test_the_ten_second_steps_and_the_skips_reach_the_funestra_as_its_own_verbs(qtbot, tmp_path):
-    slideshow = _slideshow_with_the_funestra_on(qtbot, tmp_path, video="one.mp4")
+    slideshow = _slideshow_with_the_funestra_on(qtbot, tmp_path, video="one.mp4",
+                                                duration_ms=30_000, position_ms=15_000)
 
     for action in ("nudge_prev", "nudge_next", "funscript_jump", "next_funscripted"):
         assert answer(slideshow, action), action
 
     assert _sent(slideshow) == ["SEEK_BACK", "SEEK_FWD", "JUMP_TO_FUNSCRIPT", "LOCK_OFF",
                                 "NEXT_FUNSCRIPTED"]
+
+
+@pytest.mark.parametrize(("action", "playing", "why"), [
+    ("nudge_prev", {"duration_ms": 8_000, "position_ms": 4_000}, "This video is 10s or shorter"),
+    ("nudge_next", {"duration_ms": 8_000, "position_ms": 4_000}, "This video is 10s or shorter"),
+    ("nudge_prev", {"duration_ms": 30_000, "position_ms": 4_000}, "Less than 10s into this video"),
+    ("nudge_next", {"duration_ms": 30_000, "position_ms": 26_000},
+     "Less than 10s left in this video"),
+    ("nudge_next", {"image": True}, "This is an image"),
+])
+def test_a_ten_second_step_with_no_room_for_it_stays_put_and_says_why(
+        qtbot, tmp_path, action, playing, why):
+    said = []
+    slideshow = _slideshow(qtbot, tmp_path, say=_into(said))
+    _says(slideshow, video="one.mp4", **playing)
+    slideshow.tick()
+    _sent(slideshow)
+
+    assert answer(slideshow, action)
+
+    assert (_sent(slideshow), said) == ([], [why])
 
 
 def test_reset_is_faded_while_the_slideshow_is_at_its_defaults(qtbot, tmp_path):

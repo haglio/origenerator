@@ -7,10 +7,9 @@ from pathlib import Path
 
 from app_support import library_layout
 from app_support.json_store import locked_update, read_json_or_empty
-from PIL import Image
 from shared_ui.orientation import orientation_of_size as shape_of_size
 
-from origenerator.media import MediaType, media_type_from_filename, video_frame_size
+from origenerator.media import MediaType, image_size, media_type_from_filename, video_frame_size
 from origenerator.output_places import IMAGES
 
 VIDEOS_KIND = "video"
@@ -37,16 +36,8 @@ class WorkflowFolders:
 
 
 def shape_of_a_saved_file(saved: Path) -> str | None:
-    size = video_frame_size(saved) if media_type_from_filename(saved.name) == MediaType.VIDEO else _image_size(saved)
+    size = video_frame_size(saved) if media_type_from_filename(saved.name) == MediaType.VIDEO else image_size(saved)
     return None if size is None else shape_of_size(*size)
-
-
-def _image_size(saved: Path) -> tuple[int, int] | None:
-    try:
-        with Image.open(saved) as image:
-            return image.size
-    except (OSError, ValueError):
-        return None
 
 
 def home_of_what_a_workflow_makes(*, workflow_name: str, shown_as: str, videos_are_kept_among: str,
@@ -81,6 +72,11 @@ def _made_by_a_model(stage: str, kept_among: str, shape: str | None, category: s
 
 def _as_a_subfolder(filed: library_layout.Place) -> str:
     return "/".join((library_layout.ITEMS, *astuple(filed)))
+
+
+def enhanced_and_made_by_a_model(library: Path, category: str) -> list[Path]:
+    enhanced = Path(library, library_layout.ITEMS, library_layout.ENHANCED)
+    return sorted(enhanced.glob(f"*/{library_layout.FLAT}/*/{library_layout.AI}/{category}/*/*"))
 
 
 def _enhanced_place_of(enhanced_from: Path | None) -> library_layout.Place | None:

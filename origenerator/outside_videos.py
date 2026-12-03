@@ -30,6 +30,7 @@ from origenerator.media import MediaType, media_type_from_filename
 from origenerator.one_at_a_time import WAIT_S, Turn
 from origenerator.one_look import looking_once, stat_of
 from origenerator.output_files import library_paths_in
+from origenerator.reorganized_homes import enhanced_and_made_by_a_model
 from origenerator.thumbnail import (
     first_frame_of,
     generate_animated_thumbnail,
@@ -100,9 +101,8 @@ class Places:
     def filed_by_site(self) -> list[tuple[str, Path]]:
         if not self.reorganized:
             return filed_upscales(self.upscaled_dir)
-        enhanced = Path(self.library_root, library_layout.ITEMS, library_layout.ENHANCED)
-        return [(video.parent.name, video) for video in sorted(enhanced.glob(
-            f"*/{library_layout.FLAT}/*/{library_layout.AI}/{library_layout.EXTERNAL_SITE}/*/*"))]
+        return [(video.parent.name, video) for video in enhanced_and_made_by_a_model(
+            self.library_root, library_layout.EXTERNAL_SITE)]
 
     def site_of(self, video: Path) -> str | None:
         if not self.reorganized:

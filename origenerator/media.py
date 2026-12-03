@@ -5,6 +5,8 @@ from enum import StrEnum
 from pathlib import Path
 from typing import NamedTuple
 
+from PIL import Image
+
 from origenerator.one_look import is_file
 
 IMAGE_EXTS = frozenset({".png", ".jpg", ".jpeg", ".webp"})
@@ -89,6 +91,14 @@ def video_header(video_path) -> VideoHeader | None:
     if header.width <= 0 or header.height <= 0 or not header.fps or header.fps <= 0             or not header.frames or header.frames <= 0:
         return None
     return header
+
+
+def image_size(image_path) -> tuple[int, int] | None:
+    try:
+        with Image.open(image_path) as image:
+            return image.size
+    except (OSError, ValueError):
+        return None
 
 
 def video_frame_size(video_path) -> tuple[int, int] | None:

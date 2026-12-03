@@ -9,6 +9,7 @@ from app_support.video_names import UPSCALE_SUFFIX
 
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.one_look import stat_of
+from origenerator.reorganized_homes import enhanced_and_made_by_a_model
 
 SHAPES = ("landscape", "portrait")
 
@@ -30,9 +31,8 @@ class EvolverUpscales:
 
     @classmethod
     def among_the_enhanced(cls, library, source: str) -> EvolverUpscales:
-        enhanced = Path(library, library_layout.ITEMS, library_layout.ENHANCED)
-        made_here = enhanced.glob(f"*/{library_layout.FLAT}/*/{library_layout.AI}/{source}/*/*")
-        return cls({stem: path for path in sorted(made_here) if (stem := original_stem(path)) is not None})
+        return cls({stem: path for path in enhanced_and_made_by_a_model(library, source)
+                    if (stem := original_stem(path)) is not None})
 
     def upscale_of(self, video) -> Path | None:
         video = Path(video)

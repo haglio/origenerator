@@ -186,6 +186,24 @@ def test_a_subfolder_that_starts_at_the_items_is_a_place_in_the_reorganized_libr
     assert places.folder("video") == tmp_path / "library" / "videos" / "video"
 
 
+def test_what_was_made_here_is_found_among_the_originals_and_the_enhanced_images_of_a_reorganized_library(tmp_path):
+    places = OutputPlaces.from_settings(_library(tmp_path), comfyui_dir=tmp_path / "ComfyUI",
+                                        reorganized_library=tmp_path / "library")
+    an_enhanced_image = "items/enhanced/images/2D/portrait/AI/origenerator/a_workflow"
+    kept = {
+        _touch(places.folder(A_PLACE) / "a.mp4"): A_PLACE,
+        _touch(places.folder(an_enhanced_image) / "b.png"): an_enhanced_image,
+    }
+    for elsewhere in ("items/inbox/videos/2D/unspecified_geometry/AI/origenerator/a_workflow",
+                      "items/enhanced/videos/2D/portrait/AI/origenerator/a_workflow",
+                      "items/trash/videos/2D/portrait/AI/origenerator/a_workflow",
+                      "items/originals/videos/2D/portrait/AI/external_site/a_site",
+                      "items/originals/videos/2D/portrait/non_AI/full/other"):
+        _touch(places.folder(elsewhere) / "c.mp4")
+
+    assert dict(places.files()) == kept
+
+
 def test_a_folder_among_the_items_reads_back_as_that_place(tmp_path):
     places = OutputPlaces.from_settings(_library(tmp_path), comfyui_dir=tmp_path,
                                         reorganized_library=tmp_path / "library")

@@ -596,10 +596,11 @@ listing asks only for sources it knows.
 
 ## A video's filename is not the video
 
-A finished video is numbered after the highest number in the folder it is filed
-in or held in Trash, so a deleted video's filename goes to a later one once
-Trash has let the deleted one go, and two videos
-can share a name: in two folders, or in one folder as an mp4 and a webm. So a
+A number once given is never given again (`numbers_given`), so no later video
+takes a deleted one's name, but two videos can share a name: in two folders,
+or in one folder as an mp4 and a webm. An enhanced version belongs to the
+video its name says it was made from, and no file date has a say in that:
+rewriting a video's file moves its date and changes nothing else. So a
 script is filed where its video is, under the video's whole filename
 (`funscript_path_for`), where Evolver's Make funscripts files GoblinScript's,
 and moves with the video when the app follows a move.

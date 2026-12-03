@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -16,7 +15,6 @@ def _video_of_ours(tmp_path, db, prompt_id: str):
     video = tmp_path / "videos" / f"{prompt_id}.mp4"
     video.parent.mkdir(parents=True, exist_ok=True)
     video.write_bytes(b"video")
-    os.utime(video, (1_000, 1_000))
     db.insert_rows([{"prompt_id": prompt_id, "source": "generated", "workflow_name": "wan22_i2v",
                      "workflow_version": "1", "status": "completed", "params_json": "{}",
                      "workflow_json": "{}",

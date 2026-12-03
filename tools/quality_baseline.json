@@ -47,7 +47,6 @@
     "tests/test_drop_target.py": 2,
     "tests/test_drop_zone.py": 1,
     "tests/test_enhance_pane.py": 9,
-    "tests/test_evolver_upscales.py": 1,
     "tests/test_folder_actions.py": 1,
     "tests/test_folder_path.py": 1,
     "tests/test_folder_tree.py": 10,

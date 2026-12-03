@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextlib
 import os
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 from app_support.video_names import stem_as_made
@@ -58,13 +59,17 @@ def _videos_comfyui_reports(names: list[str]) -> list[str]:
     return [video["filename"] for video in videos if video["filename"] not in silent]
 
 
-def file_into_library(files: list[dict], places: OutputPlaces, prompt_id: str) -> list[dict]:
+HomeOf = Callable[[str, Path], str]
+
+
+def file_into_library(files: list[dict], places: OutputPlaces, prompt_id: str, *,
+                      home_of: HomeOf | None = None) -> list[dict]:
     with filing_one_at_a_time:
-        return _file_the_run_into_the_library(files, places, prompt_id)
+        return _file_the_run_into_the_library(files, places, prompt_id, home_of)
 
 
 def _file_the_run_into_the_library(files: list[dict], places: OutputPlaces,
-                                   prompt_id: str) -> list[dict]:
+                                   prompt_id: str, home_of: HomeOf | None) -> list[dict]:
     run = _run_subfolder(places, prompt_id)
     held = _numbers_given(places)
     homes = _Homes()
@@ -74,9 +79,10 @@ def _file_the_run_into_the_library(files: list[dict], places: OutputPlaces,
         if (subfolder, name) in filed or not subfolder.startswith(f"{run}/"):
             continue
         kind = subfolder.removeprefix(f"{run}/")
-        moved = _file_into_its_home(places.comfyui / subfolder, name, places.folder(kind), held,
+        home = kind if home_of is None else home_of(kind, places.comfyui / subfolder / name)
+        moved = _file_into_its_home(places.comfyui / subfolder, name, places.folder(home), held,
                                     homes)
-        filed.update({(subfolder, was): (kind, now) for was, now in moved.items()})
+        filed.update({(subfolder, was): (home, now) for was, now in moved.items()})
     _remove_what_is_left_empty(places.run(prompt_id))
     return [_as_filed(record, filed) for record in files]
 
@@ -169,8 +175,8 @@ def _key(record: dict) -> tuple[str, str]:
 
 
 def _as_filed(record: dict, filed: dict[tuple[str, str], tuple[str, str]]) -> dict:
-    kind_and_name = filed.get(_key(record))
-    if kind_and_name is None:
+    home_and_name = filed.get(_key(record))
+    if home_and_name is None:
         return record
-    kind, name = kind_and_name
-    return {**record, "subfolder": kind, "filename": name}
+    home, name = home_and_name
+    return {**record, "subfolder": home, "filename": name}

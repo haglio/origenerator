@@ -391,3 +391,21 @@ def test_two_runs_finishing_together_are_numbered_into_the_library_one_after_the
     assert others_could_file == [False, False]
     assert sorted(entry["filename"] for files in filed for entry in files) == [
         "alpha_t2i_00001_.png", "alpha_t2i_00002_.png"]
+
+
+def test_a_finished_video_is_filed_where_the_reorganized_library_keeps_it(tmp_path):
+    places = replace(_places(tmp_path), reorganized_library=tmp_path / "library")
+    its_place = "items/originals/videos/2D/portrait/AI/origenerator/a_workflow"
+    waiting = _saved_by_comfyui(places, "run-nine", "video", "beta_i2v_00001.mp4")
+    asked = []
+
+    def home_of(kind: str, saved: Path) -> str:
+        asked.append((kind, saved))
+        return its_place
+
+    filed = file_into_library([_listed("run-nine", "video", "beta_i2v_00001.mp4")], places, "run-nine",
+                              home_of=home_of)
+
+    assert asked == [("video", waiting)]
+    assert filed == [{"filename": "beta_i2v_00001.mp4", "subfolder": its_place, "type": "output"}]
+    assert (tmp_path / "library" / its_place / "beta_i2v_00001.mp4").read_bytes() == b"new"

@@ -176,6 +176,27 @@ def test_a_finished_run_is_filed_in_the_library_before_its_thumbnail_is_drawn(tm
     assert Path(thumb).is_file()
 
 
+def test_in_a_reorganized_library_a_finished_image_is_filed_among_the_originals_by_its_shape(tmp_path):
+    library = tmp_path / "library"
+    places = OutputPlaces(comfyui=tmp_path / "comfyui saves", images=library / "images",
+                          videos=library / "videos", scripts=library / "scripts",
+                          audio=library / "sounds", reorganized_library=library)
+    waiting = places.run("n1") / "image"
+    waiting.mkdir(parents=True)
+    Image.new("RGB", (8, 16), (10, 20, 30)).save(waiting / "sdxl_t2i_00001_.png")
+    history = {"outputs": {"7": {"images": [
+        {"filename": "sdxl_t2i_00001_.png", "subfolder": "origenerator/n1/image", "type": "output"}]}}}
+
+    files, thumb, _duration = completion.extract_completion(
+        SDXL, history, OutputFolders(places, tmp_path / "records" / "thumbs"), "n1")
+
+    its_place = f"items/originals/images/2D/portrait/AI/origenerator/{SDXL.display_name.replace(' ', '_')}"
+    assert files == [{"filename": "sdxl_t2i_00001_.png", "subfolder": its_place, "type": "output"}]
+    assert (library / its_place / "sdxl_t2i_00001_.png").is_file()
+    assert (tmp_path / "records" / "workflow_folders.json").is_file()
+    assert Path(thumb).is_file()
+
+
 ENHANCE = WORKFLOW_REGISTRY["image_enhance"]
 BEFORE_THE_FIX, FIXED = (10, 10, 10), (200, 0, 0)
 

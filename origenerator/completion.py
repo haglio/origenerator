@@ -5,13 +5,16 @@ import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
-from origenerator import fixes_kept
+from app_support import library_layout
+
+from origenerator import content, fixes_kept, reorganized_homes
 from origenerator.config import OUTPUT_PLACES
 from origenerator.fix_switches import FIXES_KEY, KEPT_KEY
 from origenerator.gallery.output import output_file_path
 from origenerator.generation_state import GenerationStatus
 from origenerator.item_shape import shape_its_files_say
-from origenerator.library_filing import file_into_library
+from origenerator.library_filing import HomeOf, file_into_library
+from origenerator.media import ItemType
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.thumbnail import animate_if_video, generate_thumbnail
 from origenerator.timing import execution_duration_seconds
@@ -25,7 +28,7 @@ def extract_completion(workflow, history_data, folders: OutputFolders, prompt_id
     places, thumb_dir = folders
     made = _with_what_each_fix_redrew(workflow.extract_output_info(history_data), history_data,
                                       places, fixes_kept.folder_beside(thumb_dir), prompt_id)
-    files = file_into_library(made, places, prompt_id)
+    files = file_into_library(made, places, prompt_id, home_of=_home_of_what_it_makes(workflow, folders))
     thumb = _make_thumbnail(workflow, files, places, thumb_dir, prompt_id)
     source = _first_output_file(files, places)
     if source is not None:
@@ -36,6 +39,18 @@ def extract_completion(workflow, history_data, folders: OutputFolders, prompt_id
         logger.warning("Duration parse failed for %s: %s", prompt_id, e)
         duration = None
     return files, thumb, duration
+
+
+def _home_of_what_it_makes(workflow, folders: OutputFolders) -> HomeOf | None:
+    places, thumb_dir = folders
+    if places.reorganized_library is None:
+        return None
+    _one_flick, many_flicks = content.genau_flick_words()
+    return reorganized_homes.home_of_what_a_workflow_makes(
+        workflow_name=workflow.name, shown_as=workflow.display_name,
+        videos_are_kept_among=many_flicks if workflow.item_type is ItemType.FLICK else library_layout.VIDEOS,
+        folders=reorganized_homes.WorkflowFolders.kept_beside(thumb_dir),
+        shape_of=reorganized_homes.shape_of_a_saved_file)
 
 
 def _with_what_each_fix_redrew(made: list[dict], history_data: dict, places: OutputPlaces,

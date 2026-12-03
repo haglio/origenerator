@@ -31,7 +31,7 @@ def _editing(qtbot, rows, **parts):
         folder_switches=None, asks_over=over,
         screen=AroundAnEdit(refresh=_nothing, re_aim_every_button=_nothing, delete_rows=_nothing,
                             current_group=_nothing, showing_search=lambda: False,
-                            draw_folder_favorite=_nothing),
+                            draw_folder_favorite=_nothing, forget_folders=_nothing),
         **parts)
     return editing, model
 

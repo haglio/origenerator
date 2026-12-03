@@ -30,6 +30,12 @@ class NavigationHistory:
         del self._stack[self._index + 1:]
         self._stack[self._index] = location
 
+    def forget(self, views: set[str]) -> None:
+        kept_before = [loc for loc in self._stack[:self._index + 1] if loc.view not in views]
+        kept_after = [loc for loc in self._stack[self._index + 1:] if loc.view not in views]
+        self._stack = kept_before + kept_after
+        self._index = len(kept_before) - 1 if kept_before else (0 if kept_after else -1)
+
     def can_go_back(self) -> bool:
         return self._index > 0
 

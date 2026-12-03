@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from origenerator.navigation import NavigationHistory
+from origenerator.navigation import Location, NavigationHistory
 
 
 def test_new_history_cannot_move_in_either_direction():
@@ -92,3 +92,17 @@ def test_replacing_in_an_empty_history_visits():
 
     assert history.current() == "a"
     assert not history.can_go_back()
+
+
+def test_forgetting_folders_takes_their_stops_out_and_keeps_the_place():
+    history = NavigationHistory()
+    for view in ("a", "gone", "b", "gone", "c"):
+        history.visit(Location(view))
+    history.back()
+
+    history.forget({"gone"})
+
+    assert history.current() == Location("b")
+    assert history.back() == Location("a")
+    assert history.forward() == Location("b")
+    assert history.forward() == Location("c")

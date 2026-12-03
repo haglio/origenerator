@@ -997,6 +997,40 @@ def test_deleting_a_folder_lands_on_its_parent_whatever_was_open_before(qtbot, t
         "the folder opened before may be far off in the TOC; the parent is where the deleted one stood")
 
 
+def test_back_after_deleting_a_folder_goes_to_the_folder_open_before_it(qtbot, tmp_path):
+    db = Database(tmp_path / "g.db")
+    out = tmp_path / "output"
+    out.mkdir()
+    for pid, prompt in [("i1", "a cat"), ("i2", "a dog")]:
+        db.insert_generation(NewGeneration(
+            prompt_id=pid, workflow_name="sdxl_t2i", workflow_version="v1",
+            positive_prompt=prompt,
+            params_json=json.dumps({"positive_prompt": prompt, "steps": 20}),
+            workflow_json="{}",
+        ))
+        (out / f"sdxl_t2i_{pid}.png").write_bytes(b"x")
+        db.update_generation(
+            pid, status="completed",
+            output_files=json.dumps([{"filename": f"sdxl_t2i_{pid}.png", "subfolder": ""}]),
+        )
+    actions = GalleryEdits(db, OutputPlaces.in_one_folder(out), Trash(tmp_path / "trash"))
+    view = GalleryView(db, actions=actions)
+    qtbot.addWidget(view)
+    view.refresh()
+    lora = _at(_image_workflow(view._tree), 0, 0)
+    first_key = _at(lora, 0).data(0, _GROUP_ROLE).key
+    view._tree.setCurrentItem(_at(lora, 0))
+    view._tree.setCurrentItem(_at(lora, 1))
+    _click_off(view)
+    view._confirm = view.toc_editing.confirm = lambda text: True
+    view._delete_selection()
+
+    view._navigation.go_back()
+
+    assert view._tree.currentItem().data(0, _GROUP_ROLE).key == first_key, (
+        "the deleted folder is no place to go back to, so one press passes it by")
+
+
 def test_delete_folder_refuses_a_workflow_group(qtbot):
     actions = FakeActions()
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]), actions=actions)

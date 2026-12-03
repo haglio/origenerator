@@ -410,7 +410,8 @@ class GalleryView(QWidget):
                 refresh=self.refresh, re_aim_every_button=self._re_aim_every_button,
                 delete_rows=self._delete_rows, current_group=self.current_group,
                 showing_search=self._gallery_pane.showing_search,
-                draw_folder_favorite=self._draw_a_folders_favorite))
+                draw_folder_favorite=self._draw_a_folders_favorite,
+                forget_folders=self._forget_folders))
         DropTarget(self._scroll, self.toc_editing.landing_in_the_open_collection,
                    self.toc_editing.dropped)
         self._gallery_pane.folder_menu_requested.connect(self.toc_editing.folder_context_menu)
@@ -1205,6 +1206,9 @@ class GalleryView(QWidget):
             recently_worked=library.recently_worked(trees),
         )
         self.toc.picked_together = None
+
+    def _forget_folders(self, keys: set[str]) -> None:
+        self._navigation.forget_folders(keys)
 
     def _show_the_folder_again(self, item) -> None:
         if self._tree.is_current(item):

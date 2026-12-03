@@ -66,6 +66,10 @@ class NavigationController:
             self._history.visit(location)
         self._sync_buttons()
 
+    def forget_folders(self, keys: set[str]) -> None:
+        self._history.forget(keys)
+        self._sync_buttons()
+
     def go_back(self) -> None:
         self._walk(self._history.back())
 

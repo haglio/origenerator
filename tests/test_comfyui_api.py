@@ -52,6 +52,17 @@ def test_a_submitted_job_keeps_the_prompt_id_this_app_chose_for_it():
     assert body["prompt_id"] == "our-id"
     assert "1" in body["prompt"]
 
+
+def test_a_submitted_job_asks_the_video_node_to_save_no_still_beside_its_video():
+    client = ComfyUIApi(client_id="test-client", folders=SUITE_FOLDERS)
+
+    with patch("urllib.request.urlopen", return_value=_mock_response(200, b'{"prompt_id": "our-id"}')) as urlopen:
+        client.submit_job({"1": {"class_type": "Test", "inputs": {}}}, "our-id")
+
+    posted = json.loads(urlopen.call_args[0][0].data)
+    assert posted["extra_data"]["extra_pnginfo"]["workflow"]["extra"]["VHS_MetadataImage"] is False
+
+
 def test_submit_job_surfaces_comfyui_node_validation_detail_on_400():
     client = ComfyUIApi(client_id="test-client", folders=SUITE_FOLDERS)
     body = json.dumps({

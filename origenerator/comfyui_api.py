@@ -23,6 +23,7 @@ _QUEUE_READ_THIS_POLL: ContextVar[dict | None] = ContextVar("queue_read_this_pol
 _HTTP_TIMEOUT_S = 30.0
 
 _POLL_TIMEOUT_S = 2.0
+_NO_STILL_BESIDE_A_VIDEO = {"extra_pnginfo": {"workflow": {"extra": {"VHS_MetadataImage": False}}}}
 
 # ComfyUI validates a prompt on its event loop after logging it and answers nothing meanwhile.
 # Validating one two-scene video took it fifty seconds.
@@ -240,6 +241,7 @@ class ComfyUIApi:
             "prompt": workflow_payload,
             "client_id": self.client_id,
             "prompt_id": prompt_id,
+            "extra_data": _NO_STILL_BESIDE_A_VIDEO,
         }).encode()
         req = urllib.request.Request(
             f"{self.base_url}/prompt",

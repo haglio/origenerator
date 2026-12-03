@@ -10,6 +10,7 @@ from shared_ui.spacing import BUTTON_RADIUS, GAP_MEDIUM, GAP_SMALL
 from shared_ui.tick_control import TickControl
 
 from origenerator.fix_switches import BAD, ON, FixSwitch
+from origenerator.gui.kept_room import kept_room_while_hidden
 from origenerator.gui.text_color import color_text
 
 FOUND_NOTHING = "This fix found nothing to redraw in this image"
@@ -51,13 +52,6 @@ def _box_edge() -> int:
     return TickControl().sizeHint().height()
 
 
-def _kept_room_while_hidden(widget: QWidget) -> QWidget:
-    policy = widget.sizePolicy()
-    policy.setRetainSizeWhenHidden(True)
-    widget.setSizePolicy(policy)
-    return widget
-
-
 def _said(text: str) -> QLabel:
     label = QLabel(text)
     label.setStyleSheet(_SEE_THROUGH)
@@ -97,11 +91,11 @@ class _BadMark(QWidget):
         across = QHBoxLayout(self)
         across.setContentsMargins(0, 0, 0, 0)
         across.setSpacing(GAP_SMALL)
-        self._asks = _kept_room_while_hidden(_said(ASKS_WHETHER_BAD))
+        self._asks = kept_room_while_hidden(_said(ASKS_WHETHER_BAD))
         self._asks.setObjectName("fix bad asked")
         color_text(self._asks, TEXT_MUTED)
         across.addWidget(self._asks, 0, Qt.AlignmentFlag.AlignVCenter)
-        self._marks = _kept_room_while_hidden(QWidget())
+        self._marks = kept_room_while_hidden(QWidget())
         self._marks.setFixedSize(_box_edge(), _box_edge())
         self._marks.setStyleSheet(_SEE_THROUGH)
         self._either = QStackedLayout(self._marks)

@@ -7,6 +7,8 @@ from shared_ui.colors import TEXT_SECONDARY
 from shared_ui.icons import CANVAS, icon_pixmap
 from shared_ui.spacing import BUTTON_ICON_INSET, BUTTON_PAD_H_TIGHT
 
+from origenerator.gui.kept_room import kept_room_while_hidden
+
 HIDE_AFTER_LEAVING_MS = 150
 
 
@@ -42,10 +44,7 @@ class _ShownWhileHovered(QObject):
         self._hide_soon.setSingleShot(True)
         self._hide_soon.setInterval(HIDE_AFTER_LEAVING_MS)
         self._hide_soon.timeout.connect(self._hide_unless_hovered)
-        policy = button.sizePolicy()
-        policy.setRetainSizeWhenHidden(True)
-        button.setSizePolicy(policy)
-        button.hide()
+        kept_room_while_hidden(button).hide()
         for area in areas:
             area.installEventFilter(self)
 

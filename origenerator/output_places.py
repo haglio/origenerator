@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
-from app_support import mirrored_tree
+from app_support import library_layout, mirrored_tree
 
 from origenerator.one_look import entries_in
 
@@ -88,11 +88,26 @@ class OutputPlaces:
                 if child not in named and child != self.working]
 
     def files(self) -> Iterator[tuple[Path, str]]:
-        for home in [*self._named().values(), *self.video_folders()]:
-            for folder, names in files_under(home):
-                subfolder = self.subfolder_of(folder)
-                yield from ((folder / name, subfolder) for name in names)
+        for folder, names in self._folders_of_what_was_made_here():
+            subfolder = self.subfolder_of(folder)
+            yield from ((folder / name, subfolder) for name in names)
         yield from ((path, "") for path in _files_in(self.comfyui))
+
+    def _folders_of_what_was_made_here(self) -> Iterator[tuple[Path, list[str]]]:
+        for home in [*self._named().values(), *self.video_folders()]:
+            yield from files_under(home)
+        yield from self._made_here_in_a_reorganized_library()
+
+    def _made_here_in_a_reorganized_library(self) -> Iterator[tuple[Path, list[str]]]:
+        if self.reorganized_library is None:
+            return
+        items = self.reorganized_library / ITEMS_OF_THE_REORGANIZED_LIBRARY
+        for home in (items / library_layout.ORIGINALS,
+                     items / library_layout.ENHANCED / library_layout.IMAGES):
+            for folder, names in files_under(home):
+                filed = names and library_layout.place_filed_at(folder / names[0])
+                if filed and filed.made_by_a_model and filed.category == library_layout.ORIGENERATOR:
+                    yield folder, names
 
     @property
     def working(self) -> Path:

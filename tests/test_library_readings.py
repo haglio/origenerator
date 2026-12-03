@@ -168,6 +168,50 @@ def test_a_poll_after_any_write_reads_the_library_again(tmp_path):
     assert read_whole(db, last).rows[0]["favorite"]
 
 
+def test_a_library_nobody_wrote_to_since_it_was_read_is_known_unmoved_without_reading_it(
+        tmp_path, monkeypatch):
+    readings, db, _published = _readings(tmp_path, _image("a"))
+    readings.moved_to(*readings.read())
+    listed = []
+    monkeypatch.setattr(db, "list_generations", lambda: listed.append(1) or [])
+
+    assert (readings.unmoved_since_read(), listed) == (True, [])
+
+
+def test_a_library_written_to_since_it_was_read_may_have_moved(tmp_path):
+    readings, db, _published = _readings(tmp_path, _image("a"))
+    readings.moved_to(*readings.read())
+
+    db.set_generation_favorite("a", True)
+
+    assert readings.unmoved_since_read() is False
+
+
+def test_a_read_that_finds_nothing_moved_tells_the_library_it_is_unmoved_as_of_that_read(tmp_path):
+    readings, db, _published = _readings(tmp_path, _image("a"))
+    readings.moved_to(*readings.read())
+    db.set_generation_favorite("a", True)
+    db.set_generation_favorite("a", False)
+
+    readings.is_news(read_whole(db), readings.drawn_version)
+
+    assert readings.unmoved_since_read() is True
+
+
+def test_a_library_never_read_may_have_moved(tmp_path):
+    readings, _db, _published = _readings(tmp_path, _image("a"))
+
+    assert readings.unmoved_since_read() is False
+
+
+def test_a_library_known_through_a_read_made_off_the_windows_thread_is_known_unmoved(tmp_path):
+    readings, db, _published = _readings(tmp_path, _image("a"))
+
+    readings.moved_to_read(read_whole(db))
+
+    assert readings.unmoved_since_read() is True
+
+
 def _counting_fingerprints(monkeypatch) -> list[int]:
     counted: list[int] = []
     real = library_readings._rows_fingerprint

@@ -1005,9 +1005,11 @@ class GalleryView(QWidget):
         super().closeEvent(event)
 
     def refresh(self, *, only_if_moved: bool = False):
-        rows, meta = self.library.read()
-        self._draw_the_library(rows, meta, moved=self.library.moved_to(rows, meta),
-                               only_if_moved=only_if_moved)
+        if not (only_if_moved and self.library.unmoved_since_read()):
+            rows, meta = self.library.read()
+            if self.library.moved_to(rows, meta) or not only_if_moved:
+                self._take_the_moved_library(rows, meta)
+        self.slideshows.fill_the_wanted_regions()
 
     def refresh_off_the_window_thread(self, then: Callable[[], None] | None = None) -> None:
         self._redraws.ask(None if then is None else lambda _drew: then())
@@ -1016,21 +1018,18 @@ class GalleryView(QWidget):
         if read is None:
             self.refresh()
             return True
-        moved = self.library.moved_to_read(read)
-        if not (moved or even_unmoved):
+        if not (self.library.moved_to_read(read) or even_unmoved):
             return False
-        self._draw_the_library(read.rows, read.meta, moved=moved, prepared=read.prepared)
+        self._take_the_moved_library(read.rows, read.meta, read.prepared)
+        self.slideshows.fill_the_wanted_regions()
         return True
 
-    def _draw_the_library(self, rows, meta, *, moved: bool, only_if_moved: bool = False,
-                          prepared: Prepared | None = None) -> None:
-        if moved or not only_if_moved:
-            if self.rest_built:
-                self._rebuild(rows, meta, prepared=prepared)
-            else:
-                self.library.take(rows, meta, self._tree.shapes, prepared)
-            self.slideshows.library_moved()
-        self.slideshows.fill_the_wanted_regions()
+    def _take_the_moved_library(self, rows, meta, prepared: Prepared | None = None) -> None:
+        if self.rest_built:
+            self._rebuild(rows, meta, prepared=prepared)
+        else:
+            self.library.take(rows, meta, self._tree.shapes, prepared)
+        self.slideshows.library_moved()
 
     def _poll(self):
         if self._poll_inflight or (self.window().isMinimized()

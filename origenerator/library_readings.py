@@ -74,6 +74,8 @@ class LibraryReadings:
         self._shapes: tuple = ()
         self.drawn_version = 0
         self._fingerprint: tuple = (None, None)
+        self._read_at = None
+        self._fingerprinted_at = None
         self._lists_built_from = None
         self._fingerprinted: tuple[list, int] | None = None
         self.drawn_from: Prepared | None = None
@@ -91,13 +93,19 @@ class LibraryReadings:
         return self._before_drawn.now()
 
     def read(self) -> tuple[list[dict], dict]:
+        self._read_at = self._db.library_version()
         return self._db.list_generations(), self._db.folder_meta_map()
 
+    def unmoved_since_read(self) -> bool:
+        return self._fingerprinted_at == self._db.library_version()
+
     def moved_to(self, rows, meta) -> bool:
+        self._fingerprinted_at = self._read_at
         return self._moved_to(self._fingerprint_of(rows, meta))
 
     def moved_to_read(self, read: Read) -> bool:
         self._fingerprinted = (read.rows, read.fingerprint[0])
+        self._fingerprinted_at = read.version
         return self._moved_to(read.fingerprint)
 
     def _moved_to(self, fingerprint) -> bool:
@@ -107,7 +115,10 @@ class LibraryReadings:
 
     def is_news(self, read: Read, read_at: int) -> bool:
         self._fingerprinted = (read.rows, read.fingerprint[0])
-        if read.fingerprint == self._fingerprint or read_at != self.drawn_version:
+        if read_at != self.drawn_version:
+            return False
+        self._fingerprinted_at = read.version
+        if read.fingerprint == self._fingerprint:
             return False
         self._fingerprint = read.fingerprint
         return True

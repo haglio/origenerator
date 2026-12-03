@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+
+from app_support import library_layout
 
 from origenerator import config
 from origenerator.content import item_words
@@ -23,13 +25,18 @@ def non_ai_workflow(folder: str) -> str:
     return _PREFIX + folder
 
 
-def folder_named(folder: Path, named_from: Path) -> str:
-    return " ".join(folder.relative_to(named_from).parts[:FOLDER_PARTS_IN_A_NAME])
+def folder_named(folder: str) -> str:
+    return " ".join(PurePosixPath(folder).parts[:FOLDER_PARTS_IN_A_NAME])
+
+
+def folder_of_what_is_filed_at(filed: library_layout.Place) -> str:
+    sorted_under = (filed.category, filed.subcategory)
+    return "/".join(sorted_under if filed.presentation == library_layout.FLAT else (library_layout.VR, *sorted_under))
 
 
 @lru_cache(maxsize=1)
 def _folders_named(folders: tuple[Path, ...], named_from: Path) -> frozenset[str]:
-    return frozenset(folder_named(folder, named_from) for folder in folders)
+    return frozenset(folder_named(folder.relative_to(named_from).as_posix()) for folder in folders)
 
 
 def where_genaus_flicks_are_named_from() -> Path:
@@ -37,6 +44,8 @@ def where_genaus_flicks_are_named_from() -> Path:
 
 
 def genau_keeps(folder: str) -> bool:
+    if config.OUTPUT_PLACES.reorganized_library is not None:
+        return library_layout.GENAUMACHER in folder.split(" ")
     return folder in _folders_named(tuple(config.GENAU_FLICKS_NO_MODEL_MADE),
                                     where_genaus_flicks_are_named_from())
 

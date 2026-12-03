@@ -194,6 +194,22 @@ def test_a_video_of_this_apps_own_named_like_an_upscale_keeps_its_own_script(tmp
     assert funscript_of(video, places=OutputPlaces.in_one_folder(tmp_path)) == own
 
 
+FILED = "videos/2D/portrait/AI/origenerator/a_workflow"
+
+
+def test_a_video_filed_in_a_reorganized_library_has_its_script_among_the_librarys_funscripts(tmp_path):
+    places = OutputPlaces.in_one_folder(tmp_path / "saves")
+    script = tmp_path / "library/funscripts/non_trash" / FILED / "video one.funscript"
+
+    assert funscript_path_for(tmp_path / "library/items/originals" / FILED / "video one.mp4", places=places) == script
+    assert funscript_of(tmp_path / "library/items/originals" / FILED / "video one.mp4", places=places) is None
+
+    write_funscript(script, back_and_forth_actions(2.0, hz=1.0))
+
+    for stage, name in (("originals", "video one.mp4"), ("enhanced", "video one_topaz.mp4")):
+        assert funscript_of(tmp_path / "library/items" / stage / FILED / name, places=places) == script
+
+
 def test_read_actions_passes_a_missing_script_through():
     assert read_actions(None) == []
 

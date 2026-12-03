@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from app_support import library_layout
 from app_support.funscript import (
     script_of,
     script_under_its_whole_filename,
@@ -18,7 +19,8 @@ from origenerator.output_places import OutputPlaces
 
 def funscript_path_for(video_path, *, places: OutputPlaces) -> Path:
     video = Path(video_path)
-    return (script_under_its_whole_filename(video, videos=places.videos, scripts=places.scripts)
+    return (library_layout.funscript_of(video)
+            or script_under_its_whole_filename(video, videos=places.videos, scripts=places.scripts)
             or places.scripts / (places.subfolder_of(video.parent) or "") / f"{video.name}.funscript")
 
 
@@ -31,6 +33,9 @@ def _beside(video_path) -> Path:
 
 
 def funscript_of(video_path, *, places: OutputPlaces) -> Path | None:
+    among_the_librarys_funscripts = library_layout.funscript_of(Path(video_path))
+    if among_the_librarys_funscripts is not None:
+        return _first_file([among_the_librarys_funscripts])
     original = original_stem(video_path)
     if original is not None:
         return _script_of_upscaled(original, places) or _filed_in_the_library(video_path, places)

@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from app_support.black_margins import Picture
+from app_support.black_margins import Picture as ShownPart
 from app_support.funscript import read_actions
 from funestra.zoom_to_fit import ZOOMS_NOTHING
 from PySide6.QtCore import (
@@ -95,7 +95,7 @@ class Viewport(QWidget):
                  make_player=QMediaPlayer, show_scrubber: bool = False, zoom=ZOOMS_NOTHING):
         super().__init__(parent)
         self._zoom = zoom
-        self._picture: Picture | None = None
+        self._shown_part: ShownPart | None = None
         self._margins_measured.connect(self._zoom_once_measured)
         self._pixmap: QPixmap | None = None
         self._image_size: QSize | None = None
@@ -346,24 +346,24 @@ class Viewport(QWidget):
         return rect
 
     def _zoom_past_black_margins(self, video) -> None:
-        picture = self._zoom.picture(video)
-        if picture is not None:
-            self._show_only(picture)
+        part = self._zoom.picture(video)
+        if part is not None:
+            self._show_only(part)
             return
         self._zoom.measure_later(video, then=self._margins_measured.emit)
 
-    def _zoom_once_measured(self, video, picture: Picture | None) -> None:
-        if picture is not None and self._media == (video, MediaType.VIDEO):
-            self._show_only(picture)
+    def _zoom_once_measured(self, video, part: ShownPart | None) -> None:
+        if part is not None and self._media == (video, MediaType.VIDEO):
+            self._show_only(part)
 
-    def _show_only(self, picture: Picture | None) -> None:
-        if picture is None and self._picture is None:
+    def _show_only(self, part: ShownPart | None) -> None:
+        if part is None and self._shown_part is None:
             return
-        self._picture = picture
-        self._video.show_only(picture, None if picture is None else self._video_resolution())
+        self._shown_part = part
+        self._video.show_only(part, None if part is None else self._video_resolution())
 
     def _resolution_arrived(self) -> None:
-        self._video.show_only(self._picture, self._video_resolution())
+        self._video.show_only(self._shown_part, self._video_resolution())
         self._place_controls()
         self.media_resized.emit()
 
@@ -373,8 +373,8 @@ class Viewport(QWidget):
         return resolution if isinstance(resolution, QSize) and resolution.isValid() else None
 
     def _shown_resolution(self) -> QSize | None:
-        if self._picture is not None:
-            return QSize(self._picture.width, self._picture.height)
+        if self._shown_part is not None:
+            return QSize(self._shown_part.width, self._shown_part.height)
         return self._video_resolution()
 
     def _drawn_size(self):

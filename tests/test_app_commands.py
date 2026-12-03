@@ -14,6 +14,7 @@ from origenerator.voice.app_commands import (
     spoken_phrases,
 )
 from origenerator.voice.commands import CollectionCommand, match_voice_command
+from origenerator.voice.said_to_a_funestra import ToTheSlideshow
 
 
 @pytest.mark.parametrize(("said", "wanted"), [
@@ -36,8 +37,12 @@ def test_the_words_fun_times_funestras_answer_to_mean_the_same_here():
     assert match_app_command("unlock") is AppCommand.UNLOCK
     assert match_app_command("next") is AppCommand.FORWARD
     assert match_app_command("previous") is AppCommand.BACK
-    assert match_app_command("skip") is AppCommand.FORWARD
-    assert match_app_command("back") is AppCommand.BACK
+
+
+@pytest.mark.parametrize(("said", "verb"), [("back", "nudge_prev"), ("skip", "nudge_next")])
+def test_back_and_skip_jump_ten_seconds_as_in_fun_time(said, verb):
+    assert match_app_command(said) is None
+    assert match_voice_command(said) == ToTheSlideshow(verb)
 
 
 def test_the_motion_bars_keep_fun_times_phrases():

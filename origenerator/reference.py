@@ -143,6 +143,7 @@ def _slideshow() -> ReferenceSection:
             _row("cycle seed — same settings, another seed", said=_heard_as("cycle_seed")),
             _row("cycle enhancement — the evolved version, the original it was made from, "
                  "or an enhancement", said=_heard_as("cycle_version")),
+            _row("jump back / ahead 10 seconds", said=_heard_as("nudge_prev", "nudge_next")),
             _row("jump to funscript — skips ahead to where the scripting starts up again",
                  said=_heard_as("funscript_jump")),
             _row("next funscripted — the next scripted video, landing where its action begins",

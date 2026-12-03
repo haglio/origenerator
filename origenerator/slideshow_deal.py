@@ -56,8 +56,9 @@ def taken_up(order_ids, current_id, *, passing, dealt_pass: SlideshowPlaylist,
         [by_id[pid] for pid in order_ids if pid in by_id], dealing.group,
         kept=lambda slide: slide.prompt_id == current_id)
     taken = {dealing.group(slide) for slide in remembered} - {None}
+    already = set(remembered)
     fresh = [slide for slide in dealt_pass.in_play_order()
-             if slide not in remembered and dealing.group(slide) not in taken]
+             if slide not in already and dealing.group(slide) not in taken]
     return _played_in([*remembered, *fresh], passing)
 
 

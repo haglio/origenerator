@@ -394,6 +394,24 @@ def test_another_sites_upscale_steps_to_the_video_it_was_made_from(tmp_path, mon
         str(upscale): [(upscale, "video", "Evolved", ()), (original, "video", "Original", ())]}
 
 
+def _filed_in_a_reorganized_library(library, stage: str, name: str) -> tuple[dict, Path]:
+    video = library / "items" / stage / "videos/2D/landscape/AI/external_site/example_site" / name
+    video.parent.mkdir(parents=True)
+    video.write_bytes(b"video")
+    return {"prompt_id": "o1", "workflow_name": "outside video: example_site",
+            "source": "outside", "params": "{}", "thumbnail_path": None,
+            "output_files": json.dumps([{"filename": video.name, "path": str(video)}])}, video
+
+
+def test_in_a_reorganized_library_an_enhanced_video_steps_to_its_original_and_an_original_to_nothing(tmp_path):
+    original_row, original = _filed_in_a_reorganized_library(tmp_path, "originals", "scene one.mp4")
+    row, enhanced = _filed_in_a_reorganized_library(tmp_path, "enhanced", "scene one_topaz.mp4")
+
+    assert LibrarySnapshot([row], evolvers_folder=tmp_path / "AI").versions_of([row]) == {
+        str(enhanced): [(enhanced, "video", "Evolved", ()), (original, "video", "Original", ())]}
+    assert LibrarySnapshot([original_row], evolvers_folder=tmp_path / "AI").versions_of([original_row]) == {}
+
+
 def test_another_sites_upscale_whose_original_is_gone_has_no_other_version(tmp_path, monkeypatch):
     row, _upscale, _original = _another_sites_upscale(tmp_path / "AI", monkeypatch, with_its_original=False)
 

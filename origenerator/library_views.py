@@ -6,7 +6,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
 
-from app_support import kino_folder
+from app_support import kino_folder, library_layout
 from app_support.media_renditions import original_rendition
 
 from origenerator import gallery, points_of_interest, trash_collection
@@ -297,10 +297,15 @@ class LibrarySnapshot:
     def _kinos_upscales(self) -> Path:
         return kino_folder.upscales_in(kino_folder.kino_dir())
 
+    def _is_an_enhanced_version(self, video: Path) -> bool:
+        filed = library_layout.place_filed_at(video)
+        if filed is not None:
+            return filed.stage == library_layout.ENHANCED
+        return video.is_relative_to(self._kinos_upscales)
+
     def _beside_its_original(self, resolved) -> list[EnhanceVersion]:
         original = (original_rendition(resolved[0], self._evolvers_folder)
-                    if resolved is not None
-                    and Path(resolved[0]).is_relative_to(self._kinos_upscales) else "")
+                    if resolved is not None and self._is_an_enhanced_version(Path(resolved[0])) else "")
         if not original:
             return []
         return upscale_and_original(file_at(Path(resolved[0])), file_at(Path(original)))

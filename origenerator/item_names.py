@@ -31,8 +31,7 @@ class ItemNames:
         self.version = 0
 
     @classmethod
-    def from_library(cls, db) -> ItemNames:
-        rows = db.list_generations()
+    def from_rows(cls, db, rows: list[dict]) -> ItemNames:
         names = cls(db)
         names.take(rows, trash_items(db.list_trashed()), gallery.start_frame_index(rows))
         return names

@@ -29,7 +29,7 @@ def library(tmp_path):
     _row(db, "gen-run", "video/run_00002_.mp4", thumb)
     _row(db, "gen-made", "video/made_00003_.mp4", thumb,
          params={"input_image": "image/pic_00001_.png [output]"})
-    names = ItemNames.from_library(db)
+    names = ItemNames.from_rows(db, db.list_generations())
     items = ZoneItems(
         db, names, LibraryViews(db),
         ZoneFolders(places=OutputPlaces.in_one_folder(output_dir),

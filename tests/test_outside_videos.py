@@ -473,7 +473,7 @@ def test_a_video_made_from_a_hidden_starting_frame_is_filed_under_the_frames_ite
     _video, _shown, frame = _brought_in(tmp_path)
     db = Database(tmp_path / "test.db")
     _made_here_from(db, frame)
-    names = ItemNames.from_library(db)
+    names = ItemNames.from_rows(db, db.list_generations())
 
     [folder] = _source_image_folders(build_gallery_tree(db.list_generations(),
                                                         name_of=names.of))
@@ -487,7 +487,7 @@ def test_a_hidden_starting_frame_goes_by_its_videos_name(tmp_path):
     db = Database(tmp_path / "test.db")
     _made_here_from(db, frame)
 
-    names = ItemNames.from_library(db)
+    names = ItemNames.from_rows(db, db.list_generations())
 
     [folder] = _source_image_folders(build_gallery_tree(db.list_generations(),
                                                         name_of=names.of))
@@ -603,7 +603,7 @@ def test_a_video_made_from_an_image_is_filed_under_that_images_folder(tmp_path):
     db = _brought_in_with_records(tmp_path, {
         "c1_topaz.mp4": _made_from_an_image("turn to the left", "a quiet shore", "22"),
         "c2_topaz.mp4": _made_from_an_image("turn to the right", "a quiet shore", "22")})
-    names, rows = ItemNames.from_library(db), db.list_generations()
+    names, rows = ItemNames.from_rows(db, db.list_generations()), db.list_generations()
     [image] = _images(db)
 
     [folder] = _source_image_folders(build_gallery_tree(
@@ -719,7 +719,7 @@ def test_items_numbered_in_a_folder_the_look_no_longer_files_them_in_are_numbere
 
     scan(db, _places(tmp_path), grab=_still)
 
-    names = ItemNames.from_library(db)
+    names = ItemNames.from_rows(db, db.list_generations())
     assert [names.of(row["prompt_id"])[-3:] for row in db.list_generations()] == ["000"] * 4
 
 
@@ -738,7 +738,7 @@ def test_videos_moved_to_their_kinds_folder_are_numbered_afresh_in_it(tmp_path):
 
     scan(db, _places(tmp_path), grab=_still)
 
-    names = ItemNames.from_library(db)
+    names = ItemNames.from_rows(db, db.list_generations())
     assert sorted(names.of(video["prompt_id"])[-3:] for video in _videos(db)) == [
         "000", "000", "001"]
 

@@ -61,9 +61,13 @@ def holders(rows: list[dict], item_type: str) -> list[Waiting]:
 
 def waiting(rows: list[dict], item_type: str, *,
             sent_back: tuple[str, ...] = ()) -> list[Waiting]:
+    return waiting_among(holders(rows, item_type), item_type, sent_back=sent_back)
+
+
+def waiting_among(every: list[Waiting], item_type: str, *,
+                  sent_back: tuple[str, ...] = ()) -> list[Waiting]:
     side = ItemType(item_type).filed_as
-    without_actions = [entry for entry in holders(rows, item_type)
-                       if not actions_of(entry.holder, side).actions]
+    without_actions = [entry for entry in every if not actions_of(entry.holder, side).actions]
     order = {prompt_id: place for place, prompt_id in enumerate(sent_back)}
     return sorted(without_actions, key=lambda entry: order.get(entry.holder["prompt_id"], len(order)))
 

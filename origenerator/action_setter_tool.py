@@ -5,6 +5,7 @@ from collections.abc import Callable
 from typing import NamedTuple
 
 from origenerator.media import ItemType, MediaType, ShownFile
+from origenerator.one_look import looking_once
 
 TITLE = "Action setter tool"
 LOCKS_FILE = "action_setter_locks.json"
@@ -45,8 +46,9 @@ def _shared(item_actions: list):
     return item_actions[0] if item_actions and len(set(item_actions)) == 1 else None
 
 
+@looking_once
 def waiting_folders(db, places, item_type: str, first: str = "", *, returned=None) -> list[dict]:
-    from origenerator.action_setter import holders, in_folders, waiting
+    from origenerator.action_setter import holders, in_folders, waiting_among
     from origenerator.item_names import ItemNames
     from origenerator.sent_back import to_the_library
 
@@ -54,10 +56,10 @@ def waiting_folders(db, places, item_type: str, first: str = "", *, returned=Non
     returned.take_in(db, places)
     rows = db.list_generations()
     every = holders(rows, item_type)
-    line = waiting(rows, item_type, sent_back=returned.still_waiting(rows))
+    line = waiting_among(every, item_type, sent_back=returned.still_waiting(rows))
     side = ItemType(item_type).filed_as
     leaves = _leaf_folders(rows)
-    names = ItemNames.from_library(db)
+    names = ItemNames.from_rows(db, rows)
 
     def folder_of(prompt_id: str) -> str:
         leaf = leaves.get(prompt_id)

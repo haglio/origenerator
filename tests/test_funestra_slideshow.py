@@ -1826,6 +1826,18 @@ class TestVersions:
         assert "FORGET_VERSIONS" in moved
         assert _sent(slideshow) == ["SET_PACE 0", "NEXT_VERSION two.png|two_base.png"]
 
+    def test_the_funestra_moving_on_by_itself_hands_it_back_its_pace(self, qtbot, tmp_path):
+        slideshow = _slideshow_with_the_funestra_on(qtbot, tmp_path, video="one.png")
+        slideshow.set_versions(_VERSIONS)
+        slideshow.slideshow_step_version(1)
+        _sent(slideshow)
+
+        _says(slideshow, video="two.png")
+        slideshow.tick()
+
+        sent = _sent(slideshow)
+        assert sent.index("FORGET_VERSIONS") < sent.index(f"SET_PACE {slideshow.clip_seconds}")
+
 
 def _around(prompt_id):
     if prompt_id != "id-1":

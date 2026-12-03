@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSize
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QApplication, QScrollArea, QVBoxLayout, QWidget
 
 from origenerator.gui.header_parts import PartsInARow
 from origenerator.gui.thin_divider import THIN_DIVIDER_COLOR
@@ -47,6 +47,24 @@ def test_parts_that_fit_sit_left_to_right_on_one_row_each_at_its_own_width(qtbot
     assert [part.y() for part in parts] == [0, 0, 0]
     assert parts[0].x() < parts[1].x() < parts[2].x()
     assert row.heightForWidth(1000) == 40
+
+
+def test_a_column_gives_the_row_only_the_height_its_rows_take_at_its_width(qtbot):
+    parts = [_Part(100, 20), _Part(200, 40), _Part(150, 30)]
+    column = QWidget()
+    qtbot.addWidget(column)
+    stacked = QVBoxLayout(column)
+    stacked.setContentsMargins(0, 0, 0, 0)
+    row = PartsInARow(*parts)
+    stacked.addWidget(row)
+    stacked.addWidget(QScrollArea(), 1)
+    column.resize(1000, 600)
+    column.show()
+    for _ in range(3):
+        QApplication.processEvents()
+        stacked.activate()
+
+    assert row.height() == 40
 
 
 def test_a_part_that_does_not_fit_moves_down_a_row_whole_rather_than_shrinking(qtbot):

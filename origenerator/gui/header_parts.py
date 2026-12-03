@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from itertools import groupby
 
-from PySide6.QtCore import QEvent, QRect
+from PySide6.QtCore import QEvent, QRect, QSize
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QWidget
 from shared_ui.flow_layout import FlowLayout
@@ -37,6 +37,9 @@ class PartsInARow(QWidget):
 
     def hasHeightForWidth(self) -> bool:  # noqa: N802 -- Qt's name
         return False
+
+    def sizeHint(self) -> QSize:  # noqa: N802 -- Qt's name
+        return QSize(super().sizeHint().width(), self.minimumHeight())
 
     def resizeEvent(self, event):  # noqa: N802 -- Qt's name
         super().resizeEvent(event)

@@ -1,24 +1,12 @@
-from PySide6.QtCore import QPoint, QRect, QSize
+from PySide6.QtCore import QPoint
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QMessageBox, QWidget
+from shared_ui.asking import asked_at
 from shared_ui.testing import questions_answered
 
-from origenerator.gui.asked_at_the_cursor import asked_at, placed_at
 from origenerator.gui.inflight import InFlightItem, RunReading
 from tests.qt_exec import faking_exec
 from tests.shown_job_queue_support import shown_job_queue
-
-SCREEN = QRect(0, 0, 1920, 1080)
-
-
-def test_a_question_is_centered_on_the_point_it_was_asked_at():
-    assert placed_at(QPoint(900, 500), QSize(300, 120), SCREEN) == QPoint(750, 440)
-
-
-def test_a_question_asked_near_a_screen_edge_stays_wholly_on_that_screen():
-    assert placed_at(QPoint(1910, 5), QSize(300, 120), SCREEN) == QPoint(1620, 0)
-    assert placed_at(QPoint(-1915, 1075), QSize(300, 120), QRect(-1920, 0, 1920, 1080)) == \
-        QPoint(-1920, 960)
 
 
 def test_cancel_all_asks_its_question_where_the_pointer_is(qtbot, monkeypatch):

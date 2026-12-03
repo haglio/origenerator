@@ -4,10 +4,10 @@ import weakref
 
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QWidget
+from shared_ui.application import the_windows_shown
 
 STAYS_ON_TOP = Qt.WindowType.WindowStaysOnTopHint
-_WINDOWS = (Qt.WindowType.Window, Qt.WindowType.Dialog)
 
 
 def _stand_on_top_without_hiding(window: QWidget, on: bool) -> None:
@@ -41,9 +41,8 @@ class OnTop(QObject):
 
     def dress_all(self) -> None:
         on = self._wanted()
-        for window in QApplication.topLevelWidgets():
-            if window.isVisible() and window.windowType() in _WINDOWS:
-                self._dress(window, on)
+        for window in the_windows_shown():
+            self._dress(window, on)
         for program in list(self._programs):
             self._tell(program, on)
 

@@ -947,6 +947,40 @@ def test_the_images_are_gone_through_once_however_many_videos_ask_for_their_star
     assert gone_through == ["once"]
 
 
+def test_the_same_images_are_gone_through_once_however_many_items_shown_ask_for_a_start():
+    gone_through = []
+
+    class CountedImages(list):
+        def __iter__(self):
+            gone_through.append("once")
+            return super().__iter__()
+
+    images = CountedImages([_row(prompt_id="img", workflow_name="sdxl_t2i",
+                                 output_files=json.dumps([{"filename": "start.png"}]))])
+    video = _row(prompt_id="v", workflow_name="wan22_i2v",
+                 params_json=json.dumps({"input_image": "start.png"}))
+
+    starts = [source_image_module.start_images_among(images)(video)["prompt_id"]
+              for _shown in range(3)]
+
+    assert (starts, gone_through) == (["img"] * 3, ["once"]), (
+        "going through every image of the library again for each item shown held the window "
+        "a fiftieth of a second a click")
+
+
+def test_another_reading_of_the_images_is_gone_through_afresh():
+    video = _row(prompt_id="v", workflow_name="wan22_i2v",
+                 params_json=json.dumps({"input_image": "start.png"}))
+    earlier = [_row(prompt_id="old", workflow_name="sdxl_t2i",
+                    output_files=json.dumps([{"filename": "start.png"}]))]
+    later = [_row(prompt_id="new", workflow_name="sdxl_t2i",
+                  output_files=json.dumps([{"filename": "start.png"}]))]
+
+    source_image_module.start_images_among(earlier)(video)
+
+    assert source_image_module.start_images_among(later)(video)["prompt_id"] == "new"
+
+
 def test_output_reference_round_trips_back_to_its_source_image():
     image = _row(
         prompt_id="img-1", workflow_name="sdxl_t2i",

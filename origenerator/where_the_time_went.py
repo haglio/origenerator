@@ -104,12 +104,12 @@ class Seconds(NamedTuple):
     computer_all: float
 
 
-_FILETIME_TICKS_A_SECOND = 10_000_000
+FILETIME_TICKS_A_SECOND = 10_000_000
 _KERNEL32_KEEPING_THE_LOCK = ctypes.PyDLL("kernel32")
 
 
 def _seconds_of(filetime: ctypes.c_uint64) -> float:
-    return filetime.value / _FILETIME_TICKS_A_SECOND
+    return filetime.value / FILETIME_TICKS_A_SECOND
 
 
 def read_seconds() -> Seconds:

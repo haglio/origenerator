@@ -21,6 +21,7 @@ from origenerator.where_the_time_went import (
     ThreadClock,
     most_often_first,
 )
+from origenerator.who_held_the_processors import Held, ProgramNames, held_between, read_programs
 
 logger = logging.getLogger(__name__)
 
@@ -144,6 +145,7 @@ class _Stall:
     began_on_the_wall: float
     began_reading: ProcessorTime
     looks: LooksAtAThread
+    programs_when_seen: dict
 
 
 @dataclass
@@ -152,13 +154,16 @@ class _Unwritten:
     spent: ProcessorTime = field(default_factory=ProcessorTime)
     inside: Counter = field(default_factory=Counter)
     innermost: Counter = field(default_factory=Counter)
+    held: Held = field(default_factory=Held)
 
-    def add(self, lasted: float, spent: ProcessorTime, looks: LooksAtAThread) -> None:
+    def add(self, lasted: float, spent: ProcessorTime, looks: LooksAtAThread,
+            held: Held) -> None:
         inside, innermost = looks.seconds_inside(lasted)
         self.lasted.append(lasted)
         self.spent += spent
         self.inside += inside
         self.innermost += innermost
+        self.held += held
 
     def said(self) -> str:
         longest_first = sorted(self.lasted, reverse=True)
@@ -174,7 +179,14 @@ class _Unwritten:
                 f"inside each function: "
                 f"{most_often_first(self.inside, FUNCTIONS_NAMED_IN_A_MINUTE, '{:.2f}')}; "
                 f"and at which line of its own code it stood innermost: "
-                f"{most_often_first(self.innermost, LINES_NAMED_IN_A_MINUTE, '{:.2f}')}")
+                f"{most_often_first(self.innermost, LINES_NAMED_IN_A_MINUTE, '{:.2f}')}"
+                f"{_programs_said(self.held, 'they were')}")
+
+
+def _programs_said(held: Held, who: str) -> str:
+    if not held.seconds:
+        return ""
+    return f"; and which programs had the processors while {who} seen stalled: {held.said()}"
 
 
 @dataclass
@@ -194,13 +206,16 @@ class _Minute:
 class StallRecord:
     def __init__(self, window: AnsweringWindow, window_thread: int, *,
                  read: Callable[[], ProcessorTime], clock=time.monotonic, wall=time.time,
-                 frames=sys._current_frames, pause=None) -> None:
+                 frames=sys._current_frames, pause=None,
+                 programs: Callable[[], dict] = read_programs) -> None:
         self._window = window
         self._window_thread = window_thread
         self._read = read
         self._clock = clock
         self._wall = wall
         self._frames = frames
+        self._programs = programs
+        self._program_names = ProgramNames()
         self._stopped = threading.Event()
         self._pause = pause or self._stopped.wait
         self._stall: _Stall | None = None
@@ -224,7 +239,8 @@ class StallRecord:
         if not self._window.answers_within(LATE_AFTER_S):
             if self._stall is None:
                 self._stall = _Stall(asked_at, asked_on_the_wall, reading,
-                                     LooksAtAThread(self._window_thread, frames=self._frames))
+                                     LooksAtAThread(self._window_thread, frames=self._frames),
+                                     self._programs_now())
             self._stall.looks.look()
             return
         now = self._clock()
@@ -236,6 +252,12 @@ class StallRecord:
             self._minute = _Minute(began=now)
         self._pause(ASKED_AGAIN_AFTER_S)
 
+    def _programs_now(self) -> dict:
+        try:
+            return self._programs()
+        except OSError:
+            return {}
+
     def _keep_watching(self) -> None:
         try:
             while not self._stopped.is_set():
@@ -245,13 +267,16 @@ class StallRecord:
 
     def _note_the_stall(self, lasted: float, spent: ProcessorTime) -> None:
         self._minute.stalls.append(lasted)
+        held = held_between(self._stall.programs_when_seen, self._programs_now(),
+                            self._program_names)
         if len(self._minute.stalls) > STALL_LINES_A_MINUTE:
-            self._minute.unwritten.add(lasted, spent, self._stall.looks)
+            self._minute.unwritten.add(lasted, spent, self._stall.looks, held)
             return
         began = datetime.fromtimestamp(self._stall.began_on_the_wall, UTC).astimezone()
-        logger.info("Window stall: %.2f s without answering, from %s; %s; %s", lasted,
+        logger.info("Window stall: %.2f s without answering, from %s; %s; %s%s", lasted,
                     began.strftime("%H:%M:%S.%f")[:-3], spent.said(),
-                    self._stall.looks.said_in_one_line(most=FUNCTIONS_NAMED_IN_A_STALL))
+                    self._stall.looks.said_in_one_line(most=FUNCTIONS_NAMED_IN_A_STALL),
+                    _programs_said(held, "it was"))
 
 
 def _now() -> str:

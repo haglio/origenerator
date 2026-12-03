@@ -84,8 +84,8 @@ class AppButtons:
         for group in self.groups:
             for button in group:
                 fill_square_with_icon(button, size=BUTTON_SIZE_HUD)
+        two_screens.core_is_up.connect(self._point_the_switch_where_core_would_move)
         two_screens.switched.connect(self._point_the_switch_where_core_would_move)
-        self._point_the_switch_where_core_would_move()
 
     def keep_out_of_sight_in(self, owner: QWidget) -> None:
         for group in self.groups:
@@ -94,7 +94,7 @@ class AppButtons:
                 button.hide()
 
     def _point_the_switch_where_core_would_move(self) -> None:
-        self.switch.setIcon(icons.switch_icon(self._two_screens.core_would_move() or LEFT))
+        self.switch.setIcon(icons.switch_icon(self._two_screens.core_would_move()))
 
     def turn_the_radio_on(self) -> None:
         self.radio.setChecked(True)

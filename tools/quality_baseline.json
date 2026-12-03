@@ -61,7 +61,6 @@
     "tests/test_gallery_view.py": 6,
     "tests/test_gallery_view_folders.py": 8,
     "tests/test_gallery_view_in_flight.py": 8,
-    "tests/test_gallery_view_room.py": 1,
     "tests/test_gallery_view_search.py": 2,
     "tests/test_gallery_view_slideshow.py": 11,
     "tests/test_gallery_view_tiles.py": 1,

@@ -29,7 +29,7 @@ from origenerator.gallery.collection import (
     FAVORITES_KEY,
 )
 from origenerator.gallery.shapes import LANDSCAPE
-from origenerator.gui import slideshow_director, two_screens
+from origenerator.gui import slideshow_director
 from origenerator.gui.gallery_view import GalleryView
 from origenerator.gui.osr2_controls import Osr2Controls
 from origenerator.gui.slideshow_hud import HudPlacement, slideshow_hud_model
@@ -74,7 +74,7 @@ from tests.gallery_view_support import (
     _set_enhance,
     _top_level,
 )
-from tests.his_monitors import HIS_TWO_MONITORS, PORTRAIT_MONITOR
+from tests.his_monitors import PORTRAIT_MONITOR
 from tests.marked_words import words
 from tests.real_db import (
     database_of,
@@ -920,11 +920,12 @@ def test_enter_in_a_collection_slideshow_picks_the_slide_on_that_collection(qtbo
 
     press_key_on(slideshow, Qt.Key.Key_Return)
 
-    assert view.slideshows.showing is None
+    assert view.slideshows.showing is slideshow
     assert view._tree.currentItem() is _collection(view, ALL_ITEMS_KEY)
     assert view._gallery_pane.selected_ids == {shown}
     assert view.generate_pane.current_generate_tab().displayed_row()["prompt_id"] == shown, (
         "leaving a slideshow for an item is a decision to work on it")
+    slideshow.close()
 
 
 def test_a_slideshow_ended_on_a_locked_slide_picks_that_slide_where_it_played(qtbot,
@@ -1659,7 +1660,6 @@ def test_closing_the_gallery_closes_the_slideshow_up(qtbot, monkeypatch):
 
 def test_once_core_is_up_on_two_monitors_the_folder_it_shows_plays_full_screen_on_the_other(
         qtbot, monkeypatch):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
     keep_rows_on_disk(monkeypatch)
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _image("i2", "a cat", 50, 2)]))
     qtbot.addWidget(view)
@@ -1676,7 +1676,6 @@ def test_once_core_is_up_on_two_monitors_the_folder_it_shows_plays_full_screen_o
 
 
 def test_a_slideshow_on_its_own_monitor_stays_on_top_until_an_omnipause(qtbot, monkeypatch):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
     keep_rows_on_disk(monkeypatch)
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _image("i2", "a cat", 50, 2)]))
     qtbot.addWidget(view)
@@ -1695,7 +1694,6 @@ def test_a_slideshow_on_its_own_monitor_stays_on_top_until_an_omnipause(qtbot, m
 
 def test_enter_in_a_slideshow_on_its_own_monitor_picks_its_item_in_core_and_plays_on(
         qtbot, monkeypatch):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
     monkeypatch.setattr(slideshow_director, "bring_to_front", lambda window: None)
     keep_rows_on_disk(monkeypatch)
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _image("i2", "a cat", 50, 2)]))
@@ -1713,7 +1711,6 @@ def test_enter_in_a_slideshow_on_its_own_monitor_picks_its_item_in_core_and_play
 
 
 def _core_beside_its_slideshow(qtbot, monkeypatch):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
     keep_rows_on_disk(monkeypatch)
     view = GalleryView(database_of([_image(f"i{n}", "a cat", 50, n) for n in (1, 2, 3)]))
     qtbot.addWidget(view)

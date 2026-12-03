@@ -920,13 +920,17 @@ Fun Time session" or "hosted" are not to be copied into a message to him.
 
 ## Standalone is a two-screen program
 
-On a computer with a Landscape and a Portrait monitor, Standalone fills both:
+Standalone runs on a computer with a Landscape and a Portrait monitor, and
+fills both:
 Core takes one above the taskbar with no title bar, and a slideshow takes the
 other, full screen, for as long as Core is up (his decision, 2026-11-11: "like
 Fun Time"). `gui/two_screens.TwoScreens` is the one place that says which
-monitor Core is on; Core, the slideshow director and the button row ask it,
-and the side is saved as `core_on`. The switch is the last button of the row
-over the Gallery pane and the spoken "switch".
+monitor Core is on; Core, the slideshow director and the switch ask it, and
+the side is saved as `core_on`. The switch sits in the row beside the app's
+name, after the microphone, and answers the spoken "switch". No other
+arrangement of monitors is supported: he has never asked for one, and code
+for it is taken out (his decision, 2026-12-02), so every test runs on his two
+monitors (`tests/his_monitors.py`).
 
 - A slideshow he starts on an item of the shape of the monitor Core is on
   sends Core to the other monitor (his answer, 2026-11-12). The slideshow the
@@ -937,8 +941,6 @@ over the Gallery pane and the spoken "switch".
 - Core shows no message for what was heard: a slideshow shows it at its top
   center, and in a Fun Time session the Dashboard's log does. The OSR2
   controls are Core's alone, and no slideshow's HUD carries them.
-- With one monitor, or two of one shape, none of this applies: Core keeps its
-  title bar and its saved place, and a slideshow opens and closes on demand.
 - A Fun Time session places Core and its slideshows itself and has no switch.
 
 ## A slideshow's Funestra is a program of its own, never a window of this app's

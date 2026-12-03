@@ -402,15 +402,17 @@ def test_pause_slideshow_pauses_the_whole_room_as_esc_does_and_play_slideshow_pl
 
 @pytest.mark.parametrize("said", ["stop slideshow", "end slideshow",
                                   "close slideshow"])
-def test_stopping_the_slideshow_closes_it(qtbot, tmp_path, monkeypatch, said):
+def test_stopping_the_slideshow_shows_its_item_and_leaves_it_playing(
+        qtbot, tmp_path, monkeypatch, said):
     view = _voiceable(qtbot, tmp_path, monkeypatch)
     view._voice.listener.speak_command("start slideshow")
     slideshow = view.slideshows.showing
+    shown = slideshow._set.playlist.current()[2]
 
     view._voice.listener.speak_command(said)
 
-    assert not slideshow.is_showing()
-    assert view.slideshows.showing is None
+    assert (slideshow.is_showing(), view._gallery_pane.selected_ids) == (True, {shown})
+    slideshow.close()
 
 
 def test_a_spoken_fix_with_no_slideshow_up_makes_nothing(

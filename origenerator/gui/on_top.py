@@ -19,9 +19,8 @@ def _stand_on_top_without_hiding(window: QWidget, on: bool) -> None:
 
 
 class OnTop(QObject):
-    def __init__(self, two_screens, parent=None):
+    def __init__(self, parent=None):
         super().__init__(parent)
-        self._two_screens = two_screens
         self._standalone = False
         self._paused = False
         self._put_on_top: weakref.WeakSet = weakref.WeakSet()
@@ -55,8 +54,7 @@ class OnTop(QObject):
         self.dress_all()
 
     def _wanted(self) -> bool:
-        return (self._standalone and not self._paused
-                and self._two_screens.slideshows_monitor() is not None)
+        return self._standalone and not self._paused
 
     def _dress(self, window: QWidget, on: bool) -> None:
         if on and not window.windowFlags() & STAYS_ON_TOP:

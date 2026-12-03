@@ -89,7 +89,7 @@ from origenerator.gui.slideshow_wiring import (
     SlideshowActions,
 )
 from origenerator.gui.standalone_genau import GenauSources, StandaloneGenau
-from origenerator.gui.two_screens import TwoScreens, monitor_shaped
+from origenerator.gui.two_screens import TwoScreens
 from origenerator.gui.what_can_play import WhatCanPlay
 from origenerator.item_shape import (
     filter_rows,
@@ -800,20 +800,14 @@ class SlideshowDirector:
     def _show_on_its_monitor(self, shown) -> None:
         if self._asked_for_by_him:
             self.two_screens.put_the_slideshow_on(self._standalone_window_shape)
-        monitor = (self.two_screens.slideshows_monitor()
-                   or monitor_shaped(self._standalone_window_shape)
-                   or QGuiApplication.primaryScreen())
-        shown.show_on(monitor)
+        shown.show_on(self.two_screens.slideshows_monitor())
 
     def _have_a_funestra_waiting(self) -> None:
         if self._fun_time is None:
             self._own_funestras.have_one_waiting()
 
-    def _has_a_monitor_of_its_own(self) -> bool:
-        return self._fun_time is None and self.two_screens.slideshows_monitor() is not None
-
     def _keep_a_slideshow_up(self) -> None:
-        if self._has_a_monitor_of_its_own() and self._window_up() is None:
+        if self._fun_time is None and self._window_up() is None:
             self._asked_for_by_him = False
             try:
                 self.start()
@@ -823,14 +817,14 @@ class SlideshowDirector:
                 self._asked_for_by_him = True
 
     def take_key(self, event) -> bool:
-        up = self._window_up() if self._has_a_monitor_of_its_own() else None
+        up = self._window_up() if self._fun_time is None else None
         if up is None:
             return False
         up.shown.take_key(event)
         return True
 
     def _leave_for_core(self, prompt_id: str | None) -> bool:
-        if not self._has_a_monitor_of_its_own():
+        if self._fun_time is not None:
             return False
         if prompt_id:
             self._show_in_core(prompt_id)

@@ -47,7 +47,7 @@ from origenerator.fun_time_mode import CORE_READY, FunestraChannel, FunTimeSessi
 from origenerator.gallery.collection import ALL_ITEMS_KEY
 from origenerator.gallery.shapes import BOTH, SEPARATE, TOGETHER
 from origenerator.generation_state import GenerationSource
-from origenerator.gui import core, toasts, two_screens
+from origenerator.gui import core, toasts
 from origenerator.gui.core import (
     SESSION_UI_STATE,
     Core,
@@ -69,7 +69,6 @@ from origenerator.workflows import WORKFLOW_REGISTRY
 from tests.comfyui_folders import SUITE_FOLDERS
 from tests.gallery_view_support import _collection, _select_first_leaf, _selected_folder
 from tests.his_monitors import (
-    HIS_TWO_MONITORS,
     LANDSCAPE_MONITOR,
     PORTRAIT_MONITOR,
     TASKBAR,
@@ -1244,16 +1243,6 @@ def test_close_event_persists_window_geometry(qtbot, tmp_path):
     assert isinstance(AppState(path).get("window_geometry"), str)
 
 
-def test_reopening_a_maximized_window_reopens_maximized(qtbot, tmp_path):
-    path = tmp_path / "ui.json"
-    first = _window(qtbot, tmp_path, AppState(path))
-    first.showMaximized()
-    first.close()
-
-    reopened = _window(qtbot, tmp_path, AppState(path))
-    assert reopened.isMaximized()
-
-
 def test_a_geometry_blob_that_no_longer_decodes_costs_the_size_not_the_launch(
         qtbot, tmp_path):
     path = tmp_path / "ui.json"
@@ -1264,18 +1253,8 @@ def test_a_geometry_blob_that_no_longer_decodes_costs_the_size_not_the_launch(
     hand_edited.set("window_geometry", "not base64 at all")
     hand_edited.save()
 
-    reopened = _window(qtbot, tmp_path, AppState(path))
+    reopened = _window(qtbot, tmp_path, AppState(path), fun_time=_headset_session(tmp_path))
 
-    assert not reopened.isMaximized()
-
-
-def test_reopening_a_normal_window_stays_normal(qtbot, tmp_path):
-    path = tmp_path / "ui.json"
-    first = _window(qtbot, tmp_path, AppState(path))
-    first.show()
-    first.close()
-
-    reopened = _window(qtbot, tmp_path, AppState(path))
     assert not reopened.isMaximized()
 
 
@@ -1857,7 +1836,7 @@ def _in_device_pixels(win) -> tuple[int, int, int, int]:
 
 
 def test_a_window_hosted_on_the_monitors_is_at_the_sessions_rect_in_device_pixels(
-        qtbot, tmp_path, his_two_monitors):
+        qtbot, tmp_path):
     win = _window(qtbot, tmp_path)
     monitors = _hosted_with_a_channel(tmp_path)
 
@@ -1868,7 +1847,7 @@ def test_a_window_hosted_on_the_monitors_is_at_the_sessions_rect_in_device_pixel
 
 
 def test_crossing_into_the_headset_takes_the_window_off_the_sessions_rect(
-        qtbot, tmp_path, his_two_monitors):
+        qtbot, tmp_path):
     win = _window(qtbot, tmp_path)
     monitors = _hosted_with_a_channel(tmp_path)
     win.become_hosted(monitors)
@@ -1905,7 +1884,7 @@ def test_a_window_hosted_in_the_headset_is_not_put_at_the_sessions_rect(qtbot, t
 
 
 def test_a_window_hosted_in_the_headset_is_as_big_as_core_standing_alone_on_its_monitor(
-        qtbot, tmp_path, his_two_monitors):
+        qtbot, tmp_path):
     win = _window(qtbot, tmp_path)
     win.resize(400, 300)
 
@@ -2340,18 +2319,15 @@ def test_a_window_a_session_launched_keeps_the_folders_left_open_on_together(qtb
     assert folder in AppState(path).get("open_folders")
 
 
-def test_a_window_handed_back_from_a_session_stands_where_it_was_found(qtbot, tmp_path):
+def test_a_window_handed_back_from_fun_time_fills_its_monitor_again(qtbot, tmp_path):
     win = _window(qtbot, tmp_path)
-    win.setGeometry(40, 50, 640, 480)
     win.become_hosted(_fun_time_session())
 
     win.become_standalone()
 
-    assert not win.windowFlags() & Qt.WindowType.FramelessWindowHint
-    assert not win.windowFlags() & Qt.WindowType.WindowStaysOnTopHint
-    geo = win.geometry()
-    assert (geo.x(), geo.y(), geo.width(), geo.height()) == (40, 50, 640, 480)
-    assert win._gallery_view._fun_time is None
+    assert (_fills(win, LANDSCAPE_MONITOR),
+            bool(win.windowFlags() & Qt.WindowType.FramelessWindowHint),
+            win._gallery_view._fun_time) == (True, True, None)
 
 
 def test_a_window_handed_back_from_a_session_keeps_its_title_bar_buttons(qtbot, tmp_path):
@@ -2435,7 +2411,7 @@ def test_a_session_releasing_the_window_it_took_hands_it_back(qtbot, tmp_path):
 
     win.findChildren(FunTimeBridge)[0].released.emit()
 
-    assert not win.windowFlags() & Qt.WindowType.FramelessWindowHint
+    assert win._gallery_view._fun_time is None
     qtbot.waitUntil(lambda: win.findChildren(FunTimeBridge) == [])
 
 
@@ -2469,7 +2445,7 @@ def test_a_window_handed_back_can_be_taken_by_the_next_session(qtbot, tmp_path):
     win.become_hosted(_fun_time_session())
     win.become_standalone()
 
-    assert not win.windowFlags() & Qt.WindowType.FramelessWindowHint
+    assert _fills(win, LANDSCAPE_MONITOR)
     assert win._gallery_view._arrangement.stack is None
     qtbot.waitUntil(lambda: win.findChildren(FunTimeBridge) == [])
 
@@ -2481,24 +2457,19 @@ def test_a_window_built_after_a_close_is_the_only_one_alive_as_after_a_real_rest
     _window(qtbot, tmp_path)
 
     assert not shiboken6.isValid(first)
-@pytest.fixture
-def his_two_monitors(monkeypatch):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
-
-
 def _fills(win, monitor) -> bool:
     return win.geometry() == monitor.adjusted(0, 0, 0, -TASKBAR)
 
 
 def test_on_its_own_core_fills_the_landscape_monitor_above_the_taskbar_with_no_title_bar(
-        qtbot, tmp_path, his_two_monitors):
+        qtbot, tmp_path):
     win = _window(qtbot, tmp_path)
 
     assert (_fills(win, LANDSCAPE_MONITOR),
             bool(win.windowFlags() & Qt.WindowType.FramelessWindowHint)) == (True, True)
 
 
-def test_core_on_its_own_stays_on_top_until_an_omnipause(qtbot, tmp_path, his_two_monitors):
+def test_core_on_its_own_stays_on_top_until_an_omnipause(qtbot, tmp_path):
     win = _window(qtbot, tmp_path)
     win.show()
     on_top = bool(win.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
@@ -2509,7 +2480,7 @@ def test_core_on_its_own_stays_on_top_until_an_omnipause(qtbot, tmp_path, his_tw
 
 
 def test_core_in_a_session_leaves_its_place_on_top_to_the_session_through_an_omnipause(
-        qtbot, tmp_path, his_two_monitors):
+        qtbot, tmp_path):
     win = _window(qtbot, tmp_path)
     win.show()
     win.become_hosted(_fun_time_session())
@@ -2520,7 +2491,7 @@ def test_core_in_a_session_leaves_its_place_on_top_to_the_session_through_an_omn
 
 
 def test_a_switch_sends_core_to_the_portrait_monitor_and_keeps_it_showing(
-        qtbot, tmp_path, his_two_monitors):
+        qtbot, tmp_path):
     win = _window(qtbot, tmp_path)
     win.show()
 
@@ -2529,7 +2500,7 @@ def test_a_switch_sends_core_to_the_portrait_monitor_and_keeps_it_showing(
     assert (_fills(win, PORTRAIT_MONITOR), win.isVisible()) == (True, True)
 
 
-def test_core_comes_back_on_the_monitor_it_was_switched_to(qtbot, tmp_path, his_two_monitors):
+def test_core_comes_back_on_the_monitor_it_was_switched_to(qtbot, tmp_path):
     path = tmp_path / "ui.json"
     first = _window(qtbot, tmp_path, AppState(path))
     first._gallery_view._app_buttons.switch.click()
@@ -2539,7 +2510,7 @@ def test_core_comes_back_on_the_monitor_it_was_switched_to(qtbot, tmp_path, his_
 
 
 def test_core_handed_back_from_a_session_fills_its_monitor_again(
-        qtbot, tmp_path, his_two_monitors):
+        qtbot, tmp_path):
     win = _window(qtbot, tmp_path)
     win.show()
     win.become_hosted(_fun_time_session())
@@ -2551,7 +2522,7 @@ def test_core_handed_back_from_a_session_fills_its_monitor_again(
 
 
 def test_core_in_a_session_stays_at_the_sessions_rect_through_a_switch(
-        qtbot, tmp_path, his_two_monitors):
+        qtbot, tmp_path):
     win = _window(qtbot, tmp_path, fun_time=_fun_time_session())
 
     win._sides.switch()
@@ -2596,7 +2567,7 @@ def test_core_handed_back_from_a_session_says_it_is_up_again(qtbot, tmp_path):
 
 
 def test_on_two_monitors_core_wears_its_logo_and_name_at_its_top_left(
-        qtbot, tmp_path, his_two_monitors):
+        qtbot, tmp_path):
     win = _window(qtbot, tmp_path)
 
     title = win._title
@@ -2610,17 +2581,13 @@ def test_on_two_monitors_core_wears_its_logo_and_name_at_its_top_left(
     assert generate_pane.mapTo(win, QPoint(0, 0)).y() < title.mapTo(win, QPoint(0, title.height())).y()
 
 
-def test_hovering_a_previews_name_says_which_preview_it_is(qtbot, tmp_path, his_two_monitors):
+def test_hovering_a_previews_name_says_which_preview_it_is(qtbot, tmp_path):
     win = _window(qtbot, tmp_path, launch=Launch(preview=Preview(feature="a made-up feature")))
 
     assert win._title.toolTip() == "Origenerator — preview of a made-up feature"
 
 
-def test_with_a_title_bar_of_its_own_core_wears_no_second_name(qtbot, tmp_path):
-    assert _window(qtbot, tmp_path)._title.isHidden()
-
-
-def test_core_taken_into_a_session_takes_its_name_off(qtbot, tmp_path, his_two_monitors):
+def test_core_taken_into_a_session_takes_its_name_off(qtbot, tmp_path):
     win = _window(qtbot, tmp_path)
 
     win.become_hosted(_fun_time_session())

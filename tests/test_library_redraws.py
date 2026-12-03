@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from origenerator.gui.library_redraws import LibraryRedraws
 
 
@@ -116,3 +118,20 @@ def test_a_read_another_draw_overtook_is_read_again_rather_than_drawn_over_it():
 
     assert library.drawn == [2]
     assert after == [True]
+
+
+def test_what_waits_on_a_redraw_still_runs_when_the_drawing_fails():
+    library = _Library()
+
+    def draw_and_fail(read, *, even_unmoved):
+        raise RuntimeError("the drawing failed")
+    redraws = LibraryRedraws(version=lambda: library.version, read=library.read,
+                             draw=draw_and_fail, drawn_version=lambda: library.drawn_version,
+                             off_thread=library.off_thread)
+    after = []
+
+    redraws.ask(after.append)
+    with pytest.raises(RuntimeError):
+        library.land_the_next_read()
+
+    assert after == [False]

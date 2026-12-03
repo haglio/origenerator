@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from funestra.as_he_reads_it import as_he_reads_it
 from funestra.hud_placement import HudCorner
 from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA
 from shared_ui.reference import CommandRef, ReferenceGroup, ReferenceSection
@@ -21,22 +22,13 @@ def _row(description: str, keys: tuple[str, ...] = (), *, said: tuple[str, ...] 
     return CommandRef(action, said, key_columns=(keys,), detail=detail)
 
 
-_AS_WRITTEN = (("oh es are two", "OSR2"), ("o s r two", "OSR2"), ("osr two", "OSR2"))
-
-
-def as_written(phrase: str) -> str:
-    for heard, written in _AS_WRITTEN:
-        phrase = phrase.replace(heard, written)
-    return phrase
-
-
 def _said(*commands: AppCommand | GoToCollection) -> tuple[str, ...]:
-    return tuple(dict.fromkeys(as_written(phrase) for command in commands
+    return tuple(dict.fromkeys(as_he_reads_it(phrase) for command in commands
                                for phrase in said_as(command)))
 
 
 def _heard_as(*verbs: str) -> tuple[str, ...]:
-    return tuple(phrase for phrase, verb in SAID_TO_A_FUNESTRA.items()
+    return tuple(as_he_reads_it(phrase) for phrase, verb in SAID_TO_A_FUNESTRA.items()
                  if verb in verbs and isinstance(match_voice_command(phrase), ToTheSlideshow))
 
 
@@ -176,6 +168,7 @@ def _slideshow() -> ReferenceSection:
             _row("drop the filter", said=_said(AppCommand.FILTER_OFF) + _heard_as("no_filter")),
         )),
         ReferenceGroup("Playlist", (
+            _row("latest — reload what it plays newest-first", said=_heard_as("latest")),
             _row("shuffle — reshuffle what it plays", said=_heard_as("shuffle")),
             _row("reset — back to every default: no filter, no lock, no loop, the favorites "
                  "and enhanced filters off, normal speed, shuffled from the top", said=_heard_as("reset")),

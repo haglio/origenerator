@@ -49,7 +49,7 @@ def test_a_hosting_session_hears_what_this_app_answers_while_hosted(phrase):
 @pytest.mark.parametrize("phrase", [
     "speed up", "amp fifty", "max center", "next shape", "human inspired",
     "audio on", "drive off", "osr two control on", "mic off",
-    "pause", "omni pause", "play", "resume", "park", "un park", "hi on",
+    "pause", "omni pause", "play", "resume", "park", "un park", "h i on",
 ])
 def test_a_hosting_session_does_not_hear_what_it_answers_itself(phrase):
     assert phrase not in hosted_phrases()

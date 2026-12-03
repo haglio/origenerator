@@ -25,6 +25,7 @@ from origenerator.freeze_watch import (
     Timing,
 )
 from origenerator.where_the_time_went import PACKAGE_DIR, ProcessorTime
+from origenerator.who_held_the_processors import Program
 from tests.children import run_python
 
 
@@ -286,11 +287,20 @@ def _half_the_time_on_a_processor(window):
                                  computer_busy=window.now * 2, computer_all=window.now * 8)
 
 
-def _stalls(window):
+def _no_other_program(window):
+    return dict
+
+
+def _a_browser_busy_all_along(window):
+    return lambda: {(0xB0, 1): Program(pid=0xB0, parent=1, started=1, image="chrome.exe",
+                                       priority=8, seconds=window.now)}
+
+
+def _stalls(window, programs=_no_other_program):
     return StallRecord(window, _WINDOW_THREAD, read=_half_the_time_on_a_processor(window),
                        clock=lambda: window.now, wall=lambda: _A_WALL_CLOCK + window.now,
                        frames=lambda: {_WINDOW_THREAD: _REFRESHING_THE_GALLERY},
-                       pause=window.wait)
+                       pause=window.wait, programs=programs(window))
 
 
 def _busy_for(window, stalls, seconds):
@@ -347,6 +357,52 @@ def test_a_window_that_stops_answering_says_for_how_long_from_when_and_where_it_
         "0.34 s, and the computer's processors were 25% busy; 3 looks at the thread, and how many found it inside each function: "
         "gallery_view.refresh 3, app.run 3; and at which line of its own code it stood "
         "innermost: gallery_view.refresh line 1200 3"]
+
+
+def test_a_stall_says_which_programs_had_the_processors_while_it_was_seen_stalled(caplog):
+    window = _Window()
+    stalls = _stalls(window, programs=_a_browser_busy_all_along)
+    stalls.watch_once()
+
+    with caplog.at_level(logging.INFO, logger="origenerator.freeze_watch"):
+        _busy_for(window, stalls, 0.34)
+
+    [stall] = _said(caplog)
+    assert stall.endswith("; and which programs had the processors while it was seen "
+                          "stalled: chrome 0.24 s")
+
+
+def _programs_that_cannot_be_read(window):
+    def refused():
+        raise OSError("made-up refusal")
+    return refused
+
+
+def test_a_stall_whose_programs_cannot_be_read_is_written_without_them(caplog):
+    window = _Window()
+    stalls = _stalls(window, programs=_programs_that_cannot_be_read)
+    stalls.watch_once()
+
+    with caplog.at_level(logging.INFO, logger="origenerator.freeze_watch"):
+        _busy_for(window, stalls, 0.34)
+
+    [stall] = _said(caplog)
+    assert stall.endswith("gallery_view.refresh line 1200 3")
+
+
+def test_a_minute_says_which_programs_had_the_processors_in_the_stalls_it_did_not_write(caplog):
+    window = _Window()
+    stalls = _stalls(window, programs=_a_browser_busy_all_along)
+    for _ in range(STALL_LINES_A_MINUTE + 2):
+        _busy_for(window, stalls, 0.3)
+
+    with caplog.at_level(logging.INFO, logger="origenerator.freeze_watch"):
+        caplog.clear()
+        _answering_until(window, stalls, 60.1)
+
+    [minute] = _said(caplog)
+    assert minute.endswith("; and which programs had the processors while they were seen "
+                           "stalled: chrome 0.40 s")
 
 
 def test_no_more_stalls_than_a_minute_allows_are_written_one_by_one(caplog):

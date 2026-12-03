@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from app_support import origenerator_handoff as handoff
+from app_support.file_channel import publish_whole, retried_while_held
 from app_support.written_file import ReadWhenChanged, WrittenFile
 from PySide6.QtCore import QObject, QTimer
 
@@ -140,14 +141,17 @@ class _Stood:
 
     def write(self, text: str) -> None:
         self._left = _NOTHING_SEEN_YET
-        self.path.write_text(text, encoding="utf-8")
+        publish_whole(self.path, text)
 
 
 def _stand(stood: _Stood, mark: str | None) -> None:
     if stood.as_left(mark):
         return
     if mark is None:
-        stood.path.unlink(missing_ok=True)
+        try:
+            retried_while_held(lambda: stood.path.unlink(missing_ok=True))
+        except PermissionError:
+            return
         stood.found(None)
         return
     try:

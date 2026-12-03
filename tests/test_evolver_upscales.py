@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import os
 import time
+from dataclasses import replace
 
 from app_support import kino_folder
 
 from origenerator.config import EVOLVER_SOURCE
-from origenerator.evolver_upscales import EvolverUpscales
+from origenerator.evolver_upscales import EvolverUpscales, original_stem
+from origenerator.output_places import OutputPlaces
 
 _LONG_AGO = (1_000_000, 1_000_000)
 
@@ -81,3 +83,45 @@ def test_an_upscale_moved_away_since_the_library_was_read_is_no_upscale(tmp_path
     upscale.unlink()
 
     assert upscales.upscale_of(video) is None
+
+
+FILED = "videos/2D/{}/AI/{}/example_workflow"
+
+
+def _filed(library, stage, name, shape="portrait", made_by=EVOLVER_SOURCE):
+    return _file(library / "items" / stage / FILED.format(shape, made_by) / name)
+
+
+def test_in_a_reorganized_library_a_video_s_enhanced_version_is_the_one_filed_among_the_enhanced(tmp_path):
+    video = _filed(tmp_path, "originals", "clip_00001_.mp4")
+    os.utime(video, _LONG_AGO)
+    enhanced = _filed(tmp_path, "enhanced", "clip_00001__topaz.mp4")
+
+    upscales = EvolverUpscales.among_the_enhanced(tmp_path, EVOLVER_SOURCE)
+
+    assert upscales.upscale_of(video) == enhanced
+    assert original_stem(enhanced) == "clip_00001_"
+
+
+def test_an_enhanced_version_of_what_another_made_is_no_version_of_origenerator_s_video(tmp_path):
+    video = _filed(tmp_path, "originals", "clip_00001_.mp4")
+    os.utime(video, _LONG_AGO)
+    _filed(tmp_path, "enhanced", "clip_00001__topaz.mp4", made_by="external_site")
+
+    assert EvolverUpscales.among_the_enhanced(tmp_path, EVOLVER_SOURCE).upscale_of(video) is None
+
+
+def test_an_original_is_no_enhanced_version_whatever_its_name_ends_with(tmp_path):
+    assert original_stem(_filed(tmp_path, "originals", "clip_00001__topaz.mp4")) is None
+
+
+def test_the_library_s_enhanced_versions_are_read_from_whichever_layout_it_has(tmp_path):
+    today = OutputPlaces.in_one_folder(tmp_path / "output")
+    reorganized = replace(today, reorganized_library=tmp_path / "library")
+    in_kino = _upscale(tmp_path)
+    among_the_enhanced = _filed(tmp_path / "library", "enhanced", "clip_00002__topaz.mp4")
+    kinos = kino_folder.upscales_in(tmp_path / "kino")
+
+    assert EvolverUpscales.of_the_library(today, kinos, EVOLVER_SOURCE).by_stem == {"clip_00001_": in_kino}
+    assert EvolverUpscales.of_the_library(reorganized, kinos, EVOLVER_SOURCE).by_stem == {
+        "clip_00002_": among_the_enhanced}

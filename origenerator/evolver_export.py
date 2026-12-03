@@ -29,7 +29,7 @@ class EvolverInbox:
 
 class InboxOfAReorganizedLibrary:
     def hand_over(self, video: Path, source: str, *, funscript: Path | None = None) -> Path:
-        waiting = self._where_its_copy_waits(video)
+        waiting = library_layout.sent_copy_of(Path(video))
         if waiting is None:
             raise ValueError(f"{Path(video).name} is not filed in the library")
         if not waiting.is_file():
@@ -37,13 +37,8 @@ class InboxOfAReorganizedLibrary:
         return waiting
 
     def holds(self, video: Path, source: str) -> bool:
-        waiting = self._where_its_copy_waits(video)
+        waiting = library_layout.sent_copy_of(Path(video))
         return waiting is not None and waiting.is_file()
-
-    @staticmethod
-    def _where_its_copy_waits(video: Path) -> Path | None:
-        return library_layout.filed_again(Path(video), stage=library_layout.INBOX,
-                                          geometry=library_layout.UNSPECIFIED_GEOMETRY)
 
 
 def default_inbox() -> EvolverInbox | InboxOfAReorganizedLibrary:

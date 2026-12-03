@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMenu,
     QPlainTextEdit,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -91,6 +92,7 @@ from origenerator.generation_config import (
 from origenerator.generation_state import GenerationSource
 from origenerator.gui import corner_buttons, icons, omnipause, square_buttons, thin_divider
 from origenerator.gui.action_row import sides_under
+from origenerator.gui.app_buttons import AppButtons, AppHandlers
 from origenerator.gui.app_keys import AppKeys, Presses
 from origenerator.gui.app_title import under
 from origenerator.gui.busy_cursor import spin_the_pointer
@@ -345,7 +347,7 @@ class GalleryView(QWidget):
             DirectorSurroundings(
                 pace=self._pace, motion=self.osr2.motion, osr2=self.osr2,
                 job_queue=self.job_queue, fun_time=self._fun_time,
-                radio=self._radio, buttons_of=lambda: self._buttons,
+                radio=self._radio, turn_the_radio_on=lambda: self.set_radio_enabled(True),
                 enhancing_of=lambda: self.enhance,
                 two_screens=self._two_screens, genau=Genau.in_folder(GENAU_DIR),
                 slideshows_moved=self._slideshows_moved))
@@ -413,8 +415,8 @@ class GalleryView(QWidget):
     def _start_answering(self) -> None:
         self._voice.bind_the_buttons(
             VoiceSwitches(
-                populate=self._buttons.populate, radio=self._buttons.radio,
-                drive=self._the_osr2_switch(), mic=self._buttons.mic),
+                populate=self._buttons.populate, radio=self._radio_switch(),
+                drive=self._the_osr2_switch(), mic=self._mic_switch()),
             enhance=(OfferedPress(self._enhance_the_picked_offer),
                      self.enhance.enhance_the_selection),
             actions={
@@ -624,13 +626,18 @@ class GalleryView(QWidget):
                 enhance=self._switch_the_open_folders_enhance,
                 group=self.toc_editing.group_the_picked,
                 delete=self._delete_the_open_folder,
-                toggle_radio=self._on_radio_toggle,
-                toggle_mic=self._voice.mic_toggled,
-                pause_or_play=self.slideshows.pause_or_play_the_room,
-                quit=self.quit_asked.emit,
             ),
-            hosted=self._fun_time is not None, two_screens=self._two_screens,
+            hosted=self._fun_time is not None,
         )
+        self._app_buttons = AppButtons(
+            AppHandlers(quit=self.quit_asked.emit,
+                        pause_or_play=self.slideshows.pause_or_play_the_room,
+                        toggle_mic=self._voice.mic_toggled, toggle_radio=self._on_radio_toggle),
+            self._two_screens)
+        if self._app_title is not None:
+            self._app_title.hold(self._app_buttons.groups)
+        else:
+            self._app_buttons.keep_out_of_sight_in(self)
         EnhanceSettingsDrag(self._buttons.enhance,
                             self._folder_switches.enhance_params_of_the_open_folder)
         EnhanceSettingsDrag(self.enhance.pane, lambda: self.enhance.settings.params)
@@ -706,9 +713,8 @@ class GalleryView(QWidget):
         return generate_pane
 
     def become_hosted(self, session) -> None:
-        for switch in (self._buttons.radio, self._buttons.mic):
-            if switch is not None:
-                switch.setChecked(False)
+        self._app_buttons.radio.setChecked(False)
+        self._app_buttons.mic.setChecked(False)
         self.osr2.let_go_for_a_session()
         self._fun_time = session
         self._tree.draw_at_the_huds_scale(hosted=True)
@@ -753,8 +759,8 @@ class GalleryView(QWidget):
         self.generate_pane.become_standalone()
         self._buttons.become_standalone()
         self._voice.become_standalone(
-            self.osr2.motion, radio=self._buttons.radio, drive=self._the_osr2_switch(),
-            mic=self._buttons.mic)
+            self.osr2.motion, radio=self._radio_switch(), drive=self._the_osr2_switch(),
+            mic=self._mic_switch())
         self.wear_the_room(None)
 
     def _wire_generate_tab(self, tab):
@@ -813,19 +819,25 @@ class GalleryView(QWidget):
         else:
             self._radio.stop()
 
+    def _radio_switch(self) -> QToolButton | None:
+        return self._app_buttons.radio if self._fun_time is None else None
+
+    def _mic_switch(self) -> QToolButton | None:
+        return self._app_buttons.mic if self._fun_time is None else None
+
     def radio_enabled(self) -> bool:
-        return self._buttons.radio is not None and self._buttons.radio.isChecked()
+        return self._radio_switch() is not None and self._app_buttons.radio.isChecked()
 
     def set_radio_enabled(self, enabled):
-        if self._buttons.radio is not None:
-            self._buttons.radio.setChecked(bool(enabled))
+        if self._radio_switch() is not None:
+            self._app_buttons.radio.setChecked(bool(enabled))
 
     def mic_enabled(self) -> bool:
-        return self._buttons.mic is not None and self._buttons.mic.isChecked()
+        return self._mic_switch() is not None and self._app_buttons.mic.isChecked()
 
     def set_mic_enabled(self, enabled):
-        if self._buttons.mic is not None:
-            self._buttons.mic.setChecked(True if enabled is None else bool(enabled))
+        if self._mic_switch() is not None:
+            self._app_buttons.mic.setChecked(True if enabled is None else bool(enabled))
 
     def experiments_enabled(self) -> bool:
         return self._experiments_cb.isChecked()

@@ -122,12 +122,12 @@ def _lit(model, action: str) -> bool:
 
 def test_fun_time_gallery_builds_no_shared_appliance_switches(qtbot):
     view = _fun_time_view(qtbot)
-    assert view._buttons.radio is None, (
+    view.set_radio_enabled(True)
+    view.set_mic_enabled(True)
+
+    assert (view.radio_enabled(), view.mic_enabled()) == (False, False), (
         "the room's sound is the Main Funestra's and its microphone Fun Time's: a second switch for "
         "either would be a switch over something this window does not hold")
-    assert view._buttons.mic is None
-    view.set_radio_enabled(True)
-    assert view.radio_enabled() is False
 
 
 def test_fun_time_gallery_builds_no_osr2_surface(qtbot):
@@ -1445,7 +1445,9 @@ def test_a_gallery_taken_into_a_session_stands_as_a_hosted_one_is_built(qtbot):
     view.become_hosted(_session())
 
     built = _fun_time_view(qtbot)
-    assert (view._buttons.radio, view._buttons.mic) == (None, None)
+    view.set_radio_enabled(True)
+    view.set_mic_enabled(True)
+    assert (view.radio_enabled(), view.mic_enabled()) == (False, False)
     assert (view.osr2.motion, view.osr2.driver) == (None, None)
     assert view._motion_pane.isHidden()
     assert not view.osr2.control.isEnabled()
@@ -1602,7 +1604,7 @@ def test_a_gallery_handed_back_from_a_session_answers_its_switch_words_itself_ag
     view.become_standalone()
     view._voice.on_command(AppCommand.RADIO_ON)
 
-    assert view._buttons.radio.isChecked()
+    assert view._app_buttons.radio.isChecked()
     assert radio.starts == 1
 
 
@@ -1638,9 +1640,9 @@ def test_a_gallery_taken_into_a_session_stops_the_sound_device_and_mic_it_ran(qt
     radio, motion = _FakeRadio(), _SignalMotion()
     view = GalleryView(database_of([]), shared=Shared(radio=radio, osr2_motion=motion))
     qtbot.addWidget(view)
-    view._buttons.radio.setChecked(True)
+    view._app_buttons.radio.setChecked(True)
     view.osr2.control.setChecked(True)
-    view._buttons.mic.setChecked(True)
+    view._app_buttons.mic.setChecked(True)
     listener = view._voice.listener
     assert motion.active
     assert listener.commands_on

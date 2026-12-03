@@ -84,7 +84,7 @@ def test_words_that_are_no_command_leave_a_running_populate_as_it_was(
     qtbot.addWidget(view)
     view.refresh()
     key = _select_first_leaf(view)
-    view._buttons.mic.setChecked(True)
+    view._app_buttons.mic.setChecked(True)
     view._toggle_populate(True)
     prompt = view._live_jobs[key].params["positive_prompt"]
 
@@ -100,7 +100,7 @@ def test_populate_ending_leaves_an_open_mic_open(qtbot, tmp_path):
     qtbot.addWidget(view)
     view.refresh()
     _select_first_leaf(view)
-    view._buttons.mic.setChecked(True)
+    view._app_buttons.mic.setChecked(True)
 
     view._toggle_populate(True)
     view._toggle_populate(False)
@@ -120,10 +120,10 @@ def test_the_mic_button_is_the_only_thing_that_opens_the_mic(qtbot, tmp_path):
         "work out rather than to look at")
     view._toggle_populate(False)
 
-    view._buttons.mic.setChecked(True)
+    view._app_buttons.mic.setChecked(True)
     assert view._voice.listener.commands_on
 
-    view._buttons.mic.setChecked(False)
+    view._app_buttons.mic.setChecked(False)
     assert not view._voice.listener.commands_on
 
 
@@ -239,7 +239,7 @@ def test_a_slideshow_opening_and_closing_leaves_the_mic_as_it_found_it(
     qtbot.addWidget(view)
     view.refresh()
     _select_first_leaf(view)
-    view._buttons.mic.setChecked(True)
+    view._app_buttons.mic.setChecked(True)
 
     view.slideshows.start()
     assert view._voice.listener.commands_on
@@ -254,12 +254,12 @@ def test_a_closed_gallery_leaves_the_mic_shut_and_its_button_as_it_was(qtbot, tm
     view = GalleryView(db, client=_reroll_client())
     qtbot.addWidget(view)
     view.refresh()
-    view._buttons.mic.setChecked(True)
+    view._app_buttons.mic.setChecked(True)
 
     view.close()
 
     assert not view._voice.listener.commands_on
-    assert view._buttons.mic.isChecked()
+    assert view._app_buttons.mic.isChecked()
 
 
 def test_a_slideshow_with_the_mic_off_hears_nothing(qtbot, tmp_path):
@@ -283,7 +283,7 @@ def _fix_slideshow(qtbot, tmp_path, monkeypatch, *detectors):
     qtbot.addWidget(view)
     view.refresh()
     _select_first_leaf(view)
-    view._buttons.mic.setChecked(True)
+    view._app_buttons.mic.setChecked(True)
     view.slideshows.start()
     return view
 
@@ -345,7 +345,7 @@ def _voiceable(qtbot, tmp_path, monkeypatch):
     qtbot.addWidget(view)
     view.refresh()
     _select_first_leaf(view)
-    view._buttons.mic.setChecked(True)
+    view._app_buttons.mic.setChecked(True)
     return view
 
 
@@ -1042,7 +1042,7 @@ def _listening(qtbot, tmp_path, db=None):
                        client=_reroll_client())
     qtbot.addWidget(view)
     view.refresh()
-    view._buttons.mic.setChecked(True)
+    view._app_buttons.mic.setChecked(True)
     return view
 
 
@@ -1166,7 +1166,7 @@ def test_the_mic_can_be_shut_by_voice(qtbot, tmp_path):
 
     view._voice.listener.speak("mic off")
 
-    assert not view._buttons.mic.isChecked()
+    assert not view._app_buttons.mic.isChecked()
     assert not view._voice.listener.commands_on
 
 

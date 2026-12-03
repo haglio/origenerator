@@ -670,7 +670,7 @@ def test_the_spoken_favorite_aims_at_the_picked_thumbnails_and_toggles(qtbot):
     view = GalleryView(db, client=_reroll_client())
     qtbot.addWidget(view)
     view.refresh()
-    view._buttons.mic.setChecked(True)
+    view._app_buttons.mic.setChecked(True)
     _select_first_leaf(view)
     _pick_by_clicking(view, "i1")
 
@@ -1058,10 +1058,22 @@ def test_the_bank_groups_its_buttons_with_a_space_between(qtbot):
         "with a space between")
     assert groups[1] == (view._buttons.undo, view._buttons.redo)
     assert groups[3] == (view._buttons.favorite, view._buttons.enhance, view._buttons.delete)
-    assert view._buttons.populate in groups[4]
-    assert view._buttons.radio in groups[4]
-    assert groups[5] == (view._buttons.power, view._buttons.play_pause, view._buttons.reference,
-                         view._buttons.mic, view._buttons.switch)
+    assert groups[4] == (view._buttons.slideshow, view._buttons.populate), (
+        "the app's own buttons stand beside its name, as Fun Time's stand on its Dashboard, so the "
+        "gallery's row holds only what acts on the gallery")
+
+
+def test_a_gallery_with_no_name_beside_it_keeps_the_apps_buttons_out_of_sight_and_closes_them(
+        qtbot):
+    view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]))
+    qtbot.addWidget(view)
+    view.show()
+
+    buttons = [button for group in view._app_buttons.groups for button in group]
+
+    assert all(button.parent() is view and button.isHidden() for button in buttons), (
+        "a button with no parent outlives its window, and one left in the gallery would show "
+        "in its corner")
 
 
 def test_a_group_with_nothing_showing_takes_no_space(qtbot):

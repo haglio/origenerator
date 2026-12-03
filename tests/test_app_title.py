@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from PySide6.QtCore import QRect
 from PySide6.QtGui import QColor, QIcon, QPixmap
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QToolButton, QWidget
+from shared_ui.app_row import app_row
 from shared_ui.palette import LOADING_ACCENT, PREVIEW_INK, as_hex
 from shared_ui.preview import Preview
 from shared_ui.spacing import BUTTON_SIZE
@@ -52,3 +54,24 @@ def test_a_thin_divider_parts_the_title_from_what_sits_under_it(qtbot):
 
     assert [type(column.itemAt(n).widget()) for n in range(column.count())] == [
         AppTitle, ThinDivider, QWidget]
+
+
+def test_the_logo_and_the_name_sit_where_fun_times_dashboard_puts_its_own(qtbot):
+    title = AppTitle("Origenerator", _an_icon(), None)
+    qtbot.addWidget(title)
+    row = app_row(())
+
+    assert (title.logo.geometry(), title.name.geometry(), title.height()) == (
+        QRect(*row.logo), QRect(*row.name), row.height)
+
+
+def test_the_buttons_it_holds_land_on_the_pixels_fun_times_dashboard_gives_its_own(qtbot):
+    title = AppTitle("Origenerator", _an_icon(), None)
+    qtbot.addWidget(title)
+    groups = ((QToolButton(), QToolButton()), (QToolButton(),))
+
+    title.hold(groups)
+
+    assert [[button.geometry() for button in group] for group in groups] == [
+        [QRect(*place) for place in group] for group in app_row((2, 1)).buttons]
+    assert {button.parent() for group in groups for button in group} == {title}

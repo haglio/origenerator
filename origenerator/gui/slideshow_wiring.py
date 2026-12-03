@@ -119,7 +119,7 @@ class DirectorSurroundings:
     fun_time: object
     enhancing_of: Callable
     radio: object = None
-    buttons_of: Callable | None = None
+    turn_the_radio_on: Callable[[], None] | None = None
     two_screens: object = None
     own_funestras: object = None
     genau: object = None

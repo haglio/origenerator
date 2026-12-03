@@ -38,10 +38,13 @@ def test_every_square_icon_button_in_the_window_is_the_one_size(qtbot, tmp_path,
     another_size = sorted({
         f"{' < '.join(_named(button))}: {button.width()}"
         for button in win.findChildren(QAbstractButton)
-        if _a_square_wearing_only_an_icon(button) and button.size() != QSize(edge, edge)})
+        if _a_square_wearing_only_an_icon(button) and button.size() != QSize(edge, edge)
+        and not (in_fun_time and win._title.isAncestorOf(button))})
 
     assert not another_size, (
         f"every square button that wears only an icon is {edge} across here, the size "
         "ui_scale.landing_at_the_huds_scale gives the Gallery pane buttons, so the window's "
-        "buttons read as one set Standalone and in Fun Time alike; size these with it too: "
+        "buttons read as one set Standalone and in Fun Time alike (the row beside the app's name, "
+        "which Fun Time's Dashboard stands in for, never shows in Fun Time); size these with it "
+        "too: "
         + "; ".join(another_size))

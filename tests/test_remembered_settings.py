@@ -72,8 +72,8 @@ REMEMBERED = {
     "search_sort": lambda view: [view.search._sort_dropdown],
     "gallery_sort": lambda view: [view.sort_by.dropdown],
     "gallery_combine": lambda view: _within(view.combine.widget),
-    "audio_enabled": lambda view: [view._buttons.radio],
-    "mic_enabled": lambda view: [view._buttons.mic],
+    "audio_enabled": lambda view: [view._app_buttons.radio],
+    "mic_enabled": lambda view: [view._app_buttons.mic],
 }
 
 NO_SETTING = {
@@ -86,10 +86,10 @@ NO_SETTING = {
     ("Populate, which a restart leaves off, since one that came back on by itself"
      " could run unnoticed"): lambda view: [view._buttons.populate],
     "the pause Esc and play/pause share, which a restart leaves playing":
-        lambda view: [view._buttons.play_pause],
+        lambda view: [view._app_buttons.play_pause],
     "the slideshow button, lit only while a slideshow plays the folder in view":
         lambda view: [view._buttons.slideshow],
-    "the reference, a window opened to look something up":lambda view: [view._buttons.reference],
+    "the reference, a window opened to look something up": lambda view: [view._app_buttons.reference],
     "where the TOC is scrolled to, which a press moves once": lambda view: [
         view._tree.current_folder_button, view._tree.top_button],
     ("the star and Enhance at the top, which show the open folder's own switches, kept with the"

@@ -2481,7 +2481,15 @@ class GalleryView(QWidget):
             alert.error(failed, f"{could_not}:\n\n{e}")
             return
         self._gallery_pane.clear_selection()
-        self.refresh_off_the_window_thread(lambda: (then(outcome), stop_spinning()))
+        if self.library.drawn_from is not None:
+            self._draw_the_toc(self.library.as_it_stands())
+
+        def redrawn():
+            try:
+                then(outcome)
+            finally:
+                stop_spinning()
+        self.refresh_off_the_window_thread(redrawn)
 
     def purge_from_trash(self, prompt_ids):
         if not prompt_ids:

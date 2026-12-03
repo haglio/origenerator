@@ -7,10 +7,10 @@ from dataclasses import replace
 from PySide6.QtCore import QObject, QPoint, Signal
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QWidget
+from shared_ui.asking import asked_at
 
 from origenerator import alert
 from origenerator.comfyui_api import ForeignQueue
-from origenerator.gui.asked_at_the_cursor import asked_at
 from origenerator.gui.inflight import (
     CANCEL_ALL_BELOW_TEXT,
     CANCEL_ALL_TEXT,

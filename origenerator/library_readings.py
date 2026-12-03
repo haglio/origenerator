@@ -7,6 +7,7 @@ from origenerator import gallery, trash_collection
 from origenerator.gallery.output import is_in_progress
 from origenerator.gallery.tree import is_an_enhance_being_made
 from origenerator.item_names import Naming
+from origenerator.kept_for_the_same_rows import KeptForTheSameRows
 from origenerator.library_views import LibrarySnapshot, LibraryViews
 
 
@@ -77,7 +78,7 @@ class LibraryReadings:
         self._read_at = None
         self._fingerprinted_at = None
         self._lists_built_from = None
-        self._fingerprinted: tuple[list, int] | None = None
+        self._fingerprinted: KeptForTheSameRows[int] = KeptForTheSameRows()
         self.drawn_from: Prepared | None = None
         self._before_drawn: LibraryViews | None = None
 
@@ -104,7 +105,7 @@ class LibraryReadings:
         return self._moved_to(self._fingerprint_of(rows, meta))
 
     def moved_to_read(self, read: Read) -> bool:
-        self._fingerprinted = (read.rows, read.fingerprint[0])
+        self._fingerprinted.keep(read.rows, read.fingerprint[0])
         self._fingerprinted_at = read.version
         return self._moved_to(read.fingerprint)
 
@@ -114,7 +115,7 @@ class LibraryReadings:
         return moved
 
     def is_news(self, read: Read, read_at: int) -> bool:
-        self._fingerprinted = (read.rows, read.fingerprint[0])
+        self._fingerprinted.keep(read.rows, read.fingerprint[0])
         if read_at != self.drawn_version:
             return False
         self._fingerprinted_at = read.version
@@ -174,10 +175,7 @@ class LibraryReadings:
         return prepared.over is self.reading and prepared.shapes == tuple(shapes)
 
     def _fingerprint_of(self, rows, meta) -> tuple[int, int]:
-        known = self._fingerprinted
-        if known is None or known[0] is not rows:
-            known = self._fingerprinted = (rows, _rows_fingerprint(rows))
-        return known[1], _folder_meta_fingerprint(meta)
+        return self._fingerprinted.of(rows, _rows_fingerprint), _folder_meta_fingerprint(meta)
 
     def folder_key_of(self, row: dict) -> str:
         return gallery.settings_folder_key(row, self.reading.image_index)

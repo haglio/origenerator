@@ -14,8 +14,14 @@ from origenerator.db_schema import GENERATION_COLUMNS, STORED_NAMES
 _DEFAULTS = {"workflow_name": "sdxl_t2i", "workflow_version": "v1", "params_json": "{}",
              "workflow_json": "{}", "source": GenerationSource.GENERATED}
 
-THIS_TESTS_FOLDER = Path("set for each test by conftest")
+THIS_TESTS_FOLDER: Path | None = None
 ROWS_KEPT_ON_DISK = False
+
+
+def this_tests_folder() -> Path:
+    if THIS_TESTS_FOLDER is None:
+        raise RuntimeError("tests/real_db.py was used outside a test: only conftest gives it a folder")
+    return THIS_TESTS_FOLDER
 
 
 def database_in(folder: Path, rows: Iterable[dict] = (), *,
@@ -27,7 +33,7 @@ def database_in(folder: Path, rows: Iterable[dict] = (), *,
 
 def database_of(newest_first: Iterable[dict] = (), *,
                 kind: type[Database] = Database) -> Database:
-    return database_in(THIS_TESTS_FOLDER / "databases", reversed(list(newest_first)), kind=kind)
+    return database_in(this_tests_folder() / "databases", reversed(list(newest_first)), kind=kind)
 
 
 def keep_rows_on_disk(monkeypatch) -> None:
@@ -64,7 +70,7 @@ def on_disk(row: dict) -> dict:
 
 
 def kept_file(filename: str) -> Path:
-    return THIS_TESTS_FOLDER / "kept" / filename
+    return this_tests_folder() / "kept" / filename
 
 
 def kept_on_disk(db: Database, row: dict, path: Path) -> dict:

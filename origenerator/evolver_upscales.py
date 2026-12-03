@@ -8,7 +8,7 @@ from app_support import library_layout
 from app_support.video_names import UPSCALE_SUFFIX
 
 from origenerator.media import MediaType, media_type_from_filename
-from origenerator.one_look import stat_of
+from origenerator.one_look import is_file, stat_of
 from origenerator.reorganized_homes import enhanced_and_made_by_a_model
 
 SHAPES = ("landscape", "portrait")
@@ -38,7 +38,7 @@ class EvolverUpscales:
         video = Path(video)
         upscale = self.by_stem.get(video.stem)
         if (upscale is None or media_type_from_filename(video.name) != MediaType.VIDEO
-                or not _predates(video, upscale)):
+                or not is_file(upscale)):
             return None
         return upscale
 
@@ -80,21 +80,9 @@ def _is_filed_as_enhanced(path: Path) -> bool:
     return path.parent.parent.name in SHAPES
 
 
-def _predates(video: Path, upscale: Path) -> bool:
-    try:
-        written, upscaled = stat_of(video), stat_of(upscale)
-    except OSError:
-        return False
-    return written.st_mtime <= _filed_stamp(upscaled)
-
-
 def filed_at(upscale) -> datetime | None:
     try:
         upscaled = stat_of(upscale)
     except OSError:
         return None
-    return datetime.fromtimestamp(_filed_stamp(upscaled), UTC)
-
-
-def _filed_stamp(upscaled) -> float:
-    return getattr(upscaled, "st_birthtime", upscaled.st_mtime)
+    return datetime.fromtimestamp(getattr(upscaled, "st_birthtime", upscaled.st_mtime), UTC)

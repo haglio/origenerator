@@ -1,16 +1,15 @@
 from __future__ import annotations
 
 import os
-import time
 from dataclasses import replace
 
 from app_support import kino_folder
 
 from origenerator.config import EVOLVER_SOURCE
-from origenerator.evolver_upscales import EvolverUpscales, original_stem
+from origenerator.evolver_upscales import EvolverUpscales, filed_at, original_stem
 from origenerator.output_places import OutputPlaces
 
-_LONG_AGO = (1_000_000, 1_000_000)
+_LONG_AFTER = (4_000_000_000, 4_000_000_000)
 
 
 def _file(path):
@@ -33,7 +32,6 @@ def _upscales(tmp_path):
 
 def test_a_video_is_matched_to_the_upscale_evolver_filed_for_it(tmp_path):
     video = _video(tmp_path)
-    os.utime(video, _LONG_AGO)
     upscale = _upscale(tmp_path)
 
     assert _upscales(tmp_path).upscale_of(video) == upscale, (
@@ -43,33 +41,30 @@ def test_a_video_is_matched_to_the_upscale_evolver_filed_for_it(tmp_path):
 
 def test_a_portrait_video_is_found_under_its_own_shape(tmp_path):
     video = _video(tmp_path)
-    os.utime(video, _LONG_AGO)
     upscale = _upscale(tmp_path, "portrait")
 
     assert _upscales(tmp_path).upscale_of(video) == upscale
 
 
-def test_a_later_video_that_reuses_an_older_ones_name_is_not_given_its_upscale(tmp_path):
-    _upscale(tmp_path)
-    video = _video(tmp_path)
-    an_hour_on = time.time() + 3600
-    os.utime(video, (an_hour_on, an_hour_on))
-
-    assert _upscales(tmp_path).upscale_of(video) is None
-
-
-def test_an_upscale_left_with_a_1970_file_date_is_still_matched(tmp_path):
-    video = _video(tmp_path)
-    os.utime(video, _LONG_AGO)
+def test_a_video_whose_file_was_rewritten_after_it_was_enhanced_keeps_its_enhanced_version(tmp_path):
     upscale = _upscale(tmp_path)
-    os.utime(upscale, (2_000, 2_000))
+    video = _video(tmp_path)
+    os.utime(video, _LONG_AFTER)
 
     assert _upscales(tmp_path).upscale_of(video) == upscale
 
 
+def test_an_upscale_left_with_a_1970_file_date_was_still_filed_when_it_was_made(tmp_path):
+    upscale = _upscale(tmp_path)
+    before = filed_at(upscale)
+
+    os.utime(upscale, (2_000, 2_000))
+
+    assert filed_at(upscale) == before
+
+
 def test_only_a_video_has_an_upscale(tmp_path):
     still = _file(tmp_path / "output" / "image" / "clip_00001_.png")
-    os.utime(still, _LONG_AGO)
     _upscale(tmp_path)
 
     assert _upscales(tmp_path).upscale_of(still) is None
@@ -77,7 +72,6 @@ def test_only_a_video_has_an_upscale(tmp_path):
 
 def test_an_upscale_moved_away_since_the_library_was_read_is_no_upscale(tmp_path):
     video = _video(tmp_path)
-    os.utime(video, _LONG_AGO)
     upscale = _upscale(tmp_path)
     upscales = _upscales(tmp_path)
     upscale.unlink()
@@ -94,7 +88,6 @@ def _filed(library, stage, name, shape="portrait", made_by=EVOLVER_SOURCE):
 
 def test_in_a_reorganized_library_a_video_s_enhanced_version_is_the_one_filed_among_the_enhanced(tmp_path):
     video = _filed(tmp_path, "originals", "clip_00001_.mp4")
-    os.utime(video, _LONG_AGO)
     enhanced = _filed(tmp_path, "enhanced", "clip_00001__topaz.mp4")
 
     upscales = EvolverUpscales.among_the_enhanced(tmp_path, EVOLVER_SOURCE)
@@ -105,7 +98,6 @@ def test_in_a_reorganized_library_a_video_s_enhanced_version_is_the_one_filed_am
 
 def test_an_enhanced_version_of_what_another_made_is_no_version_of_origenerator_s_video(tmp_path):
     video = _filed(tmp_path, "originals", "clip_00001_.mp4")
-    os.utime(video, _LONG_AGO)
     _filed(tmp_path, "enhanced", "clip_00001__topaz.mp4", made_by="external_site")
 
     assert EvolverUpscales.among_the_enhanced(tmp_path, EVOLVER_SOURCE).upscale_of(video) is None

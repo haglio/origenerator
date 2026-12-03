@@ -230,6 +230,27 @@ def test_a_waiting_one_that_died_is_replaced(tmp_path):
     assert own.take() is made[1]
 
 
+def test_one_left_waiting_in_another_taskbar_button_is_ended_and_another_started_wearing_the_apps_own(tmp_path):
+    worn = [Wearing(taskbar_identity="Made.Up.Session")]
+    made = []
+
+    def started(folder, wearing):
+        program = FakeProgram(folder, wearing)
+        program.start()
+        made.append(program)
+        return program
+
+    own = OwnFunestras(tmp_path / "funestras", started=started, wearing=lambda: worn[0])
+    own.have_one_waiting()
+    worn[0] = Wearing(taskbar_identity="Made.Up.App")
+
+    taken = own.take()
+
+    assert made[0].ended
+    assert taken is made[1]
+    assert taken.wearing.taskbar_identity == "Made.Up.App"
+
+
 def test_each_has_a_folder_of_its_own_and_the_last_runs_leftovers_are_cleared(tmp_path):
     stale = tmp_path / "funestras" / "7" / "cmd.txt"
     stale.parent.mkdir(parents=True)

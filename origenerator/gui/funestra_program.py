@@ -171,14 +171,22 @@ class OwnFunestras:
         self._waiting: FunestraProgram | None = None
 
     def have_one_waiting(self) -> None:
-        if self._waiting is None or not self._waiting.running:
-            self._waiting = self._one_more(self._wearing())
+        wearing = self._wearing()
+        self._waiting = self._the_one_waiting_if_it_wears(wearing) or self._one_more(wearing)
 
     def take(self) -> FunestraProgram:
-        waiting, self._waiting = self._waiting, None
-        if waiting is not None and waiting.running:
-            return waiting
-        return self._one_more(self._wearing())
+        wearing = self._wearing()
+        waiting, self._waiting = self._the_one_waiting_if_it_wears(wearing), None
+        return waiting or self._one_more(wearing)
+
+    def _the_one_waiting_if_it_wears(self, wearing: Wearing) -> FunestraProgram | None:
+        waiting = self._waiting
+        if waiting is None or not waiting.running:
+            return None
+        if waiting.wearing != wearing:
+            waiting.end()
+            return None
+        return waiting
 
     def _one_more(self, wearing: Wearing) -> FunestraProgram:
         if self._count == 0:

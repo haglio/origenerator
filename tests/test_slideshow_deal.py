@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from origenerator.slideshow import LIVE
-from origenerator.slideshow_deal import Dealing, newest_first, shuffled_by_weight
+from origenerator.slideshow import LIVE, Slide, SlideshowPlaylist, in_order
+from origenerator.slideshow_deal import Dealing, newest_first, shuffled_by_weight, taken_up
 
 _THREE_VIDEOS = [("a.mp4", "video"), ("b.mp4", "video"), ("c.mp4", "video")]
 _ALWAYS_SKIPPED = 0.0
@@ -67,3 +67,25 @@ def test_a_pass_of_the_latest_opens_on_the_slide_it_was_asked_to_and_keeps_its_p
 
     assert [slide.path for slide in playlist.in_play_order()] == ["c.mp4"]
     assert playlist.current().path == "c.mp4"
+
+
+class _CountedPath(str):
+    compared = 0
+
+    def __eq__(self, other):
+        _CountedPath.compared += 1
+        return str.__eq__(self, other)
+
+    __hash__ = str.__hash__
+
+
+def test_a_remembered_pass_is_taken_up_comparing_each_slide_a_few_times_however_long_it_is():
+    slides = [Slide(_CountedPath(f"made-up-{n}.png"), "image", f"id-{n}") for n in range(2000)]
+    remembered_ids = [slide.prompt_id for slide in slides[:1000]]
+    _CountedPath.compared = 0
+
+    playlist = taken_up(remembered_ids, "id-0", passing=slides,
+                        dealt_pass=SlideshowPlaylist(slides, shuffle=in_order), dealing=Dealing())
+
+    assert len(playlist.in_play_order()) == 2000
+    assert _CountedPath.compared < 3 * len(slides)

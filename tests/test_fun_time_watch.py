@@ -239,15 +239,14 @@ def test_a_takeover_arriving_is_recorded(qtbot, tmp_path, caplog):
 
 
 def _marked(state_dir):
-    mark = state_dir / handoff.SHOWING
-    return mark.read_text(encoding="utf-8").split() if mark.exists() else None
+    return handoff.the_shape_shown_in(state_dir, by=handoff.this_process())
 
 
 def test_an_open_app_says_beside_its_offer_which_side_its_slideshow_is_showing_on(tmp_path):
     watch = FunTimeWatch(tmp_path, take_over=lambda session: None,
                          showing_on=lambda: "portrait")
 
-    assert _marked(tmp_path) == [str(os.getpid()), str(handoff.this_process().created_at), "portrait"]
+    assert _marked(tmp_path) == "portrait"
     watch.withdraw()
 
 
@@ -257,11 +256,32 @@ def test_the_slideshow_mark_follows_the_slideshow_from_monitor_to_monitor(qtbot,
     assert _marked(tmp_path) is None
 
     on[0] = "landscape"
-    qtbot.waitUntil(lambda: (_marked(tmp_path) or [None])[-1] == "landscape")
+    qtbot.waitUntil(lambda: _marked(tmp_path) == "landscape")
     on[0] = "portrait"
-    qtbot.waitUntil(lambda: (_marked(tmp_path) or [None])[-1] == "portrait")
+    qtbot.waitUntil(lambda: _marked(tmp_path) == "portrait")
     on[0] = None
     qtbot.waitUntil(lambda: _marked(tmp_path) is None)
+    watch.withdraw()
+
+
+def test_a_reader_partway_through_the_slideshow_mark_reads_it_whole_as_it_was(tmp_path):
+    on = ["landscape"]
+    watch = FunTimeWatch(tmp_path, take_over=lambda session: None, showing_on=lambda: on[0])
+    mark = tmp_path / handoff.SHOWING
+    as_it_was = mark.read_text(encoding="utf-8")
+
+    with mark.open(encoding="utf-8") as partway:
+        on[0] = "portrait"
+        watch.renew()
+        assert partway.read() == as_it_was
+    watch.renew()
+    assert _marked(tmp_path) == "portrait"
+
+    with mark.open(encoding="utf-8"):
+        on[0] = None
+        watch.renew()
+    watch.renew()
+    assert _marked(tmp_path) is None
     watch.withdraw()
 
 
@@ -282,8 +302,7 @@ def test_a_preview_marks_its_slideshow_in_the_everyday_copy_s_state_too(tmp_path
     watch = FunTimeWatch(preview, take_over=lambda session: None,
                          showing_on=lambda: "landscape", library_state_dir=everyday)
 
-    assert _marked(everyday) == _marked(preview) == [
-        str(os.getpid()), str(handoff.this_process().created_at), "landscape"]
+    assert _marked(everyday) == _marked(preview) == "landscape"
     watch.withdraw()
 
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from urllib.parse import unquote
 
@@ -70,6 +71,18 @@ def test_what_the_site_made_is_filed_with_the_images_under_the_seed_the_site_use
     assert kept.read_bytes() == _webp()
     assert Image.open(row["thumbnail_path"]).size[0] > 0
     assert not folders.places.run(prompt_id).exists()
+
+
+def test_in_a_reorganized_library_a_sites_image_is_filed_among_the_originals_under_that_site(library, tmp_path):
+    db, folders = library
+    folders = OutputFolders(replace(folders.places, reorganized_library=tmp_path / "library"), folders.thumb_dir)
+    prompt_id = site_items.begin(db, A_SITES_IMAGES, ASKED, now=WHEN_ASKED)
+
+    site_items.take_in(db, prompt_id, Made("https://example.com/made/a.webp"), _webp(), folders, now=WHEN_MADE)
+
+    (filed,) = parse_file_list(db.get_generation(prompt_id)["output_files"])
+    assert output_file_path(filed, folders.places) == (
+        tmp_path / "library/items/originals/images/2D/portrait/AI/external_site/madeup/madeup_image_00001_.webp")
 
 
 def test_a_second_image_from_the_site_takes_the_next_number(library):

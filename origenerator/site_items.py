@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 from PIL import Image
 
+from origenerator import reorganized_homes
 from origenerator.completion import mark_generation_completed
 from origenerator.gallery.output import output_file_path
 from origenerator.gallery.signatures import parse_params
@@ -42,11 +43,14 @@ def take_in(db, prompt_id: str, made: Made, image: bytes, folders: OutputFolders
     places, thumb_dir = folders
     waiting = places.run(prompt_id) / IMAGES
     waiting.mkdir(parents=True, exist_ok=True)
-    name = f"{outside_source(row['workflow_name'])}_image_00001_{kind_of(image)}"
+    site = outside_source(row["workflow_name"])
+    name = f"{site}_image_00001_{kind_of(image)}"
     (waiting / name).write_bytes(image)
     files = file_into_library(
         [{"filename": name, "subfolder": waiting.relative_to(places.comfyui).as_posix(),
-          "type": "output"}], places, prompt_id)
+          "type": "output"}], places, prompt_id,
+        home_of=None if places.reorganized_library is None else reorganized_homes.home_of_a_sites_images(
+            site, shape_of=reorganized_homes.shape_of_a_saved_file))
     thumb_dir.mkdir(parents=True, exist_ok=True)
     thumbnail = generate_thumbnail(output_file_path(files[0], places), MediaType.IMAGE, thumb_dir,
                                    name=prompt_id)

@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, call
 
 import pytest
 from app_support.black_margins import Picture
+from app_support.threading_utils import wait_until
 from PIL import Image
 from PySide6.QtCore import SIGNAL, QEvent, QPoint, QPointF, QSize, Qt, QUrl
 from PySide6.QtGui import QColor, QHideEvent, QImage, QMouseEvent, QMovie, QResizeEvent, QShowEvent
@@ -1634,7 +1635,7 @@ def test_a_video_no_model_made_whose_margins_are_unknown_is_zoomed_once_they_are
     measuring.start()
     measuring.join()
 
-    qtbot.waitUntil(lambda: w._video.rootObject().scale() == pytest.approx(4 / 3))
+    wait_until(lambda: w._video.rootObject().scale() == pytest.approx(4 / 3), pump=QApplication.processEvents)
 
 
 def test_margins_measured_for_a_video_no_longer_shown_change_nothing(qtbot, tmp_path):

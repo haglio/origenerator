@@ -5,6 +5,7 @@ import os
 import re
 import sqlite3
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
 
 from funestra.video_families import seed_group_and_seed
@@ -13,6 +14,7 @@ from PIL import Image
 from origenerator import config, trash_collection
 from origenerator.action_setter import waiting
 from origenerator.db import Database
+from origenerator.evolver_upscales import filed_upscales
 from origenerator.gallery import (
     SourceImageGroup,
     build_gallery_tree,
@@ -50,7 +52,7 @@ from origenerator.outside_videos import (
 from origenerator.provenance import stamp_unstamped
 from origenerator.relocate import relocate_moved_outputs
 from origenerator.thumbnail import animated_thumbnail_path
-from origenerator.workflows.outside import outside_workflow
+from origenerator.workflows.outside import outside_source, outside_workflow
 from tests.media_files import write_mp4
 
 
@@ -70,7 +72,7 @@ def test_the_videos_found_are_the_outbox_videos_this_app_did_not_make(tmp_path):
     _filed(tmp_path, "portrait", "a-site", "wan22_i2v_00001__topaz.mp4")
     held = [{"prompt_id": "g1", "output_files": json.dumps([{"filename": "wan22_i2v_00001_.mp4"}])}]
 
-    videos = outside_videos(tmp_path, skip_sources={"this-app"}, rows=held, held=set())
+    videos = outside_videos(filed_upscales(tmp_path), skip_sources={"this-app"}, rows=held, held=set())
 
     assert videos == [OutsideVideo(path=found, source="a-site")]
 
@@ -1001,3 +1003,30 @@ def test_a_scan_dates_the_videos_it_holds_from_their_folders_listing(tmp_path, m
 
     assert scan(db, places, grab=_still) == 0
     assert dated == []
+
+
+A_SITES_ENHANCED = "items/enhanced/videos/2D/portrait/AI/external_site/a-site"
+
+
+def _reorganized(tmp_path) -> Places:
+    return replace(_places(tmp_path), reorganized=True)
+
+
+def test_in_a_reorganized_library_a_scan_brings_in_each_sites_enhanced_videos_and_no_others(tmp_path):
+    db, places = Database(tmp_path / "test.db"), _reorganized(tmp_path)
+    write_mp4(tmp_path / A_SITES_ENHANCED / "c1_topaz.mp4")
+    write_mp4(tmp_path / "items/enhanced/videos/2D/portrait/AI/origenerator/a_workflow/c2_topaz.mp4")
+    write_mp4(tmp_path / "items/originals/videos/2D/portrait/AI/external_site/a-site/c3.mp4")
+
+    assert (scan(db, places, grab=_still), scan(db, places, grab=_still)) == (1, 0)
+    [video] = _videos(db)
+    assert outside_source(video["workflow_name"]) == "a-site"
+
+
+def test_in_a_reorganized_library_one_video_is_brought_in_when_it_is_a_sites_enhanced_video(tmp_path):
+    db, places = Database(tmp_path / "test.db"), _reorganized(tmp_path)
+    video = write_mp4(tmp_path / A_SITES_ENHANCED / "c1_topaz.mp4")
+    made_here = write_mp4(tmp_path / "items/enhanced/videos/2D/portrait/AI/origenerator/a_workflow/c2_topaz.mp4")
+
+    assert (bring_in_one(db, video, places=places, grab=_still),
+            bring_in_one(db, made_here, places=places, grab=_still)) == (True, False)

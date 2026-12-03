@@ -1016,6 +1016,24 @@ def test_a_queue_held_when_the_app_closed_comes_back_as_a_queue(qtbot, tmp_path)
     assert queue.queue_order == ["held-1", "held-2"]
 
 
+def test_what_was_running_is_read_off_the_window_thread_and_taken_up_back_on_it(qtbot, tmp_path):
+    client = _client()
+    db = Database(tmp_path / "test.db")
+    queue = JobQueue(db, client)
+    _pending_row(db, "held-1")
+    sent = []
+
+    queue.reconnect_running(folder_key_of=gallery.settings_folder_key,
+                            run=lambda work, done: sent.append((work, done)))
+
+    assert client.executing_prompts.call_count == 0
+    assert queue.queue_order == []
+    [(work, done)] = sent
+    done(work())
+    assert client.executing_prompts.call_count == 1
+    assert queue.queue_order == ["held-1"]
+
+
 def test_a_re_adopted_queue_starts_moving_again_at_once(qtbot, tmp_path):
     client = _client()
     db = Database(tmp_path / "test.db")

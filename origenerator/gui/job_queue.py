@@ -72,6 +72,10 @@ def _the_item_it_is_about(db, job) -> str:
     return row.get("enhance_of") or job.prompt_id
 
 
+def _inline(work, done) -> None:
+    done(work())
+
+
 def hand_over_off_the_window_thread(work, done, *, owner) -> None:
     run_off_thread(work, done, owner=owner, waits_long=True)
 
@@ -601,12 +605,22 @@ class JobQueue(QObject):
         if saved.error is not None:
             logger.debug("Could not persist progress for %s: %s", prompt_id, saved.error)
 
-    def reconnect_running(self, *, folder_key_of: Callable[[dict], str]):
+    def reconnect_running(self, *, folder_key_of: Callable[[dict], str],
+                          run: Callable[[Callable, Callable], object] = _inline,
+                          then: Callable[[], object] = lambda: None):
         if self._client is None:
+            then()
             return
+
+        def take_up(read: tuple[set[str] | None, list[dict]] | None) -> None:
+            self._take_up_what_was_running(*(read or (None, [])), folder_key_of)
+            then()
+
+        run(lambda: (self._what_comfyui_is_making(), self._db.list_generations()), take_up)
+
+    def _take_up_what_was_running(self, making: set[str] | None, rows: list[dict],
+                                  folder_key_of: Callable[[dict], str]) -> None:
         readopted = []
-        making = self._what_comfyui_is_making()
-        rows = self._db.list_generations()
         for row in reversed(rows):
             if row.get("status") == GenerationStatus.RUNNING:
                 job = self._reconnect(row, folder_key_of)

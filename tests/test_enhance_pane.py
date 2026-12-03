@@ -80,6 +80,7 @@ from tests import gestures
 from tests.drop_style_seen import worn
 from tests.drops import brought_over, dropped_on
 from tests.qt_exec import faking_exec
+from tests.shown_as_windows import shown_as_windows
 from tests.text_readers import clip_reader
 
 _FOUND_DETECTORS = ("face_finder.pt", "hand_finder.pt")
@@ -2874,6 +2875,19 @@ def test_re_enhance_shows_under_the_fixes_label_once_a_fix_is_unchecked_or_marke
     assert beside.layout().indexOf(fixes_label) < beside.layout().indexOf(_again_button(one_off))
     _again_button(one_off).click()
     assert asked == [(0,)]
+
+
+def test_listing_an_enhancement_offering_re_enhance_shows_nothing_as_a_window_of_its_own(qtbot):
+    pane = QWidget()
+    qtbot.addWidget(pane)
+    versions = Enhancements(pane)
+    with shown_as_windows() as shown:
+        versions.show_versions(_items([
+            _enhancement_with_fixes(_fix("faces"), _fix("hands"), off=["hands"])]))
+
+    assert shown == [], (
+        "a window flashing up takes the focus from the strength box being typed in, which "
+        "drops every digit after the first")
 
 
 def test_the_fixes_and_their_label_keep_the_apps_own_background_while_their_row_is_picked(qtbot):

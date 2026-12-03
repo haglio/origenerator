@@ -364,7 +364,7 @@ class _VersionRow(_Row):
         self._again.setVisible(bool(left_out_of_a_re_enhance(version.file)))
 
     def _again_button(self, says: str, tooltip: str) -> QPushButton:
-        button = QPushButton(says)
+        button = QPushButton(says, self)
         button.setObjectName("enhanceAgainButton")
         button.setToolTip(tooltip)
         button.setCursor(Qt.CursorShape.PointingHandCursor)

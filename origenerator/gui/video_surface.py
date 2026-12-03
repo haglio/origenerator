@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from functools import cache
 
-from app_support.black_margins import Picture
+from app_support.black_margins import Picture as ShownPart
 from PySide6.QtCore import QEvent, QObject, QPointF, QRect, QSize, Qt, QUrl
 from PySide6.QtGui import QImage
 from PySide6.QtMultimedia import QMediaPlayer, QVideoSink
@@ -23,14 +23,14 @@ def release_media_player(player: QMediaPlayer) -> None:
     player.setVideoOutput(None)
 
 
-def zoomed_onto(picture: Picture, frame: QSize, view: QSize) -> tuple[float, float, float]:
+def zoomed_onto(part: ShownPart, frame: QSize, view: QSize) -> tuple[float, float, float]:
     if frame.isEmpty() or view.isEmpty():
         return 1.0, 0.0, 0.0
     frame_fit = min(view.width() / frame.width(), view.height() / frame.height())
-    picture_fit = min(view.width() / picture.width, view.height() / picture.height)
-    off_center_x = picture.left + picture.width / 2 - frame.width() / 2
-    off_center_y = picture.upper + picture.height / 2 - frame.height() / 2
-    return picture_fit / frame_fit, -off_center_x * picture_fit, -off_center_y * picture_fit
+    part_fit = min(view.width() / part.width, view.height() / part.height)
+    off_center_x = part.left + part.width / 2 - frame.width() / 2
+    off_center_y = part.upper + part.height / 2 - frame.height() / 2
+    return part_fit / frame_fit, -off_center_x * part_fit, -off_center_y * part_fit
 
 
 @cache
@@ -56,10 +56,10 @@ class VideoSurface(QQuickWidget):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.loadFromModule("QtMultimedia", "VideoOutput")
         self._sink: QVideoSink = self.rootObject().property("videoSink")
-        self._shown_part: tuple[Picture, QSize] | None = None
+        self._shown_part: tuple[ShownPart, QSize] | None = None
 
-    def show_only(self, picture: Picture | None, frame: QSize | None) -> None:
-        self._shown_part = None if picture is None or frame is None else (picture, frame)
+    def show_only(self, part: ShownPart | None, frame: QSize | None) -> None:
+        self._shown_part = None if part is None or frame is None else (part, frame)
         self._fit_the_shown_part()
 
     def resizeEvent(self, event) -> None:

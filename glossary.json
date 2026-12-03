@@ -272,6 +272,8 @@
         "pictures_being_looked_over",
         "pictures.json",
         "HOLD_PICTURE",
+        "black_margins import Picture",
+        "_zoom.picture(",
         "\"photo_stamps\"",
         "\"shared_photos\"",
         "[\"pictures\"]",

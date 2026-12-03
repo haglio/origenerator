@@ -172,3 +172,22 @@ def test_the_suites_comfyui_saves_in_the_suites_own_folder_where_the_gallery_loo
 
     assert suites_own in config.OUTPUT_PLACES.comfyui.parents
     assert SUITE_FOLDERS.places == config.OUTPUT_PLACES
+
+
+A_PLACE = "items/originals/videos/2D/portrait/AI/origenerator/a_workflow"
+
+
+def test_a_subfolder_that_starts_at_the_items_is_a_place_in_the_reorganized_library(tmp_path):
+    places = OutputPlaces.from_settings(_library(tmp_path), comfyui_dir=tmp_path,
+                                        reorganized_library=tmp_path / "library")
+
+    assert places.folder(A_PLACE) == tmp_path / "library" / A_PLACE
+    assert places.file(f"{A_PLACE}/video one.mp4") == tmp_path / "library" / A_PLACE / "video one.mp4"
+    assert places.folder("video") == tmp_path / "library" / "videos" / "video"
+
+
+def test_a_folder_among_the_items_reads_back_as_that_place(tmp_path):
+    places = OutputPlaces.from_settings(_library(tmp_path), comfyui_dir=tmp_path,
+                                        reorganized_library=tmp_path / "library")
+
+    assert places.subfolder_of(tmp_path / "library" / A_PLACE) == A_PLACE

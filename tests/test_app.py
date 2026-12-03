@@ -1204,6 +1204,7 @@ def test_the_launch_keeps_a_trashed_item_however_long_it_has_been_held(qapp, lib
 
 
 _MAINTENANCE_PASSES = (
+    ("origenerator.provenance", "read_which_commit_this_copy_runs"),
     ("origenerator.records_copy", "copy_the_records"),
     ("origenerator.inflight", "reconcile_in_flight"),
     ("origenerator.trash_collection", "tend_the_trash"),

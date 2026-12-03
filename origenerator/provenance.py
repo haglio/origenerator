@@ -44,6 +44,10 @@ def version_history(source: Path) -> list[tuple[datetime, str]] | None:
     return sorted(landed)
 
 
+def read_which_commit_this_copy_runs() -> None:
+    family.stamp(APP, anchor=__file__)
+
+
 def at_launch(workflow) -> dict:
     return {**family.stamp(APP, anchor=__file__, method=workflow.name,
                            method_version=workflow.version),

@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
+
+from app_support import mirrored_tree
 
 from origenerator.one_look import entries_in
 
@@ -13,6 +15,7 @@ IMAGES = "image"
 SCRIPTS = "funscript"
 AUDIO = "audio"
 WORKING_FOLDER = "origenerator"
+ITEMS_OF_THE_REORGANIZED_LIBRARY = mirrored_tree.REORGANIZED_LIBRARY_DIR_NAME
 
 
 class OutputFolders(NamedTuple):
@@ -31,6 +34,7 @@ class OutputPlaces:
     down_the_lanes: tuple[Path, ...] = ()
     library: Path | None = None
     numbers_given: Path | None = None
+    reorganized_library: Path | None = None
 
     @classmethod
     def in_one_folder(cls, folder: Path, *, trash: Path | None = None,
@@ -45,24 +49,28 @@ class OutputPlaces:
     def from_settings(cls, settings: dict, *, comfyui_dir: Path,
                       trash: Path | None = None,
                       down_the_lanes: tuple[Path, ...] = (),
-                      library: Path | None = None) -> OutputPlaces:
+                      library: Path | None = None,
+                      reorganized_library: Path | None = None) -> OutputPlaces:
         comfyui = Path(settings.get("comfyui_output_dir") or Path(comfyui_dir) / "output")
         images, videos = (settings.get("origenerator_images_dir"),
                             settings.get("origenerator_videos_dir"))
         if not (images and videos):
-            return cls.in_one_folder(comfyui, trash=trash, down_the_lanes=down_the_lanes,
-                                     library=library)
+            return replace(cls.in_one_folder(comfyui, trash=trash, down_the_lanes=down_the_lanes,
+                                             library=library), reorganized_library=reorganized_library)
         videos = Path(videos)
         return cls(comfyui=comfyui, images=Path(images), videos=videos,
                    scripts=Path(settings.get("origenerator_scripts_dir") or videos / SCRIPTS),
                    audio=Path(settings.get("origenerator_audio_dir") or videos / AUDIO),
-                   trash=trash, down_the_lanes=down_the_lanes, library=library)
+                   trash=trash, down_the_lanes=down_the_lanes, library=library,
+                   reorganized_library=reorganized_library)
 
     def folder(self, subfolder: str) -> Path:
         parts = PurePosixPath(subfolder.replace("\\", "/")).parts
         if not parts:
             return self.comfyui
         kind, rest = parts[0], parts[1:]
+        if kind == ITEMS_OF_THE_REORGANIZED_LIBRARY and self.reorganized_library is not None:
+            return self.reorganized_library.joinpath(*parts)
         named = self._named()
         home = named[kind] if kind in named else self.videos / kind
         return home.joinpath(*rest)
@@ -103,6 +111,10 @@ class OutputPlaces:
 
 @lru_cache(maxsize=1024)
 def _subfolder_of(places: OutputPlaces, folder: Path) -> str | None:
+    if places.reorganized_library is not None:
+        filed = _parts_within(folder, places.reorganized_library / ITEMS_OF_THE_REORGANIZED_LIBRARY)
+        if filed is not None:
+            return "/".join((ITEMS_OF_THE_REORGANIZED_LIBRARY, *filed))
     for kind, home in places._named().items():
         inside = _parts_within(folder, home)
         if inside is not None:

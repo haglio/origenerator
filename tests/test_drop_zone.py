@@ -5,13 +5,22 @@ from pathlib import Path
 
 import pytest
 from PIL import Image
-from PySide6.QtCore import QEvent, QMimeData, QPointF, Qt
-from PySide6.QtGui import QColor, QDragEnterEvent, QDragLeaveEvent, QDropEvent, QEnterEvent, QMovie
-from PySide6.QtWidgets import QApplication, QPushButton
+from PySide6.QtCore import QEvent, QMimeData, QPoint, QPointF, Qt
+from PySide6.QtGui import (
+    QColor,
+    QContextMenuEvent,
+    QDragEnterEvent,
+    QDragLeaveEvent,
+    QDropEvent,
+    QEnterEvent,
+    QMovie,
+)
+from PySide6.QtWidgets import QApplication, QMenu, QPushButton
 from shared_ui.colors import hovered
 from shared_ui.spacing import GAP_SMALL
 from shared_ui.testing import appending_to, ground
 
+from origenerator.gui import drop_zone
 from origenerator.gui.corner_buttons import corner_inset
 from origenerator.gui.drags import under_way
 from origenerator.gui.drop_style import AIMED, EDGE, LIT
@@ -353,31 +362,39 @@ def _actions(zone) -> dict:
     return {action.text(): action for action in zone.menu().actions()}
 
 
-def test_the_menu_pastes_the_item_the_clipboard_names(qtbot):
-    QApplication.clipboard().setText("AB12CD34 007")
+def test_the_menu_pastes_the_item_the_clipboard_names_by_its_name(qtbot):
+    QApplication.clipboard().setText(" AB12CD34 007 ")
     zone = _zone(qtbot, lookups=replace(_NO_LOOKUPS, lent_by=_images_only, named={"AB12CD34 007": "img7"}.get))
-    paste = _actions(zone)["Paste Origenerator name"]
-    assert paste.isEnabled()
+    assert list(_actions(zone)) == ["Paste “AB12CD34 007”"]
 
-    paste.trigger()
+    _actions(zone)["Paste “AB12CD34 007”"].trigger()
 
     assert zone.current_id() == "img7"
 
 
 @pytest.mark.parametrize("on_the_clipboard", ["", "a sentence copied elsewhere", "AB12CD34 007"])
-def test_paste_is_grayed_while_the_clipboard_names_nothing_the_zone_takes(qtbot, on_the_clipboard):
+def test_the_menu_is_empty_while_the_clipboard_names_nothing_the_zone_takes(qtbot, on_the_clipboard):
     QApplication.clipboard().setText(on_the_clipboard)
-    zone = _zone(qtbot, lookups=replace(_NO_LOOKUPS, lent_by=_images_only, named={"AB12CD34 007": "vid7"}.get))
+    zone = _zone(qtbot, lookups=replace(_NO_LOOKUPS, lent_by=_images_only, browse=lambda: None,
+                                        named={"AB12CD34 007": "vid7"}.get))
 
-    paste = _actions(zone)["Paste Origenerator name"]
-
-    assert not paste.isEnabled()
+    assert zone.menu().isEmpty()
 
 
-def test_the_menu_only_pastes_since_a_click_on_the_zone_browses(qtbot):
-    with_browse = _zone(qtbot, lookups=replace(_NO_LOOKUPS, browse=lambda: None))
+def test_a_right_click_shows_no_menu_while_it_would_be_empty(qtbot, monkeypatch):
+    QApplication.clipboard().setText("")
+    zone = _zone(qtbot)
+    shown = []
 
-    assert list(_actions(with_browse)) == ["Paste Origenerator name"]
+    class Watched(QMenu):
+        def exec(self, *args):
+            shown.append(self)
+
+    monkeypatch.setattr(drop_zone, "QMenu", Watched)
+
+    zone.contextMenuEvent(QContextMenuEvent(QContextMenuEvent.Reason.Mouse, QPoint(1, 1)))
+
+    assert shown == []
 
 
 def test_a_held_item_is_named_in_the_zones_tooltip(qtbot):

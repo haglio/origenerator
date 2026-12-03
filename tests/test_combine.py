@@ -998,13 +998,12 @@ def test_both_zones_paste_a_name_and_a_click_on_the_empty_image_zone_browses(qtb
         video_lookups=ZoneLookups(lambda pid: pid, lambda pid: (None, None), **shared),
         history=lambda intent: [])
     qtbot.addWidget(combine)
+    QApplication.clipboard().setText("AB12CD34 001")
     for zone in (combine.image_zone, combine.video_zone):
-        assert [action.text() for action in zone.menu().actions()] == ["Paste Origenerator name"]
+        assert [action.text() for action in zone.menu().actions()] == ["Paste “AB12CD34 001”"]
 
     qtbot.mouseClick(combine.image_zone, Qt.MouseButton.LeftButton)
-    QApplication.clipboard().setText("AB12CD34 001")
-    {action.text(): action for action in combine.image_zone.menu().actions()}[
-        "Paste Origenerator name"].trigger()
+    combine.image_zone.menu().actions()[0].trigger()
 
     assert browsed == ["asked"]
     assert combine.image_zone.current_id() == "img1"

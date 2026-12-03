@@ -2696,7 +2696,6 @@ def test_an_image_or_video_input_is_a_drop_zone_that_reads_back_what_it_holds(qt
     assert isinstance(zone, DropZone)
     assert form.get_values()["source"] == ""
     assert "source" not in form._browse_buttons
-    assert [action.text() for action in zone.menu().actions()] == ["Paste Origenerator name"]
 
     form.set_values({"source": "C:/somewhere/scene one.mp4"})
 

@@ -17,7 +17,7 @@ from funestra.modes import MainMode
 from funestra.playlist import PlaylistItem
 from PIL import Image
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
-from PySide6.QtGui import QGuiApplication, QKeyEvent
+from PySide6.QtGui import QKeyEvent
 from shared_ui.message_shape import FAVORITE, INFO, WARNING
 
 from origenerator import gallery, library_views
@@ -35,10 +35,9 @@ from origenerator.gallery.shapes import BOTH
 from origenerator.genau_flicks import GenauFilters, GenauLeft
 from origenerator.genau_flicks import saved as genau_saved
 from origenerator.generation_state import GenerationSource
-from origenerator.gui import region_openings, two_screens
+from origenerator.gui import region_openings
 from origenerator.gui import slideshow_director as module
 from origenerator.gui.funestra_program import OwnFunestras
-from origenerator.gui.on_its_own_funestra import device_rect_of
 from origenerator.gui.slideshow_director import (
     Carrying,
     DirectorSources,
@@ -59,7 +58,7 @@ from origenerator.slideshow import Slide, SlideshowFilters, SlideshowState
 from origenerator.video_records import FiledLoops
 from origenerator.voice.app_commands import AppCommand
 from origenerator.voice.slideshow_commands import SlideshowCommand
-from tests.his_monitors import HIS_TWO_MONITORS, LANDSCAPE_MONITOR, PORTRAIT_MONITOR
+from tests.his_monitors import LANDSCAPE_MONITOR, PORTRAIT_MONITOR
 from tests.motion_doubles import FakeMotion
 from tests.own_funestra_support import FakeProgram
 from tests.real_db import database_of, on_disk
@@ -631,7 +630,6 @@ def slideshows(monkeypatch, tmp_path):
 
     monkeypatch.setattr(module, "FunestraSlideshow", build_funestra_slideshow)
     monkeypatch.setattr(module.SlideshowDirector, "_wear_the_hud", lambda self, view, shape: None)
-    monkeypatch.setattr(two_screens, "screens", list)
 
     def build(host=None, *, db=None, gallery_pane=None, fun_time=None, records=None):
         host = host or FakeHost()
@@ -963,8 +961,7 @@ def test_a_slideshow_taken_over_on_an_item_of_the_other_shape_goes_on_from_the_n
 @pytest.mark.parametrize(("shape", "monitor"), [(PORTRAIT, PORTRAIT_MONITOR),
                                                 (LANDSCAPE, LANDSCAPE_MONITOR)])
 def test_a_slideshow_on_its_own_opens_full_screen_on_the_monitor_of_its_shape(
-        slideshows, monkeypatch, shape, monitor):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
+        slideshows, shape, monitor):
     director, _host, made = slideshows()
 
     director.open([("a.png", "image", "g1", None)], shape=shape)
@@ -977,8 +974,7 @@ def test_a_slideshow_on_its_own_opens_full_screen_on_the_monitor_of_its_shape(
                                                   ((WIDE, TALL, WIDE), LANDSCAPE_MONITOR),
                                                   ((TALL, WIDE), LANDSCAPE_MONITOR)])
 def test_a_slideshow_of_both_shapes_opens_on_the_monitor_most_of_its_items_fit(
-        slideshows, monkeypatch, shapes, monitor):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
+        slideshows, shapes, monitor):
     director, _host, made = slideshows()
     rows = [_shaped(f"g{n}", params) for n, params in enumerate(shapes)]
 
@@ -991,8 +987,7 @@ def test_a_slideshow_of_both_shapes_opens_on_the_monitor_most_of_its_items_fit(
 @pytest.mark.parametrize(("shapes", "monitor"), [((TALL, TALL, WIDE), LANDSCAPE_MONITOR),
                                                   ((WIDE, WIDE, TALL), PORTRAIT_MONITOR)])
 def test_a_slideshow_of_both_shapes_opened_on_an_item_goes_to_that_items_monitor(
-        slideshows, monkeypatch, shapes, monitor):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
+        slideshows, shapes, monitor):
     director, _host, made = slideshows()
     rows = [_shaped(f"g{n}", params) for n, params in enumerate(shapes)]
 
@@ -1003,8 +998,7 @@ def test_a_slideshow_of_both_shapes_opened_on_an_item_goes_to_that_items_monitor
 
 
 def test_a_slideshow_of_both_shapes_coming_back_to_an_item_goes_to_that_items_monitor(
-        slideshows, monkeypatch):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
+        slideshows):
     director, _host, made = slideshows()
     rows = [_shaped(f"g{n}", params) for n, params in enumerate((TALL, TALL, WIDE))]
 
@@ -1016,8 +1010,7 @@ def test_a_slideshow_of_both_shapes_coming_back_to_an_item_goes_to_that_items_mo
 
 
 def test_a_slideshow_of_the_other_shape_asked_for_while_one_is_up_moves_to_its_monitor(
-        slideshows, monkeypatch):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
+        slideshows):
     director, _host, made = slideshows()
     director.open([("a.png", "image", "g1", None)], shape=LANDSCAPE)
 
@@ -1027,8 +1020,7 @@ def test_a_slideshow_of_the_other_shape_asked_for_while_one_is_up_moves_to_its_m
     assert _placed(slideshow) == (_on(PORTRAIT_MONITOR), True)
 
 
-def test_a_slideshow_asked_for_again_on_the_monitor_it_is_on_stays_put(slideshows, monkeypatch):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
+def test_a_slideshow_asked_for_again_on_the_monitor_it_is_on_stays_put(slideshows):
     director, _host, made = slideshows()
     director.open([("a.png", "image", "g1", None)], shape=PORTRAIT)
 
@@ -1039,8 +1031,7 @@ def test_a_slideshow_asked_for_again_on_the_monitor_it_is_on_stays_put(slideshow
 
 
 def test_a_slideshow_opening_on_the_monitor_core_is_on_sends_core_to_the_other(
-        slideshows, monkeypatch):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
+        slideshows):
     director, _host, _made = slideshows()
 
     director.open([("a.png", "image", "g1", None)], shape=LANDSCAPE)
@@ -1048,8 +1039,7 @@ def test_a_slideshow_opening_on_the_monitor_core_is_on_sends_core_to_the_other(
     assert director.two_screens.core_on() == PORTRAIT
 
 
-def test_a_switch_moves_the_slideshow_up_to_the_monitor_core_left(slideshows, monkeypatch):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
+def test_a_switch_moves_the_slideshow_up_to_the_monitor_core_left(slideshows):
     director, _host, made = slideshows()
     director.open([("a.png", "image", "g1", None)], shape=PORTRAIT)
 
@@ -1058,8 +1048,7 @@ def test_a_switch_moves_the_slideshow_up_to_the_monitor_core_left(slideshows, mo
     assert _placed(made[0]) == (_on(LANDSCAPE_MONITOR), True)
 
 
-def _core_showing_a_folder(slideshows, monkeypatch, *, monitors=HIS_TWO_MONITORS, **kwargs):
-    monkeypatch.setattr(two_screens, "screens", lambda: monitors)
+def _core_showing_a_folder(slideshows, monkeypatch, **kwargs):
     monkeypatch.setattr(module, "bring_to_front", lambda window: None)
     host = FakeHost(location="workflow/a", rows=[_row("g1"), _row("g2")])
     return slideshows(host, **kwargs)
@@ -1094,15 +1083,6 @@ def test_core_coming_up_again_leaves_the_slideshow_that_is_up_playing(slideshows
     assert len(made) == 1
 
 
-def test_core_coming_up_on_the_only_monitor_opens_no_slideshow(slideshows, monkeypatch):
-    director, _host, made = _core_showing_a_folder(
-        slideshows, monkeypatch, monitors=HIS_TWO_MONITORS[:1])
-
-    director.two_screens.core_is_up.emit()
-
-    assert made == []
-
-
 def test_core_coming_up_in_a_session_opens_no_slideshow_of_its_own(slideshows, monkeypatch):
     director, _host, made = _core_showing_a_folder(slideshows, monkeypatch,
                                                    fun_time=FakeSession())
@@ -1118,15 +1098,6 @@ def test_a_key_core_hands_over_reaches_the_slideshow_on_its_own_monitor(slidesho
     taken = director.take_key(_key(Qt.Key.Key_Right))
 
     assert (taken, made[0].steps) == (True, [1])
-
-
-def test_a_key_is_left_with_core_while_no_slideshow_has_a_monitor_of_its_own(
-        slideshows, monkeypatch):
-    director, _host, made = _core_showing_a_folder(
-        slideshows, monkeypatch, monitors=HIS_TWO_MONITORS[:1])
-    director.start()
-
-    assert (director.take_key(_key(Qt.Key.Key_Right)), made[0].steps) == (False, [])
 
 
 def test_leaving_a_slideshow_that_has_its_own_monitor_shows_its_item_in_core_and_keeps_it_up(
@@ -1149,16 +1120,6 @@ def test_leaving_a_slideshow_for_an_item_core_does_not_list_follows_it_to_its_fo
     made[0].actions.leave_for_core("elsewhere")
 
     assert host.followed == ["elsewhere"]
-
-
-def test_leaving_a_slideshow_that_shares_cores_monitor_is_left_to_close(slideshows, monkeypatch):
-    director, host, made = _core_showing_a_folder(
-        slideshows, monkeypatch, monitors=HIS_TWO_MONITORS[:1])
-    director.start()
-
-    stayed = made[0].actions.leave_for_core("g2")
-
-    assert (stayed, host.revealed) == (False, [])
 
 
 def test_the_spoken_close_leaves_a_slideshow_on_its_own_monitor_up_and_shows_its_item_in_core(
@@ -1188,33 +1149,12 @@ def test_asked_to_switch_sides_in_a_session_it_leaves_core_where_it_was(slidesho
     assert director.two_screens.core_on() == LANDSCAPE
 
 
-def test_a_switch_with_no_slideshow_up_opens_none(slideshows, monkeypatch):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
+def test_a_switch_with_no_slideshow_up_opens_none(slideshows):
     director, _host, made = slideshows()
 
     director.two_screens.switch()
 
     assert made == []
-
-
-def test_a_slideshow_on_the_only_monitor_fills_that_monitor_when_it_is_of_its_shape(
-        slideshows, monkeypatch):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS[:1])
-    director, _host, made = slideshows()
-
-    director.open([("a.png", "image", "g1", None)], shape=LANDSCAPE)
-
-    assert _placed(made[0]) == (_on(LANDSCAPE_MONITOR), True)
-
-
-def test_a_slideshow_with_no_monitor_of_its_shape_opens_full_screen_where_it_always_did(
-        slideshows, monkeypatch):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS[:1])
-    director, _host, made = slideshows()
-
-    director.open([("a.png", "image", "g1", None)], shape=PORTRAIT)
-
-    assert _placed(made[0]) == (device_rect_of(QGuiApplication.primaryScreen()), True)
 
 
 def test_the_slideshow_a_session_took_over_is_put_back_on_the_first_opening_only(slideshows):
@@ -2286,20 +2226,13 @@ def test_leaving_a_slideshow_on_a_slide_the_pane_does_not_hold_goes_to_it(slides
     assert host.followed == ["g2"]
 
 
-def test_a_standalone_slideshow_takes_the_whole_monitor(slideshows):
-    director, _host, made = slideshows()
-
-    director.open([("a.png", "image", "g1", None)])
-
-    assert _placed(made[0]) == (device_rect_of(QGuiApplication.primaryScreen()), True)
-
-
 def test_a_standalone_slideshow_up_is_a_window_of_origenerator(slideshows):
     director, _host, _made = slideshows()
 
     director.open([("a.png", "image", "g1", None)])
 
-    assert director.where_its_windows_show() == [QGuiApplication.primaryScreen().geometry()]
+    assert director.where_its_windows_show() == [
+        director.two_screens.slideshows_monitor().geometry()]
 
 
 def test_with_no_slideshow_up_origenerator_has_no_slideshow_window(slideshows):

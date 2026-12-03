@@ -44,6 +44,7 @@ from origenerator.gui import (
     omnipause,
     region_openings,
     square_buttons,
+    two_screens,
     viewport,
     voice_router,
 )
@@ -61,6 +62,7 @@ from origenerator.gui.taskbar_identity import TaskbarIdentity
 from origenerator.workflows import detail_parts
 from tests import real_db
 from tests.alert_windows import alerts_kept
+from tests.his_monitors import HIS_TWO_MONITORS
 from tests.own_funestra_support import FakeProgram, files_go_under
 from tests.real_db import database_in
 
@@ -319,6 +321,15 @@ def start_no_funestra_program(setattr) -> None:
 @pytest.fixture(autouse=True)
 def _every_test_starts_drawn_standalone(qapp):
     square_buttons.draw_in_fun_time(False)
+
+
+def stand_on_his_two_monitors(setattr) -> None:
+    setattr(two_screens, "screens", lambda: list(HIS_TWO_MONITORS))
+
+
+@pytest.fixture(autouse=True)
+def _every_test_runs_on_his_two_monitors(monkeypatch):
+    stand_on_his_two_monitors(monkeypatch.setattr)
 
 
 @pytest.fixture(autouse=True)

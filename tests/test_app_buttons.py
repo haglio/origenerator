@@ -11,7 +11,6 @@ from shared_ui.spacing import BUTTON_SIZE_HUD
 from origenerator.gui import icons, omnipause, two_screens
 from origenerator.gui.app_buttons import AppButtons, AppHandlers
 from origenerator.gui.two_screens import TwoScreens
-from tests.his_monitors import HIS_TWO_MONITORS
 from tests.lit_switches import lit_in
 
 
@@ -173,17 +172,25 @@ def pointed(monkeypatch):
     return drawn
 
 
-def test_the_switch_points_the_way_core_would_move(buttons, monkeypatch, pointed):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
+def test_the_switch_points_the_way_core_would_move_once_core_is_up(buttons, pointed):
+    sides = TwoScreens()
+    made = buttons(sides=sides)
+
+    sides.core_is_up.emit()
+
+    assert (made.switch.toolTip(), pointed[-1]) == ("Switch Core and the slideshow", "right")
+
+
+def test_the_buttons_ask_about_no_monitor_until_core_is_up(buttons, monkeypatch):
+    def no_monitor_to_ask_about():
+        raise AssertionError("a monitor was asked about")
+    monkeypatch.setattr(two_screens, "screens", no_monitor_to_ask_about)
 
     buttons()
 
-    assert pointed[-1] == "right"
-
 
 def test_a_press_on_the_switch_trades_the_monitors_and_turns_the_arrow_round(
-        buttons, monkeypatch, pointed):
-    monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS)
+        buttons, pointed):
     sides = TwoScreens()
     made = buttons(sides=sides)
 

@@ -28,11 +28,6 @@ def _every_shapes_first_monitor() -> dict:
     return by_shape
 
 
-def _monitors_by_shape() -> dict:
-    by_shape = _every_shapes_first_monitor()
-    return by_shape if len(by_shape) == len(_THE_OTHER) else {}
-
-
 class TwoScreens(QObject):
     switched = Signal()
     core_is_up = Signal()
@@ -40,7 +35,7 @@ class TwoScreens(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._core_on = LANDSCAPE
-        self.on_top = OnTop(self, self)
+        self.on_top = OnTop(self)
 
     def core_on(self) -> str:
         return self._core_on
@@ -60,13 +55,11 @@ class TwoScreens(QObject):
         return _THE_OTHER[self._core_on]
 
     def cores_monitor(self):
-        return _monitors_by_shape().get(self._core_on)
+        return monitor_shaped(self._core_on)
 
     def slideshows_monitor(self):
-        return _monitors_by_shape().get(self.slideshow_on())
+        return monitor_shaped(self.slideshow_on())
 
-    def core_would_move(self) -> str | None:
+    def core_would_move(self) -> str:
         here, there = self.cores_monitor(), self.slideshows_monitor()
-        if here is None:
-            return None
         return LEFT if there.geometry().x() < here.geometry().x() else RIGHT

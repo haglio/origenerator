@@ -278,7 +278,7 @@ class Core(QMainWindow):
         self._restored |= frozenset(keys)
 
     def _restore_session(self):
-        if self._fun_time is None or self._fun_time.in_a_headset:
+        if self._fun_time is not None and self._fun_time.in_a_headset:
             self._restore_geometry()
         self._fill_its_monitor()
         self._restore({key for key, _getter, _setter in SESSION_UI_STATE}
@@ -319,15 +319,14 @@ class Core(QMainWindow):
             self.restoreGeometry(QByteArray(base64.b64decode(blob)))
 
     def _fill_its_monitor(self) -> None:
-        monitor = self._sides.cores_monitor()
-        if self._fun_time is not None or monitor is None:
+        if self._fun_time is not None:
             return
         shown = self.isVisible()
         self.setWindowState(self.windowState() & ~(Qt.WindowState.WindowMaximized
                                                    | Qt.WindowState.WindowFullScreen))
         if not self.windowFlags() & Qt.WindowType.FramelessWindowHint:
             self.setWindowFlags(self.windowFlags() | Qt.WindowType.FramelessWindowHint)
-        self.setGeometry(monitor.availableGeometry())
+        self.setGeometry(self._sides.cores_monitor().availableGeometry())
         self._title.show()
         if shown:
             self.show()
@@ -464,9 +463,7 @@ class Core(QMainWindow):
         self._stand_as_big_as_on_its_monitor()
 
     def _stand_as_big_as_on_its_monitor(self) -> None:
-        monitor = self._sides.cores_monitor()
-        if monitor is not None:
-            self.resize(monitor.availableGeometry().size())
+        self.resize(self._sides.cores_monitor().availableGeometry().size())
 
     def _sit_at_the_sessions_rect(self, rect: Rect) -> None:
         ratio = self.devicePixelRatioF()

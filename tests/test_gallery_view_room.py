@@ -621,9 +621,9 @@ def test_leaving_a_paused_slideshow_leaves_the_room_paused(qtbot, monkeypatch, l
     _click_the_slide(slideshow)
 
     leave(slideshow)
-    qtbot.waitUntil(lambda: not slideshow.is_showing())
 
     assert (motion.frozen, radio.frozen, omnipause.frozen()) == (True, True, True)
+    slideshow.close()
 
 
 def test_closing_a_slideshow_leaves_the_motion_running(qtbot, monkeypatch):

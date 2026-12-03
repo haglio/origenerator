@@ -6,6 +6,8 @@ from PySide6.QtWidgets import QLabel
 from shared_ui.colors import YELLOW
 from shared_ui.icons import draw_icon
 
+from origenerator.gui.kept_room import kept_room_while_hidden
+
 
 class WarningMark(QLabel):
     pressed = Signal()
@@ -13,10 +15,7 @@ class WarningMark(QLabel):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        policy = self.sizePolicy()
-        policy.setRetainSizeWhenHidden(True)
-        self.setSizePolicy(policy)
-        self.hide()
+        kept_room_while_hidden(self).hide()
 
     def sizeHint(self) -> QSize:
         side = self.fontMetrics().height()

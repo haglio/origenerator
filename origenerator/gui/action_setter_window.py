@@ -34,6 +34,7 @@ from origenerator.gallery import counted_of
 from origenerator.gui import omnipause
 from origenerator.gui.app_keys import esc_pauses_or_plays
 from origenerator.gui.deleting import asked_to_delete, deleting_a_folder
+from origenerator.gui.kept_room import kept_room_while_hidden
 from origenerator.gui.style_property import set_style_property
 from origenerator.gui.text_color import color_text
 from origenerator.item_actions import ItemActions
@@ -156,11 +157,8 @@ class ActionSetterWindow(QWidget):
 
         self._stage = stage if stage is not None else _a_viewport()
         self._stage.setMinimumSize(320, 320)
-        self._previously = QLabel(PREVIOUSLY, objectName=PREVIOUSLY_LINE)
+        self._previously = kept_room_while_hidden(QLabel(PREVIOUSLY, objectName=PREVIOUSLY_LINE))
         color_text(self._previously, YELLOW)
-        kept = self._previously.sizePolicy()
-        kept.setRetainSizeWhenHidden(True)
-        self._previously.setSizePolicy(kept)
         self._status = QLabel(objectName=STATUS_LINE)
         self._last = QLabel(objectName=LAST_LINE)
         for line in (self._status, self._last):

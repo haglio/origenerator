@@ -37,6 +37,7 @@ from origenerator.gui.generate_button import (
     GenerateButton,
 )
 from origenerator.gui.inflight import ALREADY_MAKING_ONE_TIP
+from origenerator.gui.kept_room import kept_room_while_hidden
 from origenerator.gui.recent_videos import RecentVideo, RecentVideos
 from origenerator.media import ItemType, MediaType
 
@@ -56,12 +57,6 @@ def _text_inset(dropdown: QComboBox) -> int:
         QStyle.ComplexControl.CC_ComboBox, opt,
         QStyle.SubControl.SC_ComboBoxEditField, dropdown)
     return field.x() + 1  # Qt's style insets the text a pixel before drawing it
-
-
-def _keep_its_room_when_hidden(widget: QWidget) -> None:
-    room = widget.sizePolicy()
-    room.setRetainSizeWhenHidden(True)
-    widget.setSizePolicy(room)
 
 
 @dataclass(frozen=True)
@@ -105,7 +100,7 @@ class Combine(QWidget):
         self._history = history
         self.image_zone = DropZone(ItemType.IMAGE, image_lookups)
         self.video_zone = DropZone(ItemType.VIDEO, video_lookups, grayscale=True)
-        _keep_its_room_when_hidden(self.video_zone)
+        kept_room_while_hidden(self.video_zone)
         self._between = DropZones((self.image_zone, self.video_zone))
         self._between.setFixedHeight(BUTTON_GAP + BUTTON_GROUP_GAP)
         self.image_zone.changed.connect(self._sync)
@@ -117,7 +112,7 @@ class Combine(QWidget):
         self._recent_videos = RecentVideos(self._recent_rows,
                                            lambda video: self._preview(video)[1])
         self._recent_videos.picked.connect(self.video_zone.set_item)
-        _keep_its_room_when_hidden(self._recent_videos)
+        kept_room_while_hidden(self._recent_videos)
 
         self._build_the_video_part()
 
@@ -142,7 +137,7 @@ class Combine(QWidget):
             box = TickControl(name)
             box.setObjectName(combine_checkbox(name))
             box.clicked.connect(lambda _checked=False: self._on_checked_changed())
-            _keep_its_room_when_hidden(box)
+            kept_room_while_hidden(box)
             self._boxes[name] = box
             listed_with_its_boxes.addWidget(box)
 

@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from functools import cache
 
-from PySide6.QtCore import QEvent, QObject, QRect, Qt, QUrl
+from app_support.black_margins import Picture
+from PySide6.QtCore import QEvent, QObject, QPointF, QRect, QSize, Qt, QUrl
 from PySide6.QtGui import QImage
 from PySide6.QtMultimedia import QMediaPlayer, QVideoSink
 from PySide6.QtQml import QQmlEngine
@@ -20,6 +21,16 @@ def release_media_player(player: QMediaPlayer) -> None:
     # Qt Multimedia: a stop alone leaves the backend winding down into a surface a closing widget takes down.
     stop_and_let_go_of_the_file(player)
     player.setVideoOutput(None)
+
+
+def zoomed_onto(picture: Picture, frame: QSize, view: QSize) -> tuple[float, float, float]:
+    if frame.isEmpty() or view.isEmpty():
+        return 1.0, 0.0, 0.0
+    frame_fit = min(view.width() / frame.width(), view.height() / frame.height())
+    picture_fit = min(view.width() / picture.width, view.height() / picture.height)
+    off_center_x = picture.left + picture.width / 2 - frame.width() / 2
+    off_center_y = picture.upper + picture.height / 2 - frame.height() / 2
+    return picture_fit / frame_fit, -off_center_x * picture_fit, -off_center_y * picture_fit
 
 
 @cache
@@ -45,6 +56,21 @@ class VideoSurface(QQuickWidget):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.loadFromModule("QtMultimedia", "VideoOutput")
         self._sink: QVideoSink = self.rootObject().property("videoSink")
+        self._shown_part: tuple[Picture, QSize] | None = None
+
+    def show_only(self, picture: Picture | None, frame: QSize | None) -> None:
+        self._shown_part = None if picture is None or frame is None else (picture, frame)
+        self._fit_the_shown_part()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit_the_shown_part()
+
+    def _fit_the_shown_part(self) -> None:
+        scale, x, y = (1.0, 0.0, 0.0) if self._shown_part is None else zoomed_onto(*self._shown_part, self.size())
+        root = self.rootObject()
+        root.setScale(scale)
+        root.setPosition(QPointF(x, y))
 
     def showEvent(self, event) -> None:
         super().showEvent(event)

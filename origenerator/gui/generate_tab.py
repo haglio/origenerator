@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from app_support.gallery_rows import made_here
+from funestra.zoom_to_fit import zoom_leaving_vr_alone
 from PySide6.QtCore import QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
@@ -35,8 +36,10 @@ from origenerator.box_breaks import unboxed
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.config import (
     COMFYUI_INPUT_DIR,
+    LIBRARY_ROOT,
     OUTPUT_PLACES,
     THUMB_DIR,
+    VR_FOLDERS,
 )
 from origenerator.content import with_its_article
 from origenerator.db import Database, NewSeedUse
@@ -67,7 +70,7 @@ from origenerator.generation_config import (
     what_a_request_makes,
     would_reproduce_a_completed_run,
 )
-from origenerator.generation_state import GenerationStatus
+from origenerator.generation_state import GenerationStatus, made_by_no_model
 from origenerator.gui.action_button import ActionButton
 from origenerator.gui.action_row import ActionRow
 from origenerator.gui.collapsible_section import line_up_the_labels
@@ -340,7 +343,7 @@ class GenerateTab(DropZones):
         self._on_workflow_changed()
 
     def _build_viewport(self) -> Viewport:
-        self._viewport = Viewport(show_scrubber=True)
+        self._viewport = Viewport(show_scrubber=True, zoom=zoom_leaving_vr_alone(LIBRARY_ROOT, VR_FOLDERS))
         self._viewport.action_triggered.connect(self.item_action_requested)
         self._viewport.context_requested.connect(self.context_menu_requested)
         self._media_split = PaneSplitter(Qt.Orientation.Vertical)
@@ -1370,7 +1373,7 @@ class GenerateTab(DropZones):
         self._set_displayed_row(row)
         preview = resolve_preview(row, OUTPUT_PLACES)
         if preview is not None:
-            self._viewport.show_media(*preview, row["prompt_id"])
+            self._show_on_the_viewport(*preview, row)
         else:
             self._viewport.clear()
         self._show_footer(row, image_rows, preview)
@@ -1683,9 +1686,12 @@ class GenerateTab(DropZones):
         if preview is None:
             self._viewport.clear()
             return
-        self._viewport.show_media(*preview, row["prompt_id"])
+        self._show_on_the_viewport(*preview, row)
         self._arm_preview_actions()
         self.refresh_modified_message()
+
+    def _show_on_the_viewport(self, path, media_type: str, row: dict) -> None:
+        self._viewport.show_media(path, media_type, row["prompt_id"], past_black_margins=made_by_no_model(row))
 
     def set_fullscreen_factory(self, make):
         self._viewport.set_fullscreen_factory(make)
@@ -1775,8 +1781,7 @@ class GenerateTab(DropZones):
             return
         path = self._version_path(self._listed_versions[position])
         if path.exists():
-            self._viewport.show_media(path, media_type_of_row(self._displayed_row),
-                                     self._displayed_row["prompt_id"])
+            self._show_on_the_viewport(path, media_type_of_row(self._displayed_row), self._displayed_row)
             self._arm_preview_actions()
             self.refresh_modified_message()
 

@@ -95,16 +95,16 @@ PARAM_HELP: dict[str, str] = {
     ),
     "input_image": (
         "The image this run is built from: the start frame for a video, or the "
-        "structure to re-skin. Drop an image from the gallery on it, or right-click "
-        "it to paste an Origenerator name or browse to any file."
+        "structure to re-skin. Drop an image from the gallery on it, click it to "
+        "browse to any file, or copy an item's name and right-click it to paste it."
     ),
     "video": (
         "The video of the library whose moves the person in the image performs: "
         "the person's pose is read off every frame and performed, the video's "
         "audio rides along, and its script becomes the result's. The run is "
         "shaped like this video, with the image fitted into that shape. Drop a "
-        "video from the gallery on it, or right-click it to paste an Origenerator "
-        "name or browse to one of the library's."
+        "video from the gallery on it, click it to browse to one of the library's, "
+        "or copy an item's name and right-click it to paste it."
     ),
     "video_start": (
         "How many seconds into that video the run starts; Duration says how much "

@@ -23,8 +23,11 @@ from origenerator.gui.looping_preview import play_gray_in, play_in, put_down
 from origenerator.gui.style_property import set_style_property
 from origenerator.gui.thumbnail_box import THUMBNAIL_BOX, fitted_in_the_box
 
-PASTE_NAME = "Paste Origenerator name"
 BROWSE = "Browse..."
+
+
+def paste_label(name: str) -> str:
+    return f"Paste “{name}”"
 
 
 def placeholder_for(kind: str) -> str:
@@ -281,16 +284,17 @@ class DropZone(DropZones):
 
     def menu(self) -> QMenu:
         menu = QMenu(self)
-        pasted = self._pasted()
-        paste = menu.addAction(PASTE_NAME)
-        paste.setEnabled(pasted is not None)
-        paste.triggered.connect(lambda: self.set_item(pasted))
+        name = QApplication.clipboard().text().strip()
+        pasted = self._pasted(name)
+        if pasted is not None:
+            menu.addAction(paste_label(name)).triggered.connect(lambda: self.set_item(pasted))
         return menu
 
-    def _pasted(self) -> str | None:
-        name = QApplication.clipboard().text().strip()
+    def _pasted(self, name: str) -> str | None:
         prompt_id = self._named(name) if name else None
         return self.lent_by(prompt_id) if prompt_id else None
 
     def contextMenuEvent(self, event):
-        self.menu().exec(event.globalPos())
+        menu = self.menu()
+        if not menu.isEmpty():
+            menu.exec(event.globalPos())

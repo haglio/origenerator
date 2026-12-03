@@ -1517,3 +1517,30 @@ def test_deleting_an_items_enhancement_versions_puts_the_delete_on_the_undo_butt
 
     assert view._buttons.undo.isEnabled()
     assert "Delete 1 version" in view._buttons.undo.toolTip()
+
+
+def test_a_deleted_folder_leaves_the_toc_and_a_restored_one_comes_back_before_the_reread(
+        qtbot, tmp_path):
+    db = Database(tmp_path / "test.db")
+    db.insert_generation(NewGeneration(prompt_id="p1", workflow_name="sdxl_t2i",
+                         workflow_version="v1",
+                         params_json=json.dumps({"steps": 20}), workflow_json="{}"))
+    db.update_generation("p1", status="completed",
+                         output_files=json.dumps([{"filename": "a.png", "subfolder": ""}]))
+    view = GalleryView(db, actions=GalleryEdits(db, OutputPlaces.in_one_folder(tmp_path / "out"),
+                                                  Trash(tmp_path / "trash")))
+    qtbot.addWidget(view)
+    view.refresh()
+    rereads = []
+    view._redraws._off_thread = lambda work, done: rereads.append((work, done))
+
+    view._delete_rows([db.get_generation("p1")])
+    assert "T2I SDXL" not in _workflow_rows(view._tree)
+
+    view.restore_from_trash(["p1"])
+    assert "T2I SDXL" in _workflow_rows(view._tree)
+    assert rereads, "the reread still follows, to draw everything else"
+    while rereads:
+        work, done = rereads.pop(0)
+        done(work())
+    assert QApplication.overrideCursor() is None

@@ -162,6 +162,13 @@ class LibraryReadings:
         self.requests = prepared.requests
         return library
 
+    def as_it_stands(self) -> LibrarySnapshot:
+        before, drawn_from = self.reading, self.drawn_from
+        return LibrarySnapshot(self._db.list_generations(), before.held_rows,
+                               folder_meta=self.folder_meta, name_of=drawn_from.name_of,
+                               previous=before, names_version=drawn_from.names.version,
+                               populating=self._populating)
+
     def show_sides(self, shapes) -> None:
         self._shapes = tuple(shapes)
         self.customs_by_shape = _customs_by_shape(self.reading, shapes)

@@ -739,7 +739,7 @@ class SlideshowDirector:
         elif self._session_channel is not None:
             ask_for_omnipause(self._session_channel)
 
-    def _ask_for_the_room(self, *, paused: bool) -> None:
+    def set_the_room_paused(self, paused: bool) -> None:
         if paused != self._room_paused:
             self.pause_or_play_the_room()
 
@@ -1399,11 +1399,11 @@ class SlideshowDirector:
                 slideshow.close()
             return
         if command is SlideshowCommand.PAUSE:
-            self._ask_for_the_room(paused=True)
+            self.set_the_room_paused(True)
             if slideshow is not None:
                 slideshow.note_voice_command("slideshow paused")
             return
-        self._ask_for_the_room(paused=False)
+        self.set_the_room_paused(False)
         if slideshow is None:
             self.start(shape=shape)
             return

@@ -12,6 +12,8 @@ from origenerator.voice.text import words
 class AppCommand(Enum):
     BACK = "back"
     FORWARD = "forward"
+    PAUSE = "pause"
+    PLAY = "play"
 
     CULL = "trash"
     LOCK = "lock"
@@ -92,6 +94,9 @@ say_collections(spoken_collections())
 _say(AppCommand.BACK, "back", "go back", "previous", "previous slide")
 _say(AppCommand.FORWARD, "forward", "go forward", "next", "next slide", "skip")
 
+_say(AppCommand.PAUSE, "pause", "omni pause")
+_say(AppCommand.PLAY, "play", "resume", "un pause", "omni play")
+
 _say(AppCommand.CULL, "trash", "delete", "delete it")
 _say(AppCommand.LOCK, "lock", "hold")
 _say(AppCommand.UNLOCK, "unlock", "release")
@@ -111,9 +116,11 @@ for _words, (_toggle, _on, _off) in (
         _say(_off, f"{_word} off")
 _say(AppCommand.MIC_OFF, "mic off", "voice off")
 _say(AppCommand.SWITCH, "switch")
-# Whisper writes the letters either way: "osr two" or "o s r two".
+# Whisper writes the letters any of three ways: "osr two", "o s r two" or "oh es are two".
 _say(AppCommand.DRIVE_OFF, "osr two off", "o s r two off")
-for _osr2 in ("osr two", "o s r two"):
+_say(AppCommand.DRIVE_OFF, "park", "park it")
+_say(AppCommand.DRIVE_ON, "un park")
+for _osr2 in ("osr two", "o s r two", "oh es are two"):
     _say(AppCommand.DRIVE_OFF, f"{_osr2} control off")
     _say(AppCommand.DRIVE_ON, f"{_osr2} control on")
 
@@ -133,8 +140,8 @@ _say(AppCommand.CENTER_DOWN, "center down")
 _say(AppCommand.NEXT_SHAPE, "next shape")
 _say(AppCommand.PREVIOUS_SHAPE, "previous shape")
 _say(AppCommand.LEARNED, "human inspired")
-_say(AppCommand.LEARNED_ON, "human inspired on")
-_say(AppCommand.LEARNED_OFF, "human inspired off")
+_say(AppCommand.LEARNED_ON, "human inspired on", "hi on")
+_say(AppCommand.LEARNED_OFF, "human inspired off", "hi off")
 
 MOTION_MOVES: dict[AppCommand, tuple[str, int | bool | None]] = {
     AppCommand.SPEED_UP: ("adjust_speed", 5),
@@ -164,7 +171,7 @@ SWITCHES: dict[AppCommand, tuple[str, bool | None, str]] = {
     AppCommand.MIC_OFF: (MIC_SWITCH, False, "the mic"),
 }
 SWITCHES_A_HOST_HOLDS = (RADIO_SWITCH, DRIVE_SWITCH, MIC_SWITCH)
-_STANDALONES_ALONE = frozenset({AppCommand.SWITCH})
+_STANDALONES_ALONE = frozenset({AppCommand.SWITCH, AppCommand.PAUSE, AppCommand.PLAY})
 
 _BARS = ("speed", "amp", "center")
 _TENS: dict[str, int] = {

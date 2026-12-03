@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import queue
 import threading
 
 import shiboken6
@@ -10,6 +11,7 @@ logger = logging.getLogger(__name__)
 
 _in_flight = set()
 LONG_WAIT_THREAD = "off-thread wait"
+STARTER_THREAD = "off-thread starter"
 
 
 class _Result(QObject):
@@ -35,7 +37,7 @@ class _Task(QRunnable):
 
 
 def run_off_thread(work, done, *, owner: QObject,
-                   waits_long: bool = False) -> threading.Thread | None:
+                   waits_long: bool = False) -> _LongWait | None:
     result = _Result()
     _in_flight.add(result)
 
@@ -53,6 +55,31 @@ def run_off_thread(work, done, *, owner: QObject,
     if not waits_long:
         QThreadPool.globalInstance().start(task)
         return None
-    waiting = threading.Thread(target=task.run, name=LONG_WAIT_THREAD, daemon=True)
-    waiting.start()
+    waiting = _LongWait(task)
+    _to_start.put(waiting)
     return waiting
+
+
+class _LongWait:
+    def __init__(self, task: _Task) -> None:
+        self._task = task
+        self._ended = threading.Event()
+
+    def run(self) -> None:
+        try:
+            self._task.run()
+        finally:
+            self._ended.set()
+
+    def join(self) -> None:
+        self._ended.wait()
+
+
+def _start_each_long_wait() -> None:
+    while True:
+        waiting = _to_start.get()
+        threading.Thread(target=waiting.run, name=LONG_WAIT_THREAD, daemon=True).start()
+
+
+_to_start: queue.SimpleQueue[_LongWait] = queue.SimpleQueue()
+threading.Thread(target=_start_each_long_wait, name=STARTER_THREAD, daemon=True).start()

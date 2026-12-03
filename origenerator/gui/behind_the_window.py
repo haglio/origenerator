@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import threading
 from collections.abc import Callable
 
 from origenerator.boot_passes import (
@@ -19,7 +18,7 @@ DID_NOT_COME_UP = ("ComfyUI did not come up behind the window; the runs in fligh
 
 class WorkBehindTheWindow:
     def __init__(self) -> None:
-        self._tidying: threading.Thread | None = None
+        self._tidying = None
 
     def tidy(self, work, done, *, owner) -> None:
         self._tidying = run_off_thread(work, done, owner=owner, waits_long=True)

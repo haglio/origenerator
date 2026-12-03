@@ -165,3 +165,35 @@ def test_a_call_that_may_wait_minutes_holds_neither_the_pool_nor_the_apps_exit(q
     _wait_for(qtbot, got)
 
     assert got == [(True, True)]
+
+
+def test_a_long_wait_starts_without_the_calling_thread_waiting_for_its_thread_to_start(
+        qtbot, owner, monkeypatch):
+    started_from, got = [], []
+    real_start = threading.Thread.start
+
+    def noted_start(thread):
+        started_from.append(threading.get_ident())
+        real_start(thread)
+
+    monkeypatch.setattr(threading.Thread, "start", noted_start)
+
+    run_off_thread(lambda: 1, got.append, owner=owner, waits_long=True)
+    _wait_for(qtbot, got)
+
+    assert started_from
+    assert threading.get_ident() not in started_from
+
+
+def test_joining_a_long_wait_waits_for_its_call_to_end(qtbot, owner):
+    release, ended = threading.Event(), []
+
+    def call():
+        release.wait()
+        ended.append(True)
+
+    waiting = run_off_thread(call, lambda _value: None, owner=owner, waits_long=True)
+    release.set()
+    waiting.join()
+
+    assert ended == [True]

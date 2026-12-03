@@ -18,10 +18,8 @@ user32.GetUserObjectInformationW.argtypes = (wintypes.HANDLE, ctypes.c_int, wint
 name = ctypes.create_unicode_buffer(256)
 user32.GetUserObjectInformationW(user32.GetThreadDesktop(kernel32.GetCurrentThreadId()), 2, name,
                                  ctypes.sizeof(name), None)
-with open(sys.argv[1] + ".writing", "w", encoding="utf-8") as written:
-    written.write(name.value)
-import os
-os.replace(sys.argv[1] + ".writing", sys.argv[1])
+with open(sys.argv[1], "w", encoding="utf-8") as written:
+    written.write(name.value + ".")
 if len(sys.argv) > 2:
     import time
     while True:
@@ -33,8 +31,8 @@ def _started(tmp_path, *more):
     told = tmp_path / "desktop.txt"
     started = start_unseen([sys._base_executable, "-c", _WRITE_THE_DESKTOP_IT_RUNS_ON,
                             str(told), *more])
-    wait_until(told.exists)
-    return started, told.read_text(encoding="utf-8")
+    wait_until(lambda: told.exists() and told.read_text(encoding="utf-8").endswith("."))
+    return started, told.read_text(encoding="utf-8").removesuffix(".")
 
 
 def test_a_program_started_unseen_runs_on_a_desktop_that_is_not_the_one_on_screen(tmp_path):

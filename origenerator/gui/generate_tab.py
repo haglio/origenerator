@@ -125,7 +125,7 @@ from origenerator.gui.zone_items import ZoneFolders, ZoneItems
 from origenerator.item_names import ItemNames
 from origenerator.library_views import NO_VIEWS, LibraryViews, TabViews
 from origenerator.media import ItemType, MediaType, ShownFile
-from origenerator.one_look import one_look
+from origenerator.one_look import looking_once, one_look
 from origenerator.osr2_driver import drive_target_for
 from origenerator.prompt_checks import duplicate_things
 from origenerator.prompt_tokens import prompt_readings
@@ -1200,6 +1200,7 @@ class GenerateTab(DropZones):
         self._mark_prompts()
         self._apply_generate_caption()
 
+    @looking_once
     def show_saved_generation(self, row: dict, image_rows: list[dict]):
         self._point_elsewhere(row)
         self._display_result(row, image_rows)

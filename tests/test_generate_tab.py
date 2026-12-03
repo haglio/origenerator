@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections import Counter
 from dataclasses import FrozenInstanceError
 from datetime import datetime
 from itertools import pairwise
@@ -48,6 +49,7 @@ from origenerator import (
     gallery,
     library_views,
     look_training,
+    one_look,
     osr2_driver,
     prompt_edit,
     prompt_tokens,
@@ -5770,3 +5772,21 @@ def test_the_pointer_is_on_the_fixes_while_it_is_over_any_rows_list_of_them(
     _version_rows(tab)[0].fix_list.underMouse = lambda: True
 
     assert (away, tab.pointer_is_on_the_fixes()) == (False, True)
+
+
+def test_showing_a_saved_item_lists_each_folder_it_looks_in_once(saved_panel, monkeypatch):
+    tab, db = saved_panel
+    first = _image_row(db, "img1", "a cat")
+    tab.show_saved_generation(first, [first])
+    second = _image_row(db, "img2", "a dog", filename="sdxl_img2.png")
+    listed = Counter()
+    listing = one_look._listing.__wrapped__
+    monkeypatch.setattr(one_look, "_listing",
+                        one_look.once_a_look(lambda folder: listed.update([folder])
+                                             or listing(folder)))
+
+    tab.show_saved_generation(second, [first, second])
+
+    assert listed and set(listed.values()) == {1}, (
+        "asking the disk about every model file afresh for each setting's advice and title "
+        "held the window a tenth of a second a click")

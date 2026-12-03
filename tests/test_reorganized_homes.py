@@ -71,3 +71,10 @@ def test_a_saved_video_is_measured_by_its_frame_and_a_file_that_cannot_be_read_h
 
     assert reorganized_homes.shape_of_a_saved_file(tmp_path / "video one.mp4") == "portrait"
     assert reorganized_homes.shape_of_a_saved_file(not_an_image) is None
+
+
+def test_a_sites_image_is_kept_among_the_originals_under_that_site_and_nothing_else_of_its_is_moved(tmp_path):
+    home_of = reorganized_homes.home_of_a_sites_images("a-site", shape_of=lambda saved: "portrait")
+
+    assert (home_of("image", tmp_path / "a.webp"), home_of("audio", tmp_path / "a.mp3")) == (
+        "items/originals/images/2D/portrait/AI/external_site/a-site", "audio")

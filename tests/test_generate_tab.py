@@ -13,6 +13,7 @@ from unittest.mock import MagicMock
 import pytest
 import shiboken6
 from app_support.kino_folder import upscale_in, upscales_in
+from app_support.local_time import when_words
 from PIL import Image
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import (
@@ -5092,7 +5093,7 @@ def test_a_tabs_lora_dropdown_says_when_its_picked_lora_was_trained(
     blank_panel._param_form.set_values({"lora": "example_look.safetensors"})
 
     assert blank_panel._param_form._widgets["lora"].toolTip().endswith(
-        f"Trained {datetime.fromtimestamp(1792851468.891).astimezone():%Y-%m-%d %H:%M}.")
+        f"Trained {when_words(datetime.fromtimestamp(1792851468.891).astimezone())}.")
 
 
 def _trainable_look(monkeypatch, tmp_path):

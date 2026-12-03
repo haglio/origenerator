@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 
 from app_support.comfy_file_refs import reference_basename
+from app_support.local_time import when_words
 from app_support.written_file import ReadWhenChanged
 
 from origenerator import config, precision, title_words
@@ -242,4 +243,4 @@ def trained_sentence(lora) -> str:
     if versioned(model_title(lora)) is None:
         return ""
     when = trained_when(lora_folder() / str(lora))
-    return f"Trained {when:%Y-%m-%d %H:%M}." if when is not None else ""
+    return f"Trained {when_words(when)}." if when is not None else ""

@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 
 import pytest
+from app_support.local_time import when_words
 from app_support.threading_utils import wait_until
 from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, Qt
 from PySide6.QtGui import QColor, QDropEvent, QFocusEvent, QImage
@@ -2753,7 +2754,7 @@ def test_a_lora_dropdowns_tooltip_ends_with_when_its_picked_lora_was_trained(
         NO_LORA, "example_look.safetensors", "example_style.safetensors"])], WorkflowTraits(lora_keys=("lora",)))
     qtbot.addWidget(form)
     dropdown = form._widgets["lora"]
-    trained = f"Trained {datetime.fromtimestamp(1792851468.891).astimezone():%Y-%m-%d %H:%M}."
+    trained = f"Trained {when_words(datetime.fromtimestamp(1792851468.891).astimezone())}."
     assert dropdown.toolTip() == param_help("lora")
 
     dropdown.setCurrentIndex(dropdown.findData("example_look.safetensors"))
@@ -2775,7 +2776,7 @@ def test_a_lora_dropdowns_tooltip_says_what_its_picked_lora_is_for(
         NO_LORA, "example_look.safetensors", "example_style.safetensors"])], WorkflowTraits(lora_keys=("lora",)))
     qtbot.addWidget(form)
     dropdown = form._widgets["lora"]
-    trained = f"Trained {datetime.fromtimestamp(1792851468.891).astimezone():%Y-%m-%d %H:%M}."
+    trained = f"Trained {when_words(datetime.fromtimestamp(1792851468.891).astimezone())}."
 
     dropdown.setCurrentIndex(dropdown.findData("example_look.safetensors"))
     assert dropdown.toolTip() == (

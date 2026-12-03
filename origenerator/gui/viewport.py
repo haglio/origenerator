@@ -243,8 +243,8 @@ class Viewport(QWidget):
     def show_video(self, path, generation: str | None = None) -> None:
         self._take_the_pane((path, MediaType.VIDEO), generation=generation,
                             stop_player=False)
-        crash_notes.note(f"a viewer shows the video of item {generation}" if generation
-                         else "a viewer shows a video that is no item")
+        crash_notes.note(f"a viewport shows the video of item {generation}" if generation
+                         else "a viewport shows a video that is no item")
         self._image_label.clear()
         self._player.setSource(QUrl.fromLocalFile(str(Path(path))))
         self._stack.setCurrentWidget(self._video)

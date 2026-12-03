@@ -758,9 +758,9 @@ def test_a_crash_while_a_video_shows_names_the_item_it_was_showing(tmp_path):
         from origenerator.gui.viewport import Viewport
         _arm_the_crash_log(Path({str(state)!r}), logging.getLogger("t"))
         app = QApplication([])
-        viewer = Viewport()
-        viewer.show_video(Path({str(tmp_path / "video one.mp4")!r}), "item-one")
-        viewer.show_video(Path({str(tmp_path / "video two.mp4")!r}), "item-two")
+        viewport = Viewport()
+        viewport.show_video(Path({str(tmp_path / "video one.mp4")!r}), "item-one")
+        viewport.show_video(Path({str(tmp_path / "video two.mp4")!r}), "item-two")
         import faulthandler
         faulthandler._sigabrt()
     """)

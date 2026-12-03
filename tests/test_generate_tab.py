@@ -5787,6 +5787,7 @@ def test_showing_a_saved_item_lists_each_folder_it_looks_in_once(saved_panel, mo
 
     tab.show_saved_generation(second, [first, second])
 
-    assert listed and set(listed.values()) == {1}, (
+    assert listed
+    assert set(listed.values()) == {1}, (
         "asking the disk about every model file afresh for each setting's advice and title "
         "held the window a tenth of a second a click")

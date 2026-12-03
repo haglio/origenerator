@@ -1832,3 +1832,20 @@ def test_a_slideshow_plays_in_the_order_sort_by_shows_and_its_hud_names_that_ord
     assert _in_play_order(slideshow) == list(view.listed_prompt_ids())
     assert OLDEST_LABEL in model.title
     slideshow.close()
+
+
+def test_a_slideshow_on_videos_plays_every_video_no_model_made(qtbot, monkeypatch):
+    keep_rows_on_disk(monkeypatch)
+    kept = [{**_row(f"n{n}", non_ai_workflow("sample full"), {"folder": "sample/full"},
+                    f"video {n}.mp4"),
+             "source": "non_ai", "workflow_version": "non_ai"} for n in (1, 2, 3)]
+    view = GalleryView(database_of([_i2v_video("v1", "lora_a"), *kept]))
+    qtbot.addWidget(view)
+    view.refresh()
+    view._tree.setCurrentItem(_alls(view._tree)["Videos"])
+
+    view.slideshows.start()
+
+    slideshow = view.slideshows.showing
+    assert {"n1", "n2", "n3"} <= set(_in_play_order(slideshow))
+    slideshow.close()

@@ -5,16 +5,16 @@ from collections.abc import Callable, Sequence
 
 from app_support.win32 import Win32Windows, watch_the_foreground
 from app_support.window_family import (
+    KEEP_OUT_OF_ALT_TAB_EVERY_S,
     WindowFamily,
     Windows,
     bring_forward_with,
     keep_out_of_alt_tab,
     let_back_into_alt_tab,
     others_among,
+    say_what_became,
 )
 from PySide6.QtCore import QObject, QTimer, Signal
-
-KEEP_OUT_OF_ALT_TAB_EVERY_MS = 1000
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +31,7 @@ class WindowsTogether(QObject):
         self._watch = None
         self._picked.connect(self._bring_forward)
         self._keeping = QTimer(self)
-        self._keeping.setInterval(KEEP_OUT_OF_ALT_TAB_EVERY_MS)
+        self._keeping.setInterval(round(KEEP_OUT_OF_ALT_TAB_EVERY_S * 1000))
         self._keeping.timeout.connect(self._keep_out)
 
     def _the_windows(self) -> Windows:
@@ -77,8 +77,7 @@ class WindowsTogether(QObject):
                         else "no slideshow window is counted")
             return
         logger.info("You picked %s; %s", self._name(self._the_windows().root_of(foreground)),
-                    "; ".join(f"{self._name(hwnd)} was {what}" for hwnd, what in what_became)
-                    or "no slideshow is up")
+                    say_what_became(what_became, self._name) or "no slideshow is up")
 
     def _name(self, hwnd: int) -> str:
         return "Origenerator Core" if hwnd == self._family.entry() else "the slideshow"

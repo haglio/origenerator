@@ -3,6 +3,8 @@ from __future__ import annotations
 import os
 import time
 
+from app_support.process_identity import STAMP_FIELD
+
 from origenerator.who_held_the_processors import Program, ProgramNames, held_between, read_programs
 
 
@@ -40,12 +42,29 @@ def _no_exe(pid):
     raise OSError("access is denied")
 
 
-def test_python_under_a_named_launcher_is_named_for_the_launcher():
+def _stamped(*exes):
+    def read_field(exe, field):
+        return "made-up source" if field == STAMP_FIELD and str(exe) in exes else None
+    return read_field
+
+
+def test_python_under_a_launcher_app_support_named_is_named_for_the_launcher():
+    exes = {20: r"C:\made-up\fun_time\.venv\Scripts\FunTime-MainFunestra.exe"}
     launcher = _program(20, "FunTime-MainFunestra.exe", priority=10)
     child = _program(21, "python.exe", parent=20, priority=10, started=_STARTED + 1)
 
-    assert ProgramNames(exe_of=_no_exe).name(child, _table(launcher, child)) == (
-        "FunTime-MainFunestra, above normal")
+    names = ProgramNames(exe_of=exes.__getitem__, read_field=_stamped(exes[20]))
+    assert names.name(child, _table(launcher, child)) == "FunTime-MainFunestra, above normal"
+
+
+def test_python_under_a_program_app_support_did_not_name_is_named_for_its_interpreter():
+    exes = {22: r"C:\made-up\tools\made-up-converter.exe",
+            23: r"C:\made-up\evolver\.venv\Scripts\python.exe"}
+    tool = _program(22, "made-up-converter.exe")
+    child = _program(23, "python.exe", parent=22, started=_STARTED + 1)
+
+    names = ProgramNames(exe_of=exes.__getitem__, read_field=_stamped())
+    assert names.name(child, _table(tool, child)) == "python of evolver"
 
 
 def test_python_under_a_venvs_launcher_is_named_for_the_folder_holding_the_venv():

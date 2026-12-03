@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import ctypes
-import re
 import struct
 from collections import Counter
 from collections.abc import Callable
 from ctypes import wintypes
 from dataclasses import dataclass, field
-from pathlib import PureWindowsPath
+from pathlib import Path, PureWindowsPath
 from typing import NamedTuple
 
+from app_support.process_identity import STAMP_FIELD, read_version_field
 from app_support.processes import exe_of as _exe_of
 
 from origenerator.where_the_time_went import FILETIME_TICKS_A_SECOND
@@ -19,7 +19,6 @@ _INFO_LENGTH_MISMATCH = 0xC0000004
 _FIRST_GUESS_BYTES = 1 << 20
 NAMED_IN_A_LINE = 8
 _PYTHONS = frozenset({"python.exe", "pythonw.exe"})
-_A_NAMED_LAUNCHER = re.compile(r"[A-Za-z0-9]+-[A-Za-z]+\.exe", re.IGNORECASE)
 _VENV_FOLDERS = frozenset({".venv", "venv"})
 _PRIORITIES = {4: "idle", 6: "below normal", 10: "above normal", 13: "high", 24: "realtime"}
 # Windows' SYSTEM_PROCESS_INFORMATION on x64: the next entry's offset, then from byte 32 the
@@ -80,8 +79,10 @@ def _venv_owner(exe: str) -> str | None:
 
 
 class ProgramNames:
-    def __init__(self, *, exe_of: Callable[[int], str] = _exe_of) -> None:
+    def __init__(self, *, exe_of: Callable[[int], str] = _exe_of,
+                 read_field: Callable[[Path, str], str | None] = read_version_field) -> None:
         self._exe_of = exe_of
+        self._read_field = read_field
         self._named: dict[tuple[int, int], str] = {}
 
     def name(self, program: Program, programs: dict[tuple[int, int], Program]) -> str:
@@ -99,7 +100,7 @@ class ProgramNames:
         if program.image.lower() not in _PYTHONS:
             return PureWindowsPath(program.image).stem
         parent = _parent_of(program, programs)
-        if parent is not None and _A_NAMED_LAUNCHER.fullmatch(parent.image):
+        if parent is not None and self._app_support_named(parent):
             return PureWindowsPath(parent.image).stem
         interpreter = parent if parent is not None and parent.image.lower() in _PYTHONS else program
         try:
@@ -107,6 +108,14 @@ class ProgramNames:
         except OSError:
             owner = None
         return f"python of {owner}" if owner else "python"
+
+    def _app_support_named(self, launcher: Program) -> bool:
+        if launcher.image.lower() in _PYTHONS:
+            return False
+        try:
+            return self._read_field(Path(self._exe_of(launcher.pid)), STAMP_FIELD) is not None
+        except OSError:
+            return False
 
 
 def _parent_of(program: Program, programs: dict[tuple[int, int], Program]) -> Program | None:

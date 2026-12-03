@@ -5,7 +5,7 @@ from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 from shared_ui.spacing import GAP_MEDIUM
 from shared_ui.tick_control import TickControl
 
-from origenerator.action_setter_tool import the_setter_tool
+from origenerator.action_setter_tool import THE_SETTER_TOOL
 from origenerator.action_vocabulary import checkboxes_for, vocabulary
 from origenerator.content import as_sentence, item_words
 from origenerator.gallery import media_type_of_row
@@ -13,7 +13,9 @@ from origenerator.gallery.non_ai import started_from_no_image
 from origenerator.gallery.output import item_type_of
 from origenerator.gallery.source_image import image_actions_row, inherits_image_actions
 from origenerator.gui.eliding import ElidingLabel
+from origenerator.gui.errand import Errand
 from origenerator.gui.label_cells import LabelCell, LabelForm
+from origenerator.gui.off_thread import run_off_thread
 from origenerator.gui.pills import PillRow
 from origenerator.gui.warning_mark import WarningMark
 from origenerator.item_actions import ItemActions, actions_of
@@ -163,11 +165,12 @@ class ActionRow(QWidget):
     told = Signal(str, object)
 
     def __init__(self, form: LabelForm, *, checkboxes: dict[str, tuple[str, ...]] | None = None,
-                 actions: dict[str, tuple[str, ...]] | None = None, open_setter=the_setter_tool):
+                 actions: dict[str, tuple[str, ...]] | None = None, open_setter=THE_SETTER_TOOL):
         super().__init__()
         self._open_setter = open_setter
         self._setter_host = None
         self._windows: dict[str, QWidget] = {}
+        self._reading: set[str] = set()
         sides = (MediaType.IMAGE, MediaType.VIDEO)
         if checkboxes is None or actions is None:
             words = {side: vocabulary(side) for side in sides}
@@ -247,6 +250,16 @@ class ActionRow(QWidget):
             open_now.raise_()
             open_now.activateWindow()
             return
-        built = self._open_setter(item_type, prompt_id, heard=self.heard, host=self._setter_host)
+        if item_type in self._reading:
+            return
+        self._reading.add(item_type)
+        Errand(lambda: self._open_setter.read(item_type, prompt_id),
+               lambda read: self._show_setter(item_type, read)).send(owner=self, run=run_off_thread)
+
+    def _show_setter(self, item_type: str, read: Errand) -> None:
+        self._reading.discard(item_type)
+        if read.error is not None:
+            raise read.error
+        built = self._open_setter.window(read.value, heard=self.heard, host=self._setter_host)
         if not show_or_say("Action setter tool", built):
             self._windows[item_type] = built

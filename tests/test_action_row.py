@@ -16,8 +16,9 @@ from PySide6.QtWidgets import (
 from shared_ui.colors import TEXT_SECONDARY
 from shared_ui.tick_control import TickControl
 
+from origenerator.action_setter_tool import SetterTool
 from origenerator.generation_state import GenerationSource
-from origenerator.gui import square_buttons
+from origenerator.gui import action_row, square_buttons
 from origenerator.gui.action_row import (
     ADD,
     EDIT,
@@ -60,18 +61,27 @@ def opened():
 
 @pytest.fixture
 def action(qtbot, opened):
-    host = QWidget()
-    qtbot.addWidget(host)
+    parent = QWidget()
+    qtbot.addWidget(parent)
 
-    def open_setter(side, opened_on=(), heard=None, host=None):
-        opened.append((side, opened_on))
-        window = QWidget()
-        qtbot.addWidget(window)
-        window.heard = heard
-        window.host = host
-        return window
+    def window(_read, heard=None, host=None):
+        made = QWidget()
+        qtbot.addWidget(made)
+        made.heard = heard
+        made.host = host
+        return made
 
-    return ActionRow(LabelForm(host), checkboxes=_BOXES, actions=_ACTIONS, open_setter=open_setter)
+    return ActionRow(LabelForm(parent), checkboxes=_BOXES, actions=_ACTIONS,
+                     open_setter=SetterTool(lambda side, opened_on="": opened.append((side, opened_on)),
+                                            window))
+
+
+@pytest.fixture
+def held(monkeypatch):
+    waiting = []
+    monkeypatch.setattr(action_row, "run_off_thread",
+                        lambda work, done, *, owner: waiting.append((work, done)))
+    return waiting
 
 
 def _rows(action):
@@ -232,11 +242,55 @@ def test_pressing_it_again_brings_the_window_it_opened_back_rather_than_a_second
     assert len(opened) == 1
 
 
+def test_what_waits_for_the_setter_tool_is_read_off_the_windows_thread(action, opened, held):
+    action.show_row(_row("img-seven"))
+
+    _setter(action, MediaType.IMAGE).click()
+    read_as_it_was_pressed = list(opened)
+    [(work, done)] = held
+    work()
+    done(None)
+
+    assert (read_as_it_was_pressed, opened, MediaType.IMAGE in action._windows) == (
+        [], [(MediaType.IMAGE, "img-seven")], True)
+
+
+def test_pressing_it_again_while_it_reads_what_waits_starts_no_second_reading(action, held):
+    action.show_row(_row("img-seven"))
+
+    _setter(action, MediaType.IMAGE).click()
+    _setter(action, MediaType.IMAGE).click()
+
+    assert len(held) == 1
+
+
+def test_a_reading_that_fails_fails_where_it_is_seen_and_the_button_can_try_again(qtbot):
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    tries = []
+
+    def read(side, opened_on=""):
+        tries.append(side)
+        raise OSError("the library could not be read")
+
+    action = ActionRow(LabelForm(parent), checkboxes=_BOXES,
+                       open_setter=SetterTool(read, lambda _read, heard=None, host=None: QWidget()))
+    action.show_row(_row())
+
+    with qtbot.captureExceptions() as failed:
+        _setter(action, MediaType.IMAGE).click()
+        _setter(action, MediaType.IMAGE).click()
+
+    assert ([kind for kind, _error, _trace in failed], tries) == (
+        [OSError, OSError], [MediaType.IMAGE, MediaType.IMAGE])
+
+
 def test_a_setter_tool_with_nothing_to_set_says_so(qtbot, alerts):
     host = QWidget()
     qtbot.addWidget(host)
     action = ActionRow(LabelForm(host), checkboxes=_BOXES,
-                       open_setter=lambda side, opened_on=(), heard=None, host=None: "nothing waiting")
+                       open_setter=SetterTool(lambda side, opened_on="": None,
+                                              lambda _read, heard=None, host=None: "nothing waiting"))
     action.show_row(_row())
 
     _setter(action, MediaType.IMAGE).click()

@@ -4,7 +4,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
 
 from origenerator import gallery
-from origenerator.action_setter_tool import the_setter_tool
+from origenerator.action_setter_tool import THE_SETTER_TOOL
 from origenerator.gui.action_row import ActionRow
 from origenerator.gui.label_cells import LabelForm
 from origenerator.published_actions import set_many_actions
@@ -13,7 +13,7 @@ from origenerator.published_actions import set_many_actions
 class FolderActions(QWidget):
     saved = Signal(str, object)
 
-    def __init__(self, db, *, checkboxes=None, actions=None, open_setter=the_setter_tool,
+    def __init__(self, db, *, checkboxes=None, actions=None, open_setter=THE_SETTER_TOOL,
                  parent=None):
         super().__init__(parent)
         self._db = db

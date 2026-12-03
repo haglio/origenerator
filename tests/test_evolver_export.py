@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -177,3 +178,64 @@ class TestTheInbox:
 
     def test_the_app_s_own_inbox_is_the_one_config_names(self):
         assert evolver_export.default_inbox().inbox_dir == config.EVOLVER_INBOX_DIR
+
+
+FILED = "videos/2D/{}/AI/origenerator/example_workflow"
+
+
+def _an_original(library: Path, name: str = "made_00001.mp4") -> Path:
+    video = library / "items/originals" / FILED.format("portrait") / name
+    video.parent.mkdir(parents=True)
+    video.write_bytes(b"video")
+    return video
+
+
+class TestTheInboxOfAReorganizedLibrary:
+    def test_a_sent_video_is_copied_to_its_own_place_among_the_inbox_with_no_shape_named(self, tmp_path):
+        video = _an_original(tmp_path)
+
+        landed = evolver_export.InboxOfAReorganizedLibrary().hand_over(video, "any lane")
+
+        assert landed == tmp_path / "items/inbox" / FILED.format("unspecified_geometry") / "made_00001.mp4"
+        assert landed.read_bytes() == b"video"
+        assert video.is_file()
+
+    def test_no_funscript_goes_with_it_since_one_funscript_serves_every_version(self, tmp_path):
+        video = _an_original(tmp_path)
+        script = tmp_path / "made_00001.funscript"
+        script.write_text("{}", encoding="utf-8")
+
+        landed = evolver_export.InboxOfAReorganizedLibrary().hand_over(video, "any lane", funscript=script)
+
+        assert [waiting.name for waiting in landed.parent.iterdir()] == ["made_00001.mp4"]
+
+    def test_a_second_send_of_a_video_still_waiting_leaves_the_one_copy(self, tmp_path):
+        video = _an_original(tmp_path)
+        inbox = evolver_export.InboxOfAReorganizedLibrary()
+
+        first = inbox.hand_over(video, "any lane")
+        second = inbox.hand_over(video, "any lane")
+
+        assert first == second
+        assert [waiting.name for waiting in first.parent.iterdir()] == ["made_00001.mp4"]
+
+    def test_it_holds_a_video_whose_copy_waits_and_no_other(self, tmp_path):
+        sent, kept = _an_original(tmp_path), _an_original(tmp_path / "another", "made_00002.mp4")
+        inbox = evolver_export.InboxOfAReorganizedLibrary()
+
+        inbox.hand_over(sent, "any lane")
+
+        assert inbox.holds(sent, "any lane")
+        assert not inbox.holds(kept, "any lane")
+
+    def test_a_video_filed_nowhere_in_the_library_is_refused(self, tmp_path):
+        loose = tmp_path / "made_00001.mp4"
+        loose.write_bytes(b"video")
+
+        with pytest.raises(ValueError, match="not filed in the library"):
+            evolver_export.InboxOfAReorganizedLibrary().hand_over(loose, "any lane")
+
+    def test_it_is_the_app_s_own_inbox_once_the_library_is_reorganized(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(config, "OUTPUT_PLACES", replace(config.OUTPUT_PLACES, reorganized_library=tmp_path))
+
+        assert isinstance(evolver_export.default_inbox(), evolver_export.InboxOfAReorganizedLibrary)

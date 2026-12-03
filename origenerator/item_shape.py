@@ -6,7 +6,6 @@ from pathlib import Path
 
 from app_support.gallery_rows import made_here
 from app_support.written_file import ReadWhenChanged
-from PIL import Image
 from shared_ui.orientation import orientation_of_size as shape_of_size
 
 from origenerator import gallery
@@ -15,7 +14,7 @@ from origenerator.gallery.collection import ALL_ITEMS_KEY, folder_collection
 from origenerator.gallery.shapes import LANDSCAPE, SHAPES_AND_BOTH, on_shape
 from origenerator.gallery.signatures import canonical_settings
 from origenerator.generation_state import GenerationStatus
-from origenerator.media import ItemType, MediaType
+from origenerator.media import ItemType, MediaType, image_size
 from origenerator.output_files import READINGS_KEPT
 from origenerator.workflows.derived_size import resolve_input_image_path
 
@@ -117,11 +116,8 @@ def _measuring(path: str) -> ReadWhenChanged[str | None]:
 
 
 def _shape_in(path: Path) -> str | None:
-    try:
-        with Image.open(path) as image:
-            return shape_of_size(*image.size)
-    except (OSError, ValueError):
-        return None
+    size = image_size(path)
+    return None if size is None else shape_of_size(*size)
 
 
 def _own_files(row: dict) -> Iterator[Path]:

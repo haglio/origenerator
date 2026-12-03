@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QStyle, QStyleOptionComboBox, QWidget
 from shared_ui.spacing import GAP_SMALL
 
 from origenerator.gallery import sort_order
@@ -44,6 +44,7 @@ class SortBy(QWidget):
         for sort in offered:
             self.dropdown.addItem(_LABELS[sort], sort)
         self.dropdown.setCurrentIndex(offered.index(applied))
+        self.dropdown.setFixedWidth(_wide_enough_for_every_choice(self.dropdown))
         self.dropdown.blockSignals(False)
         self.show()
         return applied
@@ -54,3 +55,14 @@ class SortBy(QWidget):
     def _picked(self, index: int) -> None:
         self._chosen = self.dropdown.itemData(index)
         self.changed.emit()
+
+
+def _wide_enough_for_every_choice(dropdown) -> int:
+    option = QStyleOptionComboBox()
+    dropdown.initStyleOption(option)
+    text_room = dropdown.style().subControlRect(
+        QStyle.ComplexControl.CC_ComboBox, option, QStyle.SubControl.SC_ComboBoxEditField,
+        dropdown).width()
+    widest = max(dropdown.fontMetrics().horizontalAdvance(dropdown.itemText(index))
+                 for index in range(dropdown.count()))
+    return max(dropdown.sizeHint().width(), dropdown.width() - text_room + widest)

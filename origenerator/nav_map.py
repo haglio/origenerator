@@ -10,6 +10,7 @@ from funestra.video_groups import normalize_path_key
 
 from origenerator import gallery
 from origenerator.generation_state import GenerationSource
+from origenerator.kept_for_the_same_rows import KeptForTheSameRows
 from origenerator.media import MediaType
 from origenerator.published_actions import published
 from origenerator.search import content_stems
@@ -291,16 +292,12 @@ class SlideGroups:
         self.learn = sources.learn_weights
         self._read = None
         self._found: dict = {}
-        self._indexes: dict[str, tuple[list, NavIndex]] = {}
+        self._indexes: dict[str, KeptForTheSameRows[NavIndex]] = {}
 
     def index(self, shape: str) -> NavIndex:
         library = self._library()
-        rows = library.on_the_map(shape)
-        kept = self._indexes.get(shape)
-        if kept is None or kept[0] is not rows:
-            kept = rows, NavIndex(rows, library.image_index)
-            self._indexes[shape] = kept
-        return kept[1]
+        return self._indexes.setdefault(shape, KeptForTheSameRows()).of(
+            library.on_the_map(shape), lambda rows: NavIndex(rows, library.image_index))
 
     def _kept(self, key, work_out):
         reading = self._library()

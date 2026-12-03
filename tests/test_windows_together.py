@@ -97,3 +97,25 @@ def test_with_no_slideshow_up_core_stands_alone(qapp):
     together.start()
     together._bring_forward(CORE)
     assert windows.done == []
+
+
+def test_core_coming_to_the_front_over_another_program_brings_the_slideshow_with_it(qapp):
+    windows = StandInWindows(stacked=[CORE, STRANGER, SLIDESHOW])
+    together = _together(windows)
+    together.start()
+    together.core_came_to_the_front()
+    assert ("under", SLIDESHOW, CORE) in windows.done
+
+
+def test_core_coming_to_the_front_with_nothing_among_its_windows_moves_nothing(qapp):
+    windows = StandInWindows(stacked=[STRANGER, CORE, SLIDESHOW])
+    together = _together(windows)
+    together.start()
+    together.core_came_to_the_front()
+    assert windows.stacking() == []
+
+
+def test_core_coming_to_the_front_inside_fun_time_moves_nothing(qapp):
+    windows = StandInWindows(stacked=[CORE, STRANGER, SLIDESHOW])
+    _together(windows).core_came_to_the_front()
+    assert windows.stacking() == []

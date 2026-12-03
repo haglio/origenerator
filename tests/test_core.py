@@ -21,7 +21,7 @@ from funestra.hud_placement import HudCorner
 from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED
 from funestra.robot_hand import WaveformShape
 from PIL import Image
-from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtCore import QEvent, QPoint, QRect, Qt
 from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 from shared_ui.hard_to_miss import FadedBackground
@@ -2703,3 +2703,22 @@ def test_a_window_never_told_to_serve_the_satellites_first_runs_what_waits_at_on
     win.once_the_satellites_are_served(lambda: ran.append("ran"))
 
     assert ran == ["ran"]
+
+
+def test_core_coming_to_the_front_tells_the_windows_that_come_with_it(qtbot, tmp_path,
+                                                                       monkeypatch):
+    win = _window(qtbot, tmp_path)
+    told = []
+    monkeypatch.setattr(win._together, "core_came_to_the_front", lambda: told.append(True))
+    monkeypatch.setattr(win, "isActiveWindow", lambda: True)
+    QApplication.sendEvent(win, QEvent(QEvent.Type.ActivationChange))
+    assert told == [True]
+
+
+def test_core_losing_the_front_tells_nothing(qtbot, tmp_path, monkeypatch):
+    win = _window(qtbot, tmp_path)
+    told = []
+    monkeypatch.setattr(win._together, "core_came_to_the_front", lambda: told.append(True))
+    monkeypatch.setattr(win, "isActiveWindow", lambda: False)
+    QApplication.sendEvent(win, QEvent(QEvent.Type.ActivationChange))
+    assert told == []

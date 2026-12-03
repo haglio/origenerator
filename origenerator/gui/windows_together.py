@@ -10,6 +10,7 @@ from app_support.window_family import (
     bring_forward_with,
     keep_out_of_alt_tab,
     let_back_into_alt_tab,
+    others_among,
 )
 from PySide6.QtCore import QObject, QTimer, Signal
 
@@ -53,6 +54,15 @@ class WindowsTogether(QObject):
         self._watch = None
         self._keeping.stop()
         let_back_into_alt_tab(self._family, self._the_windows())
+
+    def core_came_to_the_front(self) -> None:
+        if self._watch is None:
+            return
+        if not others_among(self._family, self._the_windows()):
+            logger.info("Origenerator Core came to the front with no other program's window among "
+                        "Origenerator's, so nothing else moves")
+            return
+        self._bring_forward(self._family.entry())
 
     def _keep_out(self) -> None:
         keep_out_of_alt_tab(self._family, self._the_windows())

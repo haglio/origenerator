@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -224,6 +225,19 @@ def _an_enhance_run_with_one_fix(tmp_path, *, graph=True):
             "class_type": "UltralyticsDetectorProvider",
             "inputs": {"model_name": "bbox/face_finder.pt"}}}, {}, []]
     return places, history
+
+
+def test_in_a_reorganized_library_a_finished_enhancement_is_filed_among_the_enhanced_of_its_image(tmp_path):
+    places, history = _an_enhance_run_with_one_fix(tmp_path, graph=False)
+    places = replace(places, reorganized_library=tmp_path / "library")
+    filed_as = "images/2D/landscape/AI/origenerator/A_Workflow"
+
+    files, _thumb, _duration = completion.extract_completion(
+        ENHANCE, history, OutputFolders(places, tmp_path / "records" / "thumbnails"), "n1",
+        params={"input_image": f"items/originals/{filed_as}/image one.png [output]"})
+
+    assert files[0]["subfolder"] == f"items/enhanced/{filed_as}"
+    assert (tmp_path / "library/items/enhanced" / filed_as / "image_enhance_00001_.png").is_file()
 
 
 def test_a_finished_enhancement_keeps_what_each_fix_redrew_and_none_of_the_whole_images(tmp_path):

@@ -323,6 +323,23 @@ def test_a_finished_image_is_filed_off_the_window_thread(qtbot, tmp_path):
     assert job.state == JobState.FINISHED
 
 
+def test_what_a_job_made_is_filed_with_the_settings_the_job_ran_with(qtbot, tmp_path, monkeypatch):
+    later = _Later()
+    job, _saved, history = _image_job_that_has_rendered(tmp_path, run=later)
+    filed_with = []
+    real = generation_job_module.extract_completion
+
+    def filing(*args, params, **kwargs):
+        filed_with.append(params)
+        return real(*args, params=params, **kwargs)
+    monkeypatch.setattr(generation_job_module, "extract_completion", filing)
+
+    job._client.job_completed.emit("comfy-A", history)
+    later.finish_next()
+
+    assert filed_with == [job.params]
+
+
 def _filing_refused(monkeypatch):
     def refused(*_args, **_kwargs):
         raise PermissionError("made-up refusal to move the file")

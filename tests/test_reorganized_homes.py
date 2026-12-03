@@ -29,6 +29,22 @@ def test_an_image_is_kept_among_the_images_whatever_the_workflows_videos_are(tmp
         "items/originals/flicks/2D/landscape/AI/origenerator/Alpha_I2V")
 
 
+def test_an_enhanced_image_is_kept_among_the_enhanced_in_the_folders_of_the_image_it_was_enhanced_from(tmp_path):
+    enhanced_from = tmp_path / "items/originals/images/2D/landscape/AI/external_site/a_site/image one.png"
+    home_of = _home_of(tmp_path, workflow_name="image_enhance", shown_as="Enhance", enhanced_from=enhanced_from)
+
+    assert home_of("image", tmp_path / "enhanced one.png") == (
+        "items/enhanced/images/2D/landscape/AI/external_site/a_site")
+
+
+def test_an_enhancement_of_an_image_outside_the_library_is_kept_among_the_enhanced_under_its_own_workflow(tmp_path):
+    home_of = _home_of(tmp_path, workflow_name="image_enhance", shown_as="Enhance",
+                       stage="enhanced", enhanced_from=tmp_path / "dropped in" / "image one.png")
+
+    assert home_of("image", tmp_path / "enhanced one.png") == (
+        "items/enhanced/images/2D/portrait/AI/origenerator/Enhance")
+
+
 def test_a_file_whose_shape_cannot_be_measured_is_kept_as_landscape(tmp_path):
     assert "/landscape/" in _home_of(tmp_path, shape_of=lambda saved: None)("video", tmp_path / "video one.mp4")
 

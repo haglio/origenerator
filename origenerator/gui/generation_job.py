@@ -416,7 +416,7 @@ class GenerationJob(QObject):
         canceled = self._filing_canceled = threading.Event()
         workflow, places, thumb_dir, prompt_id = (
             self.workflow, self._places, self._thumb_dir, self.prompt_id)
-        video = self.media_type == MediaType.VIDEO
+        video, params = self.media_type == MediaType.VIDEO, self.params
 
         def file_what_it_made():
             if video:
@@ -424,7 +424,7 @@ class GenerationJob(QObject):
             if canceled.is_set():
                 return None
             return extract_completion(workflow, history_data, OutputFolders(places, thumb_dir),
-                                      prompt_id)
+                                      prompt_id, params=params)
 
         self._filing = Errand(file_what_it_made,
                               lambda filing: self._filed(filing, held_before)).send(

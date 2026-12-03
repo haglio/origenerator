@@ -229,7 +229,7 @@ class LibrarySnapshot:
 
     @cached_property
     def upscales(self) -> EvolverUpscales:
-        scanned = EvolverUpscales.scan(KINO_UPSCALES_DIR, EVOLVER_SOURCE)
+        scanned = EvolverUpscales.of_the_library(OUTPUT_PLACES, KINO_UPSCALES_DIR, EVOLVER_SOURCE)
         return self._upscales_before if scanned == self._upscales_before else scanned
 
     def slides_of(self, rows) -> list[tuple]:

@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from operator import attrgetter
 
 from app_support.loading_screen import MeetingPlace
-from PySide6.QtCore import QByteArray, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtCore import QByteArray, QEvent, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QMainWindow
 from shared_ui.application import close_the_windows_it_opened
@@ -349,6 +349,11 @@ class Core(QMainWindow):
         if self._fun_time is None:
             self._sides.on_top.stand_alone(True)
             self._sides.core_is_up.emit()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
+            self._together.core_came_to_the_front()
 
     def go_to_generation(self, prompt_id: str) -> None:
         if self._fun_time is None:

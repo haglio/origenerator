@@ -1005,6 +1005,58 @@ def test_videos_from_source_image_lists_the_videos_that_animated_it():
     assert videos_from_source_image(image, [other]) == []
 
 
+def test_asking_again_for_the_videos_an_image_started_reads_no_videos_settings_again(
+        monkeypatch):
+    image = _row(prompt_id="img-1", workflow_name="sdxl_t2i",
+                 output_files=json.dumps([{"filename": "sdxl_t2i_00007_.png",
+                                           "subfolder": "image"}]))
+    videos = [_row(prompt_id=f"v-{n}", workflow_name="wan22_i2v",
+                   params_json=json.dumps({"input_image": f"image/other_{n}.png [output]"}))
+              for n in range(5)]
+    videos_from_source_image(image, videos)
+    read = []
+    real = source_image_module.parse_params
+    monkeypatch.setattr(source_image_module, "parse_params",
+                        lambda params: read.append(params) or real(params))
+
+    videos_from_source_image(image, videos)
+
+    assert read == [], "every click read the settings of every video in the library"
+
+
+def test_asking_about_the_videos_in_the_trash_between_clicks_keeps_the_librarys_reading(
+        monkeypatch):
+    image = _row(prompt_id="img-1", workflow_name="sdxl_t2i",
+                 output_files=json.dumps([{"filename": "sdxl_t2i_00007_.png",
+                                           "subfolder": "image"}]))
+    library = [_row(prompt_id=f"v-{n}", workflow_name="wan22_i2v",
+                    params_json=json.dumps({"input_image": f"image/other_{n}.png [output]"}))
+               for n in range(5)]
+    videos_from_source_image(image, library)
+    read = []
+    real = source_image_module.parse_params
+    monkeypatch.setattr(source_image_module, "parse_params",
+                        lambda params: read.append(params) or real(params))
+
+    for trash_on_each_click in ([], [], []):
+        videos_from_source_image(image, library)
+        videos_from_source_image(image, trash_on_each_click)
+
+    assert read == []
+
+
+def test_the_videos_an_image_started_keep_the_order_of_the_library():
+    image = _row(prompt_id="img-1", workflow_name="sdxl_t2i",
+                 output_files=json.dumps([{"filename": "a.png", "subfolder": "image"},
+                                          {"filename": "b.png", "subfolder": "image"}]))
+    from_b = _row(prompt_id="v-b", workflow_name="wan22_i2v",
+                  params_json=json.dumps({"input_image": "image/b.png [output]"}))
+    from_a = _row(prompt_id="v-a", workflow_name="wan22_i2v",
+                  params_json=json.dumps({"input_image": "image/a.png [output]"}))
+
+    assert videos_from_source_image(image, [from_b, from_a]) == [from_b, from_a]
+
+
 def test_a_video_no_source_image_made_names_none():
     no_input = _row(prompt_id="vid", workflow_name="wan22_i2v", params_json="{}")
     assert find_source_image_id(no_input, []) is None

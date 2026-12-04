@@ -129,13 +129,25 @@ def build_image_config_index(image_rows: list[dict]) -> dict[str, _ImageConfig]:
     return index
 
 
+_LAST_VIDEOS_BY_START_FRAME: KeptForTheSameRows[
+    list[dict], dict[str, list[tuple[int, dict]]]] = KeptForTheSameRows(lists_kept=2)
+
+
 def videos_from_source_image(image_row: dict, video_rows: list[dict]) -> list[dict]:
     if image_row.get("prompt_id") is None:
         return []
-    frames = frame_names_of(image_row.get("output_files"))
-    return [video for video in video_rows
-            if frame_name(_start_frame_of(video)) in frames
-            and was_made_from(video, image_row)]
+    by_frame = _LAST_VIDEOS_BY_START_FRAME.of(video_rows, _videos_by_start_frame)
+    started_here = sorted(
+        (placed for frame in set(frame_names_of(image_row.get("output_files")))
+         for placed in by_frame.get(frame, ())), key=lambda placed: placed[0])
+    return [video for _place, video in started_here if was_made_from(video, image_row)]
+
+
+def _videos_by_start_frame(video_rows: list[dict]) -> dict[str, list[tuple[int, dict]]]:
+    by_frame: dict[str, list[tuple[int, dict]]] = {}
+    for place, video in enumerate(video_rows):
+        by_frame.setdefault(frame_name(_start_frame_of(video)), []).append((place, video))
+    return by_frame
 
 
 def was_made_from(video: dict, image: dict) -> bool:

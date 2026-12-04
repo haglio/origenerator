@@ -90,6 +90,7 @@ from tests.slideshow_hud_support import (
     hud_targets,
     press_key_on,
     program_of,
+    tick_the_funestra,
 )
 from tests.slideshow_support import ahead
 
@@ -1150,10 +1151,15 @@ def test_a_slideshow_reopened_on_a_locked_slide_comes_back_locked(qtbot, monkeyp
     view.slideshows.start()
     first = view.slideshows.showing
     press_key_on(first, Qt.Key.Key_Down)
+    tick_the_funestra(first)
+    first.tick()
+    assert first.locked
     held = first._set.playlist.current()[2]
     first.close()
 
     view.slideshows.start()
+    tick_the_funestra(view.slideshows.showing)
+    view.slideshows.showing.tick()
 
     assert view.slideshows.showing._set.playlist.current()[2] == held
     assert view.slideshows.showing.locked, (

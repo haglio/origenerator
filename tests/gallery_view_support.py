@@ -80,7 +80,7 @@ _CTRL = Qt.KeyboardModifier.ControlModifier
 
 
 def _will_move_on(slideshow) -> bool:
-    return not slideshow.shown._paused and not slideshow._keeps()
+    return not slideshow.shown._paused and not slideshow.locked and not slideshow._holds()
 
 
 class FakeActions:

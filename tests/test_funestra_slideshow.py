@@ -143,6 +143,8 @@ def _slideshow_with_the_funestra_on(qtbot, tmp_path, **status) -> FunestraSlides
 def _slideshow_locked_on(qtbot, tmp_path, video: str) -> FunestraSlideshow:
     slideshow = _slideshow_with_the_funestra_on(qtbot, tmp_path, video=video)
     slideshow.set_locked(True)
+    _says(slideshow, video=video, locked=True)
+    slideshow.tick()
     _sent(slideshow)
     return slideshow
 
@@ -193,18 +195,13 @@ def test_a_locked_slide_is_not_taken_off_the_screen_for_what_is_being_made(qtbot
     assert slideshow._set.current_prompt_id() == "id-1"
 
 
-def test_a_request_and_the_lock_each_let_go_only_of_themselves(qtbot, tmp_path):
+def test_a_request_holds_the_slide_apart_from_his_lock_and_leaves_it_be(qtbot, tmp_path):
     slideshow = _slideshow_locked_on(qtbot, tmp_path, "one.png")
 
     slideshow.pause_for_request(True, "🎤 listening…")
     slideshow.pause_for_request(False)
-    assert slideshow.locked is True
-    assert "LOCK_OFF" not in _sent(slideshow)
 
-    slideshow.pause_for_request(True, "🎤 listening…")
-    _sent(slideshow)
-    slideshow.slideshow_step(1)
-    assert (slideshow.locked, "LOCK_OFF" in _sent(slideshow)) == (False, False)
+    assert _sent(slideshow) == ["HOLD_ON", "HOLD_OFF"]
 
 
 def test_a_funestra_that_says_nothing_leaves_the_slideshow_as_it_was(qtbot, tmp_path):
@@ -223,7 +220,7 @@ def test_a_file_the_funestra_would_not_open_is_stepped_past(qtbot, tmp_path):
     _says(slideshow, video="one.png", idle=True)
     slideshow.tick()
 
-    assert _sent(slideshow) == ["NEXT"], (
+    assert _sent(slideshow) == ["LOCK_OFF", "NEXT"], (
         "a video carries no pace of its own, its length is its pace, so a file the Funestra "
         "cannot open would be a black screen for the rest of the slideshow")
 
@@ -254,7 +251,7 @@ def test_each_file_that_would_not_open_is_stepped_past_once(qtbot, tmp_path):
     _says(slideshow, video="two.png", loads=2, idle=True)
     slideshow.tick()
 
-    assert _sent(slideshow) == ["NEXT", "NEXT"]
+    assert _sent(slideshow) == ["LOCK_OFF", "NEXT", "LOCK_OFF", "NEXT"]
 
 
 def test_a_file_that_would_not_open_is_stepped_past_even_while_locked(qtbot, tmp_path):
@@ -278,7 +275,7 @@ def test_a_file_that_would_not_open_waits_out_a_paused_room_before_it_is_stepped
     _says(slideshow, video="one.png", idle=True)
     slideshow.tick()
 
-    assert (held, _sent(slideshow)) == ([], ["NEXT"]), (
+    assert (held, _sent(slideshow)) == ([], ["LOCK_OFF", "NEXT"]), (
         "a slideshow hunting through its set for something it can play is the room moving while "
         "it is held")
 
@@ -429,7 +426,7 @@ def test_the_funestra_is_told_how_long_an_image_holds_that_nothing_holds_it_and_
         qtbot, tmp_path):
     slideshow = _slideshow(qtbot, tmp_path, hosting=Hosting(pace=SlideshowPace(seconds=6)))
 
-    assert _sent(slideshow) == ["SET_PACE 6", "LOCK_OFF", "RELOAD_PLAYLIST"]
+    assert _sent(slideshow) == ["SET_PACE 6", "RELOAD_PLAYLIST", "LOCK_OFF"]
 
 
 def test_the_slideshow_follows_the_funestra_onto_whatever_it_moved_to(qtbot, tmp_path):
@@ -467,7 +464,7 @@ def test_a_word_said_over_a_slide_since_left_puts_that_slide_back_on_screen(qtbo
     _sent(slideshow)
 
     assert slideshow.back_to_what_was_said_over(10.5) == "id-1"
-    assert _sent(slideshow) == ["PLAY_FILE one.png"]
+    assert _sent(slideshow) == ["LOCK_OFF", "PLAY_FILE one.png"]
     assert slideshow.back_to_what_was_said_over(10.5) == "id-1"
     assert _sent(slideshow) == []
 
@@ -520,8 +517,11 @@ def test_a_step_someone_else_asked_the_funestra_for_lets_go_of_the_lock_without_
 
     _says(slideshow, video="two.png", locked=True, loads=2, asked=(2, 1))
     slideshow.tick()
+    sent = _sent(slideshow)
+    _says(slideshow, video="two.png", loads=2, asked=(2, 1))
+    slideshow.tick()
 
-    assert (slideshow.locked, _sent(slideshow)) == (False, ["LOCK_OFF"])
+    assert (sent, _sent(slideshow), slideshow.locked) == (["LOCK_OFF"], [], False)
 
 
 def test_a_step_the_funestra_took_before_the_slideshow_first_heard_it_changes_nothing(
@@ -534,20 +534,15 @@ def test_a_step_the_funestra_took_before_the_slideshow_first_heard_it_changes_no
     assert slideshow.locked is True
 
 
-def test_the_padlock_is_the_slideshows_own_lock_whatever_the_funestra_says(qtbot, tmp_path):
-    slideshow = _slideshow(qtbot, tmp_path)
-    _sent(slideshow)
+def test_the_padlock_shows_whatever_lock_the_funestra_holds(qtbot, tmp_path):
+    slideshow = _slideshow_with_the_funestra_on(qtbot, tmp_path, video="one.png")
 
-    slideshow.slideshow_toggle_lock()
-    told = _sent(slideshow)
-    _says(slideshow, video="one.png", locked=False)
-    slideshow.tick()
-    still_locked = slideshow.locked
-    slideshow.slideshow_toggle_lock()
     _says(slideshow, video="one.png", locked=True)
     slideshow.tick()
 
-    assert (told, still_locked, slideshow.locked) == (["LOCK_ON one.png"], True, False)
+    assert (slideshow.locked, _sent(slideshow)) == (True, []), (
+        "the lock is the Funestra's alone: a second record of it in this app came apart from "
+        "the Funestra's, and every item looped with no padlock shown (his report, 2026-12-03)")
 
 
 def test_stepping_lets_go_of_a_locked_slide_first(qtbot, tmp_path):
@@ -611,20 +606,20 @@ def test_a_lock_the_funestra_took_after_moving_on_gives_the_item_it_locked_the_w
     assert asked == _the_whole_lock_on("id-2")
 
 
-def test_a_lock_asked_for_after_the_funestra_said_it_locked_gets_the_whole_lock_at_once_and_once(
-        qtbot, tmp_path):
+def test_a_lock_the_funestra_takes_gets_the_whole_lock_once(qtbot, tmp_path):
     asked = []
     slideshow = _slideshow(qtbot, tmp_path, actions=_recording_the_lock_into(asked))
-    _says(slideshow, video="two.png", locked=True)
+    _says(slideshow, video="two.png")
     slideshow.tick()
 
     first = slideshow.set_locked(True)
-    given_at_once = list(asked)
+    _says(slideshow, video="two.png", locked=True)
+    slideshow.tick()
     again = slideshow.set_locked(True)
     slideshow.tick()
 
     assert (first, again) == (True, False)
-    assert given_at_once == asked == _the_whole_lock_on("id-2")
+    assert asked == _the_whole_lock_on("id-2")
 
 
 def test_a_lock_asked_for_twice_before_the_funestra_said_it_locked_is_given_once(
@@ -632,12 +627,12 @@ def test_a_lock_asked_for_twice_before_the_funestra_said_it_locked_is_given_once
     asked = []
     slideshow = _slideshow(qtbot, tmp_path, actions=_recording_the_lock_into(asked))
 
-    first, again = slideshow.set_locked(True), slideshow.set_locked(True)
+    slideshow.set_locked(True)
+    slideshow.set_locked(True)
     _says(slideshow, video="one.png", locked=True)
     slideshow.tick()
     slideshow.tick()
 
-    assert (first, again) == (True, False)
     assert asked == _the_whole_lock_on("id-1")
 
 
@@ -646,13 +641,15 @@ def test_a_lock_pressed_while_a_request_holds_the_slide_gets_the_whole_lock_at_o
     asked = []
     slideshow = _slideshow(qtbot, tmp_path, actions=_recording_the_lock_into(asked))
     slideshow.pause_for_request(True)
-    _says(slideshow, video="two.png", locked=True)
+    _says(slideshow, video="two.png")
     slideshow.tick()
     _sent(slideshow)
 
     slideshow.set_locked(True)
+    _says(slideshow, video="two.png", locked=True)
+    slideshow.tick()
 
-    assert (_sent(slideshow), asked) == ([], _the_whole_lock_on("id-2"))
+    assert (_sent(slideshow), asked) == (["LOCK_ON two.png"], _the_whole_lock_on("id-2"))
 
 
 def test_a_lock_let_go_of_and_pressed_again_gets_the_whole_lock_again(qtbot, tmp_path):
@@ -725,7 +722,7 @@ def test_culling_tells_the_funestra_to_drop_it_before_deleting_it(qtbot, tmp_pat
     slideshow.slideshow_cull()
 
     assert deleted == ["id-1"]
-    assert queued_at_delete[:1] == ["TRASH one.png"], (
+    assert queued_at_delete[:2] == ["LOCK_OFF", "TRASH one.png"], (
         "the Funestra is playing the condemned file and holds it open, so it is told to drop"
         " it before the generation is deleted")
     played = [str(item.path) for item in read_playlist(slideshow.channel.playlist)]
@@ -969,7 +966,8 @@ def test_the_ten_second_steps_and_the_skips_reach_the_funestra_as_its_own_verbs(
     for action in ("nudge_prev", "nudge_next", "funscript_jump", "next_funscripted"):
         assert answer(slideshow, action), action
 
-    assert _sent(slideshow) == ["SEEK_BACK", "SEEK_FWD", "JUMP_TO_FUNSCRIPT", "NEXT_FUNSCRIPTED"]
+    assert _sent(slideshow) == ["SEEK_BACK", "SEEK_FWD", "JUMP_TO_FUNSCRIPT", "LOCK_OFF",
+                                "NEXT_FUNSCRIPTED"]
 
 
 def test_reset_is_faded_while_the_slideshow_is_at_its_defaults(qtbot, tmp_path):
@@ -977,6 +975,8 @@ def test_reset_is_faded_while_the_slideshow_is_at_its_defaults(qtbot, tmp_path):
     assert _band_button(slideshow, "reset").dim
 
     slideshow.set_locked(True)
+    _says(slideshow, video="one.png", locked=True)
+    slideshow.tick()
 
     assert not _band_button(slideshow, "reset").dim
 
@@ -1096,7 +1096,7 @@ def test_a_double_click_on_the_map_gives_that_item_the_lock_buttons_whole_lock(q
     _says(slideshow, video="three.png", locked=True)
     slideshow.tick()
 
-    assert sent == ["PLAY_FILE three.png", "LOCK_ON three.png"]
+    assert sent == ["LOCK_OFF", "PLAY_FILE three.png", "LOCK_ON three.png"]
     assert asked == _the_whole_lock_on("id-3")
 
 
@@ -1137,7 +1137,7 @@ def test_a_slide_shown_locked_plays_and_locks_and_neither_favorites_nor_enhances
 
     slideshow.show_locked("three.png")
 
-    assert _sent(slideshow) == ["PLAY_FILE three.png", "LOCK_ON three.png"]
+    assert _sent(slideshow) == ["LOCK_OFF", "PLAY_FILE three.png", "LOCK_ON three.png"]
     assert (favorited, asked) == ([], [])
 
 
@@ -1199,7 +1199,7 @@ def test_a_new_set_lands_the_funestra_on_its_slide_over_another_item_of_it(qtbot
 
     slideshow.play(Playing(_ITEMS, start=2, shuffle=in_order))
 
-    assert _sent(slideshow) == ["SET_PACE 4", "PLAY_FILE three.png", "RELOAD_PLAYLIST"]
+    assert _sent(slideshow) == ["SET_PACE 4", "PLAY_FILE three.png", "RELOAD_PLAYLIST", "LOCK_OFF"]
 
 
 def test_a_new_set_does_not_reload_a_funestra_already_on_its_slide(qtbot, tmp_path):
@@ -1207,7 +1207,7 @@ def test_a_new_set_does_not_reload_a_funestra_already_on_its_slide(qtbot, tmp_pa
 
     slideshow.play(Playing(_ITEMS, start=2, shuffle=in_order))
 
-    assert _sent(slideshow) == ["SET_PACE 4", "RELOAD_PLAYLIST"]
+    assert _sent(slideshow) == ["SET_PACE 4", "RELOAD_PLAYLIST", "LOCK_OFF"]
 
 
 def test_the_slideshow_names_the_generation_it_is_locked_on(qtbot, tmp_path):
@@ -1215,6 +1215,8 @@ def test_the_slideshow_names_the_generation_it_is_locked_on(qtbot, tmp_path):
     assert slideshow.locked_on is None
 
     slideshow.set_locked(True)
+    _says(slideshow, video="two.png", locked=True)
+    slideshow.tick()
 
     assert slideshow.locked_on == "id-2"
 
@@ -1226,8 +1228,7 @@ def test_a_new_set_lets_go_of_the_lock_the_last_one_had(qtbot, tmp_path):
 
     slideshow.play(Playing(_ITEMS, start=1, shuffle=in_order))
 
-    assert _sent(slideshow)[0] == "LOCK_OFF"
-    assert slideshow.locked is False
+    assert _locks(_sent(slideshow)) == ["LOCK_OFF"]
 
 
 def test_a_side_reset_lands_the_funestra_on_the_top_of_its_base_set(qtbot, tmp_path):
@@ -1236,8 +1237,8 @@ def test_a_side_reset_lands_the_funestra_on_the_top_of_its_base_set(qtbot, tmp_p
     slideshow.retune([("four.png", "image", "id-4"), ("five.png", "image", "id-5")])
 
     top = slideshow._set.playlist.current()
-    assert _sent(slideshow)[:3] == [f"SET_PACE {slideshow.dwell_s}", f"PLAY_FILE {top.path}",
-                                    "RELOAD_PLAYLIST"]
+    assert _sent(slideshow)[:4] == ["LOCK_OFF", f"SET_PACE {slideshow.dwell_s}",
+                                    f"PLAY_FILE {top.path}", "RELOAD_PLAYLIST"]
     assert slideshow.hud_prompt_id == top.prompt_id
 
 
@@ -1266,7 +1267,6 @@ def test_a_slideshow_picked_back_up_locked_locks_the_funestra_on_its_slide(qtbot
 
     sent = _sent(slideshow)
     assert sent.index("PLAY_FILE three.png") < sent.index("LOCK_ON")
-    assert slideshow.locked
 
 
 def test_a_lock_picked_back_up_is_the_lock_alone(qtbot, tmp_path):
@@ -1359,7 +1359,7 @@ def test_turning_off_the_one_kind_still_included_holds_the_slide_on_screen_and_s
     answer(slideshow, "media_none")
 
     assert slideshow.hud_media == (False, False)
-    assert slideshow.locked
+    assert _locks(_sent(slideshow))[-1].startswith("LOCK_ON")
     assert slideshow._set.playlist.current() == on_screen
     assert said[-1] == "Including no other items"
 
@@ -1388,7 +1388,7 @@ def test_a_slideshow_opened_on_a_slide_lands_the_funestra_on_it(qtbot, tmp_path)
 
     slideshow = _slideshow(qtbot, tmp_path, start=2)
 
-    assert _sent(slideshow)[:3] == [f"SET_PACE {slideshow.dwell_s}", "LOCK_OFF", "PLAY_FILE three.png"]
+    assert _sent(slideshow)[:3] == [f"SET_PACE {slideshow.dwell_s}", "PLAY_FILE three.png", "RELOAD_PLAYLIST"]
     assert slideshow.hud_prompt_id == "id-3"
 
 
@@ -1404,7 +1404,7 @@ def test_an_item_deleted_anywhere_leaves_the_slideshow_the_one_way(qtbot, tmp_pa
 
     deleting(slideshow)
 
-    assert _sent(slideshow)[0] == "TRASH one.png"
+    assert _sent(slideshow)[:2] == ["LOCK_OFF", "TRASH one.png"]
     assert [str(slide.path) for slide in slideshow.whole_set()] == ["two.png", "three.png"]
 
 
@@ -1473,18 +1473,9 @@ def test_a_reorder_keeping_the_slide_leaves_the_funestra_on_the_image_it_has(qtb
     slideshow.reorder([("nine.png", "image", "id-9"), ("one.png", "image", "id-1")],
                       order_label=LATEST_LABEL, keep_slide=True)
 
-    assert _sent(slideshow) == [f"SET_PACE {slideshow.dwell_s}", "RELOAD_PLAYLIST"]
+    assert _sent(slideshow) == ["LOCK_OFF", f"SET_PACE {slideshow.dwell_s}", "RELOAD_PLAYLIST"]
     played = [str(item.path) for item in read_playlist(slideshow.channel.playlist)]
     assert played == ["one.png", "nine.png"]
-
-
-def test_a_reorder_of_a_slideshow_not_locked_sends_no_unlock(qtbot, tmp_path):
-    slideshow = _slideshow_with_the_funestra_on(qtbot, tmp_path, video="two.png")
-
-    slideshow.reorder(_ITEMS, order_label=LATEST_LABEL)
-
-    assert _sent(slideshow)[:3] == [f"SET_PACE {slideshow.dwell_s}", "PLAY_FILE one.png",
-                                    "RELOAD_PLAYLIST"]
 
 
 def test_a_hosted_reset_lets_go_of_the_lock_before_handing_over_the_base_set(qtbot, tmp_path):
@@ -1835,7 +1826,7 @@ def test_a_map_cell_the_set_never_held_is_played_by_the_one_verb_that_splices(qt
 
     slideshow.show_item("one-x.png")
 
-    assert _sent(slideshow) == ["PLAY_FILE one-x.png"]
+    assert _sent(slideshow) == ["LOCK_OFF", "PLAY_FILE one-x.png"]
     assert slideshow.hud_prompt_id == "id-1x"
 
 
@@ -2067,16 +2058,17 @@ def test_a_loop_button_for_a_row_of_one_image_locks_it_instead(qtbot, tmp_path):
         "a row holding only the image on screen cannot be looped and the press still means this "
         "one, so it locks the image rather than refusing, the way a Satellite's loop button "
         "locks a video whose group holds only it")
-    assert slideshow.locked is True
 
 
 def test_a_loop_asked_of_a_row_of_one_drops_the_loop_that_was_running(qtbot, tmp_path):
     slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(neighbors=_row_only))
     slideshow.slideshow_loop("seed")
 
+    _sent(slideshow)
+
     slideshow.slideshow_loop("action")
 
-    assert (slideshow.locked, slideshow.hud_map().loop) == (True, ""), (
+    assert (_locks(_sent(slideshow)), slideshow.hud_map().loop) == (["LOCK_ON one.png"], ""), (
         "a lock is not a loop, so the loop that was running is dropped")
 
 
@@ -2087,17 +2079,18 @@ def test_the_loop_keys_first_press_locks_the_item_on_screen(qtbot, tmp_path):
 
     slideshow.slideshow_loop_cycle()
 
-    assert [verb for verb in _sent(slideshow) if verb.startswith("LOCK")] == ["LOCK_ON one.png"]
-    assert (slideshow.locked, slideshow.hud_map().loop, said) == (True, "", ["Locked"])
+    assert _locks(_sent(slideshow)) == ["LOCK_ON one.png"]
+    assert (slideshow.hud_map().loop, said) == ("", ["Locked"])
 
 
 def test_a_lock_taken_while_a_loop_runs_ends_the_loop(qtbot, tmp_path):
     slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(neighbors=_around))
     slideshow.slideshow_loop("action")
+    _sent(slideshow)
 
     slideshow.slideshow_toggle_lock()
 
-    assert (slideshow.locked, slideshow.hud_map().loop) == (True, ""), (
+    assert (_locks(_sent(slideshow)), slideshow.hud_map().loop) == (["LOCK_ON one.png"], ""), (
         "the lock is the loop of the one item on screen, the fourth stop of the loop key, "
         "so it takes the place of the loop that was running")
 
@@ -2108,9 +2101,11 @@ def test_the_loop_key_is_the_lock_where_there_is_nothing_to_loop(qtbot, tmp_path
     _sent(slideshow)
 
     slideshow.slideshow_loop_cycle()
+    _says(slideshow, video="one.png", locked=True)
+    slideshow.tick()
     slideshow.slideshow_loop_cycle()
 
-    assert [verb for verb in _sent(slideshow) if verb.startswith("LOCK")] == ["LOCK_ON one.png", "LOCK_OFF"]
+    assert _locks(_sent(slideshow)) == ["LOCK_ON one.png", "LOCK_OFF"]
     assert said == ["Locked", "Unlocked"]
 
 
@@ -2154,7 +2149,7 @@ def test_a_walk_along_the_map_plays_the_next_cell(qtbot, tmp_path):
 
     slideshow.slideshow_nav("right")
 
-    assert _sent(slideshow) == ["PLAY_FILE one-b.png"]
+    assert _sent(slideshow) == ["LOCK_OFF", "PLAY_FILE one-b.png"]
     assert slideshow.hud_prompt_id == "id-1b"
 
 
@@ -2185,7 +2180,7 @@ def test_a_switch_to_an_item_plays_it_and_says_switched(qtbot, tmp_path):
 
     slideshow.switch_to("three.png")
 
-    assert (_sent(slideshow), said) == (["PLAY_FILE three.png"], ["Switched"])
+    assert (_sent(slideshow), said) == (["LOCK_OFF", "PLAY_FILE three.png"], ["Switched"])
 
 
 def test_a_switch_to_an_item_the_slideshow_does_not_hold_says_nothing(qtbot, tmp_path):
@@ -2206,7 +2201,7 @@ def test_cycle_seed_plays_the_next_seed_and_says_so(qtbot, tmp_path):
 
     slideshow.slideshow_cycle("seed")
 
-    assert (_sent(slideshow), said) == (["PLAY_FILE one-b.png"], ["Next seed"])
+    assert (_sent(slideshow), said) == (["LOCK_OFF", "PLAY_FILE one-b.png"], ["Next seed"])
 
 
 def test_cycle_action_plays_the_next_action_and_names_it(qtbot, tmp_path):
@@ -2217,7 +2212,7 @@ def test_cycle_action_plays_the_next_action_and_names_it(qtbot, tmp_path):
 
     slideshow.slideshow_cycle("action")
 
-    assert (_sent(slideshow), said) == (["PLAY_FILE one-x.png"], ["Action: dawn"])
+    assert (_sent(slideshow), said) == (["LOCK_OFF", "PLAY_FILE one-x.png"], ["Action: dawn"])
 
 
 def test_cycle_action_onto_an_item_with_no_action_says_nothing(qtbot, tmp_path):
@@ -2228,7 +2223,7 @@ def test_cycle_action_onto_an_item_with_no_action_says_nothing(qtbot, tmp_path):
 
     slideshow.slideshow_cycle("action")
 
-    assert (_sent(slideshow), said) == (["PLAY_FILE one-x.png"], [])
+    assert (_sent(slideshow), said) == (["LOCK_OFF", "PLAY_FILE one-x.png"], [])
 
 
 @pytest.mark.parametrize(("axis", "said_then"), [("seed", "No other seeds"),
@@ -2252,7 +2247,7 @@ def test_trash_over_a_favorite_takes_it_out_of_favorites_and_moves_on(qtbot, tmp
     slideshow.slideshow_cull()
 
     assert (unfavorited, deleted) == (["id-1"], [])
-    assert _sent(slideshow) == ["NEXT"]
+    assert _sent(slideshow) == ["LOCK_OFF", "NEXT"]
     played = [str(item.path) for item in read_playlist(slideshow.channel.playlist)]
     assert played == ["one.png", "two.png", "three.png"]
 
@@ -2272,11 +2267,16 @@ def test_entering_a_loop_lets_go_of_a_locked_item_as_a_funestra_does(qtbot, tmp_
 def test_the_loop_key_lets_go_of_a_locked_item_when_it_finds_a_row_to_loop(qtbot, tmp_path):
     slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(neighbors=_around))
     slideshow.slideshow_toggle_lock()
+    _says(slideshow, video="one.png", locked=True)
+    slideshow.tick()
     _sent(slideshow)
 
     slideshow.slideshow_loop_cycle()
+    sent = _sent(slideshow)
+    _says(slideshow, video="one.png")
+    slideshow.tick()
 
-    assert "LOCK_OFF" in _sent(slideshow)
+    assert "LOCK_OFF" in sent
     assert (slideshow.locked, slideshow.hud_map().loop) == (False, "seed")
 
 
@@ -2362,6 +2362,8 @@ def test_a_slideshow_picked_back_up_on_a_locked_slide_stays_on_it(qtbot, tmp_pat
     slideshow = _slideshow(qtbot, tmp_path, hud=HudFacts(enhancing={"id-3": "running"}))
 
     slideshow.resume(SlideshowState(order=("id-1", "id-2", "id-3"), current="id-2", locked=True))
+    _says(slideshow, video="two.png", locked=True)
+    slideshow.tick()
 
     assert slideshow.locked_on == "id-2"
 
@@ -2399,18 +2401,6 @@ def test_an_item_being_enhanced_is_held_for_half_the_pace_on_the_funestra(qtbot,
     assert "HOLD_PICTURE 2" in _sent(slideshow)
 
 
-def test_a_locked_item_being_enhanced_holds_for_the_whole_pace(qtbot, tmp_path):
-    slideshow = _slideshow(qtbot, tmp_path, hud=HudFacts(enhancing={"id-1": "running"}),
-                           locked=True)
-
-    _says(slideshow, video="one.png", locked=True)
-    slideshow.tick()
-
-    assert [verb for verb in _sent(slideshow) if verb.startswith("HOLD_PICTURE")] == [], (
-        "the half hold has the Funestra move on early from an item being made, and a locked "
-        "item is one it must not move on from")
-
-
 def test_an_item_being_made_makes_its_move_at_the_ordinary_pace(qtbot, tmp_path):
     slideshow = _being_enhanced_on_screen(qtbot, tmp_path)
 
@@ -2433,7 +2423,7 @@ def test_a_request_spoken_over_an_image_keeps_it_on_the_funestra_still_moving(qt
     while_said = _sent(slideshow)
     slideshow.pause_for_request(False)
 
-    assert (while_said, _sent(slideshow), slideshow.locked) == (["LOCK_ON"], ["LOCK_OFF"], False)
+    assert (while_said, _sent(slideshow), slideshow.locked) == (["HOLD_ON"], ["HOLD_OFF"], False)
 
 
 def test_a_slideshow_closed_while_a_request_holds_its_slide_lets_the_funestra_go(qtbot, tmp_path):
@@ -2443,7 +2433,7 @@ def test_a_slideshow_closed_while_a_request_holds_its_slide_lets_the_funestra_go
 
     slideshow.close()
 
-    assert _sent(slideshow) == ["LOCK_OFF"], (
+    assert _sent(slideshow) == ["HOLD_OFF"], (
         "the Funestra keeps playing this list until the session hands it its own, which is what "
         "leaving Origenerator mode does")
 
@@ -2529,7 +2519,7 @@ def test_a_run_the_slideshow_follows_is_held_on_the_funestra_while_it_is_made_st
 
     sent = _sent(slideshow)
 
-    assert (_locks(sent)[-1], set(_paces(sent))) == ("LOCK_ON", {f"SET_PACE {slideshow.dwell_s}"})
+    assert (_holds(sent)[-1], set(_paces(sent))) == ("HOLD_ON", {f"SET_PACE {slideshow.dwell_s}"})
 
 
 def _paces(sent: list[str]) -> list[str]:
@@ -2540,12 +2530,16 @@ def _locks(sent: list[str]) -> list[str]:
     return [verb for verb in sent if verb.startswith("LOCK_")]
 
 
+def _holds(sent: list[str]) -> list[str]:
+    return [verb for verb in sent if verb in ("HOLD_ON", "HOLD_OFF")]
+
+
 def test_a_run_the_slideshow_follows_that_stops_leaves_it_paging_at_its_pace(qtbot, tmp_path):
     slideshow = _slideshow_following_a_run(qtbot, tmp_path)
 
     slideshow.note_in_flight(set())
 
-    assert _locks(_sent(slideshow)) == ["LOCK_OFF"]
+    assert _holds(_sent(slideshow)) == ["HOLD_OFF"]
 
 
 def test_a_run_the_slideshow_follows_lets_go_once_the_funestra_is_stepped_off_it(
@@ -2553,7 +2547,7 @@ def test_a_run_the_slideshow_follows_lets_go_once_the_funestra_is_stepped_off_it
     slideshow = _slideshow_following_a_run(qtbot, tmp_path)
 
     slideshow.slideshow_step(1)
-    _says(slideshow, video="one.png")
+    _says(slideshow, video="one.png", locked=True)
     slideshow.tick()
 
     assert _locks(_sent(slideshow)) == ["LOCK_OFF"]
@@ -3086,7 +3080,7 @@ def test_a_new_list_reaches_the_funestra_in_one_append_with_its_verbs_in_order(
 
     assert len(appends) == 1
     assert _sent(slideshow) == [f"SET_PACE {slideshow.dwell_s}", "PLAY_FILE two.png",
-                                "RELOAD_PLAYLIST"]
+                                "RELOAD_PLAYLIST", "LOCK_OFF"]
 
 
 def test_nothing_is_written_to_the_funestra_on_the_window_thread(qtbot, tmp_path, monkeypatch):
@@ -3115,8 +3109,8 @@ def test_what_is_sent_while_a_write_is_under_way_follows_it_in_order(
         work, done = held.pop(0)
         done(work())
 
-    assert _sent(slideshow) == ["NEXT", f"SET_PACE {slideshow.dwell_s}", "PLAY_FILE two.png",
-                                "RELOAD_PLAYLIST"]
+    assert _sent(slideshow) == ["LOCK_OFF", "NEXT", f"SET_PACE {slideshow.dwell_s}",
+                                "PLAY_FILE two.png", "RELOAD_PLAYLIST", "LOCK_OFF"]
     assert [str(item.path) for item in read_playlist(slideshow.channel.playlist)] == [
         "two.png", "three.png"]
 

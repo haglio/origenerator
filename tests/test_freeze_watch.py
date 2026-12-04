@@ -291,11 +291,19 @@ def _a_browser_busy_all_along(window):
                                        priority=8, seconds=window.now)}
 
 
-def _stalls(window, programs=_no_other_program):
+def _no_work_on_the_card(window):
+    return dict
+
+
+def _the_browser_drawing_half_the_time(window):
+    return lambda: {(0xB0, "3D"): window.now * 0.5}
+
+
+def _stalls(window, programs=_no_other_program, graphics_card=_no_work_on_the_card):
     return StallRecord(window, _WINDOW_THREAD, read=_half_the_time_on_a_processor(window),
                        clock=lambda: window.now, wall=lambda: _A_WALL_CLOCK + window.now,
                        stacks=lambda: {_WINDOW_THREAD: _REFRESHING_THE_GALLERY},
-                       pause=window.wait, programs=programs(window))
+                       pause=window.wait, programs=programs(window), graphics_card=graphics_card(window))
 
 
 def _busy_for(window, stalls, seconds):
@@ -367,6 +375,21 @@ def test_a_stall_says_which_programs_had_the_processors_while_it_was_seen_stalle
                           "stalled: chrome 0.24 s")
 
 
+def test_a_stall_says_what_the_graphics_card_did_while_it_was_seen_stalled(caplog):
+    window = _Window()
+    stalls = _stalls(window, programs=_a_browser_busy_all_along,
+                     graphics_card=_the_browser_drawing_half_the_time)
+    stalls.watch_once()
+
+    with caplog.at_level(logging.INFO, logger="origenerator.freeze_watch"):
+        _busy_for(window, stalls, 0.34)
+
+    [stall] = _said(caplog)
+    assert stall.endswith("; and which programs had the processors while it was seen "
+                          "stalled: chrome 0.24 s; and what the graphics card did while it "
+                          "was seen stalled: chrome 3D 0.12 s")
+
+
 def _programs_that_cannot_be_read(window):
     def refused():
         raise OSError("made-up refusal")
@@ -383,6 +406,35 @@ def test_a_stall_whose_programs_cannot_be_read_is_written_without_them(caplog):
 
     [stall] = _said(caplog)
     assert stall.endswith("gallery_view.refresh line 1200 3")
+
+
+def test_a_stall_whose_graphics_card_cannot_be_read_is_written_without_it(caplog):
+    window = _Window()
+    stalls = _stalls(window, programs=_a_browser_busy_all_along,
+                     graphics_card=_programs_that_cannot_be_read)
+    stalls.watch_once()
+
+    with caplog.at_level(logging.INFO, logger="origenerator.freeze_watch"):
+        _busy_for(window, stalls, 0.34)
+
+    [stall] = _said(caplog)
+    assert stall.endswith("stalled: chrome 0.24 s")
+
+
+def test_a_minute_says_what_the_graphics_card_did_in_the_stalls_it_did_not_write(caplog):
+    window = _Window()
+    stalls = _stalls(window, programs=_a_browser_busy_all_along,
+                     graphics_card=_the_browser_drawing_half_the_time)
+    for _ in range(STALL_LINES_A_MINUTE + 2):
+        _busy_for(window, stalls, 0.3)
+
+    with caplog.at_level(logging.INFO, logger="origenerator.freeze_watch"):
+        caplog.clear()
+        _answering_until(window, stalls, 60.1)
+
+    [minute] = _said(caplog)
+    assert minute.endswith("stalled: chrome 0.40 s; and what the graphics card did while they "
+                           "were seen stalled: chrome 3D 0.20 s")
 
 
 def test_a_minute_says_which_programs_had_the_processors_in_the_stalls_it_did_not_write(caplog):

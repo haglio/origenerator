@@ -18,7 +18,7 @@ CHROME_FAILED = "chrome failed"
 TOO_FEW_TOKENS = "too few tokens"
 
 LOADS_WITHIN_S = 60.0
-ANSWERS_WITHIN_S = 240.0
+ANSWERS_WITHIN_S = 900.0
 LOOKS_FOR_A_SIGN_IN_EVERY_S = 1.0
 
 _NOWHERE = "about:blank"
@@ -30,7 +30,7 @@ _IS_SIGNED_OUT = "window.funTimeSite ? window.funTimeSite.signedOut() : null"
 
 @dataclass(frozen=True)
 class Made:
-    image: str
+    address: str
     seed: str = ""
 
 
@@ -52,14 +52,15 @@ def made_on(page, address: str, script: str, *, until: Callable = wait_until) ->
     except TimeoutError as late:
         raise SiteRefused(NEVER_ANSWERED) from late
     except (ChromeRefused, OSError) as failed:
-        logger.warning("The Chrome for sites failed while a site made an image: %r", failed)
+        logger.warning("The Chrome for sites failed while a site made an item: %r", failed)
         raise SiteRefused(CHROME_FAILED) from failed
     answer = said[0]
     if answer.get("tooFewTokens"):
         raise SiteRefused(TOO_FEW_TOKENS)
-    if not answer.get("image"):
+    address = answer.get("image") or answer.get("video")
+    if not address:
         raise SiteRefused(str(answer.get("refused") or NEVER_ANSWERED))
-    return Made(image=str(answer["image"]), seed=str(answer.get("seed") or ""))
+    return Made(address=str(address), seed=str(answer.get("seed") or ""))
 
 
 def _has_answered(page, said: list[dict]) -> bool:

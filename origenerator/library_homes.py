@@ -53,10 +53,11 @@ def home_of_what_a_workflow_makes(*, workflow_name: str, shown_as: str, videos_a
                        geometry_of=geometry_of, stage=stage, enhanced_from=enhanced_from)
 
 
-def home_of_a_sites_images(site: str, *, geometry_of: Callable[[Path], str | None],
-                           stage: str = library_layout.ORIGINALS,
-                           enhanced_from: Path | None = None) -> Callable[[str, Path], str]:
-    return _home_among({IMAGES_KIND: library_layout.IMAGES}, library_layout.EXTERNAL_SITE, lambda: site,
+def home_of_a_sites_items(site: str, *, geometry_of: Callable[[Path], str | None],
+                          stage: str = library_layout.ORIGINALS,
+                          enhanced_from: Path | None = None) -> Callable[[str, Path], str]:
+    return _home_among({IMAGES_KIND: library_layout.IMAGES, VIDEOS_KIND: library_layout.VIDEOS},
+                       library_layout.EXTERNAL_SITE, lambda: site,
                        geometry_of=geometry_of, stage=stage, enhanced_from=enhanced_from)
 
 

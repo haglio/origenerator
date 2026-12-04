@@ -578,7 +578,21 @@ the images one after another off the window's thread.
   setting it was given, or when the account holds fewer tokens than the
   press costs; the Generation failed window says which.
 
-Only images are made this way so far; a site's video keeps its dead Generate.
+- A site's video made from its prompt alone is made the same way, on the
+  site's video page, once the site's entry holds `video_options`
+  (`OutsideWorkflow.makes_on_its_site`). The site answers its Generate at
+  once with the id the video will have, and the script reports the video's
+  address when the page shows it, minutes later (`site_generation.
+  ANSWERS_WITHIN_S`). Its tab has Model, Quality, Width, Height and Duration:
+  Quality and Duration follow the Model, and the video form has no Style,
+  Creativity, seed or negative prompt. Duration is kept only when it is not
+  the site's shortest (`keyed_only_when_on`), so no older video changes its
+  folder, and an older video's Duration is read from how long the video is
+  (`OutsideWorkflow.what_only_its_file_says`).
+
+A site's video made from an image keeps its dead Generate: the site's video
+page takes a starting frame only from the images already on the account, and
+never a file.
 
 ## The gallery holds the videos no model made, where they are kept
 

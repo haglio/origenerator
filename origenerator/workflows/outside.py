@@ -52,6 +52,10 @@ def outside_source(workflow_name: str | None) -> str | None:
     return parts[0] if parts is not None else None
 
 
+_MADE_ON_THEIR_SITE = ((MediaType.IMAGE, None), (MediaType.VIDEO, VideoKind.TEXT_TO_VIDEO))
+_WITH_A_SITES_OPTIONS = (*_MADE_ON_THEIR_SITE, (MediaType.VIDEO, VideoKind.IMAGE_TO_VIDEO))
+
+
 MADE_ELSEWHERE_TIP = "Another site made this — Origenerator can't remake it"
 
 
@@ -72,6 +76,7 @@ class OutsideWorkflow(MadeElsewhereWorkflow):
     version = "outside"
     model_keys = OUTSIDE_MODEL_KEYS
     lora_keys = OUTSIDE_LORA_KEYS
+    keyed_only_when_on = (sites.DURATION,)
 
     def __init__(self, source: str, made: MediaType = MediaType.VIDEO,
                  kind: VideoKind | None = None):
@@ -86,7 +91,7 @@ class OutsideWorkflow(MadeElsewhereWorkflow):
         return f"{self.kind} {site}" if self.kind else site
 
     def param_definitions(self) -> list[ParamDef]:
-        recorded = set(PLACES[self.output_type].values())
+        recorded = {*PLACES[self.output_type].values(), sites.DURATION}
         return [pd for pd in (
             ParamDef("positive_prompt", "Positive prompt", ParamType.STR, "", multiline=True),
             ParamDef("negative_prompt", "Negative prompt", ParamType.STR, "", multiline=True),
@@ -110,11 +115,15 @@ class OutsideWorkflow(MadeElsewhereWorkflow):
                 ParamDef("resolution", "Width", ParamType.DROPDOWN, "", options=[]),
                 ParamDef("aspect_ratio", "Height", ParamType.DROPDOWN, "", options=[]),
                 ParamDef("quality", "Quality", ParamType.DROPDOWN, "",
-                         options=list(options.qualities)))
+                         options=list(options.qualities)),
+                *((ParamDef(sites.DURATION, "Duration", ParamType.DROPDOWN, "", options=[]),)
+                  if options.durations else ()))
 
     @property
     def site_options(self) -> sites.SiteOptions | None:
-        return sites.image_options(self.source) if self.output_type == MediaType.IMAGE else None
+        if (self.output_type, self.kind) not in _WITH_A_SITES_OPTIONS:
+            return None
+        return sites.options_for(self.source, self.output_type)
 
     @property
     def site_that_made_its_images(self) -> str | None:
@@ -122,7 +131,15 @@ class OutsideWorkflow(MadeElsewhereWorkflow):
 
     @property
     def makes_on_its_site(self) -> bool:
-        return self.output_type == MediaType.IMAGE and sites.makes_images(self.source)
+        return ((self.output_type, self.kind) in _MADE_ON_THEIR_SITE
+                and sites.makes(self.source, self.output_type))
+
+    def what_only_its_file_says(self, row: dict) -> dict:
+        options, seconds = self.site_options, row.get("video_seconds")
+        if options is None or not options.durations or not seconds:
+            return {}
+        nearest = options.duration_nearest(seconds)
+        return {} if nearest == options.durations[0] else {sites.DURATION: nearest}
 
     def pins_reused_seed(self) -> bool:
         return True

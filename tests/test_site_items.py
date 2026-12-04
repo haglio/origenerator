@@ -16,8 +16,9 @@ from origenerator.generation_state import GenerationSource, GenerationStatus
 from origenerator.media import MediaType
 from origenerator.output_places import OutputFolders
 from origenerator.site_generation import Made
-from origenerator.workflows.outside import outside_workflow
+from origenerator.workflows.outside import VideoKind, outside_workflow
 from tests.library_items import library_places
+from tests.media_files import write_mp4
 
 A_SITES_IMAGES = outside_workflow("madeup", MediaType.IMAGE)
 ASKED = {"positive_prompt": "a red apple", "negative_prompt": "blurry", "model": "Made Up",
@@ -83,6 +84,33 @@ def test_a_sites_image_is_filed_among_the_originals_under_that_site(library, tmp
         tmp_path / "library/items/originals/images/2D/portrait/AI/external_site/madeup/madeup_image_00001_.webp")
 
 
+def test_a_video_the_site_made_is_filed_among_the_original_videos_under_that_site_with_its_length_and_thumbnails(
+        library, tmp_path):
+    db, folders = library
+    its_videos = outside_workflow("madeup", MediaType.VIDEO, VideoKind.TEXT_TO_VIDEO)
+    prompt_id = site_items.begin(db, its_videos, ASKED, now=WHEN_ASKED)
+    sent = write_mp4(tmp_path / "sent.mp4", width=32, height=16, seconds=0.5).read_bytes()
+
+    took = site_items.take_in(db, prompt_id, Made("https://example.com/made/a.mp4", seed="77"),
+                              sent, folders, now=WHEN_MADE)
+
+    row = db.get_generation(prompt_id)
+    (filed,) = parse_file_list(row["output_files"])
+    kept = output_file_path(filed, folders.places)
+    assert (took, row["status"]) == (True, GenerationStatus.COMPLETED)
+    assert kept == (
+        tmp_path / "library/items/originals/videos/2D/landscape/AI/external_site/madeup/madeup_video_00001_.mp4")
+    assert kept.read_bytes() == sent
+    assert row["video_seconds"] == pytest.approx(0.5)
+    assert Image.open(row["thumbnail_path"]).size[0] > 0
+    assert (folders.thumb_dir / f"{prompt_id}_anim.webp").is_file()
+
+
+def test_a_file_that_is_no_image_or_video_is_refused():
+    with pytest.raises(OSError, match="no image or video"):
+        site_items.kind_of(b"made-up bytes that are neither")
+
+
 def test_a_second_image_from_the_site_takes_the_next_number(library):
     db, folders = library
     names = []
@@ -146,20 +174,20 @@ def test_a_site_makes_images_when_the_shared_settings_name_its_image_page(monkey
     _settings_naming(monkeypatch, tmp_path, {"madeup": {"image": "https://example.com/create"},
                                              "videos-only": {"video": "https://example.com/v"}})
 
-    assert sites.makes_images("madeup")
-    assert not sites.makes_images("videos-only")
-    assert not sites.makes_images("another")
+    assert sites.makes("madeup", MediaType.IMAGE)
+    assert not sites.makes("videos-only", MediaType.IMAGE)
+    assert not sites.makes("another", MediaType.IMAGE)
 
 
 def test_no_site_makes_images_where_the_shared_settings_name_no_pages():
-    assert not sites.makes_images("madeup")
+    assert not sites.makes("madeup", MediaType.IMAGE)
 
 
 def test_the_address_asks_the_sites_image_page_for_the_forms_settings_and_to_submit(
         monkeypatch, tmp_path):
     _settings_naming(monkeypatch, tmp_path, {"madeup": {"image": "https://example.com/create"}})
 
-    address = sites.address_asking_for_an_image("madeup", {**ASKED, "seed": 77})
+    address = sites.address_asking_for("madeup", MediaType.IMAGE, {**ASKED, "seed": 77})
 
     page, packed = address.split("#ft=", 1)
     asked = json.loads(unquote(packed))

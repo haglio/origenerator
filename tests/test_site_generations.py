@@ -26,7 +26,8 @@ from origenerator.site_generation import (
     SiteRefused,
 )
 from origenerator.workflows import workflow_named
-from origenerator.workflows.outside import outside_workflow
+from origenerator.workflows.outside import VideoKind, outside_workflow
+from tests.media_files import write_mp4
 from tests.places_support import places_in
 from tests.test_site_items import _webp
 
@@ -67,7 +68,8 @@ class Later:
 def making(qapp, monkeypatch, tmp_path):
     written = tmp_path / "haglio_settings.json"
     written.write_text(json.dumps({**haglio_settings.example_inside(tmp_path), sites.SETTING: {
-        "madeup": {"image": "https://example.com/create"}}}), encoding="utf-8")
+        "madeup": {"image": "https://example.com/create", "video": "https://example.com/video"}}}),
+        encoding="utf-8")
     monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(written))
 
     def build(site, download=lambda address: _webp()):
@@ -137,7 +139,7 @@ def test_an_image_that_cannot_be_downloaded_fails(making):
     generations.start_batch(KEY, _its_images(), [ASKED])
     later.run_one()
 
-    assert heard["failed"] == [(KEY, why_in_words("madeup", NOT_DOWNLOADED), True)]
+    assert heard["failed"] == [(KEY, why_in_words("madeup", MediaType.IMAGE, NOT_DOWNLOADED), True)]
 
 
 def test_a_download_that_is_no_image_fails_before_anything_is_filed(making):
@@ -147,7 +149,7 @@ def test_a_download_that_is_no_image_fails_before_anything_is_filed(making):
     (prompt_id,) = generations.start_batch(KEY, _its_images(), [ASKED])
     later.run_one()
 
-    assert heard["failed"] == [(KEY, why_in_words("madeup", NOT_DOWNLOADED), True)]
+    assert heard["failed"] == [(KEY, why_in_words("madeup", MediaType.IMAGE, NOT_DOWNLOADED), True)]
     assert db.get_generation(prompt_id)["status"] == GenerationStatus.ERROR
 
 
@@ -174,7 +176,7 @@ def test_closing_drops_what_waits_and_closes_the_chrome(making):
 
 
 def test_a_reason_the_site_gives_in_its_own_words_is_passed_on():
-    assert why_in_words("madeup", "Please revise what you asked for.") == (
+    assert why_in_words("madeup", MediaType.IMAGE, "Please revise what you asked for.") == (
         "madeup did not make the image. madeup said: Please revise what you asked for.")
 
 
@@ -208,5 +210,24 @@ def test_what_a_site_said_is_never_written_to_the_log(making, caplog):
 
 
 def test_too_few_tokens_is_said_in_the_sites_name():
-    assert why_in_words("madeup", TOO_FEW_TOKENS) == (
+    assert why_in_words("madeup", MediaType.IMAGE, TOO_FEW_TOKENS) == (
         "madeup did not make the image: madeup has too few tokens for that Quality.")
+
+
+def test_a_video_asked_of_a_site_is_asked_on_its_video_page_and_filed_as_a_video(making, tmp_path):
+    site = FakeSite(Made("https://example.com/a.mp4"))
+    sent = write_mp4(tmp_path / "sent.mp4").read_bytes()
+    generations, db, later, heard = making(site, lambda address: sent)
+    its_videos = workflow_named(outside_workflow("madeup", MediaType.VIDEO, VideoKind.TEXT_TO_VIDEO))
+
+    (prompt_id,) = generations.start_batch(KEY, its_videos, [ASKED])
+    later.run_one()
+
+    assert site.asked[0].startswith("https://example.com/video#ft=")
+    assert heard["finished"] == [(KEY, prompt_id, prompt_id)]
+    assert db.get_generation(prompt_id)["output_files"].count(".mp4") == 1
+
+
+def test_a_video_a_site_did_not_make_is_called_a_video():
+    assert why_in_words("madeup", MediaType.VIDEO, NEVER_ANSWERED) == (
+        "madeup did not make the video: the site never answered.")

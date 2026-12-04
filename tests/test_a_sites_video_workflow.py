@@ -1,0 +1,57 @@
+from __future__ import annotations
+
+import pytest
+
+from origenerator.gallery.signatures import canonical_settings
+from origenerator.media import MediaType
+from origenerator.sites import DURATION
+from origenerator.workflows.outside import OutsideWorkflow, VideoKind
+from tests.site_support import write_a_site, write_a_site_that_makes_videos
+
+FROM_TEXT = OutsideWorkflow("a-site", MediaType.VIDEO, VideoKind.TEXT_TO_VIDEO)
+FROM_AN_IMAGE = OutsideWorkflow("a-site", MediaType.VIDEO, VideoKind.IMAGE_TO_VIDEO)
+RECORDED = {"positive_prompt": "a green pear on a marble counter", "model": "First Video",
+            "quality": "Big", "aspect_ratio": "2:3"}
+
+
+@pytest.fixture(autouse=True)
+def a_site_that_makes_videos(monkeypatch, tmp_path):
+    write_a_site_that_makes_videos(monkeypatch, tmp_path)
+
+
+def test_a_video_from_text_is_made_on_its_site():
+    assert FROM_TEXT.makes_on_its_site
+
+
+def test_a_video_from_an_image_is_not_made_on_its_site_yet():
+    assert not FROM_AN_IMAGE.makes_on_its_site
+    assert FROM_AN_IMAGE.site_options is not None
+
+
+def test_no_video_is_made_on_a_site_that_names_no_video_page(monkeypatch, tmp_path):
+    write_a_site(monkeypatch, tmp_path)
+
+    assert not FROM_TEXT.makes_on_its_site
+    assert FROM_TEXT.site_options is None
+
+
+def test_a_longer_videos_duration_is_read_from_how_long_it_is():
+    assert FROM_TEXT.what_only_its_file_says({"video_seconds": 10.04}) == {DURATION: "10 seconds"}
+
+
+def test_a_video_of_the_shortest_duration_says_nothing_of_it():
+    assert FROM_TEXT.what_only_its_file_says({"video_seconds": 5.2}) == {}
+    assert FROM_TEXT.what_only_its_file_says({}) == {}
+
+
+def test_the_shortest_duration_leaves_a_video_in_the_folder_it_had():
+    before = canonical_settings(FROM_TEXT.name, RECORDED)
+
+    assert DURATION not in before
+    assert canonical_settings(FROM_TEXT.name, {**RECORDED, DURATION: ""}) == before
+
+
+def test_a_longer_duration_is_a_folder_of_its_own():
+    longer = canonical_settings(FROM_TEXT.name, {**RECORDED, DURATION: "10 seconds"})
+
+    assert longer[DURATION] == "10 seconds"

@@ -6,13 +6,14 @@ from urllib.parse import unquote
 import pytest
 
 from origenerator import sites
-from tests.site_support import write_a_site
+from origenerator.media import MediaType
+from tests.site_support import VIDEO_PAGE, write_a_site, write_a_site_that_makes_videos
 
 
 @pytest.fixture
 def options(monkeypatch, tmp_path):
     write_a_site(monkeypatch, tmp_path)
-    return sites.image_options("a-site")
+    return sites.options_for("a-site", MediaType.IMAGE)
 
 
 def _asked(address: str) -> dict:
@@ -22,7 +23,7 @@ def _asked(address: str) -> dict:
 def test_a_site_nobody_named_options_for_has_none(monkeypatch, tmp_path):
     write_a_site(monkeypatch, tmp_path)
 
-    assert sites.image_options("another-site") is None
+    assert sites.options_for("another-site", MediaType.IMAGE) is None
 
 
 def test_a_sites_options_list_its_models_qualities_and_creativities(options):
@@ -43,20 +44,88 @@ def test_the_styles_follow_the_model_and_a_model_can_have_none(options):
 
 
 def test_a_record_from_before_a_model_was_renamed_asks_for_the_model_that_made_it(options):
-    asked = _asked(sites.address_asking_for_an_image("a-site", {"model": "Alpha"}))
+    asked = _asked(sites.address_asking_for("a-site", MediaType.IMAGE, {"model": "Alpha"}))
 
     assert ["Model", "Gamma"] in asked["settings"]
 
 
 def test_a_record_named_as_the_site_names_models_today_asks_for_that_model(options):
-    asked = _asked(sites.address_asking_for_an_image(
-        "a-site", {"model": "Alpha", sites.NAMED_AS_TODAY: True}))
+    asked = _asked(sites.address_asking_for(
+        "a-site", MediaType.IMAGE, {"model": "Alpha", sites.NAMED_AS_TODAY: True}))
 
     assert ["Model", "Alpha"] in asked["settings"]
 
 
 def test_no_style_is_asked_for_under_a_model_that_has_none(options):
-    asked = _asked(sites.address_asking_for_an_image(
-        "a-site", {"model": "Beta", "style": "Default", sites.NAMED_AS_TODAY: True}))
+    asked = _asked(sites.address_asking_for(
+        "a-site", MediaType.IMAGE, {"model": "Beta", "style": "Default", sites.NAMED_AS_TODAY: True}))
 
     assert [label for label, _value in asked["settings"]] == ["Model"]
+
+
+@pytest.fixture
+def video_options(monkeypatch, tmp_path):
+    write_a_site_that_makes_videos(monkeypatch, tmp_path)
+    return sites.options_for("a-site", MediaType.VIDEO)
+
+
+VIDEO = {"positive_prompt": "a pear rolls over a counter", "model": "Grand", "quality": "Big",
+         "aspect_ratio": "16:9", "resolution": "640x360", "seed": "7", sites.NAMED_AS_TODAY: True}
+
+
+def test_a_site_makes_videos_when_the_shared_settings_name_its_video_page(monkeypatch, tmp_path):
+    write_a_site(monkeypatch, tmp_path)
+    assert not sites.makes("a-site", MediaType.VIDEO)
+
+    write_a_site_that_makes_videos(monkeypatch, tmp_path)
+
+    assert sites.makes("a-site", MediaType.VIDEO)
+
+
+def test_a_video_is_asked_for_on_the_video_page_with_its_prompt_and_settings(video_options):
+    address = sites.address_asking_for("a-site", MediaType.VIDEO, VIDEO)
+
+    asked = _asked(address)
+    assert address.startswith(VIDEO_PAGE + "#ft=")
+    assert (asked["kind"], asked["positive"], asked["submit"]) == (
+        "video", "a pear rolls over a counter", True)
+    taken = [pair for pair in asked["settings"] if pair[0] in ("Model", "Aspect ratio", "Quality")]
+    assert taken == [["Model", "Grand"], ["Aspect ratio", "16:9"], ["Quality", "Big"]]
+
+
+def test_the_qualities_and_the_lengths_follow_the_model(video_options):
+    assert video_options.qualities_under("Swift") == ("Small", "Mid")
+    assert video_options.qualities_under("Grand") == ("Mid", "Big")
+    assert video_options.durations_under("Swift") == ("5 seconds",)
+    assert video_options.durations_under("Grand") == ("5 seconds", "10 seconds")
+
+
+def test_every_quality_is_offered_under_a_model_nobody_listed(options):
+    assert options.qualities_under("a model nobody listed") == ("Low", "Top")
+
+
+def test_a_video_is_asked_for_at_the_length_picked_and_at_the_shortest_when_none_was(video_options):
+    picked = _asked(sites.address_asking_for("a-site", MediaType.VIDEO,
+                                             {**VIDEO, sites.DURATION: "10 seconds"}))
+    left = _asked(sites.address_asking_for("a-site", MediaType.VIDEO, VIDEO))
+
+    assert ["Duration", "10 seconds"] in picked["settings"]
+    assert ["Duration", "5 seconds"] in left["settings"]
+
+
+def test_a_video_from_before_the_site_changed_its_shapes_is_asked_for_in_the_shape_lying_the_same_way(
+        video_options):
+    tall = _asked(sites.address_asking_for("a-site", MediaType.VIDEO, {
+        **VIDEO, "aspect_ratio": "7:9", "resolution": "560x720"}))
+    wide = _asked(sites.address_asking_for("a-site", MediaType.VIDEO, {
+        **VIDEO, "aspect_ratio": "9:7", "resolution": "720x560"}))
+
+    assert ["Aspect ratio", "9:16"] in tall["settings"]
+    assert ["Aspect ratio", "16:9"] in wide["settings"]
+
+
+def test_a_video_from_before_a_model_was_renamed_is_asked_of_the_model_that_made_it(video_options):
+    asked = _asked(sites.address_asking_for("a-site", MediaType.VIDEO, {
+        "positive_prompt": "a pear", "model": "First Video", "quality": "Mid"}))
+
+    assert ["Model", "Swift"] in asked["settings"]

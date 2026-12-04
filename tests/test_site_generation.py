@@ -62,9 +62,16 @@ def test_an_image_is_made_by_filling_the_page_and_reading_what_it_says_it_made()
 
     made = made_on(page, ADDRESS, SCRIPT, until=without_waiting)
 
-    assert made == Made(image="https://example.com/a.webp", seed="123")
+    assert made == Made(address="https://example.com/a.webp", seed="123")
     assert page.did == [("go to", "about:blank"), ("left the last page", ""), ("go to", ADDRESS),
                         ("run", SCRIPT)]
+
+
+def test_a_video_the_page_says_it_made_is_read_the_same_way():
+    page = FakePage(answers=[{"video": "https://example.com/a.mp4", "seed": 9}])
+
+    assert made_on(page, ADDRESS, SCRIPT, until=without_waiting) == Made(
+        address="https://example.com/a.mp4", seed="9")
 
 
 def test_a_page_that_says_why_it_made_nothing_is_a_refusal_with_that_reason():
@@ -135,7 +142,7 @@ def test_a_site_makes_one_image_after_another_in_the_one_unseen_chrome():
 
     made = [site.make(ADDRESS), site.make(ADDRESS)]
 
-    assert [each.image for each in made] == ["https://example.com/a.webp",
+    assert [each.address for each in made] == ["https://example.com/a.webp",
                                              "https://example.com/b.webp"]
     assert chrome.opened == [("about:blank", False)]
 
@@ -148,7 +155,7 @@ def test_a_site_that_asks_for_a_sign_in_shows_its_page_until_signed_in_then_make
 
     made = _site(chrome).make(ADDRESS)
 
-    assert made == Made(image="https://example.com/a.webp", seed="7")
+    assert made == Made(address="https://example.com/a.webp", seed="7")
     assert chrome.opened == [("about:blank", False), ("https://example.com/create", True),
                               ("about:blank", False)]
     assert shown.did == [("run", SCRIPT)]
@@ -177,7 +184,7 @@ def test_a_page_that_is_between_addresses_while_signing_in_is_looked_at_again():
     shown = FakePage(signed_out=[ChromeRefused("no page yet"), False])
     after = FakePage(answers=[{"image": "https://example.com/a.webp"}])
 
-    assert _site(FakeChrome(asked, shown, after)).make(ADDRESS).image == "https://example.com/a.webp"
+    assert _site(FakeChrome(asked, shown, after)).make(ADDRESS).address == "https://example.com/a.webp"
 
 
 def test_any_other_refusal_is_passed_on_and_the_chrome_kept_for_the_next_image():

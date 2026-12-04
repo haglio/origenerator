@@ -65,9 +65,15 @@ def take(holder: str, pid: int, path: Path | None = None) -> bool:
         return True
 
 
-def held_by_another(pid: int, path: Path | None = None) -> bool:
+def holder_other_than(pid: int, path: Path | None = None) -> str | None:
     existing = _read(path or CLAIM)
-    return existing is not None and existing.get("pid") != pid and alive(existing.get("pid"))
+    if existing is None or existing.get("pid") == pid or not alive(existing.get("pid")):
+        return None
+    return str(existing.get("holder") or "another program")
+
+
+def held_by_another(pid: int, path: Path | None = None) -> bool:
+    return holder_other_than(pid, path) is not None
 
 
 def release(pid: int, path: Path | None = None) -> None:

@@ -511,10 +511,14 @@ class SlideshowDirector:
                 in_genau=self._genau is not None and self._genau.holds(Path(kinos)))
             or self._fun_time is not None)
 
-    def _plays_in_genau(self, row: dict | None) -> bool:
-        return self._fun_time is None and row is not None and gallery.is_a_flick(row)
+    @staticmethod
+    def _plays_in_genau(row: dict | None) -> bool:
+        return row is not None and gallery.is_a_flick(row)
 
     def _show_genau_on(self, row: dict, path):
+        if self._fun_time is not None:
+            ask_the_main_funestra_to_play(self._session_channel, path, in_genau=True)
+            return None
         return self._show_genau(row_shape(row), Path(path))
 
     def _show_genau(self, shape: str, path: Path | None = None):

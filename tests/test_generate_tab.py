@@ -14,8 +14,9 @@ import pytest
 import shiboken6
 from app_support.kino_folder import upscale_in, upscales_in
 from app_support.local_time import when_words
+from app_support.threading_utils import wait_until
 from PIL import Image
-from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import (
     QColor,
     QDropEvent,
@@ -515,15 +516,15 @@ def test_the_lane_button_shares_the_button_bank_with_generate_and_cancel(tab):
     assert buttons.indexOf(tab._cancel_btn) != -1
 
 
-def test_switching_workflow_detaches_the_old_form_at_once(tab):
+def test_switching_workflow_hides_the_old_form_at_once(tab):
     old_form = tab._param_form
     tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "flux_t2i_upscaled"))
 
     assert tab._param_form is not old_form
-    assert old_form.parent() is None
-    live = [f for f in tab._form_host.findChildren(ParamForm)
-            if f.parent() is tab._form_host]
-    assert live == [tab._param_form]
+    assert old_form.isHidden()
+    on_show = [f for f in tab._form_host.findChildren(ParamForm)
+               if f.parent() is tab._form_host and not f.isHidden()]
+    assert on_show == [tab._param_form]
 
 
 def _disk_questions_while(act) -> int:
@@ -5520,49 +5521,84 @@ def test_a_run_from_a_lone_image_shows_it_where_and_as_big_as_the_frames_that_fo
         "and grew back when the first frame came")
 
 
-def _forms_built(monkeypatch) -> list:
-    built = []
+class _CountedForms(list):
+    def __init__(self, monkeypatch) -> None:
+        super().__init__()
+        self.parent_changes = 0
+        counted = self
 
-    class CountedForm(ParamForm):
-        def __init__(self, definitions, *args, **kwargs):
-            built.append(len(definitions))
-            super().__init__(definitions, *args, **kwargs)
+        class CountedForm(ParamForm):
+            def __init__(self, definitions, *args, **kwargs):
+                counted.append(len(definitions))
+                super().__init__(definitions, *args, **kwargs)
 
-    monkeypatch.setattr(generate_tab_module, "ParamForm", CountedForm)
+            def event(self, event):
+                if event.type() == QEvent.Type.ParentChange:
+                    counted.parent_changes += 1
+                return super().event(event)
+
+        monkeypatch.setattr(generate_tab_module, "ParamForm", CountedForm)
+
+
+def _every_other_form_made_ahead(tab, qtbot, monkeypatch) -> _CountedForms:
+    built = _CountedForms(monkeypatch)
+    tab.show()
+    wait_until(lambda: len(built) == len(WORKFLOW_REGISTRY) - 1, pump=QApplication.processEvents)
     return built
 
 
-def test_coming_back_to_a_workflow_shows_a_form_made_ahead_of_time(blank_panel, monkeypatch):
-    blank_panel._workflow_dropdown.setCurrentIndex(_dropdown_index(blank_panel, "sdxl_t2i"))
-    blank_panel._workflow_dropdown.setCurrentIndex(_dropdown_index(blank_panel, "flux_t2i_upscaled"))
+def test_a_workflow_never_shown_before_opens_on_a_form_made_ahead_of_time(
+        tab, qtbot, monkeypatch):
+    built = _every_other_form_made_ahead(tab, qtbot, monkeypatch)
+    made_ahead = len(built)
+
+    tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "flux_t2i_upscaled"))
+
+    assert len(built) == made_ahead, "the form was made while nothing else was asked"
+    defaults = WORKFLOW_REGISTRY["flux_t2i_upscaled"].default_params()
+    shown = tab._param_form.get_values()
+    assert {key: shown[key] for key in ("steps", "guidance")} == {
+        key: defaults[key] for key in ("steps", "guidance")}
+    assert tab._param_form.isVisible()
+    assert tab._param_form.isAncestorOf(tab._workflow_dropdown)
+
+
+def test_a_form_made_ahead_goes_on_screen_without_being_moved_to_another_parent(
+        tab, qtbot, monkeypatch):
+    built = _every_other_form_made_ahead(tab, qtbot, monkeypatch)
+    moved_while_made = built.parent_changes
+
+    tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "flux_t2i_upscaled"))
+
+    assert built.parent_changes == moved_while_made, (
+        "each move to another parent restyled the whole form, tens of milliseconds a time")
+
+
+def test_the_labels_on_show_line_up_by_their_own_widths_and_not_a_form_made_ahead(
+        tab, qtbot, monkeypatch):
+    tab.resize(1400, 1600)
+    _every_other_form_made_ahead(tab, qtbot, monkeypatch)
+
+    tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "flux_t2i_upscaled"))
     QApplication.processEvents()
-    built = _forms_built(monkeypatch)
 
-    blank_panel._workflow_dropdown.setCurrentIndex(_dropdown_index(blank_panel, "sdxl_t2i"))
-
-    assert built == [], "the form for a workflow shown before is made while nothing else is asked"
-    defaults = WORKFLOW_REGISTRY["sdxl_t2i"].default_params()
-    shown = blank_panel._param_form.get_values()
-    assert {key: shown[key] for key in ("steps", "cfg")} == {
-        key: defaults[key] for key in ("steps", "cfg")}
-    assert blank_panel._workflow_dropdown.parent() is not None
-    assert blank_panel._param_form.isAncestorOf(blank_panel._workflow_dropdown)
+    on_show = [cell for cell in tab.findChildren(LabelCell) if cell.isVisibleTo(tab)]
+    widest = max(cell.natural_width() for cell in on_show)
+    assert {cell.width() for cell in on_show} == {widest}
 
 
 def test_a_form_made_ahead_is_left_unused_once_its_workflow_offers_something_else(
-        blank_panel, monkeypatch):
-    blank_panel._workflow_dropdown.setCurrentIndex(_dropdown_index(blank_panel, "sdxl_t2i"))
-    blank_panel._workflow_dropdown.setCurrentIndex(_dropdown_index(blank_panel, "flux_t2i_upscaled"))
-    QApplication.processEvents()
-    sdxl = WORKFLOW_REGISTRY["sdxl_t2i"]
-    offered = sdxl.param_definitions()
+        tab, qtbot, monkeypatch):
+    _every_other_form_made_ahead(tab, qtbot, monkeypatch)
+    flux = WORKFLOW_REGISTRY["flux_t2i_upscaled"]
+    offered = flux.param_definitions()
     steps = next(definition for definition in offered if definition.key == "steps")
     steps.default += 1
-    monkeypatch.setattr(sdxl, "param_definitions", lambda: offered)
+    monkeypatch.setattr(flux, "param_definitions", lambda: offered)
 
-    blank_panel._workflow_dropdown.setCurrentIndex(_dropdown_index(blank_panel, "sdxl_t2i"))
+    tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "flux_t2i_upscaled"))
 
-    assert blank_panel._param_form.get_values()["steps"] == steps.default
+    assert tab._param_form.get_values()["steps"] == steps.default
 
 
 def _counting(monkeypatch, module, name) -> list:

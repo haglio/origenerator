@@ -154,6 +154,7 @@ from origenerator.setting_advice import (
 from origenerator.timing import estimate_label, recent_durations_among
 from origenerator.workflows import (
     RETIRED_WORKFLOW_NAMES,
+    WORKFLOW_REGISTRY,
     grouped_by_item_type,
     offered_workflows,
     workflow_named,
@@ -273,7 +274,9 @@ class GenerateTab(DropZones):
                                       train=self.train_requested.emit,
                                       trash=self.trash_requested.emit)
         self._forms_ahead = FormsAhead(
-            self, self._fresh_form_of, lambda key: workflow_named(key).param_definitions())
+            self, lambda key, definitions: self._fresh_form_of(key, definitions, in_steps=True),
+            lambda key: workflow_named(key).param_definitions(), lambda: WORKFLOW_REGISTRY,
+            self.isVisible)
         self._caption_timer = QTimer(self)
         self._caption_timer.setSingleShot(True)
         self._caption_timer.setInterval(_CAPTION_DELAY_MS)
@@ -488,6 +491,7 @@ class GenerateTab(DropZones):
 
     def showEvent(self, event):
         super().showEvent(event)
+        self._forms_ahead.came_into_sight()
         if not self._media_shared:
             self._media_shared = True
             QTimer.singleShot(0, self, self._give_the_preview_five_eighths)
@@ -609,7 +613,8 @@ class GenerateTab(DropZones):
         if wf is not None:
             self._offer_workflows(makes=wf.output_type, holding=key)
             edited = self._edited_form_values()
-            self._install_form(self._forms_ahead.take(key) or self._fresh_form_of(key))
+            self._install_form(
+                self._forms_ahead.take(key) or self._fresh_form_of(key, wf.param_definitions()))
             self._form_workflow_key = key
             defaults = wf.default_params()
             carried_over = {
@@ -635,11 +640,11 @@ class GenerateTab(DropZones):
         self._emit_title()
         self.show_recent_preview()
 
-    def _fresh_form_of(self, key: str) -> ParamForm:
+    def _fresh_form_of(self, key: str, definitions, *, in_steps: bool = False) -> ParamForm:
         wf = workflow_named(key)
         deriver = wf.derived_display_size if wf.derives_size_from_input else None
-        return ParamForm(
-            wf.param_definitions(),
+        form = ParamForm(
+            definitions,
             WorkflowTraits(size_deriver=deriver,
                            size_source=wf.derived_size_source,
                            hidden_keys=wf.enhance_keys(),
@@ -648,7 +653,10 @@ class GenerateTab(DropZones):
                            generates_here=wf.generates_here),
             FormHelpers(heights=self._heights,
                         seed_history=SeedHistory(self._seed_uses, self._looping_preview),
-                        items=self._zone_items()))
+                        items=self._zone_items()),
+            parent=self._form_host, in_steps=in_steps)
+        form.hide()
+        return form
 
     def _say_why_there_are_no_settings(self, why: str | None) -> None:
         self._no_settings_note.setText(why or "")
@@ -722,11 +730,10 @@ class GenerateTab(DropZones):
             self._bare_form = None
 
     def _detach_form(self):
-        """Detached from its parent at once: Qt's deleteLater leaves it on screen until the event loop spins."""
         if self._param_form is None:
             return
         self._form_host_column.removeWidget(self._param_form)
-        self._param_form.setParent(None)
+        self._param_form.hide()
         self._param_form.deleteLater()
         self._param_form = None
 
@@ -771,7 +778,7 @@ class GenerateTab(DropZones):
                 self.request_auto_generate_chosen)
         self.lora_offers.form_replaced()
         self._form_host_column.addWidget(self._param_form)
-        # Qt defers deleteLater, so the outgoing form is still alive here.
+        self._param_form.show()
         self.prompt_fields_changed.emit()
 
     def lora_value(self, key: str):

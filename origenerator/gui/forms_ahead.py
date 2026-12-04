@@ -1,53 +1,74 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Iterable
+from typing import Protocol
 
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QWidget
+from PySide6.QtCore import QObject, QTimer
 
-from origenerator.gui.param_form import ParamForm
-from origenerator.one_look import looking_once
-
-WORKFLOWS_KEPT_AHEAD = 3
+from origenerator.one_look import one_look
 
 
-class FormsAhead(QWidget):
-    def __init__(self, parent: QWidget, fresh_form_of: Callable[[str], ParamForm],
-                 definitions_of: Callable[[str], list]):
+class FormInSteps(Protocol):
+    def build_a_step(self) -> bool: ...
+    def finish_building(self) -> None: ...
+    def deleteLater(self) -> None: ...
+
+
+class FormsAhead(QObject):
+    SHARE_OF_A_TURN_S = 0.008
+
+    def __init__(self, parent: QObject, start_form: Callable[[str, object], FormInSteps],
+                 definitions_of: Callable[[str], object], every_key: Callable[[], Iterable[str]],
+                 is_shown: Callable[[], bool], *, clock: Callable[[], float] = time.perf_counter):
         super().__init__(parent)
-        self.hide()
-        self._fresh_form_of = fresh_form_of
+        self._start_form = start_form
         self._definitions_of = definitions_of
-        self._made: dict[str, tuple[list, ParamForm]] = {}
-        self._shown_lately: list[str] = []
-        self._when_idle = QTimer(self)
-        self._when_idle.setSingleShot(True)
-        self._when_idle.setInterval(0)
-        self._when_idle.timeout.connect(self._make_one)
+        self._every_key = every_key
+        self._is_shown = is_shown
+        self._clock = clock
+        self._made: dict[str, tuple[object, FormInSteps]] = {}
+        self._being_built: str | None = None
+        self._on_show: str | None = None
+        self._next_turn = QTimer(self)
+        self._next_turn.setSingleShot(True)
+        self._next_turn.setInterval(0)
+        self._next_turn.timeout.connect(self.make_some)
 
-    def take(self, key: str) -> ParamForm | None:
-        self._note_shown(key)
-        self._when_idle.start()
+    def take(self, key: str) -> FormInSteps | None:
+        self._on_show = key
+        self._next_turn.start()
         made_from, made = self._made.pop(key, (None, None))
-        if made is not None and made_from != self._definitions_of(key):
+        if made is None:
+            return None
+        if self._being_built == key:
+            self._being_built = None
+            made.finish_building()
+        if made_from != self._definitions_of(key):
             made.deleteLater()
             return None
         return made
 
-    def _note_shown(self, key: str) -> None:
-        self._shown_lately = [*(shown for shown in self._shown_lately if shown != key), key]
-        for forgotten in self._shown_lately[:-WORKFLOWS_KEPT_AHEAD]:
-            if forgotten in self._made:
-                self._made.pop(forgotten)[1].deleteLater()
-        self._shown_lately = self._shown_lately[-WORKFLOWS_KEPT_AHEAD:]
+    def came_into_sight(self) -> None:
+        self._next_turn.start()
 
-    @looking_once
-    def _make_one(self) -> None:
-        owed = [key for key in self._shown_lately[:-1] if key not in self._made]
-        if not owed:
+    def make_some(self) -> None:
+        if not self._is_shown():
             return
-        made = self._fresh_form_of(owed[-1])
-        made.setParent(self)
-        self._made[owed[-1]] = (self._definitions_of(owed[-1]), made)
-        if len(owed) > 1:
-            self._when_idle.start()
+        with one_look():
+            until = self._clock() + self.SHARE_OF_A_TURN_S
+            while self._clock() < until:
+                if self._being_built is None and not self._start_the_next():
+                    return
+                if not self._made[self._being_built][1].build_a_step():
+                    self._being_built = None
+        self._next_turn.start()
+
+    def _start_the_next(self) -> bool:
+        owed = [key for key in self._every_key() if key not in self._made and key != self._on_show]
+        if not owed:
+            return False
+        self._being_built = owed[0]
+        definitions = self._definitions_of(owed[0])
+        self._made[owed[0]] = (definitions, self._start_form(owed[0], definitions))
+        return True

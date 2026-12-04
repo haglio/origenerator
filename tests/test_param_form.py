@@ -3122,3 +3122,24 @@ def test_filling_the_form_tells_whoever_listens_once_with_every_value_in_place(q
 
     assert [(seen["enhance"], seen["steps"], seen["positive_prompt"]) for seen in told] == [
         (False, 30, "made up words")]
+
+
+def _rows_of(form) -> dict[str, list[str]]:
+    return {title: list(keys) for title, keys in form._present_keys.items()}
+
+
+def test_a_form_built_a_row_at_a_time_ends_as_one_built_at_once(qtbot):
+    definitions = WORKFLOW_REGISTRY["sdxl_t2i"].param_definitions()
+    at_once = ParamForm(definitions)
+    in_steps = ParamForm(definitions, in_steps=True)
+    qtbot.addWidget(at_once)
+    qtbot.addWidget(in_steps)
+    steps = 0
+    while in_steps.build_a_step():
+        steps += 1
+
+    seeds = set(at_once.random_seed_keys())
+    unseeded = {key: value for key, value in at_once.get_values().items() if key not in seeds}
+    assert steps > len(definitions) // 2, "each step builds about a row, so no turn holds them all"
+    assert _rows_of(in_steps) == _rows_of(at_once)
+    assert {key: in_steps.get_values()[key] for key in unseeded} == unseeded

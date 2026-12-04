@@ -180,7 +180,8 @@ class CollapsibleSection(QWidget):
 
 def line_up_the_labels(within: QWidget) -> None:
     columns = [section.content_form().label_column
-               for section in within.findChildren(CollapsibleSection)]
+               for section in within.findChildren(CollapsibleSection)
+               if section.isVisibleTo(within)]
     widest = max((column.natural_width() for column in columns), default=0)
     for column in columns:
         column.widen_to(widest)

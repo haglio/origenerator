@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 import random
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtWidgets import (
@@ -129,6 +129,7 @@ _IN_USE_WHILE = {
 _DIMENSION_MAX = 8192
 _DIMENSION_STEP = 16
 _PADLOCK = {False: "lock", True: "unlock"}
+_BUILT = object()
 
 
 @dataclasses.dataclass
@@ -159,6 +160,8 @@ class ParamForm(QWidget):
         traits: WorkflowTraits = NO_TRAITS,
         helpers: FormHelpers = NO_HELPERS,
         parent=None,
+        *,
+        in_steps: bool = False,
     ):
         super().__init__(parent)
         self._workflow_row: WorkflowRow | None = None
@@ -209,7 +212,19 @@ class ParamForm(QWidget):
                 scenes_def, lambda w, pd=scenes_def: grey_out_of_reach(pd, w), self._shut_down,
                 lines=any(pd.key == "scene_lines" for pd in self._param_defs))
             self._scenes.changed.connect(self._changes.changed)
-        self._build()
+        self._steps = self._building()
+        if not in_steps:
+            self.finish_building()
+
+    def build_a_step(self) -> bool:
+        return next(self._steps, _BUILT) is not _BUILT
+
+    def finish_building(self) -> None:
+        for _step in self._steps:
+            pass
+
+    def _building(self) -> Iterator[None]:
+        yield from self._build()
         self._wire_row_rules()
         for pd in self._seed_defs():
             self._draw(pd)
@@ -273,7 +288,7 @@ class ParamForm(QWidget):
             self._sections[title].content_form().setRowVisible(
                 self._rows_above_keys(title) + keys.index(key), visible)
 
-    def _build(self):
+    def _build(self) -> Iterator[None]:
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(GAP_MEDIUM)
@@ -303,6 +318,7 @@ class ParamForm(QWidget):
             if isinstance(widget, PresetDropdown):
                 widget.edited.connect(lambda pd=pd: self._settle(pd))
             self._add_row(pd.key, pd.label, widget, self._make_extras(pd))
+            yield
         for pd in self._param_defs:
             if pd.shown_in_seconds_at and self._widgets[pd.key] is not self._scenes:
                 self._write_field(pd, pd.default)

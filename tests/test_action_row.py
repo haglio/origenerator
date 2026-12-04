@@ -35,6 +35,7 @@ from origenerator.item_actions import ItemActions, stored
 from origenerator.media import ItemType, MediaType
 from origenerator.workflows.non_ai import non_ai_workflow
 from tests.alert_windows import messages
+from tests.laid_out import with_every_layout_applied
 
 _BOXES = {MediaType.IMAGE: ("first box", "second box"), MediaType.VIDEO: ("third box",)}
 _ACTIONS = {MediaType.IMAGE: ("alpha", "beta", "gamma"), MediaType.VIDEO: ("alpha", "delta")}
@@ -188,6 +189,18 @@ def test_a_videos_checkbox_stands_before_its_pills_too(action, qtbot):
 
     assert box.isChecked()
     assert _top_left(box, host).x() + box.width() <= _top_left(pills, host).x()
+
+
+def test_on_a_generate_tab_the_setter_button_stays_under_the_checkboxes_however_wide(
+        action, qtbot):
+    action.show_row(_row(image=ItemActions(("alpha",))))
+    host = _rows(action)
+    host.resize(3000, 200)
+    with_every_layout_applied(host)
+    box = _box(action, MediaType.IMAGE, _BOXES[MediaType.IMAGE][0])
+    setter = _setter(action, MediaType.IMAGE)
+
+    assert _top_left(setter, host).y() >= _top_left(box, host).y() + box.height()
 
 
 def test_clicking_a_checkbox_saves_it_with_the_actions_the_item_already_has(action, qtbot):

@@ -152,7 +152,7 @@ from origenerator.gui.gallery_view_parts import NO_SHARED, Shared
 from origenerator.gui.generate_pane import GeneratePane, TabViews
 from origenerator.gui.generating_tile import GeneratingTile
 from origenerator.gui.generation_failed import GenerationFailed
-from origenerator.gui.header_parts import PartsInARow
+from origenerator.gui.header_parts import HeadingOverParts, with_at_its_right_end
 from origenerator.gui.inflight import (
     ALREADY_MAKING_ONE_TIP,
     CANCEL_TEXT,
@@ -653,8 +653,11 @@ class GalleryView(QWidget):
             self._buttons.enhance, self._folder_switches.enhance_params_of_the_one_enhancing,
             takes_them=self._folder_switches.the_open_folder_takes_enhance_settings,
             keep=self._folder_switches.keep_enhance_params_of_the_open_folder)
-        gallery_column.addLayout(_held_in_a_row(PartsInARow(
-            self._buttons, self._folder_path, self.sort_by, self._folder_actions)))
+        self._avg_label = QLabel("")
+        self._avg_label.setObjectName("mutedLabel")
+        gallery_column.addLayout(_held_in_a_row(HeadingOverParts(
+            with_at_its_right_end(self._folder_path, self._avg_label),
+            self._buttons, self.sort_by, self._folder_actions)))
         self._experiments_cb = TickControl("Run experiments while the app is closed")
         self._experiments_cb.toggled.connect(self._on_experiments_toggled)
         self._experiments_cb.setEnabled(not is_branch_session())
@@ -670,10 +673,6 @@ class GalleryView(QWidget):
         self._sync_experiments_bar()
         gallery_column.addWidget(self._experiments_bar)
         gallery_column.addWidget(self.search.bar)
-        self._avg_label = QLabel("")
-        self._avg_label.setObjectName("mutedLabel")
-        self._avg_label.setWordWrap(True)
-        gallery_column.addWidget(self._avg_label)
         gallery_column.addWidget(thin_divider.across())
         self._scroll.setWidgetResizable(True)
         self._scroll.background_clicked.connect(

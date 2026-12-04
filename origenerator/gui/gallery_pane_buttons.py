@@ -13,7 +13,7 @@ from origenerator import ui_scale
 from origenerator.gui import icons
 from origenerator.gui.link_tip import LinkTip, link
 from origenerator.gui.lit_buttons import lit_by_what_it_shows, lit_switch, tool_button
-from origenerator.gui.widget_size import narrowest_on_fewest_rows
+from origenerator.gui.widget_size import size_on_fewest_rows
 
 GROUP_TIP = "Group the selected folders into a collection of your own"
 POPULATE_TIP = "Populate: repeatedly generate variations of this folder until toggled off"
@@ -115,8 +115,7 @@ class GalleryPaneButtons(QWidget):
         self._draw_at_the_huds_scale(hosted=hosted)
 
     def sizeHint(self) -> QSize:
-        wide = narrowest_on_fewest_rows(self)
-        return QSize(wide, self.heightForWidth(wide))
+        return size_on_fewest_rows(self)
 
     def _draw_at_the_huds_scale(self, *, hosted: bool) -> None:
         layout = self.layout()

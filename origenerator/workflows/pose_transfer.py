@@ -21,7 +21,7 @@ _READ_AT_MEGAPIXELS = 1.0
 class StructureModel:
     rows: tuple[ParamDef, ...]
     from_choices: tuple[str, ...] = (DEPTH, POSE)
-    idle: dict[str, str] | None = None
+    left_off: tuple[str, ...] = ()
 
 
 def pose_transfer_defaults(structure_models: dict[str, str], *, control_mode: str = DEPTH) -> dict:
@@ -39,22 +39,21 @@ def pose_transfer_defaults(structure_models: dict[str, str], *, control_mode: st
 
 
 def pose_transfer_rows(defaults: dict, model: StructureModel) -> list[ParamDef]:
-    idle = model.idle or {}
-    return [
+    rows = [
         ParamDef(POSE_TRANSFER, "Enable pose transfer", ParamType.BOOL, defaults[POSE_TRANSFER],
                  switch=True),
         ParamDef(STRUCTURE_IMAGE, "Structure image", ParamType.IMAGE, defaults[STRUCTURE_IMAGE],
                  browse_dir=CUSTOM_POSES_DIR),
         ParamDef("control_mode", "Structure from", ParamType.DROPDOWN, defaults["control_mode"],
-                 options=list(model.from_choices), idle_because=idle.get("control_mode", "")),
+                 options=list(model.from_choices)),
         *model.rows,
         ParamDef("controlnet_strength", "Structure strength", ParamType.FLOAT,
                  defaults["controlnet_strength"], min_val=0.0, max_val=2.0, step=0.05,
-                 good=(0.5, 0.9), idle_because=idle.get("controlnet_strength", "")),
+                 good=(0.5, 0.9)),
         ParamDef("controlnet_end", "Structure hold", ParamType.FLOAT, defaults["controlnet_end"],
-                 min_val=0.0, max_val=1.0, step=0.05, good=(0.6, 1.0),
-                 idle_because=idle.get("controlnet_end", "")),
+                 min_val=0.0, max_val=1.0, step=0.05, good=(0.6, 1.0)),
     ]
+    return [row for row in rows if row.key not in model.left_off]
 
 
 def is_on(params: dict) -> bool:

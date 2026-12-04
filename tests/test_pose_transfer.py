@@ -266,15 +266,16 @@ def test_with_pose_transfer_off_t2i_krea_2_builds_no_pose_nodes():
     assert _find_node(payload, "KSampler")["inputs"]["positive"] == ["5", 0]
 
 
-def test_on_krea_2_the_rows_its_pose_model_has_no_use_for_are_grayed_and_say_why(qtbot):
+def test_on_krea_2_the_rows_its_pose_model_has_no_use_for_are_left_off(qtbot):
     form = _form(qtbot, "krea2_t2i")
     form._widgets["pose_transfer"].setChecked(True)
 
-    for key in ("control_mode", "controlnet_end"):
-        assert not form._widgets[key].isEnabled()
-        assert "Krea 2" in form._widgets[key].toolTip()
+    assert not {"control_mode", "controlnet_end"} & set(form._widgets)
     assert form._widgets["controlnet_strength"].isEnabled()
-    assert form.get_values()["control_mode"] == "pose"
+    krea = WORKFLOW_REGISTRY["krea2_t2i"]
+    payload = krea.build_api_payload(
+        {**krea.default_params(), **form.get_values(), "structure_image": "pose_source.png"})
+    assert _find_node(payload, "DWPreprocessor") is not None, "it still reads a pose"
 
 
 def test_the_pose_lora_is_offered_only_as_krea_2s_structure_model(installed_models):
@@ -352,13 +353,11 @@ def test_an_enhance_of_a_posed_wan_image_resamples_with_the_usual_second_pass_mo
     assert payload[sampling["model"][0]]["inputs"]["unet_name"] == params["unet_low"]
 
 
-def test_on_wan_the_rows_its_pose_models_have_no_use_for_are_grayed_and_say_why(qtbot):
+def test_on_wan_the_rows_its_pose_models_have_no_use_for_are_left_off(qtbot):
     form = _form(qtbot, "wan22_t2i")
     form._widgets["pose_transfer"].setChecked(True)
 
-    for key in ("controlnet_strength", "controlnet_end"):
-        assert not form._widgets[key].isEnabled()
-        assert "WAN" in form._widgets[key].toolTip()
+    assert not {"controlnet_strength", "controlnet_end"} & set(form._widgets)
     for key in ("control_mode", "pose_unet_high", "pose_unet_low"):
         assert form._widgets[key].isEnabled()
 

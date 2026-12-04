@@ -1379,6 +1379,10 @@ class SlideshowDirector:
         for slideshow in self.surfaces():
             slideshow.shown.set_queue(items, foreign_total)
 
+    def show_his_words(self, words: str) -> None:
+        if self._slideshow is not None:
+            self._slideshow.show_his_words(words)
+
     def note_voice_command(self, message: str, *, kind: str = INFO) -> None:
         if self._slideshow is not None:
             self._slideshow.note_voice_command(message, kind=kind)

@@ -862,8 +862,6 @@ class _SignalMotion(QObject):
     def set_center(self, value):
         self.calls.append(("set_center", value))
 
-    def status_text(self):
-        return "OSR2 stub"
 
 
 def _a_slideshow_standing_on_its_own(qtbot, monkeypatch, **gallery):

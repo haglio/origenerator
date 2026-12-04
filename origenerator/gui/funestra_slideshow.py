@@ -37,7 +37,13 @@ from funestra.on_screen_history import OnScreenHistory
 from funestra.playlist import PlaylistItem
 from funestra.status import STATUS_INTERVAL_S, parse_status
 from PySide6.QtCore import QObject, QTimer, Signal
-from shared_ui.message_shape import HEARD_MARK, INFO, WARNING, mark_of_a_message_said_now
+from shared_ui.message_shape import (
+    HEARD_MARK,
+    INFO,
+    WARNING,
+    mark_of_a_message_said_now,
+    shows_beside_his_words,
+)
 
 from origenerator.gui.action_presses import ActionPresses
 from origenerator.gui.deferred import defer
@@ -905,8 +911,11 @@ class FunestraSlideshow(QObject):
                      kind: str = INFO) -> None:
         self.shown.request_message(message, request, working=working, kind=kind)
 
+    def show_his_words(self, words: str) -> None:
+        self.shown.flash(words, mark=HEARD_MARK)
+
     def note_voice_command(self, message: str, *, kind: str = INFO) -> None:
-        self.shown.flash(message, kind=kind, mark=HEARD_MARK)
+        self._flash(message, kind=kind, mark=HEARD_MARK)
 
     def note_voice_run(self, prompt_id, message: str, *, kind: str = INFO) -> None:
         if prompt_id is not None:
@@ -915,7 +924,8 @@ class FunestraSlideshow(QObject):
         self.note_voice_command(message, kind=kind)
 
     def _flash(self, message: str, *, kind: str = INFO, mark: str = "") -> None:
-        self.shown.flash(message, kind=kind, mark=mark_of_a_message_said_now(mark))
+        if shows_beside_his_words(kind):
+            self.shown.flash(message, kind=kind, mark=mark_of_a_message_said_now(mark))
 
     def release_media(self, paths, *, the_item_stays: bool = False) -> None:
         doomed = {str(path) for path in paths}

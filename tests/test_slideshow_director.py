@@ -221,6 +221,9 @@ class FakeSlideshow(QObject):
         self.said.append(message)
         self.said_kinds.append(kind)
 
+    def show_his_words(self, words):
+        self.said.append(words)
+
     def note_voice_run(self, prompt_id, message, *, kind=INFO):
         self.runs_said.append((prompt_id, message))
 
@@ -2077,6 +2080,15 @@ def test_a_spoken_word_is_answered_at_the_center_top_of_the_slideshows_own_windo
     director.note_voice_command("audio on")
 
     assert made[0].said == ["audio on"]
+
+
+def test_his_words_show_at_the_center_top_of_the_slideshows_own_window(slideshows):
+    director, _host, made = slideshows()
+    director.open([("a.png", "image", "g1", None)])
+
+    director.show_his_words("unpark")
+
+    assert made[0].said == ["unpark"]
 
 
 def test_an_answer_keeps_its_kind_at_the_center_top_of_the_slideshow(slideshows):

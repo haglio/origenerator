@@ -9,7 +9,13 @@ from funestra.osr2_visualizer import DRIVEN_BY_ROBOT_HAND
 from funestra.said_to_a_funestra import missed
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
-from shared_ui.message_shape import ERROR, INFO, WARNING, answering_what_he_said
+from shared_ui.message_shape import (
+    ERROR,
+    INFO,
+    WARNING,
+    answering_his_command,
+    answering_what_he_said,
+)
 
 from origenerator import gallery, prompt_edit, request_settings
 from origenerator.animate_command import AnimateRequest
@@ -200,7 +206,7 @@ class VoiceRouter(QObject):
     def _on_heard(self, text: str) -> None:
         if any(char.isalpha() for char in text):
             spelled = gallery.recognized_spelling(text) or app_command_spelling(text) or text
-            self._slideshows.note_voice_command(f"heard: “{as_he_reads_it(spelled)}”")
+            self._slideshows.show_his_words(as_he_reads_it(spelled))
 
     def _on_missed(self, text: str) -> None:
         self._slideshows.note_voice_command(missed(text), kind=WARNING)
@@ -236,7 +242,7 @@ class VoiceRouter(QObject):
         return True
 
     def on_command(self, matched, said_at: float | None = None) -> None:
-        with answering_what_he_said():
+        with answering_his_command():
             self._answer(matched, said_at)
 
     def _answer(self, matched, said_at: float | None) -> None:
@@ -302,11 +308,9 @@ class VoiceRouter(QObject):
         self._picks_over_time.observe(name, now=now, playing_for=0.0)
 
     def _go_to_collection(self, key: str, shape: str | None = None) -> None:
-        label = collection(key).label
         if not self._toc.stand_in_collection(key, shape):
-            self._slideshows.note_voice_command(f"no {label} collection yet", kind=WARNING)
-            return
-        self._slideshows.note_voice_command(label)
+            self._slideshows.note_voice_command(f"no {collection(key).label} collection yet",
+                                                kind=WARNING)
 
     def _say_to_the_slideshow(self, said: ToTheSlideshow, said_at: float | None) -> None:
         if not self._slideshows.press_on_the_slideshow(said.verb, said.shape, said_at):
@@ -324,14 +328,12 @@ class VoiceRouter(QObject):
             return
         on = (not button.isChecked()) if want is None else want
         button.setChecked(on)
-        self._slideshows.note_voice_command(f"{name} {'on' if on else 'off'}")
 
     def _move_the_motion(self, command: AppCommand) -> None:
         move, argument = self._motion_moves[command]
         if not self._the_motion_answers(command, move):
             return
         move() if argument is None else move(argument)
-        self._slideshows.note_voice_command(self._motion.status_text())
 
     def _the_motion_answers(self, command: AppCommand | BarSetting, move) -> bool:
         if move is None:
@@ -355,7 +357,6 @@ class VoiceRouter(QObject):
         if not self._the_motion_answers(setting, set_the_bar):
             return
         set_the_bar(setting.value)
-        self._slideshows.note_voice_command(self._motion.status_text())
 
     def _run_in_gallery(self, command: AppCommand, said_at: float | None = None) -> None:
         if command in (AppCommand.LOCK, AppCommand.UNLOCK):
@@ -378,9 +379,7 @@ class VoiceRouter(QObject):
         if button.isHidden() or not button.isEnabled():
             self._slideshows.note_voice_command(refusal or button.toolTip(), kind=WARNING)
             return
-        said = button.toolTip()
         press()
-        self._slideshows.note_voice_command(said)
 
     def _on_image_command(self, command, said_at: float | None = None) -> None:
         slideshow = self._slideshows.surface_for(command.shape)

@@ -111,6 +111,7 @@ from origenerator.gui.mini_toc import (
 )
 from origenerator.gui.modify_batch import ModifyBatch
 from origenerator.gui.no_wheel import NoWheelDropdown
+from origenerator.gui.one_change_per_fill import OneChangePerFill
 from origenerator.gui.panes import PaneSplitter, pane
 from origenerator.gui.param_form import (
     FormHelpers,
@@ -249,7 +250,7 @@ class GenerateTab(DropZones):
                  views: TabViews = NO_VIEWS):
         super().__init__()
         self._heights = views.heights
-        self._labels_owed: bool | None = None
+        self._labels = OneChangePerFill(lambda: line_up_the_labels(self))
         self._inbox = inbox or evolver_export.default_inbox()
         self._client = client
         self._db = db
@@ -375,23 +376,7 @@ class GenerateTab(DropZones):
 
     def _reflect_metadata(self) -> None:
         self._metadata_section.setVisible(self._metadata_section.has_content())
-        if self._labels_owed is None:
-            line_up_the_labels(self)
-        else:
-            self._labels_owed = True
-
-    @contextmanager
-    def _labels_lined_up_once_at_the_end(self):
-        if self._labels_owed is not None:
-            yield
-            return
-        self._labels_owed = False
-        try:
-            yield
-        finally:
-            owed, self._labels_owed = self._labels_owed, None
-            if owed:
-                line_up_the_labels(self)
+        self._labels.changed()
 
     def _save_actions(self, side: str, actions_by_id: dict) -> None:
         self.actions_saved.emit(side, set_many_actions(self._db, side, actions_by_id).after)
@@ -1229,7 +1214,7 @@ class GenerateTab(DropZones):
 
     @looking_once
     def show_saved_generation(self, row: dict, image_rows: list[dict]):
-        with self._labels_lined_up_once_at_the_end():
+        with self._labels.filling():
             self._point_elsewhere(row)
             self._display_result(row, image_rows)
 
@@ -1256,7 +1241,7 @@ class GenerateTab(DropZones):
     def show_completed_result(self, row: dict, image_rows: list[dict]):
         if self._modify_batch is not None:
             return
-        with self._labels_lined_up_once_at_the_end():
+        with self._labels.filling():
             self._display_result(row, image_rows, made_with=merge_denormalized(row))
 
     def refresh_displayed(self, row: dict, image_rows: list[dict]):

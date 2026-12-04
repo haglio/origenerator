@@ -170,6 +170,7 @@ from origenerator.gui.modify_batch_tile import ModifyBatchTile
 from origenerator.gui.motion_hud import apply_motion_key
 from origenerator.gui.new_tile import NewTile
 from origenerator.gui.off_thread import run_off_thread
+from origenerator.gui.one_change_per_fill import OneChangePerFill
 from origenerator.gui.open_setters import OpenSetters
 from origenerator.gui.osr2_controls import Osr2Controls
 from origenerator.gui.osr2_driving import Osr2Driving
@@ -330,7 +331,7 @@ class GalleryView(QWidget):
             draw=self._draw_a_read, off_thread=self._read_off_the_window_thread)
         self._build_what_the_satellites_play(db, client)
         self._edits_given = actions
-        self._aims_held: bool | None = None
+        self._button_aims = OneChangePerFill(self._aim_every_button)
         self.rest_built = False
         self._went_to: tuple[str | None, str] | None = None
         if not the_rest_later:
@@ -1134,23 +1135,10 @@ class GalleryView(QWidget):
 
     def _rebuild(self, rows, meta, *, prepared: Prepared | None = None):
         with (one_look(None if prepared is None else prepared.look) as look,
-              self._buttons_aimed_once_at_the_end(), self._gallery_pane.listing_the_jobs_once()):
+              self._button_aims.filling(), self._gallery_pane.listing_the_jobs_once()):
             self._redraw(rows, meta, prepared)
         self._folders_listed_at_the_last_redraw = folders_listed_in(look)
         self._look_for_clicks = None
-
-    @contextmanager
-    def _buttons_aimed_once_at_the_end(self):
-        if self._aims_held is not None:
-            yield
-            return
-        self._aims_held = False
-        try:
-            yield
-        finally:
-            asked, self._aims_held = self._aims_held, None
-            if asked:
-                self._re_aim_every_button()
 
     def _redraw(self, rows, meta, prepared: Prepared | None):
         with self._standing_where_the_view_stood():
@@ -1252,7 +1240,7 @@ class GalleryView(QWidget):
         stop_spinning = spin_the_pointer()
         try:
             self.library.show_sides(self._tree.shapes)
-            with (self._buttons_aimed_once_at_the_end(),
+            with (self._button_aims.filling(),
                   self._gallery_pane.listing_the_jobs_once(),
                   self._standing_where_the_view_stood()):
                 self._draw_the_toc(self.library.reading)
@@ -1324,11 +1312,11 @@ class GalleryView(QWidget):
         self._clear_metadata()
 
     def _go_back(self) -> None:
-        with self._buttons_aimed_once_at_the_end():
+        with self._button_aims.filling():
             self._navigation.go_back()
 
     def _go_forward(self) -> None:
-        with self._buttons_aimed_once_at_the_end():
+        with self._button_aims.filling():
             self._navigation.go_forward()
 
     def nav_state_changed(self, can_go_back: bool, can_go_forward: bool) -> None:
@@ -1358,7 +1346,7 @@ class GalleryView(QWidget):
 
     @looking_once
     def _on_folder_selected(self, current, _previous):
-        with self._buttons_aimed_once_at_the_end():
+        with self._button_aims.filling():
             self._show_the_selected_folder(current)
 
     def _show_the_selected_folder(self, current):
@@ -1762,11 +1750,11 @@ class GalleryView(QWidget):
             return self.toc.folder_path(self._tree.currentItem())
         return "this folder"
 
-    @looking_once
     def _re_aim_every_button(self) -> None:
-        if self._aims_held is not None:
-            self._aims_held = True
-            return
+        self._button_aims.changed()
+
+    @looking_once
+    def _aim_every_button(self) -> None:
         enhance = self.enhance.offer()
         self._buttons.apply(self.button_states())
         self.enhance.sync_pane(enhance)

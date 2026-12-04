@@ -496,7 +496,29 @@ def test_a_redraw_keeps_the_rows_of_every_folder_inside_a_touched_workflow_it_di
     assert beta_before.treeWidget() is not None
 
 
-def _videos_folders(model) -> dict:
+def test_folders_kept_whole_at_one_redraw_are_still_kept_at_the_next():
+    def stepped(prompt_id, steps):
+        return _row(prompt_id, "sdxl_t2i", {"positive_prompt": "scene one", "steps": steps,
+                                            "seed": 1}, f"sdxl_t2i_{prompt_id}.png")
+    alpha, beta = stepped("i1", 20), stepped("i2", 30)
+    first = KeptFolders()
+    drawn = gallery.build_gallery_tree([alpha, beta], kept=first)
+    untouched = KeptFolders(first)
+    gallery.build_gallery_tree([alpha, beta], kept=untouched)
+
+    again = gallery.build_gallery_tree([alpha, beta, stepped("i3", 20)],
+                                       kept=KeptFolders(untouched))
+
+    def holding(model, prompt_id):
+        return [group for group in _folders(model).values()
+                if isinstance(group, gallery.SettingsGroup)
+                and [row["prompt_id"] for row in group.rows] == [prompt_id]]
+    assert holding(drawn, "i2")
+    assert all(now is before for now, before in
+               zip(holding(again, "i2"), holding(drawn, "i2"), strict=True))
+
+
+def _folders(model) -> dict:
     found = {}
 
     def walk(groups):
@@ -504,7 +526,11 @@ def _videos_folders(model) -> dict:
             found[group.key] = group
             walk(gallery.child_groups(group))
     walk(model)
-    return {key: group for key, group in found.items() if key.startswith("video/")}
+    return found
+
+
+def _videos_folders(model) -> dict:
+    return {key: group for key, group in _folders(model).items() if key.startswith("video/")}
 
 
 def test_a_new_image_keeps_the_folders_of_videos_made_from_other_images():

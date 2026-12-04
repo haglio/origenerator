@@ -13,6 +13,8 @@ class AppCommand(Enum):
     PAUSE = "pause"
     PLAY = "play"
     STOP = "stop"
+    REFERENCE = "reference"
+    REFERENCE_CLOSE = "reference_close"
 
     CULL = "trash"
     LOCK = "lock"
@@ -96,6 +98,9 @@ _say(AppCommand.FORWARD, "forward", "go forward", "next", "next slide")
 _say(AppCommand.PAUSE, "pause", "omni pause")
 _say(AppCommand.PLAY, "play", "resume", "un pause", "omni play")
 _say(AppCommand.STOP, "stop", "relief omni pause")
+for _word in ("help", "reference", "hot keys", "voice commands"):
+    _say(AppCommand.REFERENCE, _word)
+    _say(AppCommand.REFERENCE_CLOSE, f"close {_word}")
 
 _say(AppCommand.CULL, "trash", "delete", "delete it")
 _say(AppCommand.LOCK, "lock", "hold")
@@ -172,7 +177,8 @@ SWITCHES: dict[AppCommand, tuple[str, bool | None, str]] = {
 }
 SWITCHES_A_HOST_HOLDS = (RADIO_SWITCH, DRIVE_SWITCH, MIC_SWITCH)
 _STANDALONES_ALONE = frozenset({AppCommand.SWITCH, AppCommand.PAUSE, AppCommand.PLAY,
-                                AppCommand.STOP})
+                                AppCommand.STOP, AppCommand.REFERENCE,
+                                AppCommand.REFERENCE_CLOSE})
 
 _BARS = ("speed", "amp", "center")
 _TENS: dict[str, int] = {

@@ -317,7 +317,8 @@ def router(qtbot, monkeypatch, starting, tmp_path):
                 populate=buttons.get("populate", FakeButton(tip="Populate")),
                 radio=buttons.get("radio", FakeButton(tip="Origenerator Radio")),
                 drive=buttons.get("drive", FakeButton(tip="Drive the OSR2")),
-                mic=buttons.get("mic", FakeButton(tip="Listen", checked=True))),
+                mic=buttons.get("mic", FakeButton(tip="Listen", checked=True)),
+                reference=buttons.get("reference", FakeButton(tip="Hotkeys & voice commands"))),
             enhance=buttons.get("enhance",
                                 (FakeButton(tip="Enhance 2 images"), lambda: None)),
             actions=buttons.get("actions", {}),
@@ -1195,3 +1196,14 @@ def test_stop_pauses_everything_and_turns_the_osr2_control_off_as_in_fun_time(ro
 
     assert slideshows.room_asked == [True]
     assert drive.set_to == [False]
+
+
+@pytest.mark.parametrize(("command", "shown"), [
+    (AppCommand.REFERENCE, True), (AppCommand.REFERENCE_CLOSE, False)])
+def test_help_opens_and_closes_the_reference_the_question_mark_button_opens(router, command, shown):
+    reference = FakeButton(tip="Hotkeys & voice commands", checked=not shown)
+    voice, _host, _slideshows = router(buttons={"reference": reference})
+
+    voice.on_command(command)
+
+    assert reference.set_to == [shown]

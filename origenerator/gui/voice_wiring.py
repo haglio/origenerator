@@ -28,3 +28,4 @@ class VoiceSwitches:
     radio: QWidget | None
     drive: QWidget | None
     mic: QWidget | None
+    reference: QWidget | None = None

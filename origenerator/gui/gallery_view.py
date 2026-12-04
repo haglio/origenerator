@@ -426,7 +426,8 @@ class GalleryView(QWidget):
         self._voice.bind_the_buttons(
             VoiceSwitches(
                 populate=self._buttons.populate, radio=self._radio_switch(),
-                drive=self._the_osr2_switch(), mic=self._mic_switch()),
+                drive=self._the_osr2_switch(), mic=self._mic_switch(),
+                reference=self._app_buttons.reference),
             enhance=(OfferedPress(self._enhance_the_picked_offer),
                      self.enhance.enhance_the_selection),
             actions={

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 
+from app_support import flick_folder
+from app_support.video_names import UPSCALE_SUFFIX
 from PIL import Image
 
 from origenerator import library_move
@@ -173,3 +175,38 @@ def test_a_videos_funscript_is_planned_into_the_funscripts_tree_where_its_videos
 
     assert the_funscript == (funscript, tmp_path / "library/funscripts/non_trash/videos/2D/landscape/AI/origenerator"
                              / "I2V_WAN_2.2" / "one.funscript")
+
+
+def _kept(file):
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_bytes(b"made up")
+    return file
+
+
+def test_evolvers_copies_of_a_video_made_here_are_planned_with_it_each_by_what_it_is(tmp_path):
+    lanes, library = tmp_path / "lanes", tmp_path / "library"
+    places = OutputPlaces.in_one_folder(tmp_path / "output", down_the_lanes=(lanes / "sorted", lanes / "kino"))
+    sent = _kept(lanes / "sorted/origenerator/landscape/one.mp4")
+    enhanced = _kept(lanes / f"kino/landscape/origenerator/one{UPSCALE_SUFFIX}.mp4")
+    thrown_away = _kept(flick_folder.trash_folder_in(lanes / "kino") / f"landscape/one{UPSCALE_SUFFIX}.mp4")
+    _kept(lanes / "sorted/a site/landscape/someone elses.mp4")
+
+    moves = library_move.moves_of_what_was_made_here(
+        [_row("wan22_i2v", ("video", "one.mp4"))], places, library, thumb_dir=tmp_path / "records" / "thumbnails")
+
+    filed = "videos/2D/landscape/AI/origenerator/I2V_WAN_2.2"
+    assert moves == [(tmp_path / "output/video/one.mp4", library / "items/originals" / filed / "one.mp4"),
+                     (enhanced, library / "items/enhanced" / filed / enhanced.name),
+                     (thrown_away, library / "items/trash" / filed / thrown_away.name),
+                     (sent, library / "items/originals" / filed / "one.mp4")]
+
+
+def test_evolvers_copy_of_a_video_whose_workflow_is_no_longer_known_is_planned_with_no_home_too(tmp_path):
+    places = OutputPlaces.in_one_folder(tmp_path / "output", down_the_lanes=(tmp_path / "lanes/sorted",))
+    sent = _kept(tmp_path / "lanes/sorted/origenerator/landscape/old.mp4")
+
+    moves = library_move.moves_of_what_was_made_here(
+        [_row("a workflow taken out long ago", ("video", "old.mp4"))], places, tmp_path / "library",
+        thumb_dir=tmp_path / "records" / "thumbnails")
+
+    assert moves == [(tmp_path / "output/video/old.mp4", None), (sent, None)]

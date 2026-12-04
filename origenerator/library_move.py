@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
+from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from dataclasses import replace
 from pathlib import Path
 
-from app_support import library_layout
+from app_support import flick_folder, library_layout
 from app_support.file_channel import write_whole
+from app_support.video_names import stem_as_made
 
 from origenerator import config
 from origenerator.completion import home_of_what_it_makes
@@ -31,11 +34,34 @@ from origenerator.workflows import workflow_named
 def moves_of_what_was_made_here(rows: Iterable[dict], places: OutputPlaces, library: Path, *,
                                 thumb_dir: Path) -> list[tuple[Path, Path | None]]:
     reorganized = OutputFolders(replace(places, reorganized_library=library), thumb_dir)
-    return [move for row in rows for move in _moves_of_a_rows_files(row, places, reorganized)]
+    copies = _evolvers_copies_by_the_name_each_was_made_under(places.down_the_lanes)
+    return [move for row in rows for move in _moves_of_a_rows_files(row, places, reorganized, copies)]
 
 
-def _moves_of_a_rows_files(row: dict, places: OutputPlaces,
-                           reorganized: OutputFolders) -> Iterator[tuple[Path, Path | None]]:
+_CopiesDownTheLanes = dict[str, list[tuple[Path, Path]]]
+
+
+def _evolvers_copies_by_the_name_each_was_made_under(lanes: Iterable[Path]) -> _CopiesDownTheLanes:
+    copies = defaultdict(list)
+    for lane in lanes:
+        for folder, _folders, names in os.walk(lane):
+            for copy in (Path(folder, name) for name in sorted(names)):
+                copies[stem_as_made(copy) + copy.suffix].append((copy, Path(lane)))
+    return {made_as: sorted(worn) for made_as, worn in copies.items()}
+
+
+def _home_of_evolvers_copy(copy: Path, lane: Path, made_as: str, home: Path | None) -> Path | None:
+    if not home:
+        return None
+    if copy.is_relative_to(flick_folder.trash_folder_in(lane)):
+        return library_layout.filed_again(home, stage=library_layout.TRASH).with_name(copy.name)
+    if copy.name == made_as:
+        return home
+    return library_layout.filed_again(home, stage=library_layout.ENHANCED).with_name(copy.name)
+
+
+def _moves_of_a_rows_files(row: dict, places: OutputPlaces, reorganized: OutputFolders,
+                           copies: _CopiesDownTheLanes) -> Iterator[tuple[Path, Path | None]]:
     kept_here = [record for record in parse_file_list(row["output_files"]) if not place_of_its_own(record)]
     if not kept_here:
         return
@@ -53,6 +79,8 @@ def _moves_of_a_rows_files(row: dict, places: OutputPlaces,
         funscript = funscript_path_for(saved, places=places)
         if home and media_type_from_filename(name) == MediaType.VIDEO and funscript.is_file():
             yield funscript, library_layout.funscript_of(home)
+        for copy, lane in copies.get(name, ()):
+            yield copy, _home_of_evolvers_copy(copy, lane, name, home)
 
 
 def kept_for_the_mover(moves: Iterable[tuple[Path, Path | None]], plan_file: Path) -> dict[str, int]:

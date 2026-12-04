@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import logging
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple
@@ -123,6 +124,7 @@ from origenerator.gui.prompt_marks import RESOLVE_DUPLICATES
 from origenerator.gui.related_media import RelatedLookups, RelatedMedia
 from origenerator.gui.request_aims import RequestAim, RequestAims
 from origenerator.gui.request_answering import RequestAnswerer
+from origenerator.gui.saved_tabs import SavedTab
 from origenerator.gui.viewport import Viewport
 from origenerator.gui.warning_mark import WarningMark
 from origenerator.gui.zone_items import ZoneFolders, ZoneItems
@@ -247,8 +249,9 @@ class GenerateTab(DropZones):
 
     def __init__(self, client: ComfyUIClient | None, db: Database,
                  *, fun_time=None, inbox: evolver_export.EvolverInbox | None = None,
-                 views: TabViews = NO_VIEWS):
-        super().__init__()
+                 views: TabViews = NO_VIEWS, built_at_once: bool = True,
+                 parent: QWidget | None = None):
+        super().__init__(parent=parent)
         self._heights = views.heights
         self._labels = OneChangePerFill(lambda: line_up_the_labels(self))
         self._inbox = inbox or evolver_export.default_inbox()
@@ -300,7 +303,13 @@ class GenerateTab(DropZones):
         self._go_to_folder.setVisible(False)
         self._go_to_folder.triggered.connect(self._on_go_to_folder)
         self._can_go_to_folder = None
-        self._build_ui()
+        self._ui_parts = self._building_ui()
+        if built_at_once:
+            for _part in self.building_its_ui():
+                pass
+
+    def building_its_ui(self) -> Iterator[None]:
+        yield from self._ui_parts
 
     @contextmanager
     def _loading(self):
@@ -322,18 +331,22 @@ class GenerateTab(DropZones):
         if not self._loading_config:
             self.user_edited.emit()
 
-    def _build_ui(self):
+    def _building_ui(self) -> Iterator[None]:
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, MARGIN_STANDARD, 0, MARGIN_STANDARD)
         self._build_viewport()
+        yield
         self._item_scroll, item_body = _scrolling_column()
         self._settings_scroll, settings_body = _scrolling_column()
         self._build_saved_generation_block(item_body)
+        yield
         self._build_related_media(item_body)
         item_body.addStretch(1)
         self._build_workflow_dropdown(settings_body)
         settings_body.addStretch(1)
+        yield
         self._settings_pane = self._build_settings_pane()
+        yield
         ItemArea(self._item_pane,
                  (self._metadata_section, self._related, self._enhancements),
                  self._settings_split,
@@ -345,6 +358,7 @@ class GenerateTab(DropZones):
         self._media_shared = False
         self._media_border: list[int] | None = None
         self._settings_border_sizes: list[int] | None = None
+        yield
         self._on_workflow_changed()
 
     def _build_viewport(self) -> Viewport:
@@ -1147,6 +1161,18 @@ class GenerateTab(DropZones):
             dropdown.setCurrentIndex(dropdown.findData(current) if current is not None else -1)
         finally:
             dropdown.blockSignals(blocked)
+
+    def restoring(self, saved: SavedTab) -> Iterator[None]:
+        yield from self._forms_ahead.building(saved.config.workflow_name)
+        yield
+        with self._not_showing_the_folders_newest():
+            self.restore_config(saved.config)
+        yield
+        self.show_recent_preview()
+        yield
+        self.restore_layout(saved.layout)
+        for origin in saved.launched_runs:
+            self.note_launched(origin)
 
     def restore_config(self, snapshot: ConfigSnapshot):
         with self._loading():

@@ -5,7 +5,8 @@ import os
 from unittest.mock import ANY, MagicMock, patch
 
 import pytest
-from PySide6.QtCore import QPoint, Qt
+from app_support.threading_utils import wait_until
+from PySide6.QtCore import QEvent, QObject, QPoint, Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QApplication, QInputDialog, QLabel, QMenu, QTabBar, QToolButton
 from shared_ui.testing import appending_to
@@ -18,8 +19,9 @@ from origenerator.gallery.tree import settings_folder_key
 from origenerator.gui import generate_pane
 from origenerator.gui.combination import Combination
 from origenerator.gui.eliding_tab_bar import ElidingTabBar
-from origenerator.gui.generate_pane import GeneratePane, parse_tabs_state
+from origenerator.gui.generate_pane import GeneratePane
 from origenerator.gui.generate_tab import GenerateTab
+from origenerator.gui.saved_tabs import parse_tabs_state
 from origenerator.item_names import ItemNames
 from origenerator.library_views import TabViews
 from origenerator.workflows import WORKFLOW_REGISTRY
@@ -398,6 +400,61 @@ def test_a_tab_that_has_generated_nothing_is_offered_no_folder(tabs):
     assert [a.text() for a in tabs._tab_menu(0).actions()] == [
         "Copy name", "", "Close others", "Close to the right", "Close all",
     ]
+
+
+def test_close_all_changes_the_front_tab_once(tabs):
+    tabs.currentWidget().prefill("sdxl_t2i", {})
+    for _ in range(4):
+        tabs._add_subtab()
+    tabs.setCurrentIndex(2)
+    fronts = []
+    tabs.currentChanged.connect(fronts.append)
+
+    tabs._close_all_subtabs()
+
+    assert fronts == [0]
+
+
+class _Shown(QObject):
+    def __init__(self):
+        super().__init__()
+        self.tabs = []
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.Show:
+            self.tabs.append(watched)
+        return False
+
+
+def test_close_all_shows_none_of_the_tabs_it_is_closing_on_the_way(tabs):
+    for _ in range(4):
+        tabs._add_subtab()
+    tabs.setCurrentIndex(2)
+    tabs.show()
+    closing = [tabs.widget(index) for index in range(tabs.count())]
+    shown = _Shown()
+    for tab in closing:
+        tab.installEventFilter(shown)
+
+    tabs._close_all_subtabs()
+
+    assert shown.tabs == [], (
+        "a tab shown only to be closed lays itself out for nothing, in the one turn Close all"
+        " already takes")
+
+
+def test_close_others_and_close_to_the_right_change_the_front_tab_at_most_once(tabs):
+    for _ in range(5):
+        tabs._add_subtab()
+    tabs.setCurrentIndex(4)
+    fronts = []
+    tabs.currentChanged.connect(fronts.append)
+
+    tabs._close_subtabs_to_the_right(1)
+    tabs._close_other_subtabs(0)
+
+    assert fronts == [1, 0]
+    assert tabs.count() == 1
 
 
 def test_close_all_leaves_the_pane_on_its_resting_tab(tabs):
@@ -1120,6 +1177,7 @@ def test_the_run_a_tab_launched_survives_a_restart(tabs, qtbot):
     fresh = GeneratePane(tabs._client, tabs._db)
     qtbot.addWidget(fresh)
     fresh.restore_state(tabs.capture_state())
+    _until_every_tab_is_filled(fresh)
 
     assert fresh.generate_tabs()[0].launched_runs() == ["run-77"]
 
@@ -1128,6 +1186,7 @@ def test_a_tab_that_never_generated_claims_no_run(tabs, qtbot):
     fresh = GeneratePane(tabs._client, tabs._db)
     qtbot.addWidget(fresh)
     fresh.restore_state(tabs.capture_state())
+    _until_every_tab_is_filled(fresh)
 
     assert fresh.generate_tabs()[0].launched_runs() == []
 
@@ -1222,6 +1281,132 @@ def test_restore_state_rebuilds_generate_tabs(tabs):
     assert opened[1]._workflow_dropdown.currentData() == "sdxl_t2i"
     assert opened[1]._param_form.get_values()["seed"] == 99
     assert tabs.currentIndex() == 1
+
+
+def _saved_as_the_app_saves(tabs, entries, front):
+    tabs.restore_state({"tabs": entries})
+    return tabs.capture_state() | {"current": front}
+
+
+def _three_tabs_saved(tabs, front=1):
+    return _saved_as_the_app_saves(tabs, [
+        _generate_tab("wan22_i2v", {"positive_prompt": "a fox"}),
+        _generate_tab("sdxl_t2i", {"seed": 99}, seed_is_random=False),
+        _generate_tab("krea2_t2i", {"positive_prompt": "a hill"}) | {"launched_runs": ["run-77"]},
+    ], front)
+
+
+def _until_every_tab_is_filled(tabs):
+    wait_until(lambda: len(tabs.generate_tabs()) == tabs.count(), pump=QApplication.processEvents)
+
+
+def test_tabs_put_back_while_the_window_shows_stand_in_the_row_before_any_is_filled(tabs):
+    tabs.show()
+
+    tabs.restore_state(_three_tabs_saved(tabs))
+
+    assert tabs.count() == 3
+    assert tabs.generate_tabs() == []
+    titles = [tabs.tabText(index) for index in range(3)]
+    _until_every_tab_is_filled(tabs)
+    assert [tabs.tabText(index) for index in range(3)] == titles
+    assert tabs.currentIndex() == 1
+
+
+def test_the_tab_on_show_is_filled_first(tabs):
+    tabs.show()
+    saved = _three_tabs_saved(tabs, front=2)
+    filled = []
+    tabs.tab_added.connect(filled.append)
+
+    tabs.restore_state(saved)
+    _until_every_tab_is_filled(tabs)
+
+    assert [tabs.indexOf(tab) for tab in filled] == [2, 0, 1]
+    assert tabs.currentWidget() is filled[0]
+
+
+def test_tabs_put_back_before_the_window_shows_have_the_one_on_show_filled_already(tabs):
+    tabs.restore_state(_three_tabs_saved(tabs))
+
+    assert tabs.current_generate_tab() is tabs.widget(1)
+    assert tabs.generate_tabs() == [tabs.widget(1)]
+
+
+def test_a_click_on_a_tab_not_yet_filled_fills_it_at_once(tabs):
+    tabs.show()
+    tabs.restore_state(_three_tabs_saved(tabs))
+
+    tabs.setCurrentIndex(2)
+
+    assert isinstance(tabs.widget(2), GenerateTab)
+    assert tabs.widget(2)._workflow_dropdown.currentData() == "krea2_t2i"
+    assert tabs.currentIndex() == 2
+
+
+def test_the_run_a_tab_not_yet_filled_launched_fills_that_tab(tabs):
+    tabs.show()
+    tabs.restore_state(_three_tabs_saved(tabs))
+
+    launched = tabs.tab_that_launched("run-77")
+
+    assert launched is tabs.widget(2)
+    assert launched.launched_runs() == ["run-77"]
+
+
+def test_an_item_a_tab_not_yet_filled_would_show_is_shown_in_that_tab(tabs, tmp_path):
+    cat, dog = _two_kept_generations(tabs, tmp_path)
+    tabs.show()
+    tabs.restore_state(_saved_as_the_app_saves(tabs, [
+        _generate_tab("sdxl_t2i", json.loads(dog["params_json"])),
+        _generate_tab("sdxl_t2i", json.loads(cat["params_json"]))], front=0))
+
+    tabs.load_selection(cat, [cat, dog])
+
+    assert tabs.count() == 2
+    assert tabs.currentIndex() == 1
+    assert tabs.current_generate_tab().displayed_row()["prompt_id"] == "cat"
+
+
+def test_saving_keeps_each_tab_not_yet_filled_as_it_was_saved(tabs):
+    tabs.show()
+    saved = _three_tabs_saved(tabs)
+    tabs.restore_state(saved)
+
+    assert tabs.capture_state() == saved
+
+
+def test_a_tab_closed_before_it_was_filled_stays_closed(tabs):
+    tabs.show()
+    tabs.restore_state(_three_tabs_saved(tabs))
+
+    tabs._close_subtab(2)
+    _until_every_tab_is_filled(tabs)
+
+    assert [tab._workflow_dropdown.currentData() for tab in tabs.generate_tabs()] == [
+        "wan22_i2v", "sdxl_t2i"]
+
+
+def test_a_tab_half_filled_belongs_to_the_pane_so_it_goes_when_the_pane_goes(tabs):
+    tabs.show()
+    tabs.restore_state(_three_tabs_saved(tabs))
+
+    tabs._fill_a_step()
+    tabs._fill_a_step()
+
+    assert [widget for widget in QApplication.topLevelWidgets()
+            if isinstance(widget, GenerateTab)] == []
+
+
+def test_close_all_before_the_tabs_are_filled_leaves_the_resting_tab_alone(tabs):
+    tabs.show()
+    tabs.restore_state(_three_tabs_saved(tabs))
+
+    tabs._close_all_subtabs()
+    _until_every_tab_is_filled(tabs)
+
+    assert tabs.count() == 1
+    assert tabs.currentWidget().is_blank()
 
 
 def test_restore_state_skips_unknown_workflows(tabs):
@@ -1326,6 +1511,7 @@ def test_capture_restore_round_trips_config(tabs, qtbot):
     fresh = GeneratePane(tabs._client, tabs._db)
     qtbot.addWidget(fresh)
     fresh.restore_state(captured)
+    _until_every_tab_is_filled(fresh)
 
     tabs = fresh.generate_tabs()
     assert [p._workflow_dropdown.currentData() for p in tabs] == ["sdxl_t2i", "wan22_i2v"]

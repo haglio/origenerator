@@ -13,9 +13,9 @@ from origenerator.action_vocabulary import vocabulary
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.db import Database, NewGeneration
 from origenerator.gui.action_row import action_checkbox
-from origenerator.gui.generate_pane import parse_tabs_state
 from origenerator.gui.generate_tab import GenerateTab
 from origenerator.gui.param_sections import OTHER_TITLE, section_title
+from origenerator.gui.saved_tabs import parse_tabs_state
 from origenerator.item_actions import actions_of
 from origenerator.media import MediaType
 from origenerator.outside_videos import (

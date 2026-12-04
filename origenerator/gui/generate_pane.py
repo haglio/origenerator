@@ -1,31 +1,42 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import NamedTuple
 
+import shiboken6
 from app_support.written_file import ReadEachWhenChanged
 from PySide6.QtCore import QEvent, QSize, Qt, Signal
 from PySide6.QtGui import QIcon, QPixmap
-from PySide6.QtWidgets import QApplication, QMenu, QStyle, QTabWidget, QToolButton
+from PySide6.QtWidgets import (
+    QApplication,
+    QMenu,
+    QStackedWidget,
+    QStyle,
+    QTabWidget,
+    QToolButton,
+    QWidget,
+)
 
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.db import Database
 from origenerator.evolver_export import EvolverInbox
 from origenerator.gallery import settings_signature
-from origenerator.generation_config import ConfigSnapshot
 from origenerator.gui import icons
 from origenerator.gui.copy_names import offer_copy_names
 from origenerator.gui.eliding_tab_bar import MARK_CANVAS, ElidingTabBar, tab_mark
 from origenerator.gui.generate_tab import GenerateTab
 from origenerator.gui.how_many import HOW_MANY
+from origenerator.gui.saved_tabs import SavedTab, parse_tabs_state, saved_entry
+from origenerator.gui.turn_shares import TurnShares
 from origenerator.item_names import ItemNames
 from origenerator.library_views import NO_VIEWS, LibraryViews, TabViews
 from origenerator.media import ItemType
-from origenerator.workflows import workflow_named
 
 _MARKS_KEPT = 64
+_FILLED = object()
 
 
 def _thumbnail_mark(thumbnail: str) -> QIcon | None:
@@ -34,33 +45,10 @@ def _thumbnail_mark(thumbnail: str) -> QIcon | None:
     return tab_mark(QIcon(QPixmap(thumbnail)))
 
 
-class SavedTab(NamedTuple):
-    config: ConfigSnapshot
-    launched_runs: list[str]
-    layout: dict
-
-
-def parse_tabs_state(state) -> tuple[list[SavedTab], int]:
-    if not isinstance(state, dict):
-        return [], 0
-    raw_tabs = state.get("tabs")
-    restored = []
-    for entry in raw_tabs if isinstance(raw_tabs, list) else []:
-        if not isinstance(entry, dict):
-            continue
-        snapshot = ConfigSnapshot.from_dict(entry.get("config") or {})
-        if workflow_named(snapshot.workflow_name) is None:
-            continue
-        launched = entry.get("launched_runs")
-        layout = entry.get("layout")
-        restored.append(SavedTab(
-            snapshot,
-            [run for run in launched if isinstance(run, str) and run]
-            if isinstance(launched, list) else [],
-            layout if isinstance(layout, dict) else {},
-        ))
-    current = state.get("current", 0)
-    return restored, current if isinstance(current, int) else 0
+class TabToFill(QWidget):
+    def __init__(self, saved: SavedTab):
+        super().__init__()
+        self.saved = saved
 
 
 def _new_tab_button(style: QStyle) -> QToolButton:
@@ -87,6 +75,8 @@ class GeneratePane(QTabWidget):
                  *, fun_time=None, inbox: EvolverInbox | None = None,
                  views: TabViews = NO_VIEWS):
         super().__init__()
+        self._stack = self.findChild(QStackedWidget, "qt_tabwidget_stackedwidget",
+                                     Qt.FindChildOption.FindDirectChildrenOnly)
         self._client = client
         self._inbox = inbox
         self._fun_time = fun_time
@@ -111,6 +101,10 @@ class GeneratePane(QTabWidget):
         self._request_auto_generate = False
         self._thumbnail_marks = ReadEachWhenChanged(_thumbnail_mark, most=_MARKS_KEPT)
         self._media_marks: dict[ItemType | None, QIcon] = {}
+        self._to_fill: list[TabToFill] = []
+        self._fills: dict[TabToFill, Iterator[None]] = {}
+        self._fill = TurnShares(self, self._fill_a_step)
+        self._fills_at_once = True
         self._plus = _new_tab_button(self.style())
         self._plus.clicked.connect(lambda _checked=False: self._add_subtab())
         self.setCornerWidget(self._plus, Qt.Corner.TopRightCorner)
@@ -132,6 +126,9 @@ class GeneratePane(QTabWidget):
 
     def _front_tab_relayout(self, _index: int = -1) -> None:
         tab = self.currentWidget()
+        if isinstance(tab, TabToFill):
+            self._fill_now(tab)
+            return
         for each in self.generate_tabs():
             each.set_in_front(each is tab)
         refresh = getattr(tab, "refresh_media_layout", None)
@@ -183,12 +180,28 @@ class GeneratePane(QTabWidget):
 
     def current_generate_tab(self) -> GenerateTab | None:
         widget = self.currentWidget()
+        if isinstance(widget, TabToFill):
+            self._fill_now(widget)
+            widget = self.currentWidget()
         return widget if isinstance(widget, GenerateTab) else None
 
     def _add_subtab(self, *, preview: bool = False) -> GenerateTab:
-        tab = GenerateTab(self._client, self._db, fun_time=self._fun_time, inbox=self._inbox,
-                          views=self._views)
-        index = self.addTab(tab, self._mark_of(tab), tab.title())
+        tab = self._made_tab()
+        index = self.addTab(tab, self._mark_of(tab.tab_mark_source()), tab.title())
+        self.setCurrentIndex(index)
+        if preview:
+            self._set_preview_tab(tab)
+        self.tab_added.emit(tab)
+        return tab
+
+    def _made_tab(self) -> GenerateTab:
+        return self._wired(self._new_tab(built_at_once=True))
+
+    def _new_tab(self, *, built_at_once: bool, parent: QWidget | None = None) -> GenerateTab:
+        return GenerateTab(self._client, self._db, fun_time=self._fun_time, inbox=self._inbox,
+                           views=self._views, built_at_once=built_at_once, parent=parent)
+
+    def _wired(self, tab: GenerateTab) -> GenerateTab:
         tab.title_changed.connect(lambda title, p=tab: self._update_tab(p, title))
         tab.displayed_changed.connect(lambda p=tab: self._close_if_a_second_copy(p))
         tab.user_edited.connect(lambda p=tab: self._pin_tab(p))
@@ -206,14 +219,10 @@ class GeneratePane(QTabWidget):
         tab.turn_generate_requested.connect(
             lambda name, params, asked, the_tab_follows, p=tab: self._on_turn_generate(
                 p, name, params, asked, the_tab_follows))
-        self.setCurrentIndex(index)
-        if preview:
-            self._set_preview_tab(tab)
-        self.tab_added.emit(tab)
         return tab
 
-    def _mark_of(self, tab: GenerateTab) -> QIcon:
-        thumbnail, media = tab.tab_mark_source()
+    def _mark_of(self, source: tuple[str | None, ItemType | None]) -> QIcon:
+        thumbnail, media = source
         if thumbnail and (mark := self._thumbnail_marks.latest(thumbnail)) is not None:
             return mark
         if media not in self._media_marks:
@@ -226,7 +235,7 @@ class GeneratePane(QTabWidget):
         if index >= 0:
             if self.tabText(index) != title:
                 self.setTabText(index, title)
-            mark = self._mark_of(tab)
+            mark = self._mark_of(tab.tab_mark_source())
             if self.tabIcon(index).cacheKey() != mark.cacheKey():
                 self.setTabIcon(index, mark)
         self._sync_preview_tab()
@@ -246,7 +255,9 @@ class GeneratePane(QTabWidget):
 
     def _discard_subtab(self, index: int):
         tab = self.widget(index)
-        if not isinstance(tab, GenerateTab):
+        if isinstance(tab, TabToFill):
+            self._forget_the_fill_of(tab)
+        elif not isinstance(tab, GenerateTab):
             return
         if tab is self._preview_tab:
             self._preview_tab = None
@@ -262,19 +273,32 @@ class GeneratePane(QTabWidget):
         if self.count() == 0:
             self._add_subtab()
 
+    @contextmanager
+    def _the_front_changes_once(self) -> Iterator[None]:
+        front = self.currentWidget()
+        was_blocked = self.blockSignals(True)
+        try:
+            yield
+        finally:
+            self.blockSignals(was_blocked)
+        if self.currentWidget() is not front and self.count():
+            self.currentChanged.emit(self.currentIndex())
+
+    def _discard_subtabs(self, indexes) -> None:
+        front = self.currentWidget()
+        closing = [self.widget(index) for index in sorted(indexes, reverse=True)]
+        with self._the_front_changes_once():
+            for tab in sorted(closing, key=lambda tab: tab is front):
+                self._discard_subtab(self.indexOf(tab))
+
     def _discard_all_subtabs(self):
-        for index in range(self.count() - 1, -1, -1):
-            self._discard_subtab(index)
+        self._discard_subtabs(range(self.count()))
 
     def _close_other_subtabs(self, index: int):
-        keeper = self.widget(index)
-        for i in range(self.count() - 1, -1, -1):
-            if self.widget(i) is not keeper:
-                self._discard_subtab(i)
+        self._discard_subtabs(i for i in range(self.count()) if i != index)
 
     def _close_subtabs_to_the_right(self, index: int):
-        for i in range(self.count() - 1, index, -1):
-            self._discard_subtab(i)
+        self._discard_subtabs(range(index + 1, self.count()))
 
     def _close_all_subtabs(self):
         self._last_close_at = time.monotonic()
@@ -403,13 +427,18 @@ class GeneratePane(QTabWidget):
 
     def tab_showing(self, prompt_id: str, *, besides: GenerateTab | None = None,
                     ) -> GenerateTab | None:
+        self._fill_every_tab_now()
+        return self._filled_tab_showing(prompt_id, besides=besides)
+
+    def _filled_tab_showing(self, prompt_id: str, *, besides: GenerateTab | None = None,
+                            ) -> GenerateTab | None:
         return next((tab for tab in self.generate_tabs()
                      if tab is not besides
                      and (tab.displayed_row() or {}).get("prompt_id") == prompt_id), None)
 
     def _close_if_a_second_copy(self, tab: GenerateTab) -> None:
         shown = (tab.displayed_row() or {}).get("prompt_id")
-        first = self.tab_showing(shown, besides=tab) if shown else None
+        first = self._filled_tab_showing(shown, besides=tab) if shown else None
         if first is None:
             return
         was_in_front = self.currentWidget() is tab
@@ -436,10 +465,14 @@ class GeneratePane(QTabWidget):
     def tab_that_launched(self, origin: str | None):
         if not origin:
             return None
+        for stand_in in self._tabs_to_fill():
+            if origin in stand_in.saved.launched_runs:
+                self._fill_now(stand_in)
         return next((tab for tab in self.generate_tabs()
                      if origin in tab.launched_runs()), None)
 
     def watchers_of(self, key: str) -> list[GenerateTab]:
+        self._fill_every_tab_now()
         return [tab for tab in self.generate_tabs()
                 if tab.watched_key() == key]
 
@@ -496,14 +529,15 @@ class GeneratePane(QTabWidget):
             tab.release_media(paths)
 
     def capture_state(self) -> dict:
-        tabs = [
-            {
-                "config": tab.current_config().to_dict(),
-                "launched_runs": tab.launched_runs(),
-                "layout": tab.saved_layout(),
-            }
-            for tab in self.generate_tabs()
-        ]
+        tabs = []
+        for index in range(self.count()):
+            tab = self.widget(index)
+            if isinstance(tab, TabToFill):
+                tabs.append(tab.saved.entry)
+            elif isinstance(tab, GenerateTab):
+                settings = tab.current_config()
+                tabs.append(saved_entry(settings, tab.launched_runs(), tab.saved_layout(),
+                                        self.tabText(index), tab.tab_mark_source()))
         return {"tabs": tabs, "current": self.currentIndex()}
 
     def restore_state(self, state: dict):
@@ -512,14 +546,99 @@ class GeneratePane(QTabWidget):
         restored, current = parse_tabs_state(state)
         if not restored:
             return
+        if any(saved.title is None for saved in restored):
+            self._put_back_at_once(restored, current)
+            return
+        self._fills_at_once = False
+        try:
+            with self._the_front_changes_once():
+                self._discard_all_subtabs()
+                for saved in restored:
+                    self.addTab(TabToFill(saved), self._mark_of(saved.mark), saved.title)
+                if 0 <= current < self.count():
+                    self.setCurrentIndex(current)
+        finally:
+            self._fills_at_once = True
+        front = self.currentWidget()
+        self._to_fill = [front, *(stand_in for stand_in in self._tabs_to_fill()
+                                  if stand_in is not front)]
+        if not self.window().isVisible():
+            self._fill_now(front)
+        self._fill.start()
+
+    def _put_back_at_once(self, restored: list[SavedTab], current: int) -> None:
         self._discard_all_subtabs()
-        for snapshot, launched, layout in restored:
+        for saved in restored:
             tab = self._add_subtab()
-            tab.restore_config(snapshot)
-            if self.indexOf(tab) < 0:
-                continue
-            tab.restore_layout(layout)
-            for origin in launched:
-                tab.note_launched(origin)
+            for _step in tab.restoring(saved):
+                pass
         if 0 <= current < self.count():
             self.setCurrentIndex(current)
+
+    def _tabs_to_fill(self) -> list[TabToFill]:
+        return [w for i in range(self.count())
+                if isinstance((w := self.widget(i)), TabToFill)]
+
+    def _fill_a_step(self) -> bool:
+        if not self._to_fill:
+            return False
+        stand_in = self._to_fill[0]
+        if next(self._steps_filling(stand_in), _FILLED) is _FILLED:
+            self._forget_the_fill_of(stand_in)
+        return True
+
+    def _fill_now(self, stand_in: TabToFill) -> None:
+        if not self._fills_at_once:
+            return
+        steps = self._steps_filling(stand_in)
+        if steps.gi_running:
+            return
+        for _step in steps:
+            pass
+        self._forget_the_fill_of(stand_in)
+
+    def _fill_every_tab_now(self) -> None:
+        for stand_in in self._tabs_to_fill():
+            self._fill_now(stand_in)
+
+    def _steps_filling(self, stand_in: TabToFill) -> Iterator[None]:
+        if stand_in not in self._fills:
+            self._fills[stand_in] = self._filled(stand_in)
+        return self._fills[stand_in]
+
+    def _forget_the_fill_of(self, stand_in: TabToFill) -> None:
+        if stand_in in self._to_fill:
+            self._to_fill.remove(stand_in)
+        steps = self._fills.pop(stand_in, None)
+        if steps is not None and not steps.gi_running:
+            steps.close()
+
+    def _filled(self, stand_in: TabToFill) -> Iterator[None]:
+        tab = self._new_tab(built_at_once=False, parent=self._stack)
+        try:
+            yield from tab.building_its_ui()
+            self._wired(tab)
+            yield
+            self.tab_added.emit(tab)
+            yield
+            yield from tab.restoring(stand_in.saved)
+        except GeneratorExit:
+            if shiboken6.isValid(tab):
+                tab.deleteLater()
+            raise
+        self._put_in_place(stand_in, tab)
+
+    def _put_in_place(self, stand_in: TabToFill, tab: GenerateTab) -> None:
+        index = self.indexOf(stand_in)
+        shown = (tab.displayed_row() or {}).get("prompt_id")
+        if index < 0 or (shown and self._filled_tab_showing(shown)):
+            if index >= 0:
+                self._discard_subtabs([index])
+            tab.deleteLater()
+            return
+        with self._the_front_changes_once():
+            self.insertTab(index, tab, self._mark_of(tab.tab_mark_source()), tab.title())
+            if self.currentWidget() is stand_in:
+                self.setCurrentIndex(index)
+            self.removeTab(index + 1)
+        stand_in.deleteLater()

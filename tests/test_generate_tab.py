@@ -5844,3 +5844,16 @@ def test_showing_a_saved_item_lists_each_folder_it_looks_in_once(saved_panel, mo
     assert set(listed.values()) == {1}, (
         "asking the disk about every model file afresh for each setting's advice and title "
         "held the window a tenth of a second a click")
+
+
+def test_an_item_shown_lines_up_the_labels_once(saved_panel, monkeypatch):
+    tab, db = saved_panel
+    image = _image_row(db)
+    lined_up = []
+    real = generate_tab_module.line_up_the_labels
+    monkeypatch.setattr(generate_tab_module, "line_up_the_labels",
+                        lambda within: lined_up.append(within) or real(within))
+
+    tab.show_saved_generation(image, [image])
+
+    assert lined_up == [tab], "every click lined up the labels of every section five times"

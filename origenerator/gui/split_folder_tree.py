@@ -29,6 +29,7 @@ from shared_ui.spacing import (
 from origenerator import ui_scale
 from origenerator.gallery.shapes import (
     BOTH,
+    LANDSCAPE,
     SEPARATE,
     SHAPE_LABELS,
     SHAPES_AND_BOTH,
@@ -40,6 +41,7 @@ from origenerator.gui.folder_tree import FolderTree
 from origenerator.gui.panes import PaneSplitter
 from origenerator.gui.stylesheet import CHOSEN
 
+_AS_TALL_AS_ANY_SCREEN = 10_000
 _MIN_SECTION_HEIGHT = 90
 _GAP_UNDER_THE_CHOICES = 2
 _UNDER_A_WORDS_INK = 5  # clear rows under a heading's word in Windows' Segoe UI and the offscreen font
@@ -92,27 +94,52 @@ def _scroll_button(icon: str, tip: str, scroll) -> QPushButton:
     return button
 
 
-def _heading(shape: str) -> QFrame:
+class _ScrollButtons(QHBoxLayout):
+    def __init__(self, tree_they_scroll, *, gap_under: int = 0):
+        super().__init__()
+        self.reticle = _scroll_button(
+            "reticle", _CURRENT_FOLDER_TIP, lambda: tree_they_scroll().scroll_to_the_current_folder())
+        self.up_arrow = _scroll_button(
+            "arrow_up", _TOP_TIP, lambda: tree_they_scroll().scrollToTop())
+        self.setContentsMargins(0, 0, 0, gap_under)
+        for button in (self.reticle, self.up_arrow):
+            self.addWidget(button)
+
+    def draw_at(self, landing) -> None:
+        self.setSpacing(landing(BUTTON_GAP))
+        for button in (self.reticle, self.up_arrow):
+            fill_square_with_icon(button, size=landing(BUTTON_SIZE))
+
+
+def _heading(shape: str, scroll_buttons: _ScrollButtons | None) -> QFrame:
     heading = QFrame()
     heading.setObjectName("treeSectionLabel")
     heading.setToolTip(f"Everything {shape}-shaped — its own collections, folders and "
                        f"library. A slideshow started here plays {shape} items alone.")
 
     row = QHBoxLayout(heading)
-    row.setContentsMargins(GAP_SMALL, GAP_SMALL, GAP_SMALL, _HEADING_FOOT)
-    row.setSpacing(GAP_MEDIUM)
+    row.setContentsMargins(GAP_SMALL, 0, 0, 0)
+    row.setSpacing(0)
+    named = QHBoxLayout()
+    named.setContentsMargins(0, GAP_SMALL, GAP_SMALL, _HEADING_FOOT)
+    named.setSpacing(GAP_MEDIUM)
+    row.addLayout(named)
+    row.setAlignment(named, Qt.AlignmentFlag.AlignBottom)
 
     mark = QLabel()
     mark.setObjectName("treeSectionMark")
     mark.setPixmap(folder_icons.shape_mark(shape))
     mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
     mark.setFixedWidth(mark.pixmap().width() + 2 * _ROOM_BESIDE_A_MARK)
-    row.addWidget(mark)
+    named.addWidget(mark)
 
     name = QLabel(SHAPE_LABELS[shape])
     name.setObjectName("treeSectionName")
-    row.addWidget(name)
+    named.addWidget(name)
     row.addStretch(1)
+    if scroll_buttons is not None:
+        row.addLayout(scroll_buttons)
+        row.setAlignment(scroll_buttons, Qt.AlignmentFlag.AlignBottom)
     return heading
 
 
@@ -142,12 +169,14 @@ class SplitFolderTree(QWidget):
         self._shapes = SEPARATE
         self._chosen = SEPARATE
         self._active = SEPARATE[0]
+        self.over_the_lists = _ScrollButtons(lambda: self._trees[self._shapes[0]])
+        self.over_landscape = _ScrollButtons(lambda: self._trees[LANDSCAPE], gap_under=GAP_MEDIUM)
 
         self._splitter = PaneSplitter(Qt.Orientation.Vertical, "side_sections")
         for shape in SHAPES_AND_BOTH:
             self._splitter.addWidget(self._build_section(group_role, shape))
             self._splitter.setStretchFactor(len(self._trees) - 1, 1)
-        self._splitter.setSizes([1] * len(SHAPES_AND_BOTH))
+        self._splitter.setSizes([_AS_TALL_AS_ANY_SCREEN] * len(SHAPES_AND_BOTH))
 
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
@@ -157,25 +186,22 @@ class SplitFolderTree(QWidget):
         self._show_sections(SEPARATE)
 
     def _build_the_row_over_the_lists(self) -> QWidget:
-        self.current_folder_button = _scroll_button(
-            "reticle", _CURRENT_FOLDER_TIP, self.scroll_the_current_folder_into_view)
-        self.top_button = _scroll_button("arrow_up", _TOP_TIP, self.scroll_to_the_top)
         self._choices = self._build_radio()
         over_the_lists = QWidget()
         self._row = QHBoxLayout(over_the_lists)
         self._row.setContentsMargins(0, 0, 0, 0)
         self._row.addWidget(self._choices, 1)
         self._row.addStretch()
-        for button in (self.current_folder_button, self.top_button):
-            self._row.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
+        self._row.addLayout(self.over_the_lists)
+        self._row.setAlignment(self.over_the_lists, Qt.AlignmentFlag.AlignBottom)
         self.draw_at_the_huds_scale(hosted=False)
         return over_the_lists
 
     def draw_at_the_huds_scale(self, *, hosted: bool) -> None:
         landing = partial(ui_scale.landing_at_the_huds_scale, hosted=hosted)
         self._row.setSpacing(landing(BUTTON_GAP))
-        for button in (self.current_folder_button, self.top_button):
-            fill_square_with_icon(button, size=landing(BUTTON_SIZE))
+        for pair in (self.over_the_lists, self.over_landscape):
+            pair.draw_at(landing)
         self._choices.layout().setSpacing(landing(BUTTON_GROUP_GAP))
         self._choices.layout().set_row_spacing(landing(BUTTON_ROW_GAP))
         for choice in self._choices.findChildren(_Choice):
@@ -230,7 +256,8 @@ class SplitFolderTree(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
         if shape in SEPARATE:
-            column.addWidget(_heading(shape))
+            column.addWidget(_heading(
+                shape, self.over_landscape if shape == LANDSCAPE else None))
         else:
             column.addSpacing(GAP_MEDIUM - _GAP_UNDER_THE_CHOICES)
         column.addWidget(_rule())
@@ -308,15 +335,6 @@ class SplitFolderTree(QWidget):
         self._release_all_but(shape)
         self._active = shape
         self._trees[shape].setCurrentItem(item, column, command)
-
-    def scroll_the_current_folder_into_view(self) -> None:
-        current = self.currentItem()
-        if current is not None:
-            current.treeWidget().scroll_into_view(current)
-
-    def scroll_to_the_top(self) -> None:
-        for tree in self._trees.values():
-            tree.scrollToTop()
 
     def scroll_places(self) -> dict[str, int]:
         return {shape: tree.verticalScrollBar().value() for shape, tree in self._trees.items()}

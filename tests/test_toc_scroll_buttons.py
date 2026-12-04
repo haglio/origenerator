@@ -1,12 +1,19 @@
 from __future__ import annotations
 
+import pytest
 from PySide6.QtCore import QPoint, QSize
-from PySide6.QtWidgets import QAbstractItemView, QApplication, QLabel
+from PySide6.QtWidgets import QAbstractItemView, QApplication, QFrame, QLabel
 from shared_ui.icons import qt_icon
-from shared_ui.spacing import BUTTON_GAP, BUTTON_ICON_INSET, BUTTON_SIZE, BUTTON_SIZE_HUD
+from shared_ui.spacing import (
+    BUTTON_GAP,
+    BUTTON_ICON_INSET,
+    BUTTON_SIZE,
+    BUTTON_SIZE_HUD,
+    GAP_MEDIUM,
+)
 
 from origenerator import ui_scale
-from origenerator.gallery.shapes import LANDSCAPE, PORTRAIT
+from origenerator.gallery.shapes import BOTH, LANDSCAPE, PORTRAIT, TOGETHER
 from origenerator.gui.gallery_tree import GROUP_ROLE
 from origenerator.gui.split_folder_tree import SplitFolderTree
 from tests.test_folder_tree import _folder_row
@@ -34,9 +41,13 @@ def _right_edge(toc, button) -> int:
     return button.mapTo(toc, QPoint()).x() + button.width()
 
 
+def _top(toc, widget) -> int:
+    return widget.mapTo(toc, QPoint()).y()
+
+
 def test_the_row_over_the_toc_ends_with_a_reticle_and_then_an_up_arrow(qtbot):
     toc, _rows = _toc_too_long_for_its_height(qtbot)
-    reticle, up_arrow = toc.current_folder_button, toc.top_button
+    reticle, up_arrow = toc.over_the_lists.reticle, toc.over_the_lists.up_arrow
 
     assert _drawn(reticle.icon()) == _drawn(qt_icon("reticle"))
     assert _drawn(up_arrow.icon()) == _drawn(qt_icon("arrow_up"))
@@ -49,11 +60,57 @@ def test_the_row_over_the_toc_ends_with_a_reticle_and_then_an_up_arrow(qtbot):
         toc.separate_button, reticle, up_arrow)} == {0}
 
 
-def test_a_column_too_narrow_for_one_row_keeps_the_two_at_its_right_edge(qtbot):
+def test_a_column_too_narrow_for_one_row_keeps_the_two_right_above_portrait_at_its_right_edge(qtbot):
     toc, _rows = _toc_too_long_for_its_height(qtbot, width=150)
 
-    assert _right_edge(toc, toc.top_button) == toc.width()
-    assert toc.current_folder_button.mapTo(toc, QPoint()).y() == 0
+    assert _right_edge(toc, toc.over_the_lists.up_arrow) == toc.width()
+    assert _top(toc, toc.together_button) > _top(toc, toc.separate_button)
+    assert {_top(toc, button) for button in (
+        toc.over_the_lists.reticle, toc.over_the_lists.up_arrow)} == {_top(toc, toc.together_button)}
+
+
+def _pairs(toc):
+    return {PORTRAIT: toc.over_the_lists, LANDSCAPE: toc.over_landscape}
+
+
+def test_landscape_has_a_reticle_and_an_up_arrow_of_its_own_at_the_right_of_its_heading(qtbot):
+    toc, rows = _toc_too_long_for_its_height(qtbot)
+    pair, over = toc.over_landscape, toc.over_the_lists
+    tree = rows[LANDSCAPE][0].treeWidget()
+
+    assert _drawn(pair.reticle.icon()) == _drawn(over.reticle.icon())
+    assert _drawn(pair.up_arrow.icon()) == _drawn(over.up_arrow.icon())
+    assert (pair.reticle.toolTip(), pair.up_arrow.toolTip()) == (
+        over.reticle.toolTip(), over.up_arrow.toolTip())
+    for button, above in ((pair.reticle, over.reticle), (pair.up_arrow, over.up_arrow)):
+        assert _right_edge(toc, button) == _right_edge(toc, above)
+        assert _top(toc, button) >= _top(toc, tree.parentWidget())
+        assert _top(toc, button) + button.height() <= _top(toc, tree)
+
+
+def test_each_word_and_button_over_a_list_is_the_same_distance_from_the_line_under_it(qtbot):
+    toc, rows = _toc_too_long_for_its_height(qtbot)
+    sections = {shape: rows[shape][0].treeWidget().parentWidget()
+                for shape in (PORTRAIT, LANDSCAPE)}
+
+    def clear_under(widget, shape):
+        line = sections[shape].findChild(QFrame, "treeSectionRule")
+        return _top(toc, line) - _top(toc, widget) - widget.height()
+
+    words = {shape: section.findChild(QLabel, "treeSectionName")
+             for shape, section in sections.items()}
+    assert clear_under(words[PORTRAIT], PORTRAIT) == clear_under(words[LANDSCAPE], LANDSCAPE)
+    assert clear_under(toc.over_landscape.up_arrow, LANDSCAPE) == GAP_MEDIUM
+
+
+def test_together_shows_no_landscape_pair(qtbot):
+    toc, _rows = _toc_too_long_for_its_height(qtbot)
+    assert toc.over_landscape.reticle.isVisible()
+
+    toc.choose_shapes(TOGETHER)
+
+    assert not toc.over_landscape.reticle.isVisible()
+    assert toc.over_the_lists.reticle.isVisible()
 
 
 def _in_view(tree, row) -> bool:
@@ -61,18 +118,36 @@ def _in_view(tree, row) -> bool:
     return place.isValid() and tree.viewport().rect().contains(place)
 
 
-def test_the_reticle_scrolls_the_current_folder_into_view(qtbot):
-    toc, rows = _toc_too_long_for_its_height(qtbot)
-    current = rows[LANDSCAPE][5]
-    toc.setCurrentItem(current)
+def _scrolled_away_from(current, rows):
     tree = current.treeWidget()
-    tree.scrollToItem(rows[LANDSCAPE][55], QAbstractItemView.ScrollHint.PositionAtTop)
+    tree.scrollToItem(rows[55], QAbstractItemView.ScrollHint.PositionAtTop)
     assert not _in_view(tree, current)
+    return tree
 
-    toc.current_folder_button.click()
+
+@pytest.mark.parametrize("shape", [PORTRAIT, LANDSCAPE])
+def test_a_lists_reticle_scrolls_its_current_folder_into_view(qtbot, shape):
+    toc, rows = _toc_too_long_for_its_height(qtbot)
+    current = rows[shape][5]
+    toc.setCurrentItem(current)
+    tree = _scrolled_away_from(current, rows[shape])
+
+    _pairs(toc)[shape].reticle.click()
 
     assert _in_view(tree, current)
     assert current not in tree.frozen_rows()
+
+
+@pytest.mark.parametrize(("shape", "other"), [(PORTRAIT, LANDSCAPE), (LANDSCAPE, PORTRAIT)])
+def test_a_lists_reticle_leaves_the_other_list_where_it_is(qtbot, shape, other):
+    toc, rows = _toc_too_long_for_its_height(qtbot)
+    toc.setCurrentItem(rows[other][5])
+    _scrolled_away_from(rows[other][5], rows[other])
+    before = toc.scroll_places()
+
+    _pairs(toc)[shape].reticle.click()
+
+    assert toc.scroll_places() == before
 
 
 def test_the_reticle_does_nothing_with_no_current_folder(qtbot):
@@ -80,19 +155,39 @@ def test_the_reticle_does_nothing_with_no_current_folder(qtbot):
     tree = rows[PORTRAIT][0].treeWidget()
     tree.verticalScrollBar().setValue(7)
 
-    toc.current_folder_button.click()
+    toc.over_the_lists.reticle.click()
 
     assert tree.verticalScrollBar().value() == 7
 
 
-def test_the_up_arrow_scrolls_every_list_to_its_top(qtbot):
+@pytest.mark.parametrize(("shape", "other"), [(PORTRAIT, LANDSCAPE), (LANDSCAPE, PORTRAIT)])
+def test_a_lists_up_arrow_scrolls_that_list_alone_to_its_top(qtbot, shape, other):
     toc, rows = _toc_too_long_for_its_height(qtbot)
-    for shape in (PORTRAIT, LANDSCAPE):
-        rows[shape][0].treeWidget().scrollToBottom()
+    for each in (PORTRAIT, LANDSCAPE):
+        rows[each][0].treeWidget().scrollToBottom()
+    before = toc.scroll_places()
 
-    toc.top_button.click()
+    _pairs(toc)[shape].up_arrow.click()
 
-    assert set(toc.scroll_places().values()) == {0}
+    assert toc.scroll_places() == {**before, shape: 0}
+    assert before[other] > 0
+
+
+def test_in_together_the_pair_over_the_lists_scrolls_its_one_list(qtbot):
+    toc, _rows = _toc_too_long_for_its_height(qtbot)
+    mixed = [_folder_row(f"folder {n}", f"{BOTH}/{n}") for n in range(60)]
+    toc.root_for(BOTH).addChildren(mixed)
+    toc.choose_shapes(TOGETHER)
+    QApplication.processEvents()
+    toc.setCurrentItem(mixed[5])
+    tree = _scrolled_away_from(mixed[5], mixed)
+
+    toc.over_the_lists.reticle.click()
+    found = _in_view(tree, mixed[5])
+    toc.over_the_lists.up_arrow.click()
+
+    assert found
+    assert toc.scroll_places()[BOTH] == 0
 
 
 def test_in_fun_time_the_row_keeps_all_four_with_the_two_at_its_right_edge(qtbot):
@@ -103,8 +198,8 @@ def test_in_fun_time_the_row_keeps_all_four_with_the_two_at_its_right_edge(qtbot
 
     assert toc.separate_button.isVisible()
     assert toc.together_button.isVisible()
-    assert _right_edge(toc, toc.top_button) == toc.width()
-    assert _right_edge(toc, toc.current_folder_button) < toc.top_button.mapTo(toc, QPoint()).x()
+    assert _right_edge(toc, toc.over_the_lists.up_arrow) == toc.width()
+    assert _right_edge(toc, toc.over_the_lists.reticle) < toc.over_the_lists.up_arrow.mapTo(toc, QPoint()).x()
 
 
 def test_in_fun_time_separate_and_together_show_no_words(qtbot):
@@ -119,17 +214,19 @@ def test_in_fun_time_separate_and_together_show_no_words(qtbot):
     assert (in_fun_time, [word.isVisible() for word in words]) == ([False, False], [True, True])
 
 
-def test_in_fun_time_all_four_are_the_size_fun_times_gallery_pane_buttons_are(qtbot):
+def test_in_fun_time_every_button_over_a_list_is_the_size_fun_times_gallery_pane_buttons_are(qtbot):
     toc, _rows = _toc_too_long_for_its_height(qtbot)
 
     toc.draw_at_the_huds_scale(hosted=True)
     QApplication.processEvents()
 
     for button in (toc.separate_button, toc.together_button,
-                   toc.current_folder_button, toc.top_button):
+                   toc.over_the_lists.reticle, toc.over_the_lists.up_arrow,
+                   toc.over_landscape.reticle, toc.over_landscape.up_arrow):
         assert button.size() == QSize(BUTTON_SIZE, BUTTON_SIZE), button.toolTip()
-    gap = toc.top_button.mapTo(toc, QPoint()).x() - _right_edge(toc, toc.current_folder_button)
-    assert gap == BUTTON_GAP
+    for pair in _pairs(toc).values():
+        gap = pair.up_arrow.mapTo(toc, QPoint()).x() - _right_edge(toc, pair.reticle)
+        assert gap == BUTTON_GAP
 
 
 def test_a_toc_handed_back_from_fun_time_draws_its_buttons_small_again(qtbot):
@@ -140,7 +237,7 @@ def test_a_toc_handed_back_from_fun_time_draws_its_buttons_small_again(qtbot):
     QApplication.processEvents()
 
     assert toc.separate_button.isVisible()
-    assert toc.top_button.size() == QSize(BUTTON_SIZE_HUD, BUTTON_SIZE_HUD)
+    assert toc.over_the_lists.up_arrow.size() == QSize(BUTTON_SIZE_HUD, BUTTON_SIZE_HUD)
 
 
 def test_the_buttons_over_the_toc_are_the_size_of_the_gallery_pane_buttons(qtbot):
@@ -148,7 +245,10 @@ def test_the_buttons_over_the_toc_are_the_size_of_the_gallery_pane_buttons(qtbot
     square = QSize(BUTTON_SIZE_HUD, BUTTON_SIZE_HUD)
     filling = QSize(BUTTON_SIZE_HUD - 2 * BUTTON_ICON_INSET, BUTTON_SIZE_HUD - 2 * BUTTON_ICON_INSET)
 
-    for button in (toc.separate_button, toc.together_button, toc.current_folder_button, toc.top_button):
+    for button in (toc.separate_button, toc.together_button,
+                   toc.over_the_lists.reticle, toc.over_the_lists.up_arrow,
+                   toc.over_landscape.reticle, toc.over_landscape.up_arrow):
         assert (button.size(), button.iconSize()) == (square, filling), button.toolTip()
-    gap = toc.top_button.mapTo(toc, QPoint()).x() - _right_edge(toc, toc.current_folder_button)
-    assert gap == ui_scale.landing_at_the_huds_scale(BUTTON_GAP, hosted=False)
+    for pair in _pairs(toc).values():
+        gap = pair.up_arrow.mapTo(toc, QPoint()).x() - _right_edge(toc, pair.reticle)
+        assert gap == ui_scale.landing_at_the_huds_scale(BUTTON_GAP, hosted=False)

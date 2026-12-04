@@ -91,7 +91,8 @@ NO_SETTING = {
         lambda view: [view._buttons.slideshow],
     "the reference, a window opened to look something up": lambda view: [view._app_buttons.reference],
     "where the TOC is scrolled to, which a press moves once": lambda view: [
-        view._tree.current_folder_button, view._tree.top_button],
+        view._tree.over_the_lists.reticle, view._tree.over_the_lists.up_arrow,
+        view._tree.over_landscape.reticle, view._tree.over_landscape.up_arrow],
     ("the star and Enhance at the top, which show the open folder's own switches, kept with the"
      " folder in the library"): lambda view: [view._buttons.favorite, view._buttons.enhance],
 }

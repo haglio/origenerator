@@ -90,6 +90,7 @@ def _scroll_button(icon: str, tip: str, scroll) -> QPushButton:
     button = QPushButton()
     button.setIcon(qt_icon(icon))
     button.setToolTip(tip)
+    button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
     button.clicked.connect(scroll)
     return button
 
@@ -97,6 +98,7 @@ def _scroll_button(icon: str, tip: str, scroll) -> QPushButton:
 class _ScrollButtons(QHBoxLayout):
     def __init__(self, tree_they_scroll, *, gap_under: int = 0):
         super().__init__()
+        self._tree_they_scroll = tree_they_scroll
         self.reticle = _scroll_button(
             "reticle", _CURRENT_FOLDER_TIP, lambda: tree_they_scroll().scroll_to_the_current_folder())
         self.up_arrow = _scroll_button(
@@ -109,6 +111,11 @@ class _ScrollButtons(QHBoxLayout):
         self.setSpacing(landing(BUTTON_GAP))
         for button in (self.reticle, self.up_arrow):
             fill_square_with_icon(button, size=landing(BUTTON_SIZE))
+
+    def gray_what_would_do_nothing(self) -> None:
+        tree = self._tree_they_scroll()
+        self.reticle.setEnabled(tree.currentItem() is not None)
+        self.up_arrow.setEnabled(tree.verticalScrollBar().value() > 0)
 
 
 def _heading(shape: str, scroll_buttons: _ScrollButtons | None) -> QFrame:
@@ -249,6 +256,11 @@ class SplitFolderTree(QWidget):
             self._active = self._shapes[0]
         self.separate_button.setChecked(self._shapes == SEPARATE)
         self.together_button.setChecked(self._shapes == TOGETHER)
+        self._gray_the_scroll_buttons()
+
+    def _gray_the_scroll_buttons(self) -> None:
+        for pair in (self.over_the_lists, self.over_landscape):
+            pair.gray_what_would_do_nothing()
 
     def _build_section(self, group_role, shape: str) -> QWidget:
         section = QWidget()
@@ -276,6 +288,9 @@ class SplitFolderTree(QWidget):
         tree.favorite_clicked.connect(self.favorite_clicked)
         tree.delete_clicked.connect(self.delete_clicked)
         tree.dropped.connect(self.dropped)
+        for moved in (tree.selectionModel().currentChanged, tree.model().modelReset,
+                      tree.verticalScrollBar().valueChanged):
+            moved.connect(self._gray_the_scroll_buttons)
         column.addWidget(tree, 1)
 
         self._trees[shape] = tree

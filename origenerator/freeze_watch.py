@@ -3,7 +3,6 @@ from __future__ import annotations
 import ctypes
 import faulthandler
 import logging
-import sys
 import threading
 import time
 from collections import Counter
@@ -19,6 +18,7 @@ from origenerator.where_the_time_went import (
     LooksAtAThread,
     ProcessorTime,
     ThreadClock,
+    every_threads_stack,
     most_often_first,
 )
 from origenerator.who_held_the_processors import Held, ProgramNames, held_between, read_programs
@@ -206,14 +206,14 @@ class _Minute:
 class StallRecord:
     def __init__(self, window: AnsweringWindow, window_thread: int, *,
                  read: Callable[[], ProcessorTime], clock=time.monotonic, wall=time.time,
-                 frames=sys._current_frames, pause=None,
+                 stacks=every_threads_stack, pause=None,
                  programs: Callable[[], dict] = read_programs) -> None:
         self._window = window
         self._window_thread = window_thread
         self._read = read
         self._clock = clock
         self._wall = wall
-        self._frames = frames
+        self._stacks = stacks
         self._programs = programs
         self._program_names = ProgramNames()
         self._stopped = threading.Event()
@@ -239,7 +239,7 @@ class StallRecord:
         if not self._window.answers_within(LATE_AFTER_S):
             if self._stall is None:
                 self._stall = _Stall(asked_at, asked_on_the_wall, reading,
-                                     LooksAtAThread(self._window_thread, frames=self._frames),
+                                     LooksAtAThread(self._window_thread, stacks=self._stacks),
                                      self._programs_now())
             self._stall.looks.look()
             return

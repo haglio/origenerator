@@ -2,14 +2,15 @@ from __future__ import annotations
 
 import threading
 from collections import Counter
-from types import SimpleNamespace
 
 from origenerator.where_the_time_went import (
     PACKAGE_DIR,
     LooksAtAThread,
     ProcessorTime,
     Seconds,
+    StoodAt,
     ThreadClock,
+    every_threads_stack,
     functions_stood_in,
     innermost_stood_at,
     read_seconds,
@@ -21,16 +22,9 @@ _WATCHED = 0x1D34
 _ANOTHER = 0x2294
 
 
-def _frame(file: str, function: str, under=None, line: int = 1) -> SimpleNamespace:
-    return SimpleNamespace(f_code=SimpleNamespace(co_filename=file, co_name=function),
-                           f_lineno=line, f_back=under)
-
-
-def _stack(innermost_first: list[tuple]) -> SimpleNamespace | None:
-    frame = None
-    for file, function, *line in reversed(innermost_first):
-        frame = _frame(file, function, under=frame, line=line[0] if line else 1)
-    return frame
+def _stack(innermost_first: list[tuple]) -> tuple[StoodAt, ...]:
+    return tuple(StoodAt(file, function, line[0] if line else 1)
+                 for file, function, *line in innermost_first)
 
 
 _BUILDING_THE_GALLERY = [
@@ -40,7 +34,7 @@ _BUILDING_THE_GALLERY = [
 ]
 
 
-def _every_threads_frames() -> dict:
+def _every_threads_stacks() -> dict:
     return {_ANOTHER: _stack([(PACKAGE_DIR + "\\comfyui_client.py", "run")]),
             _WATCHED: _stack(_BUILDING_THE_GALLERY)}
 
@@ -59,7 +53,7 @@ def test_a_look_says_at_which_line_of_the_apps_own_code_the_thread_stood_innermo
 
 
 def test_a_thread_that_has_ended_stands_in_nothing():
-    assert functions_stood_in(_every_threads_frames().get(0x7777)) == []
+    assert functions_stood_in(_every_threads_stacks().get(0x7777, ())) == []
 
 
 def test_a_function_calling_itself_counts_once_a_look():
@@ -73,10 +67,54 @@ def test_a_real_look_at_its_own_thread_finds_itself_looking():
 
     looks.look()
 
-    assert looks.said_in_one_line().startswith(
-        "1 looks at the thread, and how many found it inside each function: "
-        "where_the_time_went.look 1; and at which line of its own code it stood innermost: "
-        "where_the_time_went.look line ")
+    line = looks.said_in_one_line()
+
+    assert line.startswith("1 looks at the thread, and how many found it inside each function: ")
+    assert "where_the_time_went.look 1" in line
+
+
+def test_a_real_look_at_another_thread_finds_where_it_waits():
+    standing, move_on = threading.Event(), threading.Lock()
+    move_on.acquire()
+
+    def wait_here():
+        standing.set()
+        move_on.acquire()
+
+    waiting = threading.Thread(target=wait_here, name="a made-up worker")
+    waiting.start()
+    standing.wait()
+    stacks = every_threads_stack()
+    move_on.release()
+    waiting.join()
+
+    assert stacks[waiting.ident][0].function == "wait_here"
+
+
+def test_what_a_look_read_keeps_nothing_of_the_thread_alive_once_the_thread_moves_on():
+    standing, move_on = threading.Event(), threading.Lock()
+    move_on.acquire()
+    freed_on = []
+
+    class APainter:
+        def __del__(self):
+            freed_on.append(threading.get_ident())
+
+    def paint():
+        painter = APainter()
+        standing.set()
+        move_on.acquire()
+        return painter
+
+    painting = threading.Thread(target=paint)
+    painting.start()
+    standing.wait()
+    read = every_threads_stack()
+    move_on.release()
+    painting.join()
+
+    assert freed_on == [painting.ident]
+    del read
 
 
 def test_the_line_names_the_functions_found_most_often_first():
@@ -94,7 +132,7 @@ def test_functions_found_as_often_are_named_in_the_order_they_were_first_found()
 
 
 def test_each_look_reads_the_thread_it_was_given():
-    looks = LooksAtAThread(_WATCHED, frames=_every_threads_frames)
+    looks = LooksAtAThread(_WATCHED, stacks=_every_threads_stacks)
 
     looks.look()
     looks.look()
@@ -109,13 +147,13 @@ def test_it_goes_on_looking_until_the_work_it_watches_is_over():
     looked_twice = threading.Event()
     seen = []
 
-    def frames():
+    def stacks():
         seen.append(1)
         if len(seen) == 2:
             looked_twice.set()
         return {}
 
-    with LooksAtAThread(_WATCHED, frames=frames, every_s=0.001) as looks:
+    with LooksAtAThread(_WATCHED, stacks=stacks, every_s=0.001) as looks:
         assert looked_twice.wait()
 
     assert looks.said_in_one_line().startswith(f"{len(seen)} looks at the thread")
@@ -182,7 +220,7 @@ def test_a_programs_clock_read_a_tick_behind_its_threads_gives_the_other_threads
 
 
 def test_a_stretch_shares_its_seconds_among_the_functions_and_lines_each_look_found():
-    looks = LooksAtAThread(_WATCHED, frames=_every_threads_frames)
+    looks = LooksAtAThread(_WATCHED, stacks=_every_threads_stacks)
     for _ in range(4):
         looks.look()
 

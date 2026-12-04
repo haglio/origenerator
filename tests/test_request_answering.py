@@ -12,7 +12,7 @@ from origenerator.db import Database, NewGeneration, NewRequest
 from origenerator.db_requests import Turn
 from origenerator.graphics_card import leave_the_graphics_card
 from origenerator.gui.request_answering import RequestAnswerer
-from origenerator.prompt_edit import NO_GRAPHICS_CARD
+from origenerator.prompt_edit import ADD, NO_GRAPHICS_CARD, REWRITTEN, PromptRevision, unanswered
 from origenerator.queue_line import ModelHold
 from tests.waiting import until
 
@@ -26,6 +26,7 @@ class _Jobs:
         self.let_go += 1
 
 
+_THE_REVISION = PromptRevision("a lantern", "", "a lit lantern", "", "lit", ADD, REWRITTEN)
 _A_CLIENT = object()
 
 
@@ -49,7 +50,7 @@ def test_the_model_is_asked_off_the_ui_thread_with_the_items_exchange_and_the_no
     def work_out(positive, negative, words, **known):
         seen.update(thread=threading.current_thread(), exchange=known["exchange"], notes=known["notes"],
                     asked=(positive, negative, words))
-        return "the revision"
+        return _THE_REVISION
 
     answerer, db, jobs, parent = _answerer(qtbot, tmp_path, work_out=work_out)
     db.record_request(NewRequest(prompt_id="g1", source_prompt_id="src", heard="", asked="a hat"))
@@ -61,7 +62,7 @@ def test_the_model_is_asked_off_the_ui_thread_with_the_items_exchange_and_the_no
     answerer.ask("g1", ("a woman, a hat", "blurry"), "no hat", owner=parent, then=answers.append)
 
     assert jobs.model_hold
-    until(lambda: answers == ["the revision"])
+    until(lambda: answers == [_THE_REVISION])
     assert seen["asked"] == ("a woman, a hat", "blurry", "no hat")
     assert [(turn.said, turn.answered) for turn in seen["exchange"]] == [("a hat", "Gave her a hat.")]
     assert seen["notes"].patterns == "the patterns"
@@ -77,7 +78,7 @@ def test_what_was_asked_since_the_item_was_shown_follows_its_saved_exchange(qtbo
 
     def work_out(positive, negative, words, **known):
         seen.update(exchange=known["exchange"])
-        return "the revision"
+        return _THE_REVISION
 
     answerer, db, _jobs, parent = _answerer(qtbot, tmp_path, work_out=work_out)
     db.record_request(NewRequest(prompt_id="g1", source_prompt_id="src", heard="", asked="a hat"))
@@ -87,7 +88,7 @@ def test_what_was_asked_since_the_item_was_shown_follows_its_saved_exchange(qtbo
     answerer.ask("g1", ("a woman, a hat, a scarf", "blurry"), "no scarf",
                  since=[Turn("a scarf", "Gave her a scarf.")], owner=parent, then=answers.append)
 
-    until(lambda: answers == ["the revision"])
+    until(lambda: answers == [_THE_REVISION])
     assert [(turn.said, turn.answered) for turn in seen["exchange"]] == [
         ("a hat", "Gave her a hat."), ("a scarf", "Gave her a scarf.")]
 
@@ -97,14 +98,14 @@ def test_an_item_nothing_was_asked_of_starts_with_no_exchange(qtbot, tmp_path):
 
     def work_out(positive, negative, words, **known):
         seen.update(exchange=known["exchange"], notes=known["notes"], examples=known["examples"])
-        return "the revision"
+        return _THE_REVISION
 
     answerer, _db, _jobs, parent = _answerer(qtbot, tmp_path, work_out=work_out)
     answers = []
 
     answerer.ask("fresh", ("a woman", ""), "a hat", owner=parent, then=answers.append)
 
-    until(lambda: answers == ["the revision"])
+    until(lambda: answers == [_THE_REVISION])
     assert seen == {"exchange": [], "notes": None, "examples": []}
 
 
@@ -114,7 +115,7 @@ def test_his_own_prompts_that_touch_the_request_are_gathered_newest_first_for_th
 
     def work_out(positive, negative, words, **known):
         seen["examples"] = known["examples"]
-        return "the revision"
+        return _THE_REVISION
 
     answerer, db, _jobs, parent = _answerer(qtbot, tmp_path, work_out=work_out)
     for pid, prompt, negative in (("g1", "a dog on a park bench, wagging tail", "blurry, cats"),
@@ -127,7 +128,7 @@ def test_his_own_prompts_that_touch_the_request_are_gathered_newest_first_for_th
 
     answerer.ask("fresh", ("a woman", ""), "add a dog", owner=parent, then=answers.append)
 
-    until(lambda: answers == ["the revision"])
+    until(lambda: answers == [_THE_REVISION])
     assert seen["examples"] == [("two dogs chasing a stick, wagging tails", ""),
                                 ("a dog on a park bench, wagging tail", "blurry, cats")]
 
@@ -137,7 +138,7 @@ def test_every_prompt_of_his_goes_along_for_the_way_he_adds_a_thing(qtbot, tmp_p
 
     def work_out(positive, negative, words, **known):
         seen["his_prompts"] = known["his_prompts"]
-        return "the revision"
+        return _THE_REVISION
 
     answerer, db, _jobs, parent = _answerer(qtbot, tmp_path, work_out=work_out)
     scenes = ("a park, a bench, autumn", "a sofa, a lamp, evening", "a beach, a pier, noon")
@@ -150,7 +151,7 @@ def test_every_prompt_of_his_goes_along_for_the_way_he_adds_a_thing(qtbot, tmp_p
 
     answerer.ask("fresh", ("a woman", ""), "add a dog", owner=parent, then=answers.append)
 
-    until(lambda: answers == ["the revision"])
+    until(lambda: answers == [_THE_REVISION])
     assert seen["his_prompts"] == tuple(
         (prompt, "blurry, cats")
         for prompt in [*scenes, *(f"{scene}, a dog, wagging tail" for scene in scenes)])
@@ -158,7 +159,7 @@ def test_every_prompt_of_his_goes_along_for_the_way_he_adds_a_thing(qtbot, tmp_p
 
 def test_the_line_is_let_go_even_when_the_one_who_asked_is_gone(qtbot, tmp_path):
     answerer, _db, jobs, _parent = _answerer(
-        qtbot, tmp_path, work_out=lambda *args, **settings: "the revision")
+        qtbot, tmp_path, work_out=lambda *args, **settings: _THE_REVISION)
     owner = QWidget()
     answers = []
     answerer.ask("g1", ("a woman", ""), "a hat", owner=owner, then=answers.append)
@@ -192,13 +193,13 @@ def test_with_no_comfyui_the_card_is_not_waited_for(qtbot, tmp_path):
         raise AssertionError("waited")
 
     answerer, _db, _jobs, parent = _answerer(
-        qtbot, tmp_path, work_out=lambda *args, **settings: "the revision", wait=never_wait,
+        qtbot, tmp_path, work_out=lambda *args, **settings: _THE_REVISION, wait=never_wait,
         client=None)
     answers = []
 
     answerer.ask("g1", ("a woman", ""), "a hat", owner=parent, then=answers.append)
 
-    until(lambda: answers == ["the revision"])
+    until(lambda: answers == [_THE_REVISION])
 
 
 def test_a_failure_answers_with_nothing_and_logs_only_its_kind(qtbot, tmp_path, caplog):
@@ -240,6 +241,14 @@ def test_a_request_the_model_gave_no_answer_to_is_logged_with_the_seconds_it_too
         "The model gave no answer to a Request in 12.5 s")
 
 
+def test_a_request_whose_model_stopped_short_is_logged_as_unanswered(qtbot, tmp_path, caplog):
+    def stopped_short(positive, negative, words, **_known):
+        return unanswered("a lantern", "", "more example lanterns")
+
+    assert _how_it_ended(qtbot, tmp_path, caplog, work_out=stopped_short) == (
+        "The model gave no answer to a Request in 12.5 s")
+
+
 def test_a_request_with_no_graphics_card_is_logged_with_the_seconds_it_took(qtbot, tmp_path, caplog):
     assert _how_it_ended(qtbot, tmp_path, caplog, work_out=None,
                          wait=lambda comfyui, holder, **settings: False) == (
@@ -251,7 +260,7 @@ def test_the_settings_he_may_change_ride_along_to_the_model(qtbot, tmp_path):
 
     def work_out(positive, negative, words, **given):
         seen.update(given)
-        return "the revision"
+        return _THE_REVISION
 
     answerer, _db, _jobs, parent = _answerer(qtbot, tmp_path, work_out=work_out)
     answers = []
@@ -259,7 +268,7 @@ def test_the_settings_he_may_change_ride_along_to_the_model(qtbot, tmp_path):
     answerer.ask(None, ("a woman", ""), "fewer steps", settings=("told",), owner=parent,
                  then=answers.append)
 
-    until(lambda: answers == ["the revision"])
+    until(lambda: answers == [_THE_REVISION])
     assert seen["settings"] == ("told",)
 
 
@@ -268,14 +277,14 @@ def test_a_request_about_a_story_is_worked_out_scene_by_scene(qtbot, tmp_path):
 
     def work_out(positive, negative, words, **given):
         told.update(given)
-        return "the revision"
+        return _THE_REVISION
 
     answerer, _db, _jobs, parent = _answerer(qtbot, tmp_path, work_out=work_out)
     answers = []
 
     answerer.ask(None, ("a dog", ""), "a hat", in_scenes=True, owner=parent, then=answers.append)
 
-    until(lambda: answers == ["the revision"])
+    until(lambda: answers == [_THE_REVISION])
     assert told["in_scenes"] is True
 
 
@@ -287,7 +296,7 @@ def _answered(qtbot, answerer, parent, words="a hat"):
 
 
 def _the_revision(*_args, **_known):
-    return "the revision"
+    return _THE_REVISION
 
 
 def test_the_model_stays_on_the_graphics_card_after_an_answer_until_it_is_sent_away(qtbot, tmp_path):
@@ -314,7 +323,7 @@ def test_a_request_asked_while_the_model_is_still_loaded_does_not_wait_for_the_c
     answerer, _db, jobs, parent = _answerer(qtbot, tmp_path, work_out=_the_revision, wait=wait)
     _answered(qtbot, answerer, parent)
 
-    assert _answered(qtbot, answerer, parent, "a scarf") == "the revision"
+    assert _answered(qtbot, answerer, parent, "a scarf") == _THE_REVISION
 
     assert len(waited) == 1
     assert jobs.model_hold.stays

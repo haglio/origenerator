@@ -14,11 +14,16 @@ from origenerator.completion import home_of_what_it_makes
 from origenerator.db import Database
 from origenerator.funscript import funscript_path_for
 from origenerator.gallery.enhance import original_files_of
-from origenerator.gallery.output import output_file_path, parse_file_list, place_of_its_own
+from origenerator.gallery.output import (
+    key_of_its_own_place,
+    output_file_path,
+    parse_file_list,
+    place_of_its_own,
+)
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.record_fold import file_key
-from origenerator.relocate import FILE_LISTS
+from origenerator.relocate import followed_in_every_file_list
 from origenerator.reorganized_homes import shape_of_a_saved_file
 from origenerator.workflows import workflow_named
 
@@ -67,17 +72,9 @@ THE_FILES_HAVE_MOVED = "--the-files-have-moved"
 
 def records_that_follow(db: Database, planned: dict, places: OutputPlaces, reorganized: OutputPlaces) -> int:
     home_of = {Path(saved): Path(home) for saved, home, *_how_the_mover_tells_it in planned["moves"]}
-    following = 0
+    following = followed_in_every_file_list(
+        db, lambda files: sum(_follows(record, home_of, places, reorganized) for record in files))
     for row in db.list_generations():
-        updates = {}
-        for column in FILE_LISTS:
-            files = parse_file_list(row.get(column))
-            followed = sum(_follows(record, home_of, places, reorganized) for record in files)
-            if followed:
-                updates[column] = json.dumps(files)
-                following += followed
-        if updates:
-            db.update_generation(row["prompt_id"], **updates)
         enhanced_by_evolver = home_of.get(Path(row.get("evolver_upscale") or ""))
         if enhanced_by_evolver:
             db.set_evolver_upscale(row["prompt_id"], str(enhanced_by_evolver), row.get("evolver_upscaled_at"))
@@ -89,7 +86,7 @@ def _follows(record: dict, home_of: dict[Path, Path], places: OutputPlaces, reor
     home = home_of.get(output_file_path(record, places))
     if home is None:
         return False
-    names_its_own_place = next((key for key in ("path", "library_path") if record.get(key)), None)
+    names_its_own_place = key_of_its_own_place(record)
     if names_its_own_place:
         record[names_its_own_place] = str(home)
     else:

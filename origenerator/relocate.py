@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 from collections import defaultdict
+from collections.abc import Callable
 from pathlib import Path
 
 from origenerator.funscript import funscript_path_for
@@ -50,17 +51,21 @@ def _move_script(was: Path, now: Path, places: OutputPlaces) -> None:
             logger.warning("A moved video's script stayed at %s: %s", script, e)
 
 
-def relocate_moved_outputs(db, places: OutputPlaces) -> int:
-    index = _by_name(places)
+def followed_in_every_file_list(db, followed_in: Callable[[list], int]) -> int:
     moved = 0
     for row in db.list_generations():
         updates = {}
         for column in FILE_LISTS:
             files = parse_file_list(row.get(column))
-            followed = _followed(files, index, places) if files else 0
+            followed = followed_in(files) if files else 0
             if followed:
                 updates[column] = json.dumps(files)
                 moved += followed
         if updates:
             db.update_generation(row["prompt_id"], **updates)
     return moved
+
+
+def relocate_moved_outputs(db, places: OutputPlaces) -> int:
+    index = _by_name(places)
+    return followed_in_every_file_list(db, lambda files: _followed(files, index, places))

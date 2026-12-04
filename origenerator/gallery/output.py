@@ -101,8 +101,13 @@ def output_file_path(file: dict, places: OutputPlaces) -> Path:
     return places.folder(file.get("subfolder") or "") / (file.get("filename") or "")
 
 
+def key_of_its_own_place(file: dict) -> str | None:
+    return next((key for key in ("path", "library_path") if file.get(key)), None)
+
+
 def place_of_its_own(file: dict) -> str | None:
-    return file.get("path") or file.get("library_path")
+    key = key_of_its_own_place(file)
+    return file[key] if key else None
 
 
 def stems_made_as(row: dict) -> frozenset[str]:

@@ -1901,3 +1901,19 @@ def test_a_slideshow_on_videos_plays_every_video_no_model_made(qtbot, monkeypatc
     slideshow = view.slideshows.showing
     assert {"n1", "n2", "n3"} <= set(_in_play_order(slideshow))
     slideshow.close()
+
+
+def test_a_generate_tabs_video_keeps_step_with_the_slideshow_playing_it(qtbot, monkeypatch):
+    view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]))
+    qtbot.addWidget(view)
+    viewport = view.generate_pane.current_generate_tab()._viewport
+    asked = []
+    monkeypatch.setattr(view.slideshows, "surfaces",
+                        lambda: [SimpleNamespace(plays=asked.append)])
+    viewport._player = SimpleNamespace(play=lambda: None, pause=lambda: None)
+    viewport._stack.setCurrentWidget(viewport._video)
+    viewport._generation = "v1"
+
+    viewport.set_behind(False)
+
+    assert asked == ["v1"]

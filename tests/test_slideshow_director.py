@@ -3984,3 +3984,13 @@ def test_a_spoken_pause_pauses_the_room_once_and_play_plays_it_again(slideshows)
 
     assert host.room_paused == [True, False]
     assert made[0].paused is False
+
+
+def test_the_slideshow_playing_an_item_is_found_among_the_ones_open(slideshows):
+    director, _host, made = slideshows(fun_time=FakeSession())
+    director.open([("a.mp4", "video", "g1", None)], shape=LANDSCAPE)
+    director.open([("b.mp4", "video", "g2", None)], shape=PORTRAIT)
+    for slideshow, plays in zip(made, ("g1", "g2"), strict=True):
+        slideshow.plays = plays.__eq__
+
+    assert [director.playing(prompt_id) for prompt_id in ("g1", "g2", "g3")] == [*made, None]

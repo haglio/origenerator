@@ -1958,6 +1958,9 @@ class GenerateTab(DropZones):
     def set_in_front(self, in_front: bool) -> None:
         self._viewport.set_behind(not in_front)
 
+    def follow_slideshows(self, slideshow_playing) -> None:
+        self._viewport.follow(slideshow_playing)
+
     def video_on_screen(self) -> str | None:
         return self._viewport.video_on_screen()
 

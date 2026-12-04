@@ -328,6 +328,9 @@ class SlideshowDirector:
             surfaces.append(surface)
         return surfaces
 
+    def playing(self, prompt_id: str):
+        return next((surface for surface in self.surfaces() if surface.plays(prompt_id)), None)
+
     def where_its_windows_show(self) -> list[QRect]:
         up = self._window_up() if self._fun_time is None else None
         place = None if up is None else up.shown.where_it_shows()

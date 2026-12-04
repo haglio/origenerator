@@ -3,7 +3,7 @@ from __future__ import annotations
 import contextlib
 import os
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from app_support.video_names import stem_as_made
@@ -115,8 +115,12 @@ def _held_in_trash(places: OutputPlaces) -> set[str]:
 
 
 def _names_down_the_lanes(places: OutputPlaces) -> set[str]:
-    return {stem_as_made(path) + path.suffix for lane in _where_a_filed_name_may_be_worn(places)
-            for path in Path(lane).rglob("*")}
+    return {made_as for lane in _where_a_filed_name_may_be_worn(places) for made_as, _path in made_as_down(lane)}
+
+
+def made_as_down(lane: Path) -> Iterator[tuple[str, Path]]:
+    for path in Path(lane).rglob("*"):
+        yield stem_as_made(path) + path.suffix, path
 
 
 def _where_a_filed_name_may_be_worn(places: OutputPlaces) -> tuple[Path, ...]:

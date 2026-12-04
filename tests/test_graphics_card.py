@@ -34,10 +34,10 @@ class _ComfyUI:
         self.let_go += 1
 
 
-def _wait(comfyui, tmp_path, *, memory=lambda: (14000, 16303), deadline_s=600.0):
+def _wait(comfyui, tmp_path, *, memory=lambda: (14000, 16303), gives_up_on_the_fake_clock_after=600.0):
     clock = _Clock()
     got_it = graphics_card.wait_for_the_graphics_card(comfyui, "Origenerator's Request", memory=memory,
-                                             clock=clock, sleep=clock.sleep, deadline_s=deadline_s,
+                                             clock=clock, sleep=clock.sleep, deadline_s=gives_up_on_the_fake_clock_after,
                                              claim_path=tmp_path / "claim.json")
     return got_it, clock
 
@@ -55,7 +55,7 @@ def test_comfyui_is_waited_for_then_asked_to_let_go_of_its_models(tmp_path):
 def test_a_comfyui_that_never_finishes_within_the_deadline_is_given_up_on(tmp_path):
     comfyui = _ComfyUI([{"a"}])
 
-    got_it, clock = _wait(comfyui, tmp_path, deadline_s=60.0)
+    got_it, clock = _wait(comfyui, tmp_path, gives_up_on_the_fake_clock_after=60.0)
 
     assert got_it is False
     assert comfyui.let_go == 0
@@ -109,7 +109,7 @@ def test_the_model_takes_the_one_claim_on_the_card_and_lets_go_of_it_after(tmp_p
 def test_giving_up_on_a_busy_comfyui_says_comfyui_held_the_card(tmp_path, caplog):
     caplog.set_level("INFO", logger="origenerator.graphics_card")
 
-    _wait(_ComfyUI([{"a"}]), tmp_path, deadline_s=10.0)
+    _wait(_ComfyUI([{"a"}]), tmp_path, gives_up_on_the_fake_clock_after=10.0)
 
     assert "ComfyUI was still making something after 10 s" in caplog.text
 
@@ -118,7 +118,7 @@ def test_giving_up_on_a_claimed_card_names_the_program_that_holds_it(tmp_path, c
     caplog.set_level("INFO", logger="origenerator.graphics_card")
     assert card_claim.take("Example Look 1.1 training", another_program.pid, tmp_path / "claim.json")
 
-    _wait(_ComfyUI([set()]), tmp_path, deadline_s=10.0)
+    _wait(_ComfyUI([set()]), tmp_path, gives_up_on_the_fake_clock_after=10.0)
 
     assert "Example Look 1.1 training still held the graphics card after 10 s" in caplog.text
 
@@ -127,7 +127,7 @@ def test_a_card_a_trainer_holds_is_waited_for_until_the_trainer_lets_go(tmp_path
     claim = tmp_path / "claim.json"
     assert card_claim.take("Example Look 1.1 training", another_program.pid, claim)
 
-    got_it, _ = _wait(_ComfyUI([set()]), tmp_path, deadline_s=30.0)
+    got_it, _ = _wait(_ComfyUI([set()]), tmp_path, gives_up_on_the_fake_clock_after=30.0)
     assert got_it is False
     assert json.loads(claim.read_text(encoding="utf-8"))["pid"] == another_program.pid
 

@@ -20,10 +20,11 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from shared_ui.colors import BLUE_LIGHT, TEXT_PRIMARY
+from shared_ui.colors import BLUE_LIGHT, TEXT_PRIMARY, YELLOW
 from shared_ui.spacing import GAP_SMALL, MARGIN_STANDARD
 from shared_ui.toggle_switch import ToggleSwitch
 
+from origenerator import prompt_edit
 from origenerator.db_requests import Turn
 from origenerator.gui.cancel_bar import CancelBar
 from origenerator.gui.change_mark import ChangeMark
@@ -188,7 +189,9 @@ class _Conversation(QTextEdit):
         for index, entry in enumerate(entries):
             _paragraph(cursor, entry.said, BLUE_LIGHT, above=GAP_SMALL if index else 0)
             if entry.answered:
-                _paragraph(cursor, entry.answered, TEXT_PRIMARY, indent=MARGIN_STANDARD)
+                _paragraph(cursor, entry.answered,
+                           YELLOW if prompt_edit.is_unanswered(entry.answered) else TEXT_PRIMARY,
+                           indent=MARGIN_STANDARD)
             self._show_what_was_made(cursor, index, entry, made[index], showing)
         self.setVisible(bool(entries))
         self._fit()

@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
 from shared_ui.message_shape import ERROR, INFO, WARNING, answering_what_he_said
 
-from origenerator import gallery, request_settings
+from origenerator import gallery, prompt_edit, request_settings
 from origenerator.animate_command import AnimateRequest
 from origenerator.gallery.collection import collection
 from origenerator.gallery.voice_commands import said_in
@@ -445,7 +445,7 @@ class VoiceRouter(QObject):
         if not revision.changed:
             self._answer_request(
                 slideshow, revision.answer or f"“{revision.term}” is already how you asked for it",
-                spoken, kind=INFO if revision.answer else WARNING)
+                spoken, kind=INFO if revision.answer and not prompt_edit.is_unanswered(revision.answer) else WARNING)
             return
         message, kind = self._host.queue_request(*asked, spoken, revision)
         self._answer_request(slideshow, message, spoken, kind=kind)

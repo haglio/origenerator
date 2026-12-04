@@ -16,6 +16,7 @@ from origenerator.gui.gallery_pane_buttons import GROUP_TIP
 from origenerator.gui.picking import Picks
 from origenerator.gui.starting_rows import StartingRows
 from origenerator.gui.voice_router import REQUEST_KIND, VoiceRouter, VoiceSources, VoiceSwitches
+from origenerator.prompt_edit import TOO_BUSY, unanswered
 from origenerator.setter_voice import setter_phrases
 from origenerator.voice.app_commands import (
     AppCommand,
@@ -967,6 +968,18 @@ def test_a_spoken_request_whose_model_is_loading_says_so_over_the_slideshow(rout
     requests.told["loading"]()
 
     assert slideshow.requests[-1] == ("loading the model to work out “no hat”…", True, INFO)
+
+
+def test_a_spoken_request_the_model_never_answered_is_said_as_a_warning(router):
+    requests = AnswererThatAsksNoLocalModel()
+    slideshow = FakeSlideshow()
+    voice, _host, _slideshows = router(rows=[_row("g1")], requests=requests,
+                                       slideshows=FakeSlideshows(showing=slideshow))
+    voice._begin_request("g1", Spoken("no hat"))
+
+    requests.then(unanswered("a woman, a hat", "", "no hat", TOO_BUSY))
+
+    assert slideshow.requests[-1] == (TOO_BUSY, False, WARNING)
 
 
 def test_a_spoken_request_tells_the_model_whether_the_items_prompts_take_weights(router):

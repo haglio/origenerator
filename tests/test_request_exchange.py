@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
 from PySide6.QtGui import (
     QColor,
@@ -24,6 +25,7 @@ from origenerator.gui.progress_bar import ProgressBar
 from origenerator.gui.request_exchange import RequestExchange, _Thumbnail
 from origenerator.gui.source_tile import SourceTile
 from origenerator.gui.stylesheet import build_stylesheet
+from origenerator.prompt_edit import NO_ANSWER, TOO_BUSY
 from tests.change_marks import shows_the_delta
 from tests.waiting import until
 
@@ -120,6 +122,16 @@ def test_his_words_wear_one_color_and_the_answer_sits_a_step_to_the_right_in_pla
     assert words.begin().fragment().charFormat().foreground().color() == BLUE_LIGHT
     assert answer.begin().fragment().charFormat().foreground().color() == TEXT_PRIMARY
     assert (words.blockFormat().leftMargin(), answer.blockFormat().leftMargin()) == (0, MARGIN_STANDARD)
+
+
+@pytest.mark.parametrize("unanswered", [NO_ANSWER, TOO_BUSY])
+def test_an_answer_the_model_never_gave_is_written_in_yellow_as_a_warning(qtbot, unanswered):
+    exchange = _exchange(qtbot)
+
+    exchange.show_exchange([("a hat", unanswered)])
+
+    answer = exchange._conversation.document().findBlockByNumber(1)
+    assert answer.begin().fragment().charFormat().foreground().color() == YELLOW
 
 
 def test_the_exchange_grows_with_the_conversation_until_twenty_lines(qtbot):

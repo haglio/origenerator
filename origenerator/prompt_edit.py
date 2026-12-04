@@ -35,6 +35,10 @@ NO_ANSWER = "The model couldn't answer, so nothing changed."
 TOO_BUSY = ("The resources the model needs are too busy right now for it to answer you in a "
             "reasonable amount of time.")
 
+
+def is_unanswered(answer: str) -> bool:
+    return answer in (NO_ANSWER, TOO_BUSY)
+
 _WINDOWS_TOKENS = (8192, 16384, 32768)
 _ANSWER_TOKENS = 512
 _CHARACTERS_A_TOKEN = 3.5

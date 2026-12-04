@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from itertools import chain
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
@@ -149,8 +150,8 @@ class RelatedMedia(QWidget):
 
         def start_image_of(item: dict) -> dict | None:
             return in_the_library(item) or source_image_of(item, held)
-        videos = [video for video in (*self._video_rows(), *self._held_of_kind(MediaType.VIDEO))
-                  if produced_output(video)]
+        in_the_library_and_held = (self._video_rows(), self._held_of_kind(MediaType.VIDEO))
+        videos = [video for video in chain(*in_the_library_and_held) if produced_output(video)]
         prompt_id = row.get("prompt_id")
         self.show_requests_and_batch_modified(prompt_id)
         trimmed_from, animated_from = self._made_from(row, start_image_of, videos)
@@ -158,7 +159,8 @@ class RelatedMedia(QWidget):
                 else ANIMATED_INTO)
         self._animations.show_links(
             animated_from + self._settings_from(row)
-            + [(into, video) for video in self._animated_videos(row, start_image_of, videos)]
+            + [(into, video) for video in
+               self._animated_videos(row, start_image_of, in_the_library_and_held)]
             + self._made_with_settings_of(row, videos),
             self._name_of, self._trashed())
         alternates = alternate_versions(row, videos) if prompt_id else []
@@ -254,13 +256,16 @@ class RelatedMedia(QWidget):
         return self._row_of(prompt_id) or next(
             (held for held in self._held_rows() if held["prompt_id"] == prompt_id), None)
 
-    def _animated_videos(self, row: dict, start_image_of, videos: list[dict]) -> list[dict]:
+    def _animated_videos(self, row: dict, start_image_of, among: tuple[list[dict], ...]
+                         ) -> list[dict]:
         image = row
         if media_type_of_row(row) != MediaType.IMAGE:
             image = start_image_of(row)
             if image is None or not was_taken_from(image, row):
                 return []
-        could_name_it = videos_from_source_image(image, videos)
+        could_name_it = [video for videos in among
+                         for video in videos_from_source_image(image, videos)
+                         if produced_output(video)]
         return [video for video in could_name_it
                 if (self._source_of(video, start_image_of) or {}).get("prompt_id")
                 == image["prompt_id"]]

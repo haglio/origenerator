@@ -46,6 +46,23 @@ def test_what_qt_says_lands_in_the_apps_log(caplog):
 
 
 @pytest.mark.no_qt_log
+def test_a_qt_warning_the_apps_own_code_set_off_names_the_line_that_did(caplog):
+    namespace = {"__name__": "origenerator.gui.made_up_pane", "qWarning": qWarning}
+    exec(compile("def set_it_off(message):\n    qWarning(message)\n",
+                 "C:/somewhere/origenerator/gui/made_up_pane.py", "exec"), namespace)
+    previous = install_qt_message_logging()
+    try:
+        with caplog.at_level(logging.WARNING, logger="qt"):
+            namespace["set_it_off"]("QFSFileEngine::open: No file name specified")
+    finally:
+        qInstallMessageHandler(previous)
+
+    assert [r.getMessage() for r in caplog.records if r.name == "qt"] == [
+        "QFSFileEngine::open: No file name specified"
+        " (set off at origenerator.gui.made_up_pane line 2, in set_it_off)"]
+
+
+@pytest.mark.no_qt_log
 def test_qts_note_on_taking_its_own_video_player_apart_is_logged_for_debugging(caplog):
     previous = install_qt_message_logging()
     try:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 
 from PySide6.QtCore import QtMsgType, qInstallMessageHandler
 from shared_ui.qt_messages import silence_the_ffmpeg_format_dump
@@ -58,11 +59,28 @@ class RepeatCollapser:
         self._last, self._repeats = None, 0
 
 
+_HAGLIO_PACKAGES = frozenset({"origenerator", "shared_ui", "app_support", "funestra",
+                              "player_core", "voice_core"})
+
+
+def _where_the_app_set_it_off() -> str:
+    frame = sys._getframe(1).f_back
+    while frame is not None:
+        module = frame.f_globals.get("__name__", "")
+        if module.partition(".")[0] in _HAGLIO_PACKAGES and module != __name__:
+            return f" (set off at {module} line {frame.f_lineno}, in {frame.f_code.co_name})"
+        frame = frame.f_back
+    return ""
+
+
 def install_qt_message_logging():
     silence_the_ffmpeg_format_dump()
     collapse = RepeatCollapser(lambda level, message: logger.log(level, "%s", message))
 
     def log_qt_message(kind, _context, message: str) -> None:
-        collapse(_level_of(kind, message), message)
+        level = _level_of(kind, message)
+        if level >= logging.WARNING:
+            message += _where_the_app_set_it_off()
+        collapse(level, message)
 
     return qInstallMessageHandler(log_qt_message)

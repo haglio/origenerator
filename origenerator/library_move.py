@@ -12,10 +12,13 @@ from app_support.file_channel import write_whole
 from origenerator import config
 from origenerator.completion import home_of_what_it_makes
 from origenerator.db import Database
+from origenerator.funscript import funscript_path_for
 from origenerator.gallery.enhance import original_files_of
-from origenerator.gallery.output import parse_file_list, place_of_its_own
+from origenerator.gallery.output import output_file_path, parse_file_list, place_of_its_own
+from origenerator.media import MediaType, media_type_from_filename
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.record_fold import file_key
+from origenerator.relocate import FILE_LISTS
 from origenerator.reorganized_homes import shape_of_a_saved_file
 from origenerator.workflows import workflow_named
 
@@ -37,11 +40,14 @@ def _moves_of_a_rows_files(row: dict, places: OutputPlaces,
     before_it_was_enhanced = {file_key(record) for record in original_files_of(row)}
     for record in kept_here:
         kept_in, name = file_key(record)
-        saved = places.folder(kept_in) / name
+        saved = output_file_path(record, places)
         home = home_of and reorganized.places.folder(home_of(kept_in, saved)) / name
         is_an_enhanced_version = bool(before_it_was_enhanced) and file_key(record) not in before_it_was_enhanced
         yield saved, library_layout.filed_again(home, stage=library_layout.ENHANCED) if (
             home and is_an_enhanced_version) else home
+        funscript = funscript_path_for(saved, places=places)
+        if home and media_type_from_filename(name) == MediaType.VIDEO and funscript.is_file():
+            yield funscript, library_layout.funscript_of(home)
 
 
 def kept_for_the_mover(moves: Iterable[tuple[Path, Path | None]], plan_file: Path) -> dict[str, int]:
@@ -56,13 +62,54 @@ def kept_for_the_mover(moves: Iterable[tuple[Path, Path | None]], plan_file: Pat
     return {"to move": len(planned["moves"]), "with no home": len(planned["with no home"])}
 
 
+THE_FILES_HAVE_MOVED = "--the-files-have-moved"
+
+
+def records_that_follow(db: Database, planned: dict, places: OutputPlaces, reorganized: OutputPlaces) -> int:
+    home_of = {Path(saved): Path(home) for saved, home, *_how_the_mover_tells_it in planned["moves"]}
+    following = 0
+    for row in db.list_generations():
+        updates = {}
+        for column in FILE_LISTS:
+            files = parse_file_list(row.get(column))
+            followed = sum(_follows(record, home_of, places, reorganized) for record in files)
+            if followed:
+                updates[column] = json.dumps(files)
+                following += followed
+        if updates:
+            db.update_generation(row["prompt_id"], **updates)
+        enhanced_by_evolver = home_of.get(Path(row.get("evolver_upscale") or ""))
+        if enhanced_by_evolver:
+            db.set_evolver_upscale(row["prompt_id"], str(enhanced_by_evolver), row.get("evolver_upscaled_at"))
+            following += 1
+    return following
+
+
+def _follows(record: dict, home_of: dict[Path, Path], places: OutputPlaces, reorganized: OutputPlaces) -> bool:
+    home = home_of.get(output_file_path(record, places))
+    if home is None:
+        return False
+    names_its_own_place = next((key for key in ("path", "library_path") if record.get(key)), None)
+    if names_its_own_place:
+        record[names_its_own_place] = str(home)
+    else:
+        record["subfolder"] = reorganized.subfolder_of(home.parent)
+    return True
+
+
 def main(argv: list[str] | None = None, *, db_path: Path | None = None, places: OutputPlaces | None = None,
          library: Path | None = None, thumb_dir: Path | None = None) -> int:
-    plan_file, = sys.argv[1:] if argv is None else argv
-    rows = Database(db_path or config.DB_PATH).list_generations()
-    moves = moves_of_what_was_made_here(rows, places or config.OUTPUT_PLACES, library or config.LIBRARY_ROOT,
-                                        thumb_dir=thumb_dir or config.THUMB_DIR)
-    print(json.dumps(kept_for_the_mover(moves, Path(plan_file))))
+    *asked, plan_file = sys.argv[1:] if argv is None else argv
+    db, places, library = Database(db_path or config.DB_PATH), places or config.OUTPUT_PLACES, library or config.LIBRARY_ROOT
+    if asked == [THE_FILES_HAVE_MOVED]:
+        told = {"records that follow": records_that_follow(
+            db, json.loads(Path(plan_file).read_text(encoding="utf-8")), places,
+            replace(places, reorganized_library=library))}
+    else:
+        moves = moves_of_what_was_made_here(db.list_generations(), places, library,
+                                            thumb_dir=thumb_dir or config.THUMB_DIR)
+        told = kept_for_the_mover(moves, Path(plan_file))
+    print(json.dumps(told))
     return 0
 
 

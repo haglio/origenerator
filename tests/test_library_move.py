@@ -6,6 +6,7 @@ from PIL import Image
 
 from origenerator import library_move
 from origenerator.db import Database, NewGeneration
+from origenerator.funscript import funscript_path_for
 from origenerator.output_places import OutputPlaces
 
 
@@ -89,19 +90,86 @@ def test_the_plan_is_kept_in_a_file_for_the_mover_and_told_in_counts(tmp_path):
         "moves": [[str(made), str(home)]], "with no home": [str(old)]}
 
 
-def test_the_command_plans_the_gallerys_files_into_the_file_it_is_handed_and_prints_only_counts(tmp_path, capsys):
+def _a_gallery_with_one_tall_image(tmp_path) -> Database:
     gallery = Database(tmp_path / "gallery.db")
     gallery.insert_generation(NewGeneration(
         prompt_id="a", workflow_name="sdxl_t2i", workflow_version="1", positive_prompt=None, negative_prompt=None,
         seed=None, params_json="{}", workflow_json="{}", source="generated"))
     gallery.update_generation("a", status="completed", output_files=_listed(("image", "one.png")))
     gallery.update_generation("a", shape="portrait")
+    return gallery
 
-    code = library_move.main([str(tmp_path / "plan.json")], db_path=tmp_path / "gallery.db",
+
+def _asked(tmp_path, *argv: str) -> int:
+    return library_move.main([*argv, str(tmp_path / "plan.json")], db_path=tmp_path / "gallery.db",
                              places=OutputPlaces.in_one_folder(tmp_path / "output"), library=tmp_path / "library",
                              thumb_dir=tmp_path / "records" / "thumbnails")
+
+
+def test_the_command_plans_the_gallerys_files_into_the_file_it_is_handed_and_prints_only_counts(tmp_path, capsys):
+    _a_gallery_with_one_tall_image(tmp_path)
+
+    code = _asked(tmp_path)
 
     assert (code, json.loads(capsys.readouterr().out)) == (0, {"to move": 1, "with no home": 0})
     assert json.loads((tmp_path / "plan.json").read_text(encoding="utf-8"))["moves"] == [[
         str(tmp_path / "output" / "image" / "one.png"),
         str(tmp_path / "library/items/originals/images/2D/portrait/AI/origenerator/T2I_SDXL/one.png")]]
+
+
+def test_told_the_files_have_moved_the_gallerys_records_name_each_files_home_and_a_second_telling_changes_nothing(
+        tmp_path, capsys):
+    gallery = _a_gallery_with_one_tall_image(tmp_path)
+    _asked(tmp_path)
+    capsys.readouterr()
+
+    codes = [_asked(tmp_path, library_move.THE_FILES_HAVE_MOVED), _asked(tmp_path, library_move.THE_FILES_HAVE_MOVED)]
+
+    assert (codes, [json.loads(line) for line in capsys.readouterr().out.splitlines()]) == (
+        [0, 0], [{"records that follow": 1}, {"records that follow": 0}])
+    assert json.loads(gallery.get_generation("a")["output_files"]) == [{
+        "filename": "one.png", "subfolder": "items/originals/images/2D/portrait/AI/origenerator/T2I_SDXL",
+        "type": "output"}]
+
+
+def test_a_record_of_a_file_with_a_place_of_its_own_follows_the_movers_plan_to_that_files_home(tmp_path, capsys):
+    gallery = _a_gallery_with_one_tall_image(tmp_path)
+    was, home = tmp_path / "library/videos/a source/theirs.mp4", tmp_path / "library/items/originals/theirs.mp4"
+    gallery.update_generation("a", output_files=json.dumps([{"filename": "theirs.mp4", "library_path": str(was)}]))
+    (tmp_path / "plan.json").write_text(json.dumps({"moves": [[str(was), str(home), "originals non_AI videos", 5]]}),
+                                        encoding="utf-8")
+
+    _asked(tmp_path, library_move.THE_FILES_HAVE_MOVED)
+
+    assert json.loads(capsys.readouterr().out) == {"records that follow": 1}
+    assert json.loads(gallery.get_generation("a")["output_files"]) == [
+        {"filename": "theirs.mp4", "library_path": str(home)}]
+
+
+def test_the_enhanced_version_evolver_made_of_a_video_is_recorded_at_its_home_once_it_has_moved(tmp_path, capsys):
+    gallery = _a_gallery_with_one_tall_image(tmp_path)
+    was = tmp_path / "library/videos/kino/2D/AI/portrait/origenerator/made_00001_topaz.mp4"
+    home = tmp_path / "library/items/enhanced/videos/2D/portrait/AI/origenerator/a_workflow/made_00001_topaz.mp4"
+    gallery.set_evolver_upscale("a", str(was), "2026-01-01T00:00:00+00:00")
+    (tmp_path / "plan.json").write_text(json.dumps({"moves": [[str(was), str(home), "enhanced AI videos", 5]]}),
+                                        encoding="utf-8")
+
+    _asked(tmp_path, library_move.THE_FILES_HAVE_MOVED)
+
+    assert json.loads(capsys.readouterr().out) == {"records that follow": 1}
+    recorded = gallery.get_generation("a")
+    assert (recorded["evolver_upscale"], recorded["evolver_upscaled_at"]) == (str(home), "2026-01-01T00:00:00+00:00")
+
+
+def test_a_videos_funscript_is_planned_into_the_funscripts_tree_where_its_videos_home_keeps_one(tmp_path):
+    places = OutputPlaces.in_one_folder(tmp_path / "output")
+    funscript = funscript_path_for(tmp_path / "output" / "video" / "one.mp4", places=places)
+    funscript.parent.mkdir(parents=True)
+    funscript.write_text("{}", encoding="utf-8")
+
+    _the_video, the_funscript = library_move.moves_of_what_was_made_here(
+        [_row("wan22_i2v", ("video", "one.mp4"))], places, tmp_path / "library",
+        thumb_dir=tmp_path / "records" / "thumbnails")
+
+    assert the_funscript == (funscript, tmp_path / "library/funscripts/non_trash/videos/2D/landscape/AI/origenerator"
+                             / "I2V_WAN_2.2" / "one.funscript")

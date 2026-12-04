@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
@@ -10,7 +9,6 @@ from pathlib import Path
 
 from app_support import flick_folder, library_layout
 from app_support.file_channel import write_whole
-from app_support.video_names import stem_as_made
 
 from origenerator import config
 from origenerator.completion import home_of_what_it_makes
@@ -23,6 +21,7 @@ from origenerator.gallery.output import (
     parse_file_list,
     place_of_its_own,
 )
+from origenerator.library_filing import made_as_down
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.record_fold import file_key
@@ -44,9 +43,9 @@ _CopiesDownTheLanes = dict[str, list[tuple[Path, Path]]]
 def _evolvers_copies_by_the_name_each_was_made_under(lanes: Iterable[Path]) -> _CopiesDownTheLanes:
     copies = defaultdict(list)
     for lane in lanes:
-        for folder, _folders, names in os.walk(lane):
-            for copy in (Path(folder, name) for name in sorted(names)):
-                copies[stem_as_made(copy) + copy.suffix].append((copy, Path(lane)))
+        for made_as, copy in made_as_down(lane):
+            if copy.is_file():
+                copies[made_as].append((copy, Path(lane)))
     return {made_as: sorted(worn) for made_as, worn in copies.items()}
 
 

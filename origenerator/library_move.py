@@ -3,11 +3,12 @@ from __future__ import annotations
 import json
 import sys
 from collections import defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import replace
 from pathlib import Path
 
 from app_support import flick_folder, library_layout
+from app_support.comfy_file_refs import OUTPUT_TAG, split_annotation
 from app_support.file_channel import write_whole
 
 from origenerator import config
@@ -18,6 +19,7 @@ from origenerator.gallery.enhance import original_files_of
 from origenerator.gallery.output import (
     key_of_its_own_place,
     output_file_path,
+    output_file_reference,
     parse_file_list,
     place_of_its_own,
 )
@@ -106,7 +108,40 @@ def records_that_follow(db: Database, planned: dict, places: OutputPlaces, reorg
         if enhanced_by_evolver:
             db.set_evolver_upscale(row["prompt_id"], str(enhanced_by_evolver), row.get("evolver_upscaled_at"))
             following += 1
+        started_with = {column: json.loads(row[column]) for column in _WHAT_A_RUN_WAS_STARTED_WITH}
+        now = {column: _with_every_file_named_at_its_home(
+            stored, lambda named: _named_at_its_home(named, home_of, places, reorganized))
+            for column, stored in started_with.items()}
+        if now != started_with:
+            db.set_params_and_workflow(row["prompt_id"], **{
+                column: row[column] if now[column] == started_with[column] else json.dumps(now[column])
+                for column in _WHAT_A_RUN_WAS_STARTED_WITH})
+            following += 1
     return following
+
+
+_WHAT_A_RUN_WAS_STARTED_WITH = ("params_json", "workflow_json")
+
+
+def _with_every_file_named_at_its_home(stored, named_at_its_home: Callable[[str], str | None]):
+    if isinstance(stored, dict):
+        return {key: _with_every_file_named_at_its_home(held, named_at_its_home) for key, held in stored.items()}
+    if isinstance(stored, list):
+        return [_with_every_file_named_at_its_home(held, named_at_its_home) for held in stored]
+    if isinstance(stored, str):
+        return named_at_its_home(stored) or stored
+    return stored
+
+
+def _named_at_its_home(named: str, home_of: dict[Path, Path], places: OutputPlaces,
+                       reorganized: OutputPlaces) -> str | None:
+    file, tag = split_annotation(named)
+    if tag != OUTPUT_TAG:
+        home = home_of.get(Path(named))
+        return home and str(home)
+    home = home_of.get(places.file(file))
+    return home and output_file_reference(
+        [{"filename": home.name, "subfolder": reorganized.subfolder_of(home.parent)}])
 
 
 def _follows(record: dict, home_of: dict[Path, Path], places: OutputPlaces, reorganized: OutputPlaces) -> bool:

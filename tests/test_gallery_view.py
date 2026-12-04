@@ -1723,7 +1723,7 @@ def test_a_poll_answer_that_lands_after_its_gallery_is_gone_is_dropped(qtbot, mo
     db = database_of([_image("old", "a cat", 50, 1)])
     view = GalleryView(db)
     view.refresh()
-    before = set(off_thread._in_flight)
+    before = set(off_thread.awaiting_answers)
     view._poll()
     put_rows(db, [_image("new", "a dog", 50, 2)])
     view.close()
@@ -1733,7 +1733,7 @@ def test_a_poll_answer_that_lands_after_its_gallery_is_gone_is_dropped(qtbot, mo
                         lambda: library_reads.append(1) or list_generations())
 
     release.set()
-    qtbot.waitUntil(lambda: not off_thread._in_flight - before, timeout=5000)
+    qtbot.waitUntil(lambda: not off_thread.awaiting_answers - before, timeout=5000)
 
     assert library_reads == []
 

@@ -1244,9 +1244,9 @@ def _the_application_keeps_nothing_a_launch_hung_on_it(qapp):
             left.deleteLater()
 
 
-def _nothing_runs_behind_the_window() -> bool:
+def _every_answer_asked_for_since(already) -> bool:
     QApplication.processEvents()
-    return not any(thread.name == off_thread.LONG_WAIT_THREAD for thread in threading.enumerate())
+    return off_thread.awaiting_answers <= already
 
 
 _CORE = "origenerator.gui.core.Core"
@@ -1266,6 +1266,7 @@ def _a_faked_boot(record, *, passes=None, **patches):
         "PySide6.QtWidgets.QApplication.exec": 0,
     }
     passes = passes or {}
+    already = frozenset(off_thread.awaiting_answers)
     with ExitStack() as stack:
         for target, value in targets.items():
             stack.enter_context(
@@ -1280,7 +1281,7 @@ def _a_faked_boot(record, *, passes=None, **patches):
         try:
             yield
         finally:
-            wait_until(_nothing_runs_behind_the_window)
+            wait_until(lambda: _every_answer_asked_for_since(already))
 
 
 def test_main_runs_every_maintenance_pass_in_the_documented_order(qapp):

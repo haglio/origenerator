@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 
 logger = logging.getLogger(__name__)
 
-_in_flight = set()
+awaiting_answers = set()
 LONG_WAIT_THREAD = "off-thread wait"
 STARTER_THREAD = "off-thread starter"
 
@@ -39,10 +39,10 @@ class _Task(QRunnable):
 def run_off_thread(work, done, *, owner: QObject,
                    waits_long: bool = False) -> _LongWait | None:
     result = _Result()
-    _in_flight.add(result)
+    awaiting_answers.add(result)
 
     def deliver(value):
-        _in_flight.discard(result)
+        awaiting_answers.discard(result)
         result.ready.disconnect(deliver)
         if not shiboken6.isValid(owner):
             logger.info("An off-thread answer came back after the %s that asked "

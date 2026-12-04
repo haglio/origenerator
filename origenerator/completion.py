@@ -31,7 +31,7 @@ def extract_completion(workflow, history_data, folders: OutputFolders, prompt_id
     places, thumb_dir = folders
     made = _with_what_each_fix_redrew(workflow.extract_output_info(history_data), history_data,
                                       places, fixes_kept.folder_beside(thumb_dir), prompt_id)
-    files = file_into_library(made, places, prompt_id, home_of=_home_of_what_it_makes(workflow, folders, params or {}))
+    files = file_into_library(made, places, prompt_id, home_of=home_of_what_it_makes(workflow, folders, params or {}))
     thumb = _make_thumbnail(workflow, files, places, thumb_dir, prompt_id)
     source = _first_output_file(files, places)
     if source is not None:
@@ -44,7 +44,8 @@ def extract_completion(workflow, history_data, folders: OutputFolders, prompt_id
     return files, thumb, duration
 
 
-def _home_of_what_it_makes(workflow, folders: OutputFolders, params: dict) -> HomeOf | None:
+def home_of_what_it_makes(workflow, folders: OutputFolders, params: dict, *,
+                          shape_of=reorganized_homes.shape_of_a_saved_file) -> HomeOf | None:
     places, thumb_dir = folders
     if places.reorganized_library is None:
         return None
@@ -53,7 +54,7 @@ def _home_of_what_it_makes(workflow, folders: OutputFolders, params: dict) -> Ho
         workflow_name=workflow.name, shown_as=workflow.display_name,
         videos_are_kept_among=many_flicks if workflow.item_type is ItemType.FLICK else library_layout.VIDEOS,
         folders=reorganized_homes.WorkflowFolders.kept_beside(thumb_dir),
-        shape_of=reorganized_homes.shape_of_a_saved_file,
+        shape_of=shape_of,
         **(_among_the_enhanced_of_its_image(params, places) if workflow.name == ENHANCE_WORKFLOW else {}))
 
 

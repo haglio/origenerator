@@ -89,14 +89,12 @@ class Viewport(QWidget):
     media_resized = Signal()
     action_triggered = Signal(str, str)
     context_requested = Signal(str, QPoint)
-    _margins_measured = Signal(object, object)
 
     def __init__(self, parent=None, *, player: QMediaPlayer | None = None,
                  make_player=QMediaPlayer, show_scrubber: bool = False, zoom=ZOOMS_NOTHING):
         super().__init__(parent)
         self._zoom = zoom
         self._shown_part: ShownPart | None = None
-        self._margins_measured.connect(self._zoom_once_measured)
         self._pixmap: QPixmap | None = None
         self._image_size: QSize | None = None
         self._movie: QMovie | None = None
@@ -350,11 +348,7 @@ class Viewport(QWidget):
         if part is not None:
             self._show_only(part)
             return
-        self._zoom.measure_later(video, then=self._margins_measured.emit)
-
-    def _zoom_once_measured(self, video, part: ShownPart | None) -> None:
-        if part is not None and self._media == (video, MediaType.VIDEO):
-            self._show_only(part)
+        self._zoom.measure_later(video)
 
     def _show_only(self, part: ShownPart | None) -> None:
         if part is None and self._shown_part is None:

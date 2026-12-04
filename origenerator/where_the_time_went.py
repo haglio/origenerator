@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import ctypes
-import sys
+import faulthandler
+import re
+import tempfile
 import threading
 import time
 from collections import Counter
@@ -9,7 +11,6 @@ from collections.abc import Callable
 from ctypes import wintypes
 from dataclasses import astuple, dataclass
 from pathlib import Path
-from types import FrameType
 from typing import NamedTuple
 
 from app_support.computer_load import ComputerSeconds, read_computer_seconds
@@ -18,25 +19,52 @@ PACKAGE_DIR = str(Path(__file__).resolve().parent)
 LOOK_EVERY_S = 0.1
 MOST_NAMED = 25
 INNERMOST_NAMED = 6
-
-def _own_frames(frame: FrameType | None, under: str):
-    while frame is not None:
-        if frame.f_code.co_filename.startswith(under):
-            yield frame
-        frame = frame.f_back
+_THREAD_HEADING = re.compile(r"^(?:current thread|thread) 0x([0-9a-f]+)", re.IGNORECASE)
+_STOOD_AT = re.compile(r'^  File "(.*)", line (\d+) in (.*)$')
 
 
-def _function_of(frame: FrameType) -> str:
-    return f"{Path(frame.f_code.co_filename).stem}.{frame.f_code.co_name}"
+class StoodAt(NamedTuple):
+    file: str
+    function: str
+    line: int
 
 
-def functions_stood_in(frame: FrameType | None, under: str = PACKAGE_DIR) -> list[str]:
-    return list(dict.fromkeys(_function_of(own) for own in _own_frames(frame, under)))
+Stack = tuple[StoodAt, ...]
 
 
-def innermost_stood_at(frame: FrameType | None, under: str = PACKAGE_DIR) -> str | None:
-    innermost = next(_own_frames(frame, under), None)
-    return None if innermost is None else f"{_function_of(innermost)} line {innermost.f_lineno}"
+def stacks_from_dump(dump: str) -> dict[int, Stack]:
+    stacks: dict[int, list[StoodAt]] = {}
+    stack: list[StoodAt] = []
+    for line in dump.splitlines():
+        if heading := _THREAD_HEADING.match(line):
+            stack = stacks.setdefault(int(heading[1], 16), [])
+        elif stood := _STOOD_AT.match(line):
+            stack.append(StoodAt(stood[1], stood[3], int(stood[2])))
+    return {thread: tuple(stack) for thread, stack in stacks.items()}
+
+
+def every_threads_stack() -> dict[int, Stack]:
+    with tempfile.TemporaryFile(buffering=0) as dump:
+        faulthandler.dump_traceback(dump, all_threads=True)
+        dump.seek(0)
+        return stacks_from_dump(dump.read().decode("utf-8", "replace"))
+
+
+def _own(stack: Stack, under: str):
+    return (stood for stood in stack if stood.file.startswith(under))
+
+
+def _function_of(stood: StoodAt) -> str:
+    return f"{Path(stood.file).stem}.{stood.function}"
+
+
+def functions_stood_in(stack: Stack, under: str = PACKAGE_DIR) -> list[str]:
+    return list(dict.fromkeys(_function_of(own) for own in _own(stack, under)))
+
+
+def innermost_stood_at(stack: Stack, under: str = PACKAGE_DIR) -> str | None:
+    innermost = next(_own(stack, under), None)
+    return None if innermost is None else f"{_function_of(innermost)} line {innermost.line}"
 
 
 def most_often_first(found: Counter, most: int, shown: str = "{}") -> str:
@@ -51,10 +79,10 @@ def said_in_one_line(looks: int, stood_in: Counter, most: int = MOST_NAMED) -> s
 
 class LooksAtAThread:
     def __init__(self, thread_id: int, *,
-                 frames: Callable[[], dict[int, FrameType]] = sys._current_frames,
+                 stacks: Callable[[], dict[int, Stack]] = every_threads_stack,
                  every_s: float = LOOK_EVERY_S) -> None:
         self._thread_id = thread_id
-        self._frames = frames
+        self._stacks = stacks
         self._every_s = every_s
         self._stood_in: Counter = Counter()
         self._innermost: Counter = Counter()
@@ -72,9 +100,9 @@ class LooksAtAThread:
         self._looking.join()
 
     def look(self) -> None:
-        frame = self._frames().get(self._thread_id)
-        self._stood_in.update(functions_stood_in(frame))
-        innermost = innermost_stood_at(frame)
+        stack = self._stacks().get(self._thread_id, ())
+        self._stood_in.update(functions_stood_in(stack))
+        innermost = innermost_stood_at(stack)
         if innermost is not None:
             self._innermost[innermost] += 1
         self._looks += 1

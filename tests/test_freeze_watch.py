@@ -7,7 +7,6 @@ import textwrap
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
-from types import SimpleNamespace
 
 from app_support.threading_utils import wait_until
 from PySide6.QtWidgets import QApplication
@@ -24,7 +23,7 @@ from origenerator.freeze_watch import (
     StallRecord,
     Timing,
 )
-from origenerator.where_the_time_went import PACKAGE_DIR, ProcessorTime
+from origenerator.where_the_time_went import PACKAGE_DIR, ProcessorTime, StoodAt
 from origenerator.who_held_the_processors import Program
 from tests.children import run_python
 
@@ -273,13 +272,9 @@ class _Window:
 
 _WINDOW_THREAD = 0x5E1
 _A_WALL_CLOCK = 1_700_000_000.0
-_REFRESHING_THE_GALLERY = SimpleNamespace(
-    f_code=SimpleNamespace(co_filename=str(Path(PACKAGE_DIR, "gui", "gallery_view.py")),
-                           co_name="refresh"),
-    f_lineno=1200,
-    f_back=SimpleNamespace(
-        f_code=SimpleNamespace(co_filename=str(Path(PACKAGE_DIR, "app.py")), co_name="run"),
-        f_lineno=40, f_back=None))
+_REFRESHING_THE_GALLERY = (
+    StoodAt(str(Path(PACKAGE_DIR, "gui", "gallery_view.py")), "refresh", 1200),
+    StoodAt(str(Path(PACKAGE_DIR, "app.py")), "run", 40))
 
 
 def _half_the_time_on_a_processor(window):
@@ -299,7 +294,7 @@ def _a_browser_busy_all_along(window):
 def _stalls(window, programs=_no_other_program):
     return StallRecord(window, _WINDOW_THREAD, read=_half_the_time_on_a_processor(window),
                        clock=lambda: window.now, wall=lambda: _A_WALL_CLOCK + window.now,
-                       frames=lambda: {_WINDOW_THREAD: _REFRESHING_THE_GALLERY},
+                       stacks=lambda: {_WINDOW_THREAD: _REFRESHING_THE_GALLERY},
                        pause=window.wait, programs=programs(window))
 
 

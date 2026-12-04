@@ -26,7 +26,7 @@ def _his_prompts(db) -> list[tuple[str, str]]:
 def _how_it_ended(by_the_model: bool, revision) -> str:
     if not by_the_model:
         return "A Request could not get the graphics card in %.1f s"
-    if revision is None:
+    if revision is None or revision.action == prompt_edit.UNANSWERED:
         return "The model gave no answer to a Request in %.1f s"
     return "A Request was answered by the model in %.1f s"
 

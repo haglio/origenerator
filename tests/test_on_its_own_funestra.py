@@ -11,7 +11,7 @@ from app_support.threading_utils import wait_until
 from funestra.hud_placement import HudCorner
 from funestra.hud_title import LATEST_LABEL
 from funestra.messages import MessageWriter
-from funestra.modes import MessageLevel
+from funestra.modes import MainMode, MessageLevel
 from funestra.said_to_either_app import SAVE_FLICK
 from funestra.satellite_hud import parse_hud
 from funestra.session_quit import SESSION_QUIT
@@ -3172,13 +3172,13 @@ def test_the_volume_it_was_opened_at_is_no_move_of_his_to_tell_the_gallery(qtbot
 def test_the_drive_is_told_where_the_video_has_got_to_since_the_funestra_last_said(qtbot):
     clock = _Clock()
     view = _view(qtbot, [("b.mp4", "video", "id-b")], clock=clock)
-    assert view.player.position() == 0
+    assert view.slideshow.playhead.position() == 0
     _engine(view).position_ms = 12345.6
     _settle(view)
 
     clock.now += 0.1
 
-    assert view.player.position() == 12445
+    assert view.slideshow.playhead.position() == 12445
 
 
 def test_the_drive_is_told_the_funestra_drives_the_osr2_from_its_videos_funscript(qtbot):
@@ -3202,7 +3202,7 @@ def test_the_drive_is_told_the_funestra_holds_the_scripts_depth_to_the_max_inten
                          [("1", "0", True), ("1", "1", False), ("0", "0", False)])
 def test_the_script_has_the_osr2_while_the_funestra_has_one_that_is_not_resting(
         has_funscript, resting, drives):
-    player = PlayerOnItsOwnFunestra(lambda: 0.0, send=lambda _verb: True)
+    player = PlayerOnItsOwnFunestra(send=lambda _verb: True)
 
     player.heard({"position_ms": "0", "has_funscript": has_funscript,
                   "funscript_resting": resting})
@@ -3232,7 +3232,7 @@ def test_a_paused_video_stays_where_the_funestra_last_said(qtbot):
 
     clock.now += 0.1
 
-    assert view.player.position() == 12345
+    assert view.slideshow.playhead.position() == 12345
 
 
 def test_a_slideshow_shown_again_where_it_already_is_is_left_alone(qtbot):
@@ -3411,3 +3411,13 @@ def test_save_said_or_pressed_on_the_hud_saves_the_playing_video_as_the_semicolo
 
     wait_until(lambda: words(view._note) == "Genaumacher: made up", pump=QCoreApplication.processEvents)
     assert [video for video, _ms in asked] == ["b.mp4"]
+
+
+def test_a_slideshow_plays_no_video_while_its_funestra_shows_genau(qtbot, tmp_path):
+    view = _view(qtbot, [(str(tmp_path / "b.mp4"), "video", "id-b")])
+    _settle(view)
+    in_kino = view.slideshow.plays("id-b")
+
+    view.shown._mode = MainMode.GENAU
+
+    assert (in_kino, view.slideshow.plays("id-b")) == (True, False)

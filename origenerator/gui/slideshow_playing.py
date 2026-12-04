@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 
 from origenerator.gui.frame_files import FrameFiles
@@ -29,7 +30,7 @@ class Hosting:
     clip_seconds: object = None
     messages: object = None
     shown: object = None
-    clock: object = None
+    clock: object = time.monotonic
 
 
 NO_HOSTING = Hosting()

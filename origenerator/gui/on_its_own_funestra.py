@@ -94,31 +94,18 @@ def device_rect_of(screen) -> Rect:
     return Rect(area.x(), area.y(), round(area.width() * scale), round(area.height() * scale))
 
 
-class _WhereTheFunestraPlays:
-    def __init__(self, position_ms: float, read_at: float, rate: float) -> None:
-        self._position_ms, self._read_at, self._rate = position_ms, read_at, rate
-
-    def at(self, now: float) -> int:
-        return int(self._position_ms + (now - self._read_at) * 1000 * self._rate)
-
-
 class PlayerOnItsOwnFunestra:
-    def __init__(self, clock: Callable[[], float], *, send: Callable[[str], object]) -> None:
-        self._clock = clock
+    def __init__(self, *, send: Callable[[str], object]) -> None:
         self._send = send
-        self._plays = _WhereTheFunestraPlays(0, 0.0, 0.0)
+        self.playhead = None
         self.script_drives = False
 
     def heard(self, fields: dict) -> None:
-        status = parse_status(fields)
-        self._plays = _WhereTheFunestraPlays(
-            status.position_ms, status.read_at or self._clock(),
-            0.0 if status.paused else status.speed)
         self.script_drives = (fields.get("has_funscript") == "1"
                               and fields.get("funscript_resting") != "1")
 
     def position(self) -> int:
-        return self._plays.at(self._clock())
+        return self.playhead.position()
 
     def let_the_script_drive(self, drives: bool) -> None:
         self._send(f"{SET_TCODE_ENABLED} {int(drives)}")
@@ -177,7 +164,7 @@ class OnItsOwnFunestra(QObject):
         self.over_the_funestra = _WhereTheFunestraIs()
         self.queue_foot = QueueFoot(actions, beside=lambda: self.over_the_funestra)
         self._hud = HudOnFile(program.channel.hud_file, orientation, self.queue_foot)
-        self._player = PlayerOnItsOwnFunestra(wiring.clock, send=program.channel.send)
+        self._player = PlayerOnItsOwnFunestra(send=program.channel.send)
         self.channel = _FollowedChannel(program.channel, self, genau)
         self.channel.heard.connect(self._heard_from_the_funestra)
         self._funestras_own = MessageReader(program.funestras_messages_file)
@@ -198,6 +185,7 @@ class OnItsOwnFunestra(QObject):
 
     def shown_for(self, slideshow) -> OnItsOwnFunestra:
         self._slideshow = slideshow
+        self._player.playhead = slideshow.playhead
         return self
 
     def show_on(self, screen) -> None:
@@ -242,8 +230,12 @@ class OnItsOwnFunestra(QObject):
         return self._genau.left(showing=self._mode is MainMode.GENAU)
 
     @property
+    def plays_the_slideshow(self) -> bool:
+        return self._mode is MainMode.KINO
+
+    @property
     def player(self) -> PlayerOnItsOwnFunestra | None:
-        return self._player if self._mode is MainMode.KINO else None
+        return self._player if self.plays_the_slideshow else None
 
     def show_kino(self) -> None:
         self._show(MainMode.KINO)

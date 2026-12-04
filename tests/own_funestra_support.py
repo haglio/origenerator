@@ -17,8 +17,8 @@ from origenerator.gui.frame_files import FrameFiles
 from origenerator.gui.funestra_asks import AsksFromTheFunestra
 from origenerator.gui.funestra_program import Wearing, a_free_port, genau_beside
 from origenerator.gui.funestra_slideshow import FunestraSlideshow
-from origenerator.gui.on_its_own_funestra import USUAL_WIRING, OnItsOwnFunestra, OwnWiring
-from origenerator.gui.slideshow_playing import Hosting, Playing, Seat
+from origenerator.gui.on_its_own_funestra import OnItsOwnFunestra, OwnWiring
+from origenerator.gui.slideshow_playing import NO_HOSTING, Hosting, Playing, Seat
 from origenerator.gui.slideshow_wiring import SlideshowActions
 from origenerator.gui.standalone_genau import StandaloneGenau
 from tests.genau_support import HeardBeat
@@ -125,7 +125,7 @@ class _HandedStraightAcross:
 
 
 class FakeProgram:
-    def __init__(self, folder: Path, wearing: Wearing = USUAL_WEARING, *, clock=USUAL_WIRING.clock) -> None:
+    def __init__(self, folder: Path, wearing: Wearing = USUAL_WEARING, *, clock=NO_HOSTING.clock) -> None:
         folder.mkdir(parents=True, exist_ok=True)
         self.wearing = wearing
         self._clock = clock
@@ -226,7 +226,7 @@ class StandaloneSlideshow:
     def __init__(self, folder: Path, items, *, orientation: str = "", start=None, shuffle=None,
                  actions=None, hud=None, versions=None, clip_seconds=None, frames=None,
                  locked: bool = False, motion=None, radio=None, volume=None,
-                 clock=USUAL_WIRING.clock, message=None, engine=None, genau=None) -> None:
+                 clock=NO_HOSTING.clock, message=None, engine=None, genau=None) -> None:
         self._clock = clock
         self.program = FakeProgram(folder, clock=clock)
         if engine is not None:
@@ -246,7 +246,7 @@ class StandaloneSlideshow:
                     versions=versions, locked=locked),
             Seat(orientation, self.shown.channel,
                  frames if frames is not None else FrameFiles(folder / "frames")),
-            Hosting(clip_seconds=clip_seconds, shown=self.shown.shown_for))
+            Hosting(clip_seconds=clip_seconds, shown=self.shown.shown_for, clock=clock))
         self.shown.setParent(self.slideshow)
         self._size = VIEWPORT
         self.shown.show_on(FakeScreen(*self._size))

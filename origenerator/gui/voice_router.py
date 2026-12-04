@@ -75,7 +75,6 @@ logger = logging.getLogger(__name__)
 
 
 _ENHANCED_SAID = {AppCommand.ENHANCED_ON: True, AppCommand.ENHANCED_OFF: False}
-_REFERENCE_SAID = {AppCommand.REFERENCE: True, AppCommand.REFERENCE_CLOSE: False}
 
 _BARS = {
     "speed": "set_speed",
@@ -141,6 +140,7 @@ class VoiceRouter(QObject):
         self._switches: dict[str, QWidget | None] = {}
         self._buttons: dict = {}
         self._reference: QWidget | None = None
+        self._quit = None
         self._picks_over_time = OnScreenHistory()
         self._picks_named: dict[str, Picks] = {}
         self._enhance = None
@@ -165,11 +165,12 @@ class VoiceRouter(QObject):
         self._hold_the_motion(motion)
         self._switches.update({_RADIO: radio, _DRIVE: drive, _MIC: mic})
 
-    def bind_the_buttons(self, switches: VoiceSwitches, *, actions, enhance) -> None:
+    def bind_the_buttons(self, switches: VoiceSwitches, *, actions, enhance, quit) -> None:
         self._switches = {_POPULATE: switches.populate, _RADIO: switches.radio,
                           _DRIVE: switches.drive, _MIC: switches.mic}
         self._buttons = dict(actions)
         self._reference = switches.reference
+        self._quit = quit
         self._enhance = enhance
 
     def listening(self) -> bool:
@@ -267,21 +268,29 @@ class VoiceRouter(QObject):
             self._slideshows.clear_action_filter(shape)
         elif command in _SWITCHES:
             self._flip_switch(command)
-        elif command is AppCommand.SWITCH:
-            self._slideshows.switch_sides()
-        elif command in (AppCommand.PAUSE, AppCommand.PLAY):
-            self._slideshows.set_the_room_paused(command is AppCommand.PAUSE)
-        elif command in _REFERENCE_SAID:
-            self._reference.setChecked(_REFERENCE_SAID[command])
-        elif command is AppCommand.STOP:
-            self._slideshows.set_the_room_paused(True)
-            self._flip_switch(AppCommand.DRIVE_OFF)
+        elif (answer := self._answer_for_the_whole_app(command)) is not None:
+            answer()
         elif command in _MOTION:
             self._move_the_motion(command)
         elif self._slideshows.showing is not None and command in _ABOUT_THE_SLIDE:
             self._slideshows.run_on_slide(command, said_at)
         else:
             self._run_in_gallery(command, said_at)
+
+    def _answer_for_the_whole_app(self, command: AppCommand):
+        return {
+            AppCommand.SWITCH: self._slideshows.switch_sides,
+            AppCommand.PAUSE: lambda: self._slideshows.set_the_room_paused(True),
+            AppCommand.PLAY: lambda: self._slideshows.set_the_room_paused(False),
+            AppCommand.STOP: self._stop_everything,
+            AppCommand.QUIT: self._quit,
+            AppCommand.REFERENCE: lambda: self._reference.setChecked(True),
+            AppCommand.REFERENCE_CLOSE: lambda: self._reference.setChecked(False),
+        }.get(command)
+
+    def _stop_everything(self) -> None:
+        self._slideshows.set_the_room_paused(True)
+        self._flip_switch(AppCommand.DRIVE_OFF)
 
     def note_picks(self, picks: Picks, *, now: float) -> None:
         name = _named(picks)

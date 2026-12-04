@@ -258,6 +258,7 @@ class Core(QMainWindow):
         quit_shortcut = QShortcut(QKeySequence("Ctrl+Alt+Q"), self)
         quit_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
         quit_shortcut.activated.connect(self.close)
+        self._gallery_view.quit_said.connect(self.close)
         self._gallery_view.quit_asked.connect(self._close_if_sure)
 
     def _take_up_the_session(self) -> None:

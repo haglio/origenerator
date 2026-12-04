@@ -273,6 +273,7 @@ def test_switch_is_a_word_of_its_own():
     ("omni play", AppCommand.PLAY),
     ("stop", AppCommand.STOP),
     ("relief omni pause", AppCommand.STOP),
+    ("quit", AppCommand.QUIT),
     ("help", AppCommand.REFERENCE),
     ("close help", AppCommand.REFERENCE_CLOSE),
     ("reference", AppCommand.REFERENCE),

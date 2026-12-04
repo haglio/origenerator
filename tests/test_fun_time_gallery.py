@@ -593,6 +593,39 @@ def test_a_double_click_on_one_of_genaus_videos_in_a_session_plays_it_in_genau(q
         f"genau_play|{video}"]
 
 
+def _a_flick_in_fun_time(qtbot, tmp_path):
+    video = tmp_path / "videos" / "flick one.mp4"
+    video.parent.mkdir()
+    video.write_bytes(b"")
+    flick = {**_image("s1", "", 50, 1), "workflow_name": "wan22_flf2v_loop",
+             "output_files": json.dumps([{"filename": video.name, "library_path": str(video)}])}
+    view = GalleryView(database_of([flick]), fun_time=_session_with_dashboard(tmp_path))
+    qtbot.addWidget(view)
+    view.refresh()
+    return view, video
+
+
+def _played_in_genau_on_the_main_funestra_alone(view, tmp_path, video) -> bool:
+    return ((tmp_path / "dashboard_cmd.txt").read_text(encoding="utf-8").splitlines()
+            == [f"genau_play|{video}"]
+            and not any(view.slideshows._region_slideshows.values()))
+
+
+def test_a_double_click_on_a_flicks_tile_in_fun_time_plays_it_in_genau(qtbot, tmp_path):
+    view, video = _a_flick_in_fun_time(qtbot, tmp_path)
+
+    view._gallery_pane.slideshow_requested.emit("s1")
+
+    assert _played_in_genau_on_the_main_funestra_alone(view, tmp_path, video)
+
+
+def test_a_double_click_on_a_flicks_viewport_in_fun_time_plays_it_in_genau(qtbot, tmp_path):
+    view, video = _a_flick_in_fun_time(qtbot, tmp_path)
+
+    assert view.slideshows.open_on_preview((video, "video"), "s1") is None
+    assert _played_in_genau_on_the_main_funestra_alone(view, tmp_path, video)
+
+
 def _fox_library(tmp_path):
     tall = tmp_path / "tall.png"
     Image.new("RGB", (100, 200)).save(tall)

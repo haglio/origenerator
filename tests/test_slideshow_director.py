@@ -3734,18 +3734,6 @@ def test_the_kino_selector_on_genau_shown_with_no_slideshow_starts_the_slideshow
     assert "g1" in [item[2] for item in made[0].played[-1]]
 
 
-def test_in_a_session_a_looping_tile_opens_as_it_always_has(slideshows):
-    channel = object()
-    director, _host, made = slideshows(FakeHost(rows=[_looping("v1")]),
-                                       fun_time=FakeSession(funestras={PORTRAIT: channel,
-                                                                       LANDSCAPE: channel}))
-    open_both_shapes(director)
-
-    director.open_on_tile("v1")
-
-    assert all(isinstance(slideshow.shown, FakeSessionsFunestra) for slideshow in made)
-
-
 def test_a_flip_genau_is_asked_for_is_written_on_its_item(slideshows):
     rows = [_looping("v1")]
     db = _db_of(rows)

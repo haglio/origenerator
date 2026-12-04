@@ -31,6 +31,7 @@ from shared_ui.spacing import (
 
 from origenerator.gui import square_buttons
 from origenerator.gui.dashed_edge import dashed_pen
+from origenerator.gui.widget_size import size_on_fewest_rows
 
 _X = BUTTON_ICON
 _X_INK = BUTTON_ICON - 2 * BUTTON_ICON_INSET
@@ -156,8 +157,10 @@ class _Offer(QFrame):
 class PillRow(QWidget):
     changed = Signal(tuple)
 
-    def __init__(self, offered: tuple[str, ...], *, adder_name: str, parent=None):
+    def __init__(self, offered: tuple[str, ...], *, adder_name: str,
+                 asks_for_one_line: bool = False, parent=None):
         super().__init__(parent)
+        self._asks_for_one_line = asks_for_one_line
         self._offered = offered
         self._names: tuple[str, ...] = ()
         self._partial: tuple[str, ...] = ()
@@ -171,6 +174,9 @@ class PillRow(QWidget):
         self._adder.setToolTip("Add an action")
         self._adder.clicked.connect(self._offer)
         self._flow.addWidget(self._adder)
+
+    def sizeHint(self) -> QSize:
+        return size_on_fewest_rows(self) if self._asks_for_one_line else super().sizeHint()
 
     def line_height(self) -> int:
         return max(_height(self.fontMetrics()), square_buttons.landing(BUTTON_SIZE))

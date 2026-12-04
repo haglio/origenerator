@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+from shared_ui.flow_layout import FlowLayout
 from shared_ui.spacing import GAP_MEDIUM
 from shared_ui.tick_control import TickControl
 
@@ -59,12 +60,37 @@ def action_checkbox(side: str, name: str) -> str:
 
 class _Side(QWidget):
     def __init__(self, side: str, actions: tuple[str, ...], checkboxes: tuple[str, ...], opened,
-                 changed):
+                 changed, *, on_one_line: bool):
         super().__init__()
         self._side = side
         self._held: dict[str, ItemActions] = {}
         self._changed = changed
         self._editable = True
+        self._boxes: dict[str, TickControl] = {}
+        for name in checkboxes:
+            box = TickControl(name)
+            box.setObjectName(action_checkbox(side, name))
+            box.clicked.connect(lambda _checked=False: self._save())
+            self._boxes[name] = box
+        self._pills = PillRow(actions, adder_name=adding_button(side),
+                              asks_for_one_line=on_one_line)
+        self._pills.setObjectName(action_pills(side))
+        self._pills.changed.connect(self._pills_changed)
+        self._setter = QPushButton(ADD, objectName=setter_button(side))
+        self._setter.setToolTip(setter_tip(side))
+        self._setter.clicked.connect(lambda: opened(side, next(iter(self._held), "")))
+        if on_one_line:
+            self._flow_onto_one_line()
+        else:
+            self._stack_the_setter_under()
+        self.draw_at_the_huds_scale_again()
+
+    def _flow_onto_one_line(self) -> None:
+        line = FlowLayout(self, spacing=GAP_MEDIUM, least_row_height=self._pills.line_height)
+        for part in (*self._boxes.values(), self._pills, self._setter):
+            line.addWidget(part)
+
+    def _stack_the_setter_under(self) -> None:
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(GAP_MEDIUM)
@@ -72,21 +98,9 @@ class _Side(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(GAP_MEDIUM)
         column.addLayout(row)
-        self._boxes: dict[str, TickControl] = {}
-        for name in checkboxes:
-            box = TickControl(name)
-            box.setObjectName(action_checkbox(side, name))
-            box.clicked.connect(lambda _checked=False: self._save())
-            self._boxes[name] = box
+        for box in self._boxes.values():
             row.addWidget(box, 0, Qt.AlignmentFlag.AlignTop)
-        self._pills = PillRow(actions, adder_name=adding_button(side))
-        self._pills.setObjectName(action_pills(side))
-        self._pills.changed.connect(self._pills_changed)
         row.addWidget(self._pills, 1)
-        self.draw_at_the_huds_scale_again()
-        self._setter = QPushButton(ADD, objectName=setter_button(side))
-        self._setter.setToolTip(setter_tip(side))
-        self._setter.clicked.connect(lambda: opened(side, next(iter(self._held), "")))
         column.addWidget(self._setter, 0, Qt.AlignmentFlag.AlignLeft)
 
     def draw_at_the_huds_scale_again(self) -> None:
@@ -165,7 +179,8 @@ class ActionRow(QWidget):
     told = Signal(str, object)
 
     def __init__(self, form: LabelForm, *, checkboxes: dict[str, tuple[str, ...]] | None = None,
-                 actions: dict[str, tuple[str, ...]] | None = None, open_setter=THE_SETTER_TOOL):
+                 actions: dict[str, tuple[str, ...]] | None = None, open_setter=THE_SETTER_TOOL,
+                 on_one_line: bool = False):
         super().__init__()
         self._open_setter = open_setter
         self._setter_host = None
@@ -179,14 +194,16 @@ class ActionRow(QWidget):
             actions = actions if actions is not None else {
                 side: words[side].plain_actions for side in sides}
         self._sides = {side: _Side(side, actions.get(side, ()), checkboxes.get(side, ()), self._open,
-                                   self.changed.emit)
+                                   self.changed.emit, on_one_line=on_one_line)
                        for side in sides}
         self._names = {side: ElidingLabel(SIDE_LABELS[side]) for side in self._sides}
         self._item_types = {side: ItemType(side) for side in self._sides}
         self._form = form
         form.destroyed.connect(self.deleteLater)
         for side, shown in self._sides.items():
-            form.addRow(LabelCell(WarningMark(), self._names[side], form.label_column), shown)
+            name = self._names[side]
+            form.addRow(name if on_one_line else LabelCell(WarningMark(), name, form.label_column),
+                        shown)
             form.setRowVisible(shown, False)
 
     def keep_names_whole(self) -> None:

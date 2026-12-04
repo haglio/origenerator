@@ -3,17 +3,25 @@ from __future__ import annotations
 import json
 
 import pytest
-from PySide6.QtWidgets import QToolButton, QWidget
+from PySide6.QtCore import QPoint
+from PySide6.QtWidgets import QAbstractButton, QPushButton, QToolButton, QWidget
 
 from origenerator import gallery
 from origenerator.action_setter_tool import SetterTool
 from origenerator.db import Database, NewGeneration
-from origenerator.gui.action_row import ACTIONS_LABEL, action_pills
+from origenerator.gui.action_row import (
+    ACTIONS_LABEL,
+    action_checkbox,
+    action_pills,
+    adding_button,
+    setter_button,
+)
 from origenerator.gui.eliding import ElidingLabel
 from origenerator.gui.folder_actions import FolderActions
 from origenerator.gui.pills import Pill
 from origenerator.item_actions import ItemActions, actions_of
 from origenerator.media import MediaType
+from tests.laid_out import at_width
 
 _BOXES = {MediaType.IMAGE: ("first box",), MediaType.VIDEO: ("third box",)}
 _ACTIONS = {MediaType.IMAGE: ("alpha", "beta"), MediaType.VIDEO: ("delta",)}
@@ -105,3 +113,53 @@ def test_squeezing_the_header_never_elides_the_actions_name(folder_actions, libr
     folder_actions.layout().activate()
 
     assert name.width() >= name.fontMetrics().horizontalAdvance(ACTIONS_LABEL)
+
+
+def _on_its_line(made) -> list[QWidget]:
+    side = MediaType.IMAGE
+    return [made.findChild(QWidget, action_checkbox(side, "first box")),
+            made.findChild(QAbstractButton, adding_button(side)), *_pills(made),
+            made.findChild(QPushButton, setter_button(side))]
+
+
+def _left_and_middle(made, widget: QWidget) -> tuple[int, int]:
+    at = widget.mapTo(made, QPoint())
+    return at.x(), at.y() + widget.height() // 2
+
+
+def test_at_the_width_it_asks_for_the_checkboxes_actions_and_setter_button_share_one_line(
+        folder_actions, library):
+    rows = [_image(library, "one", 1, ItemActions(("alpha", "beta")))]
+    folder_actions.show_folder(gallery.SettingsGroup("k", "S", rows))
+
+    at_width(folder_actions, folder_actions.sizeHint().width())
+    placed = [_left_and_middle(folder_actions, widget) for widget in _on_its_line(folder_actions)]
+
+    assert [left for left, _middle in placed] == sorted(left for left, _middle in placed)
+    assert max(middle for _left, middle in placed) - min(middle for _left, middle in placed) <= 1
+
+
+def test_the_actions_name_starts_at_the_parts_left_edge_with_no_room_kept_before_it(
+        folder_actions, library):
+    rows = [_image(library, "one", 1)]
+    folder_actions.show_folder(gallery.SettingsGroup("k", "S", rows))
+    name = next(label for label in folder_actions.findChildren(ElidingLabel)
+                if label.text() == ACTIONS_LABEL)
+
+    at_width(folder_actions, folder_actions.sizeHint().width())
+
+    assert name.mapTo(folder_actions, QPoint()).x() == 0
+    assert name.width() == name.sizeHint().width()
+
+
+def test_one_pixel_short_of_that_width_the_setter_button_moves_under_the_checkboxes(
+        folder_actions, library):
+    rows = [_image(library, "one", 1, ItemActions(("alpha", "beta")))]
+    folder_actions.show_folder(gallery.SettingsGroup("k", "S", rows))
+    box, *_between, setter = _on_its_line(folder_actions)
+
+    at_width(folder_actions, folder_actions.sizeHint().width() - 1)
+    box_at, setter_at = (widget.mapTo(folder_actions, QPoint()) for widget in (box, setter))
+
+    assert setter_at.y() >= box_at.y() + box.height()
+    assert setter_at.x() == box_at.x()

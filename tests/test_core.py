@@ -66,6 +66,7 @@ from origenerator.item_shape import shaped_key
 from origenerator.media import MediaType
 from origenerator.run_toast import RunOutcome
 from origenerator.slideshow import SlideshowFilters, SlideshowState
+from origenerator.voice.app_commands import AppCommand
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests.comfyui_folders import SUITE_FOLDERS
 from tests.gallery_view_support import _collection, _select_first_leaf, _selected_folder
@@ -179,6 +180,17 @@ def _answer_the_close_question(monkeypatch, button):
 def test_quit_shortcut_fires_from_anywhere_in_the_app(qtbot, tmp_path):
     win = _window(qtbot, tmp_path)
     assert _quit_shortcut(win).context() == Qt.ShortcutContext.ApplicationShortcut
+
+
+def test_saying_quit_closes_it_without_asking_as_ctrl_alt_q_does(qtbot, tmp_path, monkeypatch):
+    asked = _answer_the_close_question(monkeypatch, QMessageBox.StandardButton.No)
+    win = _window(qtbot, tmp_path)
+    win.show()
+
+    win._gallery_view._voice.on_command(AppCommand.QUIT)
+
+    assert asked == []
+    assert not win.isVisible()
 
 
 def test_the_power_button_asks_first_and_closes_on_yes(

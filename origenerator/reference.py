@@ -38,7 +38,7 @@ _SPEEDS = tuple(f"speed_{percent}" for percent in (25, 50, 75, 100, 125, 150, 17
 def _core() -> ReferenceSection:
     return ReferenceSection("Core", (
         ReferenceGroup("", (
-            _row("quit", ("Ctrl+Alt+Q",)),
+            _row("quit", ("Ctrl+Alt+Q",), said=_said(AppCommand.QUIT)),
             _row("pause / play everything — stops and starts the audio and the animations; "
                  "the play/pause button does the same", ("Esc",),
                  said=_said(AppCommand.PAUSE, AppCommand.PLAY)

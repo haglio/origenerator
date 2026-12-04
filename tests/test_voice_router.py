@@ -322,6 +322,7 @@ def router(qtbot, monkeypatch, starting, tmp_path):
             enhance=buttons.get("enhance",
                                 (FakeButton(tip="Enhance 2 images"), lambda: None)),
             actions=buttons.get("actions", {}),
+            quit=buttons.get("quit", lambda: None),
         )
         return router, host, slideshows
 
@@ -392,7 +393,7 @@ def test_the_mic_button_is_the_only_thing_that_opens_the_mic(router):
     assert voice.listener.commands_on is False
     voice.bind_the_buttons(
         VoiceSwitches(populate=None, radio=None, drive=None, mic=FakeButton(checked=True)),
-        enhance=None, actions={})
+        enhance=None, actions={}, quit=lambda: None)
     voice.sync()
     assert voice.listener.commands_on is True
 
@@ -1207,3 +1208,12 @@ def test_help_opens_and_closes_the_reference_the_question_mark_button_opens(rout
     voice.on_command(command)
 
     assert reference.set_to == [shown]
+
+
+def test_quit_closes_origenerator_as_ctrl_alt_q_does(router):
+    quits = []
+    voice, _host, _slideshows = router(buttons={"quit": lambda: quits.append("closed")})
+
+    voice.on_command(AppCommand.QUIT)
+
+    assert quits == ["closed"]

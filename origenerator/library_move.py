@@ -12,6 +12,7 @@ from app_support.file_channel import write_whole
 from origenerator import config
 from origenerator.completion import home_of_what_it_makes
 from origenerator.db import Database
+from origenerator.gallery.enhance import original_files_of
 from origenerator.gallery.output import parse_file_list, place_of_its_own
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.record_fold import file_key
@@ -33,7 +34,7 @@ def _moves_of_a_rows_files(row: dict, places: OutputPlaces,
     workflow = workflow_named(row["workflow_name"])
     home_of = workflow and home_of_what_it_makes(
         workflow, reorganized, {}, shape_of=lambda saved: row["shape"] or shape_of_a_saved_file(saved))
-    before_it_was_enhanced = {file_key(record) for record in parse_file_list(row.get("original_files"))}
+    before_it_was_enhanced = {file_key(record) for record in original_files_of(row)}
     for record in kept_here:
         kept_in, name = file_key(record)
         saved = places.folder(kept_in) / name

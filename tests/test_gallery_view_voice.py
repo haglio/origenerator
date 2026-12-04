@@ -1133,7 +1133,7 @@ def test_the_same_two_words_walk_the_history_with_no_slideshow_up(qtbot, tmp_pat
     first = _select_first_leaf(view)
     view._voice.listener.speak("experiments")
 
-    view._voice.listener.speak("go back")
+    view._voice.listener.speak("previous")
 
     assert _selected_folder(view) == first
 

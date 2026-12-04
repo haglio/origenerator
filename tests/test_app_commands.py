@@ -302,3 +302,8 @@ def test_fun_times_words_for_the_same_thing_mean_it_here_too(said, wanted):
 ])
 def test_a_command_is_known_however_its_words_are_run_together_in_writing(written, wanted):
     assert match_app_command(written) is wanted
+
+
+@pytest.mark.parametrize("said", ["go back", "forward", "go forward", "previous slide", "next slide"])
+def test_previous_and_next_have_no_other_names(said):
+    assert match_app_command(said) is None

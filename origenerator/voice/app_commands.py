@@ -93,8 +93,8 @@ def say_collections(collections, said: dict | None = None) -> None:
 
 say_collections(spoken_collections())
 
-_say(AppCommand.BACK, "go back", "previous", "previous slide")
-_say(AppCommand.FORWARD, "forward", "go forward", "next", "next slide")
+_say(AppCommand.BACK, "previous")
+_say(AppCommand.FORWARD, "next")
 
 _say(AppCommand.PAUSE, "pause", "omni pause")
 _say(AppCommand.PLAY, "play", "resume", "un pause", "omni play")

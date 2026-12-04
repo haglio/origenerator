@@ -1,6 +1,7 @@
 from PySide6.QtCore import QObject, Signal
 
 from origenerator.gui.shown_job_queue import ShownJobQueue
+from origenerator.job_rows import JobRows
 
 
 class Jobs(QObject):
@@ -23,4 +24,4 @@ class Starting(QObject):
 
 def shown_job_queue(in_flight, asks_over, **kwargs) -> ShownJobQueue:
     return ShownJobQueue(Jobs(), None, starting=Starting(), in_flight=in_flight,
-                         listed=lambda: ([], []), asks_over=asks_over, **kwargs)
+                         listed=lambda: (JobRows([]), []), asks_over=asks_over, **kwargs)

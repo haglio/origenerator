@@ -95,7 +95,6 @@ class ItemTile(QWidget):
                  appearance: TileAppearance = PLAIN_APPEARANCE, parent=None):
         super().__init__(parent)
         self.prompt_id = prompt_id
-        self.look = self.look_of(prompt_id, thumb_path, label_text, appearance)
         self._selected = False
         self._in_sight = True
         self._hidden = False
@@ -236,6 +235,8 @@ class ItemTile(QWidget):
         video_in_sight(self._image_label, self._in_sight and not self._hidden)
 
     def set_favorite(self, favorite: bool):
+        if favorite == self._favorite:
+            return
         self._favorite = favorite
         self._sync_controls()
 
@@ -250,6 +251,8 @@ class ItemTile(QWidget):
         return self._enhancing
 
     def set_enhancing(self, run: RunReading | None):
+        if run is None and self._enhancing is None:
+            return
         self._enhancing = run
         self._sync_controls()
         if run is None and self._resting_pixmap is not None:

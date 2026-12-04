@@ -15,13 +15,18 @@ from PIL import Image
 from PySide6.QtCore import QObject, Signal
 from shared_ui.testing import appending_to
 
-from origenerator import config, gallery
+from origenerator import config, gallery, queue_line
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.db import Database, NewGeneration
 from origenerator.generation_state import GenerationSource
 from origenerator.gui import generation_job as generation_job_module
 from origenerator.gui import job_queue as job_queue_module
-from origenerator.gui.job_queue import COMFYUI_DID_NOT_START, JobQueue, _parse_progress_state
+from origenerator.gui.job_queue import (
+    COMFYUI_DID_NOT_START,
+    CanMove,
+    JobQueue,
+    _parse_progress_state,
+)
 from origenerator.media import MediaType
 from origenerator.queue_line import VIDEOS_WAIT_AFTER_AN_IMAGE_S
 from origenerator.run_toast import RunOutcome
@@ -1286,8 +1291,8 @@ def test_the_top_of_the_line_cannot_go_up_nor_its_end_down(qtbot, tmp_path):
     middle = _launch_video(queue, "k1", seed=1)
     last = _launch_video(queue, "k2", seed=2)
 
-    assert [(queue.can_move_up(job.prompt_id), queue.can_move_down(job.prompt_id))
-            for job in (rendering, middle, last)] == [(False, True), (True, True), (True, False)]
+    assert queue.can_move() == CanMove(up={middle.prompt_id, last.prompt_id},
+                                       down={rendering.prompt_id, middle.prompt_id})
 
 
 def test_a_shielded_job_being_made_neither_moves_nor_lets_anything_up_past_it(
@@ -1300,9 +1305,19 @@ def test_a_shielded_job_being_made_neither_moves_nor_lets_anything_up_past_it(
     behind = _launch_video(queue, "k1", seed=1)
     last = _launch_video(queue, "k2", seed=2)
 
-    assert [(queue.can_move_up(job.prompt_id), queue.can_move_down(job.prompt_id))
-            for job in (rendering, behind, last)] == [(False, False), (False, True),
-                                                      (True, False)]
+    assert queue.can_move() == CanMove(up={last.prompt_id}, down={behind.prompt_id})
+
+
+def test_which_jobs_can_move_is_worked_out_without_placing_each_of_them_in_turn(
+        qtbot, tmp_path, monkeypatch):
+    queue = JobQueue(Database(tmp_path / "test.db"), _client())
+    jobs = [_launch_video(queue, f"k{n}", seed=n) for n in range(6)]
+    monkeypatch.setattr(queue_line, "moved", lambda *_a: pytest.fail("placed a job"))
+
+    can_move = queue.can_move()
+
+    assert can_move.up == {job.prompt_id for job in jobs[1:]}
+    assert can_move.down == {job.prompt_id for job in jobs[:-1]}
 
 
 def test_parse_progress_state_tolerates_absent_or_corrupt():

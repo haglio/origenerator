@@ -16,6 +16,7 @@ from origenerator.gui.inflight_items import (
     InFlightSources,
     requested_of,
 )
+from origenerator.gui.job_queue import CanMove
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests.real_db import database_in
 
@@ -70,11 +71,10 @@ class FakeJobQueue:
         self.stuck = set(stuck)
         self.moved = []
 
-    def can_move_up(self, prompt_id):
-        return (prompt_id, "up") not in self.stuck
-
-    def can_move_down(self, prompt_id):
-        return (prompt_id, "down") not in self.stuck
+    def can_move(self):
+        jobs = {job.prompt_id for jobs in self.jobs_by_folder.values() for job in jobs}
+        return CanMove(*({prompt_id for prompt_id in jobs if (prompt_id, way) not in self.stuck}
+                         for way in ("up", "down")))
 
     def move_up(self, prompt_id):
         self.moved.append((prompt_id, "up"))

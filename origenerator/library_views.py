@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -9,7 +9,7 @@ from typing import NamedTuple
 from app_support import kino_folder, library_layout
 from app_support.media_renditions import original_rendition
 
-from origenerator import gallery, points_of_interest, trash_collection
+from origenerator import combine_runs, gallery, points_of_interest, trash_collection
 from origenerator.config import EVOLVER_AI_DIR, EVOLVER_SOURCE, KINO_UPSCALES_DIR, OUTPUT_PLACES
 from origenerator.evolver_upscales import EvolverUpscales, original_stem
 from origenerator.gallery.collection import (
@@ -26,7 +26,9 @@ from origenerator.gallery.shapes import LANDSCAPE, shape_covers
 from origenerator.gallery.tree import ALL_KEY, KeptFolders, all_the_same
 from origenerator.generation_state import on_the_map
 from origenerator.item_shape import filter_rows, row_shape, split_key
+from origenerator.job_rows import JobRows
 from origenerator.media import MediaType
+from origenerator.nav_map import NavIndex, group_keys, one_per_stretch
 from origenerator.one_look import one_look
 from origenerator.row_readings import RowReadings
 from origenerator.workflows.detail_parts import parts_framed_together
@@ -54,8 +56,8 @@ class LibrarySnapshot:
                  names_version: Callable[[], object] = lambda: None,
                  evolvers_folder: Path = EVOLVER_AI_DIR,
                  populating: Callable[[], frozenset[str]] = frozenset):
-        self.rows = _carried_over(rows, previous.rows if previous else ())
-        self.held_rows = _carried_over(held_rows, previous.held_rows if previous else ())
+        self.rows = carried_over(rows, previous.rows if previous else ())
+        self.held_rows = carried_over(held_rows, previous.held_rows if previous else ())
         self.folder_meta = _carried_over_whole(folder_meta or {},
                                                previous.folder_meta if previous else None)
         self._name_of = name_of
@@ -77,8 +79,13 @@ class LibrarySnapshot:
                          and self.folder_meta is previous.folder_meta)
         self._drawn: dict[str, tuple[KeptFolders, list]] = {}
         self._image_index: dict | None = None
+        self._nav_indexes: dict[str, NavIndex] = {}
+        self._group_keys: dict[tuple[str, bool], dict[str, Hashable]] = {}
+        self._recently_worked: dict[tuple, set[tuple[str, str]]] = {}
         self._placements: dict[str | None, Placement] = {}
         self._on_shape: dict[tuple[str | None, str | None], list[dict]] = {}
+        self._in_collection: dict[tuple[str, str | None, str], list[dict]] = {}
+        self._lists_asked_for: set[tuple[str, str | None, str]] = set()
 
     @property
     def image_index(self) -> dict:
@@ -124,6 +131,21 @@ class LibrarySnapshot:
         if row is not None:
             return row
         return next((held for held in self.held_rows if held["prompt_id"] == prompt_id), None)
+
+    def recently_worked(self, shapes) -> set[tuple[str, str]]:
+        shapes = tuple(shapes)
+        if shapes not in self._recently_worked:
+            self._recently_worked[shapes] = gallery.recently_worked_folders(
+                {shape: self.tree(shape) for shape in shapes}, self.rows, bumped=self.recency)
+        return self._recently_worked[shapes]
+
+    @cached_property
+    def animations_made(self) -> list[dict]:
+        return combine_runs.one_of_each_animation(combine_runs.rebuildable_videos(self.rows))
+
+    @cached_property
+    def job_rows(self) -> JobRows:
+        return JobRows(self.rows)
 
     @cached_property
     def highest_id(self) -> int:
@@ -316,11 +338,22 @@ class LibrarySnapshot:
         return self._ids_at[key]
 
     def in_collection(self, which: str, shape: str | None, folder: str) -> list[dict]:
+        self._lists_asked_for.add((which, shape, folder))
+        return self._listed(which, shape, folder)
+
+    def _listed(self, which: str, shape: str | None, folder: str) -> list[dict]:
+        if collection(which).picked_fresh is not None:
+            return self._gathered(which, shape, folder)
+        if (which, shape, folder) not in self._in_collection:
+            self._in_collection[which, shape, folder] = self._gathered(which, shape, folder)
+        return self._in_collection[which, shape, folder]
+
+    def _gathered(self, which: str, shape: str | None, folder: str) -> list[dict]:
         return self.placement(shape).held_by(folder, self.on_shape(shape, which))
 
     def collection_counts(self, shape: str) -> dict[str, int]:
         placement = self.placement(shape)
-        tallies = {counted.key: placement.tally(self.in_collection(counted.key, shape, ALL_KEY))
+        tallies = {counted.key: placement.tally(self._listed(counted.key, shape, ALL_KEY))
                    for counted in all_collections() if counted.counted}
         return {FolderCollection(which, folder).key: count
                 for which, tally in tallies.items() for folder, count in tally.items()}
@@ -343,6 +376,33 @@ class LibrarySnapshot:
                 [row for row in self.rows if on_the_map(row)], shape)
         return self._on_the_map[shape]
 
+    def nav_index(self, shape: str) -> NavIndex:
+        rows = self.on_the_map(shape)
+        index = self._nav_indexes.get(shape)
+        if index is None or index.rows is not rows:
+            index = self._nav_indexes[shape] = NavIndex(rows, self.image_index)
+        return index
+
+    def group_keys(self, shape: str, *, by_seed_group: bool) -> dict[str, Hashable]:
+        asked = shape, by_seed_group
+        if asked not in self._group_keys:
+            self._group_keys[asked] = group_keys(self.on_the_map(shape),
+                                                 image_index=self.image_index,
+                                                 by_seed_group=by_seed_group)
+        return self._group_keys[asked]
+
+    def one_per_stretch(self, rows: list[dict]) -> list[dict]:
+        return one_per_stretch(rows, settings_of=self.readings.looking_up(
+            "settings folder", gallery.settings_folder_key, self.image_index))
+
+    def make_ready_what_was_asked_of(self, before: LibrarySnapshot) -> None:
+        for which, shape, folder in list(before._lists_asked_for):
+            self._listed(which, shape, folder)
+        for shape, index in list(before._nav_indexes.items()):
+            self.nav_index(shape).make_ready_where(index)
+        for shape, by_seed_group in list(before._group_keys):
+            self.group_keys(shape, by_seed_group=by_seed_group)
+
     def _of_kind(self, kind: MediaType) -> list[dict]:
         return [row for row in self.rows if gallery.media_type_of_row(row) == kind]
 
@@ -354,12 +414,12 @@ class Version(NamedTuple):
     points_of_interest: tuple = ()
 
 
-def _carried_over(rows, before) -> list[dict]:
+def carried_over(rows, before) -> list[dict]:
     if not before:
         return rows
     read_before = {row["prompt_id"]: row for row in before}
-    return [kept if (kept := read_before.get(row["prompt_id"])) is not None and kept == row
-            else row for row in rows]
+    return [kept if (kept := read_before.get(row["prompt_id"])) is not None
+            and (kept is row or kept == row) else row for row in rows]
 
 
 def _carried_over_whole(reading, before):

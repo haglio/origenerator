@@ -208,13 +208,10 @@ class CombineController(QObject):
         self.widget.set_checked_boxes(saved.get("checked") or ())
         self.widget.set_category(saved.get("category") or "")
 
-    def offer_the_actions(self, rows: list[dict]) -> None:
-        self._offer_the_actions_of(combine_runs.rebuildable_videos(rows))
-
     def _offer_the_actions_again(self) -> None:
-        self._offer_the_actions_of(self._rebuildable_videos())
+        self.offer_the_actions(self._rebuildable_videos())
 
-    def _offer_the_actions_of(self, videos: list[dict]) -> None:
+    def offer_the_actions(self, videos: list[dict]) -> None:
         self.widget.set_available_categories(combine_runs.offered_actions(
             videos, self.widget.selected_intent(), tuple(self.widget.checked_boxes()),
             self._state_of(self.widget.image_zone.current_id())))

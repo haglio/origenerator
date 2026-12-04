@@ -301,14 +301,14 @@ def test_a_run_of_generations_from_one_folder_is_stood_for_by_the_newest_of_them
                     _image("g3", "a blue car", seed=3),
                     _image("g2", "a red fox", seed=2), _image("g1", "a red fox", seed=1)]
 
-    assert _ids(one_per_stretch(newest_first, image_index={})) == ["g5", "g3", "g2"]
+    assert _ids(one_per_stretch(newest_first, settings_of=gallery.settings_folder_key)) == ["g5", "g3", "g2"]
 
 
 def test_every_video_no_model_made_stands_for_itself_however_many_sit_in_one_folder():
     kept_on_disk = [{**_image(f"n{n}", "", seed=0), "source": "non_ai",
                      "workflow_name": "non-ai:sample/full", "id": n} for n in (3, 2, 1)]
 
-    assert _ids(one_per_stretch(kept_on_disk, image_index={})) == ["n3", "n2", "n1"], (
+    assert _ids(one_per_stretch(kept_on_disk, settings_of=gallery.settings_folder_key)) == ["n3", "n2", "n1"], (
         "a scan files a folder of them one after another, which is no run of generations")
 
 
@@ -318,7 +318,7 @@ def test_an_enhanced_version_belongs_to_its_run_like_any_other_item():
     newest_first = [_image("g4", "a red fox", seed=4), better,
                     _image("g2", "a red fox", seed=2), _image("g1", "a red fox", seed=1)]
 
-    assert _ids(one_per_stretch(newest_first, image_index={})) == ["g4"]
+    assert _ids(one_per_stretch(newest_first, settings_of=gallery.settings_folder_key)) == ["g4"]
 
 
 def test_the_stretches_are_read_by_when_each_item_was_made_not_where_it_is_listed():
@@ -329,7 +329,7 @@ def test_the_stretches_are_read_by_when_each_item_was_made_not_where_it_is_liste
               {**_image("g3", "a red fox", seed=3), "id": 3},
               {**_image("g2", "a red fox", seed=2), "id": 2}]
 
-    assert _ids(one_per_stretch(latest, image_index={})) == ["g4", "g3"], (
+    assert _ids(one_per_stretch(latest, settings_of=gallery.settings_folder_key)) == ["g4", "g3"], (
         "Latest moves an image to where its enhancement falls, which would break a sitting's "
         "run into pieces, so a stretch is read off when its items were made")
 

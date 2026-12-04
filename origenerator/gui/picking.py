@@ -16,8 +16,8 @@ class Picking:
         self._anchor: Hashable | None = None
         self._shown: list[Hashable] = []
 
-    def note_shown(self, entry: Hashable) -> None:
-        self._shown.append(entry)
+    def note_shown(self, *entries: Hashable) -> None:
+        self._shown.extend(entries)
 
     def forget_what_was_shown(self) -> None:
         self._shown = []

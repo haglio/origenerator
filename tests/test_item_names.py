@@ -171,7 +171,7 @@ def test_each_name_is_found_by_the_name_of_the_file_its_item_was_made_as(db):
     brought_in = _image("gen-two", 2, output_files=json.dumps(
         [{"filename": "", "library_path": "C:/library/videos/an example clip (2).mp4"}]))
     names = ItemNames(db)
-    names.take([made, brought_in], [], {})
+    naming = names.work_out([made, brought_in], [], {})
 
-    assert names.by_file([made, brought_in]) == {
-        "wan_loop_00042_": names.of("gen-one"), "an example clip": names.of("gen-two")}
+    assert naming.by_file == {
+        "wan_loop_00042_": naming.of("gen-one"), "an example clip": naming.of("gen-two")}

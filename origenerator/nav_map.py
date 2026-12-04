@@ -10,7 +10,6 @@ from funestra.video_groups import normalize_path_key
 
 from origenerator import gallery
 from origenerator.generation_state import GenerationSource
-from origenerator.kept_for_the_same_rows import KeptForTheSameRows
 from origenerator.media import MediaType
 from origenerator.published_actions import published
 from origenerator.search import content_stems
@@ -116,6 +115,10 @@ class NavIndex:
         self.image_index = image_index
         self.animations = _Animations(rows, image_index)
         self._workflows: dict[str | None, _Workflow] = {}
+
+    def make_ready_where(self, other: NavIndex) -> None:
+        for workflow in list(other._workflows):
+            self._of_workflow(workflow)
 
     def _of_workflow(self, workflow: str | None) -> _Workflow:
         if workflow not in self._workflows:
@@ -263,18 +266,12 @@ def beyond_the_row(current: dict, rows, *, image_index, additions: int = WIDEN_A
     return [scored[-1] for scored in ranked[:max(additions, 0)]]
 
 
-def _run_it_belongs_to(row, image_index) -> object:
-    if not made_here(row):
-        return object()
-    return gallery.settings_folder_key(row, image_index)
-
-
-def one_per_stretch(rows, *, image_index) -> list[dict]:
+def one_per_stretch(rows, *, settings_of: Callable[[dict], str]) -> list[dict]:
     made = sorted(rows, key=lambda row: row.get("id") or 0, reverse=True)
     stands_for_the_stretch: list[str] = []
     folder_of_the_stretch = object()
     for row in made:
-        folder = _run_it_belongs_to(row, image_index)
+        folder = settings_of(row) if made_here(row) else object()
         if folder != folder_of_the_stretch:
             stands_for_the_stretch.append(row["prompt_id"])
             folder_of_the_stretch = folder
@@ -282,7 +279,7 @@ def one_per_stretch(rows, *, image_index) -> list[dict]:
     return [row for row in rows if row["prompt_id"] in kept]
 
 
-_MADE_HERE, _FILED, _GROUPS, _PLAYED = "made here", "filed", "groups", "played"
+_MADE_HERE, _FILED, _PLAYED = "made here", "filed", "played"
 
 
 class _PlayedFromAnotherSite(NamedTuple):
@@ -298,12 +295,6 @@ class SlideGroups:
         self.learn = sources.learn_weights
         self._read = None
         self._found: dict = {}
-        self._indexes: dict[str, KeptForTheSameRows[NavIndex]] = {}
-
-    def index(self, shape: str) -> NavIndex:
-        library = self._library()
-        return self._indexes.setdefault(shape, KeptForTheSameRows()).of(
-            library.on_the_map(shape), lambda rows: NavIndex(rows, library.image_index))
 
     def _kept(self, key, work_out):
         reading = self._library()
@@ -338,10 +329,7 @@ class SlideGroups:
             row_at={normalize_path_key(path): row for path, row in played})
 
     def __call__(self, slide, by_seed_group: bool, *, shape: str) -> Hashable | None:
-        library = self._library()
-        made_here = self._kept((_GROUPS, shape, by_seed_group), lambda: group_keys(
-            library.on_the_map(shape), image_index=library.image_index,
-            by_seed_group=by_seed_group))
+        made_here = self._library().group_keys(shape, by_seed_group=by_seed_group)
         if slide.prompt_id in made_here:
             return (_MADE_HERE, made_here[slide.prompt_id])
         filed = (self._record_group_of(slide.path, by_seed_group)

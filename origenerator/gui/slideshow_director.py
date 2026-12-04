@@ -107,7 +107,6 @@ from origenerator.nav_map import (
     SlideGroups,
     actions_lines,
     beyond_the_row,
-    one_per_stretch,
 )
 from origenerator.one_look import looking_once
 from origenerator.slideshow import (
@@ -864,7 +863,7 @@ class SlideshowDirector:
         row = self._row_for(prompt_id) if prompt_id else None
         if row is None:
             return NavMapNeighbors()
-        around = self._groups.index(shape).surroundings(
+        around = self._library().nav_index(shape).surroundings(
             row, self._groups.loops_filed_for(row, shape=shape, items_of=self.items_of))
         named = [(generation, label, True) for generation, label in around.configs]
         named += [(generation, label, False) for generation, label in around.actions]
@@ -911,7 +910,7 @@ class SlideshowDirector:
     def _one_per_run_where_the_order_is_newest_first(self, location, rows) -> list[dict]:
         if not _plays_newest_first(location):
             return rows
-        return one_per_stretch(rows, image_index=self._library().image_index)
+        return self._library().one_per_stretch(rows)
 
     def hud_place(self, shape: str) -> tuple[HudCorner, bool]:
         return place_of(self._huds, shape)

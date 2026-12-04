@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, replace
 from functools import partial
 from html import escape
 from typing import NamedTuple, Protocol
 
-import shiboken6
 from PySide6.QtCore import QObject, QPoint, Qt, Signal
 from PySide6.QtWidgets import (
     QLabel,
@@ -18,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 from shared_ui.colors import YELLOW
 from shared_ui.flow_layout import FlowLayout
-from shared_ui.spacing import GAP_DIALOG, GAP_MEDIUM, MARGIN_DIALOG
+from shared_ui.spacing import GAP_DIALOG, MARGIN_DIALOG
 
 from origenerator import gallery, search
 from origenerator.content import item_words
@@ -59,13 +58,17 @@ from origenerator.gui.link_tip import link
 from origenerator.gui.pane_place import (
     PanePlace,
     bring_into_view,
+    lay_out_now,
     place_of,
     show_the_tiles_qt_queued_to_show,
     stand_at,
 )
 from origenerator.gui.picking import Picking, Picks
+from origenerator.gui.tile_pane import TilePane
 from origenerator.gui.tiles_in_sight import TilesInSight
 from origenerator.item_shape import base_of, filter_rows, key_holds, split_key
+from origenerator.job_rows import JobRows
+from origenerator.kept_for_the_same_rows import KeptForTheSameRows
 from origenerator.library_views import LibrarySnapshot
 from origenerator.media import MediaType
 from origenerator.one_look import is_file, looking_once
@@ -73,7 +76,6 @@ from origenerator.one_look import is_file, looking_once
 REROLL_VIDEO = "video"
 REROLL_IMAGE = "image"
 
-_TILE_SPACING = GAP_MEDIUM
 _PREVIEW_COUNT = 4
 _ROWS_PAST_A_REVEAL = 3
 _MOST_TILES_ACROSS = 4
@@ -123,19 +125,6 @@ def _thumbnails_of(rows) -> list[str]:
             if len(paths) >= _PREVIEW_COUNT:
                 break
     return paths
-
-
-class _KeptTiles:
-    def __init__(self, tiles=None, wiring=None):
-        self._tiles = dict(tiles or {})
-        self._wiring = dict(wiring or {})
-
-    def take(self, prompt_id: str, look: tuple, wiring: str):
-        tile = self._tiles.pop(prompt_id, None)
-        if (tile is None or not shiboken6.isValid(tile) or tile.look != look
-                or self._wiring.get(prompt_id) != wiring):
-            return None
-        return tile
 
 
 class _Entry(NamedTuple):
@@ -209,53 +198,42 @@ def _inflight_signature(items) -> tuple:
     return tuple(it.key for it in items)
 
 
-def _time_heading(text: str) -> QLabel:
-    heading = QLabel(text)
-    heading.setObjectName("tileGroupHeading")
-    return heading
-
-
-def _heading_row(flow, heading: str) -> None:
-    flow.add_full_row(_time_heading(heading))
-
-
 _NOW_HEADING = "Now"
 _FOLDERS_HEADING = "Folders"
 
 
-def _open_sections(flow, headings, *, opens_now=False, draw_leading=lambda: None):
+def _open_sections(pane, headings, *, opens_now=False, draw_leading=lambda: None):
     if opens_now:
-        flow.add_full_row(_time_heading(_NOW_HEADING))
+        pane.put_heading(_NOW_HEADING)
         draw_leading()
     if headings and headings[0]:
-        flow.add_full_row(_time_heading(headings[0]))
+        pane.put_heading(headings[0])
     if not opens_now:
         draw_leading()
 
 
-def _with_new_work(flow, headings, entries, *, last: bool, opens_now: bool,
+def _with_new_work(pane, headings, entries, *, last: bool, opens_now: bool,
                    draw_new_work) -> list[_Entry]:
     if not last:
-        _open_sections(flow, headings, opens_now=opens_now, draw_leading=draw_new_work)
+        _open_sections(pane, headings, opens_now=opens_now, draw_leading=draw_new_work)
         return entries
 
     def draw_after_the_newest():
         if opens_now:
-            flow.add_full_row(_time_heading(_NOW_HEADING))
+            pane.put_heading(_NOW_HEADING)
         draw_new_work()
 
-    _open_sections(flow, headings)
+    _open_sections(pane, headings)
     return [*entries, _Entry(draw_after_the_newest)]
 
 
-def _between_headings(flow, rows, headings, draw) -> list[_Entry]:
-    def entry(index, row):
-        def draw_it():
-            if index and headings[index]:
-                flow.add_full_row(_time_heading(headings[index]))
-            draw(row)
-        return _Entry(draw_it, item=row["prompt_id"])
-    return [entry(index, row) for index, row in enumerate(rows)]
+def _between_headings(pane, rows, headings, draw) -> list[_Entry]:
+    def under_its_heading(heading, row):
+        pane.put_heading(heading)
+        draw(row)
+    return [_Entry(partial(under_its_heading, heading, row) if index and heading
+                   else partial(draw, row), row["prompt_id"])
+            for index, (row, heading) in enumerate(zip(rows, headings, strict=True))]
 
 
 @dataclass(frozen=True)
@@ -334,15 +312,14 @@ class GalleryPane(QObject):
         self._selection = Picking()
         self._listed_folders: list[str] = []
         self._thumb_widgets: dict[str, ItemTile] = {}
-        self._wired: dict[str, str] = {}
-        self._kept = _KeptTiles()
+        self._tile_pane = TilePane()
         self._in_sight = TilesInSight()
         self._inflight_tiles: dict[str, InFlightTile] = {}
         self._inflight_by_key: dict[str, InFlightItem] = {}
         self._inflight_signature: tuple = ()
         self._model = LibrarySnapshot([])
         self._requests: list[dict] | None = None
-        self._rows_read: list[dict] | None = None
+        self._jobs_listed: KeptForTheSameRows[JobRows, list[InFlightItem]] | None = None
         self._pages = _Pages()
         self._drawing_ahead_of: QWidget | None = None
         self._drawn_again: Callable[[], None] | None = None
@@ -354,14 +331,17 @@ class GalleryPane(QObject):
         scroll.verticalScrollBar().valueChanged.connect(self.follow_the_scroll)
         scroll.verticalScrollBar().rangeChanged.connect(self.follow_the_scroll)
 
-    def set_model(self, model: LibrarySnapshot, *, requests: list[dict] | None = None,
-                  rows_read: list[dict] | None = None):
+    def set_model(self, model: LibrarySnapshot, *, requests: list[dict] | None = None):
         self._model = model
         self._requests = requests
-        self.draw_next_from(rows_read)
 
-    def draw_next_from(self, rows_read: list[dict] | None) -> None:
-        self._rows_read = rows_read
+    @contextmanager
+    def listing_the_jobs_once(self):
+        self._jobs_listed = KeptForTheSameRows()
+        try:
+            yield
+        finally:
+            self._jobs_listed = None
 
     def _open_collection_rows(self, collection: str) -> list[dict]:
         return self._model.in_collection(collection, self._collection_shape,
@@ -379,20 +359,25 @@ class GalleryPane(QObject):
                 tile.set_enhancing(run)
 
     def show_widget(self, widget: QWidget):
-        self._kept = _KeptTiles()
         self._pages = self._pages.ended()
-        self._scroll.setWidget(widget)  # Qt deletes the previous widget
+        if widget is self._scroll.widget():
+            self._scroll_bar().setValue(0)
+        else:
+            self._scroll.setWidget(widget)  # Qt deletes the previous widget
 
-    def _show_paged(self, container: QWidget, entries) -> None:
+    def _show_paged(self, entries) -> None:
         pages = _Pages(self._tree.listed_key(), entries)
-        for item in pages.items():
-            self._selection.note_shown(item)
+        self._selection.note_shown(*pages.items())
         self._listed_folders = pages.folders()
         if pages.listing == self._pages.listing:
             pages.catch_up(self._pages)
-        self.show_widget(container)
+        self.show_widget(self._tile_pane.widget)
+        self._tile_pane.finish()
+        self._in_sight.drawn_again()
         self._pages = pages
         self.follow_the_scroll()
+        if self._scroll.isVisible():
+            lay_out_now(self._scroll)
         # Qt has not laid out a pane drawn this turn, so its tiles have no positions yet.
         defer(self._scroll, self.follow_the_scroll)
 
@@ -412,22 +397,38 @@ class GalleryPane(QObject):
         self._search_rows = []
         self._showing_search = False
 
-    def _fresh_tile_pane(self):
-        container = QWidget()
-        flow = FlowLayout(container, spacing=_TILE_SPACING)
-        self._kept = _KeptTiles(self._thumb_widgets, self._wired)
+    def _tile_pane_to_draw(self) -> TilePane:
+        if self._drawing_the_same_listing():
+            self._tile_pane.draw_again()
+        else:
+            self._tile_pane = self._tile_pane.followed_by_another()
         self._reset_pane_state()
-        return container, flow
+        return self._tile_pane
 
-    def _add_folder_tile(self, flow, group, *, favorite, context=""):
-        tile = FolderTile(
-            group.key, group.label, self._preview_paths(group),
+    def _drawing_the_same_listing(self) -> bool:
+        listed = self._tree.listed_key()
+        return (listed is not None and listed == self._pages.listing
+                and self._scroll.widget() is self._tile_pane.widget)
+
+    def _add_folder_tile(self, pane, group, *, favorite, context=""):
+        def wire(tile):
+            tile.clicked.connect(self._drill_into)
+            tile.context_requested.connect(self.folder_menu_requested)
+
+        self._put_folder_tile(
+            pane, group.key, group.label, self._preview_paths(group),
             gallery.counted(gallery.rows_under(group)),
-            FolderMarks(favorite, context, folder_icons.folder_kind_icon(group)),
-        )
-        tile.clicked.connect(self._drill_into)
-        tile.context_requested.connect(self.folder_menu_requested)
-        flow.addWidget(tile)
+            FolderMarks(favorite, context, folder_icons.folder_kind_icon(group)), wire)
+
+    @staticmethod
+    def _put_folder_tile(pane, key, text, previews, count, marks, wire):
+        def make():
+            tile = FolderTile(key, text, previews, count, marks)
+            wire(tile)
+            return tile
+
+        pane.put(("folder", key), FolderTile.look_of(key, text, previews, count, marks),
+                 make).set_selected(False)
 
     def reveal_folder(self, folder_key: str) -> bool:
         self._pages.draw_past(lambda entry: entry.folder is not None
@@ -455,27 +456,27 @@ class GalleryPane(QObject):
         sort = self._host.sort_by.for_listing(rows)
         return sort_order.in_order(rows, [None] * len(rows), sort)[0]
 
-    def _folders_under(self, flow, under, sort: str, *, after_items: bool) -> list[_Entry]:
+    def _folders_under(self, pane, under, sort: str, *, after_items: bool) -> list[_Entry]:
         if not under:
             return []
         groups, collections = under
         groups = sort_order.folders_in_order(list(groups), sort)
-        entries = [_Entry(partial(self._add_collection_tile, flow, key)) for key in collections]
+        entries = [_Entry(partial(self._add_collection_tile, pane, key)) for key in collections]
         entries.extend(
-            _Entry(partial(self._add_folder_tile, flow, group, favorite=group.favorite),
+            _Entry(partial(self._add_folder_tile, pane, group, favorite=group.favorite),
                    folder=group.key)
             for group in groups)
         if after_items and entries:
-            entries.insert(0, _Entry(partial(_heading_row, flow, _FOLDERS_HEADING)))
+            entries.insert(0, _Entry(partial(pane.put_heading, _FOLDERS_HEADING)))
         return entries
 
-    def _add_collection_tile(self, flow, key: str):
+    def _add_collection_tile(self, pane, key: str):
         rows = self.rows_for_collection(key)
         which = folder_collection(base_of(key)).which
-        tile = FolderTile(key, collection(which).label, _thumbnails_of(rows), gallery.counted(rows),
-                          FolderMarks(kind_icon=folder_icons.collection_kind_icon(which)))
-        tile.clicked.connect(self._drill_into)
-        flow.addWidget(tile)
+        self._put_folder_tile(
+            pane, key, collection(which).label, _thumbnails_of(rows), gallery.counted(rows),
+            FolderMarks(kind_icon=folder_icons.collection_kind_icon(which)),
+            lambda tile: tile.clicked.connect(self._drill_into))
 
     def show_custom_collection(self, group):
         self._drawn_again = partial(self.show_custom_collection, group)
@@ -485,7 +486,7 @@ class GalleryPane(QObject):
                                   "Shift/Ctrl and group them.")
 
     def _show_gathered(self, rows, groups, *, show_favorites: bool, empty: str):
-        container, flow = self._fresh_tile_pane()
+        pane = self._tile_pane_to_draw()
         sort = self._host.sort_by.for_listing(rows)
         rows = sort_order.in_order(rows, [None] * len(rows), sort)[0]
         groups = sort_order.folders_in_order(list(groups), sort)
@@ -495,11 +496,11 @@ class GalleryPane(QObject):
 
         def folder(group):
             return lambda: self._add_folder_tile(
-                flow, group, favorite=show_favorites and group.favorite,
+                pane, group, favorite=show_favorites and group.favorite,
                 context=self._tree.folder_context(group.key))
 
-        self._show_paged(container, [
-            *(_Entry(partial(self._add_collection_thumbnail, flow, row), item=row["prompt_id"])
+        self._show_paged([
+            *(_Entry(partial(self._add_collection_thumbnail, pane, row), item=row["prompt_id"])
               for row in rows),
             *(_Entry(folder(group), folder=group.key) for group in groups)])
 
@@ -523,11 +524,10 @@ class GalleryPane(QObject):
         self._showing_search = True
 
     def _flat_results(self, tiles) -> QWidget:
-        container = QWidget()
-        flow = FlowLayout(container, spacing=_TILE_SPACING)
+        self._tile_pane = TilePane()
         for tile in tiles:
-            self._add_search_tile(flow, tile)
-        return container
+            self._add_search_tile(self._tile_pane, tile)
+        return self._tile_pane.widget
 
     def _sectioned_results(self, tiles, collapsed, on_toggled) -> QWidget:
         container = QWidget()
@@ -535,13 +535,13 @@ class GalleryPane(QObject):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(_ROOM_ABOVE_A_SECTIONS_HEADING)
         for heading, section in search.group_by_model_lora(tiles):
-            section_widget = QWidget()
-            section_flow = FlowLayout(section_widget, spacing=_TILE_SPACING)
+            section_pane = TilePane()
+            section_widget = section_pane.widget
             shut = heading in collapsed
             column.addWidget(
                 self._section_header(heading, len(section), section_widget, shut, on_toggled))
             for tile in section:
-                self._add_search_tile(section_flow, tile)
+                self._add_search_tile(section_pane, tile)
             section_widget.setVisible(not shut)
             column.addWidget(section_widget)
         column.addStretch(1)
@@ -573,14 +573,14 @@ class GalleryPane(QObject):
         paint(shut)
         return button
 
-    def _add_search_tile(self, flow, tile: search.SearchTile):
+    def _add_search_tile(self, pane, tile: search.SearchTile):
         if tile.group is not None:
-            self._add_folder_tile(flow, tile.group, favorite=tile.group.favorite,
+            self._add_folder_tile(pane, tile.group, favorite=tile.group.favorite,
                                   context=self._tree.folder_context(tile.group.key))
             self._listed_folders.append(tile.group.key)
         else:
             (self._add_trash_thumbnail if "days_in_trash" in tile.row
-             else self._add_collection_thumbnail)(flow, tile.row)
+             else self._add_collection_thumbnail)(pane, tile.row)
             self._selection.note_shown(tile.row["prompt_id"])
         self._search_rows.extend(tile.rows if tile.group is not None else tile.rows or [tile.row])
 
@@ -616,12 +616,11 @@ class GalleryPane(QObject):
         self._render_newest_first(POPULATING_KEY, collection(POPULATING_KEY).empty, items=items)
 
     def _render_newest_first(self, which: str, empty: str, *, items=None, folders_below=()):
-        container, flow = self._fresh_tile_pane()
+        pane = self._tile_pane_to_draw()
         rows = self._open_collection_rows(which)
         if items is None:
-            read, self._rows_read = self._rows_read, None
-            items = self._newest_first_items(
-                which, read, self._requests if read is not None else None)
+            items = self._newest_first_items(which, *(
+                (self._model.job_rows, self._requests) if self._jobs_listed is not None else ()))
         self._inflight_signature = _inflight_signature(items)
         self._inflight_tiles = {}
         self._inflight_by_key = {}
@@ -634,19 +633,19 @@ class GalleryPane(QObject):
 
         def draw_new_work():
             for item in reversed(items) if last else items:
-                self._add_inflight_tile(flow, item)
+                self._add_inflight_tile(pane, item)
 
         entries = _with_new_work(
-            flow, headings,
-            _between_headings(flow, rows, headings,
-                              lambda row: self._add_collection_thumbnail(flow, row)),
+            pane, headings,
+            _between_headings(pane, rows, headings,
+                              lambda row: self._add_collection_thumbnail(pane, row)),
             last=last, opens_now=opens_now, draw_new_work=draw_new_work)
-        folders = self._folders_under(flow, folders_below, sort,
+        folders = self._folders_under(pane, folders_below, sort,
                                       after_items=bool(items or rows))
         if not (items or rows or folders):
             self.show_widget(self._empty_state(empty))
             return
-        self._show_paged(container, [*entries, *folders])
+        self._show_paged([*entries, *folders])
 
     def follow_the_scroll(self, *_):
         drawn, seen = self._scroll.widget(), self._scroll.viewport()
@@ -687,7 +686,7 @@ class GalleryPane(QObject):
     def _scroll_bar(self):
         return self._scroll.verticalScrollBar()
 
-    def _add_collection_thumbnail(self, flow, row, corner_buttons=None):
+    def _add_collection_thumbnail(self, pane, row, corner_buttons=None):
         def wire(tw):
             self._wire_picking(tw)
             tw.double_clicked.connect(self._collection_double_clicked)
@@ -697,7 +696,7 @@ class GalleryPane(QObject):
                 tw.corner_button_triggered.connect(self.experiment_verdict)
 
         return self._draw_tile(
-            flow, row, _REVIEW_TILE if corner_buttons else _COLLECTION_TILE, wire,
+            pane, row, _REVIEW_TILE if corner_buttons else _COLLECTION_TILE, wire,
             TileAppearance(
                 item_type=gallery.item_type_of(row),
                 video_seconds=row.get("video_seconds"),
@@ -709,43 +708,44 @@ class GalleryPane(QObject):
                 corner_buttons=corner_buttons),
         )
 
-    def _draw_tile(self, flow, row, wiring: str, wire,
+    def _draw_tile(self, pane, row, wiring: str, wire,
                    appearance: TileAppearance) -> ItemTile:
         prompt_id = row["prompt_id"]
         thumb_path = row.get("thumbnail_path")
         caption = self._host.item_name(prompt_id) if appearance.caption is None else appearance.caption
-        tile = self._kept.take(
-            prompt_id, ItemTile.look_of(prompt_id, thumb_path, caption, appearance),
-            wiring)
-        if tile is None:
+
+        def make():
             tile = ItemTile(prompt_id, thumb_path, caption, appearance)
             wire(tile)
-        else:
-            tile.set_favorite(appearance.favorite)
-            tile.set_enhance(appearance.enhance)
-            tile.set_enhancing(appearance.enhancing)
-        flow.addWidget(tile)
+            return tile
+
+        tile = pane.put(
+            ("item", prompt_id),
+            (wiring, ItemTile.look_of(prompt_id, thumb_path, caption, appearance)), make)
+        tile.set_favorite(appearance.favorite)
+        tile.set_enhance(appearance.enhance)
+        tile.set_enhancing(appearance.enhancing)
         tile.set_selected(self._selection.holds(prompt_id))
         self._thumb_widgets[prompt_id] = tile
-        self._wired[prompt_id] = wiring
         return tile
 
-    def _tile_items(self, rows=None, requests=None) -> list[InFlightItem]:
+    def _tile_items(self, listed: JobRows | None = None, requests=None) -> list[InFlightItem]:
         return [replace(item, caption=self._host.item_name(item.key) or item.caption)
-                for item in self.inflight_items(rows, requests)
+                for item in self.inflight_items(listed, requests)
                 if item.job_kind != gallery.JobKind.ENHANCE and not item.going_to_trash]
 
-    def _all_items_inflight_items(self, rows=None, requests=None) -> list[InFlightItem]:
-        if rows is None:
-            rows = self._db.list_generations()
-        in_progress = filter_rows([row for row in rows if gallery.is_in_progress(row)],
-                                  self._collection_shape)
+    def _all_items_inflight_items(self, listed: JobRows | None = None,
+                                  requests=None) -> list[InFlightItem]:
+        if listed is None:
+            listed = JobRows(self._db.list_generations())
+        in_progress = filter_rows(listed.in_progress, self._collection_shape)
         held = {row["prompt_id"] for row in self._model.placement(self._collection_shape)
                 .held_by(self._collection_folder, in_progress)}
-        return _back_of_the_line_first(self._tile_items(rows, requests), held)
+        return _back_of_the_line_first(self._tile_items(listed, requests), held)
 
-    def _newest_first_items(self, which: str, rows=None, requests=None) -> list[InFlightItem]:
-        items = self._all_items_inflight_items(rows, requests)
+    def _newest_first_items(self, which: str, listed: JobRows | None = None,
+                            requests=None) -> list[InFlightItem]:
+        items = self._all_items_inflight_items(listed, requests)
         if which != POPULATING_KEY:
             return items
         populating = self._model.populating()
@@ -764,12 +764,12 @@ class GalleryPane(QObject):
         shown = folder_collection(base_of(self._tree.listed_key()))
         return shown.which if shown is not None and collection(shown.which).newest_first else None
 
-    def refresh_inflight(self, rows=None, requests=None):
+    def refresh_inflight(self, listed: JobRows | None = None, requests=None):
         newest_first = self._newest_first_shown()
         if not self._inflight_tiles and newest_first is None:
             return
-        items = (self._newest_first_items(newest_first, rows, requests)
-                 if newest_first is not None else self._tile_items(rows, requests))
+        items = (self._newest_first_items(newest_first, listed, requests)
+                 if newest_first is not None else self._tile_items(listed, requests))
         if newest_first is not None and _inflight_signature(items) != self._inflight_signature:
             place = self.place()
             self._renders[newest_first](items)
@@ -781,8 +781,11 @@ class GalleryPane(QObject):
             if tile is not None:
                 tile.update_item(item)
 
-    def inflight_items(self, rows=None, requests=None) -> list:
-        return self._queue_model.build(rows=rows, requests=requests)
+    def inflight_items(self, listed: JobRows | None = None, requests=None) -> list:
+        if self._jobs_listed is None or listed is None:
+            return self._queue_model.build(listed, requests)
+        return self._jobs_listed.of(
+            listed, lambda of_these: self._queue_model.build(of_these, requests))
 
     def _on_inflight_clicked(self, key: str):
         item = self._inflight_by_key.get(key)
@@ -815,7 +818,7 @@ class GalleryPane(QObject):
         self.tab_pin_requested.emit()
 
     def _render_experiments(self):
-        container, flow = self._fresh_tile_pane()
+        pane = self._tile_pane_to_draw()
         actions = [
             CornerButton("keep", icons.experiment_verdict_icon("up"),
                          "Keep — add it to the gallery"),
@@ -828,12 +831,12 @@ class GalleryPane(QObject):
             return
 
         def draw(row):
-            self._add_collection_thumbnail(flow, row, corner_buttons=list(actions))
+            self._add_collection_thumbnail(pane, row, corner_buttons=list(actions))
 
         rows, headings = sort_order.in_order(
             rows, gallery.section_headings(rows), self._host.sort_by.for_listing(rows))
-        _open_sections(flow, headings)
-        self._show_paged(container, _between_headings(flow, rows, headings, draw))
+        _open_sections(pane, headings)
+        self._show_paged(_between_headings(pane, rows, headings, draw))
 
 
     def _experiments_empty_hint(self) -> str:
@@ -848,17 +851,17 @@ class GalleryPane(QObject):
                 "what gets tried next.")
 
     def _render_trash(self):
-        container, flow = self._fresh_tile_pane()
+        pane = self._tile_pane_to_draw()
         rows = self._in_the_chosen_order(self._open_collection_rows(TRASH_KEY))
         if not rows:
             self.show_widget(self._empty_state(self._trash_empty_hint()))
             return
-        self._show_paged(container, [
-            _Entry(partial(self._add_trash_thumbnail, flow, row),
+        self._show_paged([
+            _Entry(partial(self._add_trash_thumbnail, pane, row),
                    item=row["prompt_id"])
             for row in rows])
 
-    def _add_trash_thumbnail(self, flow, row):
+    def _add_trash_thumbnail(self, pane, row):
         def wire(tile):
             self._wire_picking(tile)
             tile.double_clicked.connect(self._thumbnail_double_clicked)
@@ -867,7 +870,7 @@ class GalleryPane(QObject):
 
         name = self._host.item_name(row["prompt_id"])
         return self._draw_tile(
-            flow, row, _TRASH_TILE, wire,
+            pane, row, _TRASH_TILE, wire,
             TileAppearance(
                 caption=f"{OLD_VERSION} · {name}" if row.get("old_version_of") else name,
                 item_type=gallery.item_type_of(row),
@@ -934,7 +937,7 @@ class GalleryPane(QObject):
             self._refresh_selection_highlights()
 
     def show_thumbnails(self, group):
-        container, flow = self._fresh_tile_pane()
+        pane = self._tile_pane_to_draw()
         self._drawn_again = partial(self.show_thumbnails, group)
         i2v = bool(group.rows) \
             and gallery.is_image_conditioned(group.rows[0].get("workflow_name")) \
@@ -949,7 +952,7 @@ class GalleryPane(QObject):
 
         def draw(row):
             self._draw_tile(
-                flow, row, _SEEDS_TILE if i2v else _FOLDER_TILE, wire,
+                pane, row, _SEEDS_TILE if i2v else _FOLDER_TILE, wire,
                 TileAppearance(
                     item_type=gallery.item_type_of(row),
                     video_seconds=row.get("video_seconds"),
@@ -973,21 +976,21 @@ class GalleryPane(QObject):
         sections = opens_now + sum(1 for heading in headings if heading)
         modify_batch_above = lead.modify_batch is not None and (last or sections > 1)
         if modify_batch_above:
-            flow.addWidget(lead.modify_batch)
+            pane.put_own(lead.modify_batch)
         new_work = [
-            *(partial(flow.addWidget, tile) for tile in (
+            *(partial(pane.put_own, tile) for tile in (
                 lead.reroll, None if modify_batch_above else lead.modify_batch)
               if tile is not None),
-            *(partial(self._add_inflight_tile, flow, item) for item in tiles),
-            *(partial(flow.addWidget, tile) for tile in (lead.generating,) if tile is not None),
+            *(partial(self._add_inflight_tile, pane, item) for item in tiles),
+            *(partial(pane.put_own, tile) for tile in (lead.generating,) if tile is not None),
         ]
 
         def draw_new_work():
             for draw_one in reversed(new_work) if last else new_work:
                 draw_one()
 
-        self._show_paged(container, _with_new_work(
-            flow, headings, _between_headings(flow, finished, headings, draw),
+        self._show_paged(_with_new_work(
+            pane, headings, _between_headings(pane, finished, headings, draw),
             last=last, opens_now=opens_now, draw_new_work=draw_new_work))
 
     def _folder_inflight_items(self, group) -> list[InFlightItem]:
@@ -997,21 +1000,21 @@ class GalleryPane(QObject):
                    if not gallery.produced_output(row) and row["prompt_id"] != in_front}
         if not waiting:
             return []
-        return _back_of_the_line_first(self._tile_items(self._rows_with_fresh(waiting),
-                                                        self._requests), waiting)
+        listed = self._model.job_rows
+        if self._jobs_listed is None:
+            listed = listed.with_fresh(self._db.get_generations(waiting))
+        return _back_of_the_line_first(self._tile_items(listed, self._requests), waiting)
 
-    def _rows_with_fresh(self, prompt_ids) -> list[dict]:
-        fresh = self._db.get_generations(prompt_ids)
-        rows = [fresh.get(row["prompt_id"], row) for row in self._model.rows]
-        listed = {row["prompt_id"] for row in self._model.rows}
-        return rows + [row for prompt_id, row in fresh.items() if prompt_id not in listed]
+    def _add_inflight_tile(self, pane, item):
+        def make():
+            tile = InFlightTile(item)
+            tile.clicked.connect(self._on_inflight_clicked)
+            tile.control_triggered.connect(self._on_tile_control)
+            tile.context_requested.connect(self._inflight_context_menu)
+            return tile
 
-    def _add_inflight_tile(self, flow, item):
-        tile = InFlightTile(item)
-        tile.clicked.connect(self._on_inflight_clicked)
-        tile.control_triggered.connect(self._on_tile_control)
-        tile.context_requested.connect(self._inflight_context_menu)
-        flow.addWidget(tile)
+        tile = pane.put(("in flight", item.key), InFlightTile.look_of(item), make)
+        tile.update_item(item)
         self._inflight_tiles[item.key] = tile
         self._inflight_by_key[item.key] = item
 
@@ -1101,7 +1104,6 @@ class GalleryPane(QObject):
     def clear_selection(self):
         self._selection.clear()
         self._thumb_widgets = {}
-        self._wired = {}
         self.selection_changed.emit()
 
     def clear_thumbnail_selection(self):

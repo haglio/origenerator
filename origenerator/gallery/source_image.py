@@ -45,7 +45,8 @@ def source_image_of(row: dict, image_rows: list[dict]) -> dict | None:
     return _image_named(_start_frame_of(row), image_rows)
 
 
-_LAST_START_IMAGES: KeptForTheSameRows[Callable[[dict], dict | None]] = KeptForTheSameRows()
+_LAST_START_IMAGES: KeptForTheSameRows[
+    list[dict], Callable[[dict], dict | None]] = KeptForTheSameRows()
 
 
 def start_images_among(image_rows: list[dict]) -> Callable[[dict], dict | None]:

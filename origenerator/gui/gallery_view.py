@@ -5,6 +5,7 @@ import time
 from collections.abc import Callable
 from contextlib import contextmanager
 from functools import partial
+from pathlib import Path
 from typing import NamedTuple
 
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -218,9 +219,10 @@ from origenerator.item_shape import (
 from origenerator.item_shape import (
     split_key as _split_collection_key,
 )
-from origenerator.library_readings import LibraryReadings, Prepared, Read, arrived
+from origenerator.job_rows import JobRows
+from origenerator.library_readings import LibraryReadings, Prepared, Read
 from origenerator.media import MediaType
-from origenerator.one_look import looking_once
+from origenerator.one_look import a_look_in, folders_listed_in, looking_once, one_look
 from origenerator.output_places import OutputFolders
 from origenerator.prompt_tokens import boxed_as_typed
 from origenerator.radio import OrigeneratorRadio
@@ -340,7 +342,7 @@ class GalleryView(QWidget):
         self.job_queue = ShownJobQueue(
             self._jobs, client, starting=self._starting,
             in_flight=self._in_flight_items,
-            listed=lambda: (self.library.reading.rows, self.library.requests), asks_over=self)
+            listed=lambda: (self.library.reading.job_rows, self.library.requests), asks_over=self)
         self.sort_by = SortBy()
         self.slideshows = SlideshowDirector(
             self,
@@ -359,11 +361,11 @@ class GalleryView(QWidget):
         if self.rest_built:
             self._re_aim_every_button()
 
-    def _in_flight_items(self, rows=None, requests=None) -> list:
+    def _in_flight_items(self, listed: JobRows | None = None, requests=None) -> list:
         if self._gallery_pane is None:
             return []
         on_a_site = self._sites.making()
-        return [item for item in self._gallery_pane.inflight_items(rows=rows, requests=requests)
+        return [item for item in self._gallery_pane.inflight_items(listed, requests)
                 if item.key not in on_a_site]
 
     def every_satellite_has_its_list(self) -> bool:
@@ -450,6 +452,7 @@ class GalleryView(QWidget):
 
         self._poll_inflight = False
         self._last_poll_read = None
+        self._folders_listed_at_the_last_redraw: list[Path] = []
         self._poll_timer = QTimer(self)
         self._poll_timer.setInterval(_POLL_INTERVAL_MS)
         self._poll_timer.timeout.connect(self._poll)
@@ -1084,6 +1087,7 @@ class GalleryView(QWidget):
 
     def _read_and_work_out(self, last, *, even_unmoved: bool = False) -> Callable[[], Read]:
         library, index, shapes = self.library, self.search.index, tuple(self._tree.shapes)
+        folders_listed = self._folders_listed_at_the_last_redraw
 
         def work() -> Read:
             read = library.read_and_prepare(last, shapes, even_unmoved=even_unmoved)
@@ -1091,9 +1095,10 @@ class GalleryView(QWidget):
             if prepared is None:
                 return read
             worked = prepared.library
-            return read._replace(prepared=prepared._replace(searched=index.worked_out(
-                worked.rows + worked.held_rows, prepared.named_folders(),
-                item_name=prepared.name_of)))
+            return read._replace(prepared=prepared._replace(
+                searched=index.worked_out(worked.rows + worked.held_rows,
+                                          prepared.named_folders(), item_name=prepared.name_of),
+                look=a_look_in(folders_listed)))
         return work
 
     def _finish_poll_rebuild(self, read, read_at: int):
@@ -1102,13 +1107,11 @@ class GalleryView(QWidget):
                 return
             self._last_poll_read = read
             if self.library.is_news(read, read_at):
-                listed_before = self.library.reading.rows
                 self._rebuild(read.rows, read.meta, prepared=read.prepared)
-                self.slideshows.note_arrived(arrived(self.library.reading.rows, listed_before))
+                self.slideshows.note_arrived(self.library.just_arrived)
             else:
-                self._gallery_pane.refresh_inflight(rows=read.rows, requests=read.requests)
-            self.job_queue.update(
-                self.job_queue.items(rows=read.rows, requests=read.requests))
+                self._gallery_pane.refresh_inflight(read.job_rows, read.requests)
+                self.job_queue.update(self.job_queue.items(read.job_rows, read.requests))
             self.enhance.show_where_each_run_is()
             self._refresh_wait_note()
         finally:
@@ -1122,8 +1125,10 @@ class GalleryView(QWidget):
         self.job_queue.take_foreign(facts.foreign)
 
     def _rebuild(self, rows, meta, *, prepared: Prepared | None = None):
-        with self._buttons_aimed_once_at_the_end():
+        with (one_look(None if prepared is None else prepared.look) as look,
+              self._buttons_aimed_once_at_the_end(), self._gallery_pane.listing_the_jobs_once()):
             self._redraw(rows, meta, prepared)
+        self._folders_listed_at_the_last_redraw = folders_listed_in(look)
 
     @contextmanager
     def _buttons_aimed_once_at_the_end(self):
@@ -1140,24 +1145,23 @@ class GalleryView(QWidget):
 
     def _redraw(self, rows, meta, prepared: Prepared | None):
         with self._standing_where_the_view_stood():
-            self.combine.offer_the_actions(rows)
             trash_collection.settle_regenerations(self._db)
-            read = rows
             library = self.library.take(rows, meta, self._tree.shapes, prepared)
             drawn_from = self.library.drawn_from
+            self.combine.offer_the_actions(library.animations_made)
             rows = library.rows
             searched = drawn_from.searched
             if searched is None or not self.search.index.take_worked_out(searched):
                 self.search.index.update(rows + library.held_rows, drawn_from.named_folders(),
                                          item_name=drawn_from.name_of)
             requests = self.library.requests
-            self._gallery_pane.set_model(library, requests=requests, rows_read=read)
+            self._gallery_pane.set_model(library, requests=requests)
             self._draw_the_toc(library)
             self._selected_row = None
             self.generate_pane.reconcile_previews(self.library.live_ids)
             self.generate_pane.reread_names()
             self.combine.reread_names()
-        self.job_queue.update(self.job_queue.items(rows=rows, requests=requests))
+        self.job_queue.update(self.job_queue.items(library.job_rows, requests))
         self._reconcile_generating()
         for tab in self.generate_pane.generate_tabs():
             tab.refresh_generate_caption()
@@ -1199,8 +1203,7 @@ class GalleryView(QWidget):
         trees = {shape: library.tree(shape) for shape in self._tree.shapes}
         self.toc.populate(
             self._build_sides(trees), folder_meta=self.library.folder_meta,
-            recently_worked=gallery.recently_worked_folders(trees, library.rows,
-                                                            bumped=library.recency),
+            recently_worked=library.recently_worked(trees),
         )
         self.toc.picked_together = None
 
@@ -1237,8 +1240,9 @@ class GalleryView(QWidget):
         stop_spinning = spin_the_pointer()
         try:
             self.library.show_sides(self._tree.shapes)
-            self._gallery_pane.draw_next_from(self.library.reading.rows)
-            with self._buttons_aimed_once_at_the_end(), self._standing_where_the_view_stood():
+            with (self._buttons_aimed_once_at_the_end(),
+                  self._gallery_pane.listing_the_jobs_once(),
+                  self._standing_where_the_view_stood()):
                 self._draw_the_toc(self.library.reading)
                 self._re_aim_every_button()
         finally:

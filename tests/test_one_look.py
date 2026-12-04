@@ -87,3 +87,17 @@ def test_outside_a_look_every_answer_is_worked_out_afresh():
         return number * 2
 
     assert (doubled(2), doubled(2), worked_out) == (4, 4, [2, 2])
+
+
+def test_the_folders_one_look_listed_are_listed_ahead_for_the_next(tmp_path, monkeypatch):
+    made = _write(tmp_path / "scene.png")
+    with one_look.one_look() as look:
+        is_file(made)
+    late = _write(tmp_path / "late.png")
+    ahead = one_look.a_look_in(one_look.folders_listed_in(look))
+    listed = _counting_listings(monkeypatch)
+
+    with one_look.one_look(ahead):
+        found = is_file(late)
+
+    assert (found, listed) == (True, [])

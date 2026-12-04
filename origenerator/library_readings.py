@@ -1,14 +1,16 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, KeysView
 from typing import NamedTuple
 
 from origenerator import gallery, trash_collection
 from origenerator.gallery.output import is_in_progress
 from origenerator.gallery.tree import is_an_enhance_being_made
 from origenerator.item_names import Naming
+from origenerator.job_rows import JobRows
 from origenerator.kept_for_the_same_rows import KeptForTheSameRows
-from origenerator.library_views import LibrarySnapshot, LibraryViews
+from origenerator.library_views import LibrarySnapshot, LibraryViews, carried_over
+from origenerator.one_look import Look
 
 
 class Read(NamedTuple):
@@ -18,15 +20,17 @@ class Read(NamedTuple):
     fingerprint: tuple[int, int]
     version: int | None = None
     prepared: Prepared | None = None
+    job_rows: JobRows | None = None
 
 
-def read_whole(db, last: Read | None = None) -> Read:
+def read_whole(db, last: Read | None = None, *, held: list[dict] = ()) -> Read:
     version = db.library_version()
     if last is not None and last.version == version:
         return last
-    rows = db.list_generations()
+    rows = carried_over(db.list_generations(), held)
     meta = db.folder_meta_map()
-    return Read(rows, meta, db.list_requests(), _fingerprint(rows, meta), version)
+    return Read(rows, meta, db.list_requests(), _fingerprint(rows, meta), version,
+                job_rows=JobRows(rows))
 
 
 class Prepared(NamedTuple):
@@ -37,7 +41,9 @@ class Prepared(NamedTuple):
     shapes: tuple
     customs_by_shape: dict[str, list]
     requests: list[dict]
+    arrived: list[dict]
     searched: object = None
+    look: Look | None = None
 
     def name_of(self, prompt_id: str | None) -> str:
         return self.names.of(prompt_id)
@@ -70,7 +76,6 @@ class LibraryReadings:
         self.reading = LibrarySnapshot([])
         self.folder_meta: dict[str, dict] = {}
         self.requests: list[dict] = []
-        self.live_ids: set[str] = set()
         self.customs_by_shape: dict[str, list] = {}
         self._shapes: tuple = ()
         self.drawn_version = 0
@@ -78,13 +83,22 @@ class LibraryReadings:
         self._read_at = None
         self._fingerprinted_at = None
         self._lists_built_from = None
-        self._fingerprinted: KeptForTheSameRows[int] = KeptForTheSameRows()
+        self._fingerprinted: KeptForTheSameRows[list[dict], int] = KeptForTheSameRows()
         self.drawn_from: Prepared | None = None
+        self._superseded: list[Prepared | None] = []
         self._before_drawn: LibraryViews | None = None
 
     @property
     def customs(self) -> list:
         return every_custom_collection(self.customs_by_shape)
+
+    @property
+    def just_arrived(self) -> list[dict]:
+        return self.drawn_from.arrived
+
+    @property
+    def live_ids(self) -> KeysView[str]:
+        return self.reading.rows_by_id.keys()
 
     def now(self) -> LibrarySnapshot:
         if self.drawn_version:
@@ -125,7 +139,8 @@ class LibraryReadings:
         return True
 
     def read_and_prepare(self, last: Read | None, shapes, *, even_unmoved: bool = False) -> Read:
-        read = read_whole(self._db, last)
+        self._superseded.clear()
+        read = read_whole(self._db, last, held=self.reading.rows)
         if read.fingerprint == self._fingerprint and not even_unmoved:
             return read
         return read._replace(prepared=self.prepare(read.rows, read.meta, shapes, read.fingerprint))
@@ -135,13 +150,13 @@ class LibraryReadings:
             prepared = self.prepare(rows, meta, shapes, self._fingerprint_of(rows, meta))
         self.folder_meta = meta
         self.drawn_version += 1
+        self._superseded[:] = [self.drawn_from]
         self.drawn_from = prepared
         library = self.reading = prepared.library
         if prepared.names.naming is not None:
             self._lists_built_from = prepared.state
             self._item_names.adopt(prepared.names.naming)
-            self._publish_names(self._item_names.by_file(library.rows))
-        self.live_ids = {row["prompt_id"] for row in library.rows}
+            self._publish_names(prepared.names.naming.by_file)
         self._shapes = tuple(shapes)
         self.customs_by_shape = prepared.customs_by_shape
         self.requests = prepared.requests
@@ -166,10 +181,13 @@ class LibraryReadings:
             self._item_names.record(names.naming)
         for shape in shapes:
             library.collection_counts(shape)
-        _ = library.files_made
+        library.recently_worked(shapes)
+        library.make_ready_what_was_asked_of(before)
+        _ = (library.files_made, library.job_rows, library.animations_made, library.recency,
+             library.rows_by_id, library.image_rows)
         return Prepared(library, names, before, state, tuple(shapes),
                         _customs_by_shape(library, shapes),
-                        self._db.list_requests())
+                        self._db.list_requests(), _arrived(library.rows, before.rows))
 
     def still_over(self, prepared: Prepared, shapes) -> bool:
         return prepared.over is self.reading and prepared.shapes == tuple(shapes)
@@ -214,7 +232,7 @@ def every_custom_collection(customs_by_shape: dict[str, list]) -> list:
     return [folder for folders in customs_by_shape.values() for folder in folders]
 
 
-def arrived(rows, before) -> list[dict]:
+def _arrived(rows, before) -> list[dict]:
     upscale_before = {row["prompt_id"]: row.get("evolver_upscale") for row in before}
     return [row for row in rows if row["prompt_id"] not in upscale_before
             or upscale_before[row["prompt_id"]] != row.get("evolver_upscale")]

@@ -24,6 +24,7 @@ from origenerator.gui import palette, tile_shape
 from origenerator.gui.text_color import color_text
 from origenerator.one_look import stat_of
 
+_CELLS = 4
 _CELL_GAP = HAIRLINE
 _CELL_SIZE = ((tile_shape.THUMBNAIL_SIZE[0] - _CELL_GAP) // 2,
               (tile_shape.THUMBNAIL_SIZE[1] - _CELL_GAP) // 2)
@@ -111,6 +112,13 @@ class FolderTile(QFrame):
         count_label.setFixedHeight(tile_shape.line_height())
         layout.addWidget(count_label)
 
+    @staticmethod
+    def look_of(key, text, preview_paths, count: str, marks=NO_MARKS) -> tuple:
+        cells = [_fitted_cell(str(path)) for path in list(preview_paths)[:_CELLS]]
+        return (key, text, tuple(cell.cacheKey() if cell is not None else None for cell in cells),
+                count, marks.favorite, marks.context,
+                marks.kind_icon[1] if marks.kind_icon is not None else None)
+
     @property
     def key(self) -> str:
         return self._key
@@ -145,7 +153,7 @@ class FolderTile(QFrame):
         grid = QGridLayout(thumbnails)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setSpacing(_CELL_GAP)
-        previews = list(preview_paths)[:4]
+        previews = list(preview_paths)[:_CELLS]
         if not previews:
             placeholder = QLabel("empty")
             placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -155,7 +163,7 @@ class FolderTile(QFrame):
             placeholder.setFixedSize(tile_shape.thumbnail_size())
             grid.addWidget(placeholder, 0, 0)
             return thumbnails
-        for idx in range(4):
+        for idx in range(_CELLS):
             cell = QLabel()
             cell.setFixedSize(*_CELL_SIZE)
             cell.setAlignment(Qt.AlignmentFlag.AlignCenter)

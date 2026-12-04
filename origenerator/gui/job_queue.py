@@ -8,6 +8,7 @@ import weakref
 from collections.abc import Callable
 from itertools import pairwise
 from types import SimpleNamespace
+from typing import NamedTuple
 
 from app_support.gallery_rows import source_of
 from PySide6.QtCore import QObject, QTimer, Signal
@@ -112,6 +113,19 @@ def _holding_neither(queue: JobQueue, key: str, job: GenerationJob, handler):
             handler(held_queue, key, held_job, *args)
 
     return relay
+
+
+class CanMove(NamedTuple):
+    up: set[str]
+    down: set[str]
+
+
+def _stepped_past(line: list, at: int, *, up: bool) -> int | None:
+    if up:
+        return next((ahead for ahead in range(at - 1, -1, -1)
+                     if not queue_line.waits_for(line[at], line[ahead])), None)
+    return next((behind for behind in range(at + 1, len(line))
+                 if not queue_line.waits_for(line[behind], line[at])), None)
 
 
 class JobQueue(QObject):
@@ -722,32 +736,39 @@ class JobQueue(QObject):
             self._take_up(self._moved(line, job, _named(line, before)))
 
     def move_up(self, prompt_id: str) -> None:
-        self._take_up(self._one_step(prompt_id, up=True))
+        self._step(prompt_id, up=True)
 
     def move_down(self, prompt_id: str) -> None:
-        self._take_up(self._one_step(prompt_id, up=False))
+        self._step(prompt_id, up=False)
 
-    def can_move_up(self, prompt_id: str) -> bool:
-        return self._one_step(prompt_id, up=True) is not None
+    def can_move(self) -> CanMove:
+        line = self._line()
+        return CanMove(up={job.prompt_id for at, job in enumerate(line)
+                           if self._can_step(line, at, up=True)},
+                       down={job.prompt_id for at, job in enumerate(line)
+                             if self._can_step(line, at, up=False)})
 
-    def can_move_down(self, prompt_id: str) -> bool:
-        return self._one_step(prompt_id, up=False) is not None
+    def _can_step(self, line: list[GenerationJob], at: int, *, up: bool) -> bool:
+        past = _stepped_past(line, at, up=up)
+        if past is None or self._holds_its_place(line[at]):
+            return False
+        return (not self._holds_its_place(line[past])
+                or self._stepped(line, at, past, up=up) is not None)
 
-    def _one_step(self, prompt_id: str, *, up: bool) -> list[GenerationJob] | None:
+    def _step(self, prompt_id: str, *, up: bool) -> None:
         line = self._line()
         job = _named(line, prompt_id)
         if job is None:
-            return None
+            return
         at = line.index(job)
-        if up:
-            ahead = [other for other in reversed(line[:at])
-                     if not queue_line.waits_for(job, other)]
-            return self._moved(line, job, ahead[0]) if ahead else None
-        behind = [other for other in line[at + 1:] if not queue_line.waits_for(other, job)]
-        if not behind:
-            return None
-        after = line.index(behind[0]) + 1
-        return self._moved(line, job, line[after] if after < len(line) else None)
+        past = _stepped_past(line, at, up=up)
+        if past is not None:
+            self._take_up(self._stepped(line, at, past, up=up))
+
+    def _stepped(self, line: list[GenerationJob], at: int, past: int, *,
+                 up: bool) -> list[GenerationJob] | None:
+        before = past if up else past + 1
+        return self._moved(line, line[at], line[before] if before < len(line) else None)
 
     def _moved(self, line: list[GenerationJob], job: GenerationJob,
                before: GenerationJob | None) -> list[GenerationJob] | None:

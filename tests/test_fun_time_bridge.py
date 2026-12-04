@@ -17,7 +17,12 @@ from funestra.radio import radio_file_for, read_radio
 from funestra.satellite_hud import parse_hud
 from PIL import Image
 from PySide6.QtWidgets import QMenu, QMessageBox
-from shared_ui.message_shape import HEARD_MARK, mark_of_a_message_said_now
+from shared_ui.message_shape import (
+    HEARD_MARK,
+    INFO,
+    mark_of_a_message_said_now,
+    shows_beside_his_words,
+)
 
 from origenerator import fun_time_mode as contract
 from origenerator.fun_time_bridge import (
@@ -285,6 +290,11 @@ class _AnsweringShow(_SaidOverShow):
         self.done.append(("media", mark_of_a_message_said_now()))
 
 
+class _ShowingBesideHisWords(_SaidOverShow):
+    def set_media(self, kept):
+        self.done.append(("media", shows_beside_his_words(INFO)))
+
+
 def test_a_line_fun_time_says_he_said_aloud_is_answered_with_the_microphone(
         qtbot, tmp_path, monkeypatch):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
@@ -306,6 +316,17 @@ def test_a_line_fun_time_says_he_said_aloud_with_no_time_is_answered_with_the_mi
     _press(bridge, tmp_path, f"portrait_media_videos{contract.declaration()['heard_suffix']}")
 
     assert show.done == [("media", HEARD_MARK)]
+
+
+def test_a_line_fun_time_says_he_said_aloud_leaves_his_words_alone_on_the_screen(
+        qtbot, tmp_path, monkeypatch):
+    view, bridge = _view_with_bridge(qtbot, tmp_path)
+    show = _ShowingBesideHisWords()
+    monkeypatch.setattr(view, "region_slideshow", lambda shape: show)
+
+    _press(bridge, tmp_path, f"portrait_media_videos{contract.declaration()['heard_suffix']}")
+
+    assert show.done == [("media", False)]
 
 
 def test_a_line_pressed_with_its_time_is_answered_without_the_microphone(

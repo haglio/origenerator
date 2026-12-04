@@ -5,7 +5,7 @@ import logging
 import pytest
 from funestra.osr2_visualizer import DRIVEN_BY_FUNSCRIPT, DRIVEN_BY_ROBOT_HAND
 from PySide6.QtWidgets import QWidget
-from shared_ui.message_shape import ERROR, INFO, WARNING
+from shared_ui.message_shape import ERROR, INFO, WARNING, shows_beside_his_words
 
 from origenerator import gallery
 from origenerator.action_settings import GENAU, VIDEO
@@ -147,6 +147,8 @@ class FakeSlideshows:
         self.by_shape = by_shape or {}
         self.said = []
         self.kinds = []
+        self.heard = []
+        self.answered_as_his_command = []
         self.collections_played = []
         self.slideshow_commands = []
         self.filters = []
@@ -169,11 +171,15 @@ class FakeSlideshows:
         self.said.append(message)
         self.kinds.append(kind)
 
+    def show_his_words(self, words):
+        self.heard.append(words)
+
     def play_collection(self, command):
         self.collections_played.append(command)
 
     def run_slideshow_command(self, command, shape):
         self.slideshow_commands.append((command, shape))
+        self.answered_as_his_command.append(not shows_beside_his_words(INFO))
 
     def set_the_room_paused(self, paused):
         self.room_asked.append(paused)
@@ -226,8 +232,6 @@ class FakeMotion:
     def set_center(self, value):
         self.center = value
 
-    def status_text(self):
-        return f"speed {self.speed}, amp {self.amplitude}"
 
 
 class FakeHost:
@@ -415,13 +419,13 @@ def test_closing_shuts_the_mic_and_waits_for_the_microphone_to_close(router):
     assert voice.listener.closed is True
 
 
-def test_what_was_heard_shows_at_the_center_top_of_the_slideshow(router):
+def test_only_the_words_heard_show_at_the_center_top_of_the_slideshow(router):
     slideshow = FakeSlideshow()
     voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=slideshow))
 
     voice.listener.heard.emit("start slideshow")
 
-    assert slideshows.said == ["heard: “start slideshow”"]
+    assert slideshows.heard == ["start slideshow"]
 
 
 def test_what_was_heard_is_spelled_the_way_the_app_knows_the_command(router):
@@ -430,7 +434,7 @@ def test_what_was_heard_is_spelled_the_way_the_app_knows_the_command(router):
     voice.listener.heard.emit("Enhanced it.")
     voice.listener.heard.emit("give her a wider hat")
 
-    assert slideshows.said == ["heard: “enhance it”", "heard: “give her a wider hat”"]
+    assert slideshows.heard == ["enhance it", "give her a wider hat"]
 
 
 def test_words_that_are_no_command_show_for_a_moment_and_are_logged_nowhere(router, caplog):
@@ -440,7 +444,7 @@ def test_words_that_are_no_command_show_for_a_moment_and_are_logged_nowhere(rout
     with caplog.at_level(logging.DEBUG):
         voice.listener.heard.emit("put the kettle on")
 
-    assert slideshows.said == ["heard: “put the kettle on”"]
+    assert slideshows.heard == ["put the kettle on"]
     assert caplog.messages == []
 
 
@@ -450,7 +454,7 @@ def test_a_heard_command_is_shown_in_the_spelling_the_help_gives_it(router, hear
 
     voice.listener.heard.emit(heard)
 
-    assert slideshows.said == [f"heard: “{shown}”"]
+    assert slideshows.heard == [shown]
 
 
 def test_a_transcription_with_no_letters_in_it_says_nothing(router):
@@ -458,7 +462,7 @@ def test_a_transcription_with_no_letters_in_it_says_nothing(router):
 
     voice.listener.heard.emit("...")
 
-    assert slideshows.said == []
+    assert slideshows.heard == []
 
 
 
@@ -468,7 +472,7 @@ def test_a_collection_name_stands_you_in_that_collection(router):
     voice.on_command(GoToCollection(ALL_ITEMS_KEY))
 
     assert host.stood_in == [(ALL_ITEMS_KEY, None)]
-    assert slideshows.said == ["All"]
+    assert slideshows.said == []
 
 
 def test_a_collection_the_tree_has_not_got_says_so_rather_than_doing_nothing(router):
@@ -495,7 +499,7 @@ def test_a_spoken_switch_flips_the_bank_switch_itself(router):
     voice.on_command(AppCommand.RADIO_ON)
 
     assert radio.set_to == [True]
-    assert slideshows.said == ["Origenerator Radio on"]
+    assert slideshows.said == []
 
 
 @pytest.mark.parametrize(("said", "pressed"), [
@@ -559,7 +563,7 @@ def test_a_bar_word_moves_its_bar_the_way_its_key_does(router):
     voice.on_command(AppCommand.SPEED_UP)
 
     assert motion.speed == 45
-    assert slideshows.said == ["speed 45, amp 50"]
+    assert slideshows.said == []
 
 
 @pytest.mark.parametrize("source", [DRIVEN_BY_FUNSCRIPT, None])
@@ -612,7 +616,7 @@ def test_a_router_handed_back_from_a_session_holds_the_motion_and_switches_again
     assert radio.set_to == [True]
 
 
-def test_a_bank_word_presses_its_button_and_answers_in_its_own_words(router):
+def test_a_bank_word_presses_its_button_and_adds_nothing_to_his_words(router):
     pressed = []
     undo = FakeButton(tip="Undo: delete of 2 items")
     voice, _host, slideshows = router(
@@ -621,8 +625,7 @@ def test_a_bank_word_presses_its_button_and_answers_in_its_own_words(router):
     voice.on_command(AppCommand.UNDO)
 
     assert pressed == [1]
-    assert slideshows.said == ["Undo: delete of 2 items"]
-    assert slideshows.kinds == [INFO]
+    assert slideshows.said == []
 
 
 def test_a_bank_word_whose_button_is_dead_says_why(router):
@@ -830,7 +833,7 @@ def test_enhance_with_no_slideshow_up_falls_to_the_bank_button_of_that_name(rout
 
     assert pressed == [1]
     assert host.enhanced == []
-    assert slideshows.said == ["Enhance 2 images"]
+    assert slideshows.said == []
 
 
 def test_an_animation_goes_to_the_image_on_screen_with_the_lane_and_action_said(router):
@@ -1146,11 +1149,11 @@ def test_what_the_listener_answers_with_is_left_to_the_listener_to_log(router, c
 
 
 def test_a_whole_utterance_command_from_the_session_outranks_the_rest(router):
-    voice, _host, slideshows = router()
+    voice, host, _slideshows = router()
     voice.listener.bare = GoToCollection(ALL_ITEMS_KEY)
 
     assert voice.run_spoken_command("all") is True
-    assert slideshows.said == ["All"]
+    assert host.stood_in == [(ALL_ITEMS_KEY, None)]
 
 
 def test_the_sessions_words_go_to_an_open_request_before_any_command(router):
@@ -1237,3 +1240,11 @@ def test_quit_closes_origenerator_as_ctrl_alt_q_does(router):
     voice.on_command(AppCommand.QUIT)
 
     assert quits == ["closed"]
+
+
+def test_a_command_is_answered_as_his_command_so_only_his_words_show(router):
+    voice, _host, slideshows = router()
+
+    voice.on_command(SlideshowControl(SlideshowCommand.STOP, None))
+
+    assert slideshows.answered_as_his_command == [True]

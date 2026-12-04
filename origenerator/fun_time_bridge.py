@@ -13,7 +13,7 @@ from funestra.file_channel import (
     read_paused_state,
 )
 from PySide6.QtCore import QCoreApplication, QObject, QTimer, Signal
-from shared_ui.message_shape import answering_what_he_said
+from shared_ui.message_shape import answering_his_command
 
 from origenerator.config import RADIO_FOLDERS
 from origenerator.fun_time_mode import (
@@ -187,7 +187,7 @@ class FunTimeBridge(QObject):
                 or not self._the_satellites_answer_alone(keyword, marker, argument)):
             self._waiting_for_core.append(line)
             return
-        with answering_what_he_said() if heard else nullcontext():
+        with answering_his_command() if heard else nullcontext():
             self._answer(line, keyword, marker, argument, said_at)
 
     def _answer(self, line: str, keyword: str, marker: str, argument: str,

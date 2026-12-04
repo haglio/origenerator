@@ -16,7 +16,13 @@ from funestra.playback_rate import NORMAL_RATE
 from funestra.playlist import PlaylistItem, read_playlist
 from funestra.satellite_hud import parse_hud
 from funestra.status import FunestraStatus, status_fields
-from shared_ui.message_shape import ERROR, HEARD_MARK, WARNING, answering_what_he_said
+from shared_ui.message_shape import (
+    ERROR,
+    HEARD_MARK,
+    WARNING,
+    answering_his_command,
+    answering_what_he_said,
+)
 from shared_ui.testing import appending_to
 
 from origenerator import fun_time_mode, osr2_driver
@@ -792,6 +798,37 @@ def test_a_message_that_answers_what_was_said_crosses_to_fun_time_with_the_micro
 
     assert _what_fun_time_reads(slideshow) == SaidMessage(
         0.0, MessageLevel.NORMAL, "slideshow paused", HEARD_MARK)
+
+
+def test_his_words_show_on_the_slideshow_with_the_microphone(qtbot, tmp_path):
+    slideshow = _on_a_sessions_satellite(tmp_path)
+
+    slideshow.show_his_words("unpark")
+
+    assert _what_fun_time_reads(slideshow) == SaidMessage(
+        0.0, MessageLevel.NORMAL, "unpark", HEARD_MARK)
+
+
+def test_an_answer_to_his_command_leaves_his_words_alone_on_the_slideshow(qtbot, tmp_path):
+    slideshow = _on_a_sessions_satellite(
+        tmp_path, [("one.png", "image", "id-1"), ("two.mp4", "video", "id-2")])
+    slideshow.show_his_words("videos only")
+
+    with answering_his_command():
+        slideshow.note_voice_command("OSR2 on")
+        answer(slideshow, "media_videos")
+
+    assert _what_fun_time_reads(slideshow).message == "videos only"
+
+
+def test_a_warning_shows_beside_his_words(qtbot, tmp_path):
+    slideshow = _on_a_sessions_satellite(tmp_path)
+    slideshow.show_his_words("lock")
+
+    with answering_his_command():
+        slideshow.note_voice_command("No slideshow to lock", kind=WARNING)
+
+    assert _what_fun_time_reads(slideshow).message == "No slideshow to lock"
 
 
 def test_a_messages_own_drawing_crosses_to_fun_time_too(qtbot, tmp_path):

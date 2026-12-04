@@ -299,7 +299,7 @@ def test_a_spoken_fix_launches_the_targeted_pass_on_the_slide(
     (job,) = view._live_jobs.values()
     assert job.workflow.name == "image_enhance"
     assert job.params["enhance_detail_fixes"] == {"teeth": DEFAULT_FIX_DENOISE}
-    assert "fixing teeth" in words(view.slideshows.showing.shown._note)
+    assert "fixing" not in words(view.slideshows.showing.shown._note)
     assert view.slideshows.showing.hud_item_note == "Enhancement queued"
 
 
@@ -313,7 +313,7 @@ def test_a_spoken_fix_of_two_parts_runs_a_pass_for_each(
     (job,) = view._live_jobs.values()
     assert job.params["enhance_detail_fixes"] == {
         "hands": DEFAULT_FIX_DENOISE, "teeth": DEFAULT_FIX_DENOISE}
-    assert "fixing hands & teeth" in words(view.slideshows.showing.shown._note)
+    assert "fixing" not in words(view.slideshows.showing.shown._note)
 
 
 def test_fix_all_goes_over_every_part_something_can_find(
@@ -326,7 +326,7 @@ def test_fix_all_goes_over_every_part_something_can_find(
     (job,) = view._live_jobs.values()
     assert job.params["enhance_detail_fixes"] == {
         "hands": DEFAULT_FIX_DENOISE, "teeth": DEFAULT_FIX_DENOISE}
-    assert "fixing hands & teeth" in words(view.slideshows.showing.shown._note)
+    assert "fixing" not in words(view.slideshows.showing.shown._note)
 
 
 def test_a_spoken_fix_with_nothing_to_find_it_answers_on_the_slideshow(
@@ -1233,16 +1233,16 @@ def test_human_inspired_motion_can_be_asked_for_outright_rather_than_flipped(qtb
     assert not view.osr2.motion.state.learned.active
 
 
-def test_a_motion_word_answers_from_a_slideshow_too(qtbot, tmp_path):
+def test_a_motion_word_from_a_slideshow_moves_the_motion_and_adds_nothing_to_his_words(
+        qtbot, tmp_path):
     view = _listening(qtbot, tmp_path)
     surface = _VoiceSurface("orig")
     view.slideshows._slideshow = surface
+    shape_before = view.osr2.motion.state.state.shape
 
     view._voice.listener.speak("next shape")
 
-    assert surface.said == view.osr2.motion.status_text(), (
-        "the driver belongs to the whole app, so its words belong to no surface, but the answer "
-        "goes where the speaker is looking")
+    assert (view.osr2.motion.state.state.shape != shape_before, surface.said) == (True, None)
 
 
 def test_a_sentence_holding_a_command_word_is_no_command(qtbot, tmp_path):

@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 import pytest
+from funestra.osr2_visualizer import DRIVEN_BY_FUNSCRIPT, DRIVEN_BY_ROBOT_HAND
 from PySide6.QtWidgets import QWidget
 from shared_ui.message_shape import ERROR, INFO, WARNING
 
@@ -84,8 +85,10 @@ class FakeListener:
 
 
 class FakeButton:
-    def __init__(self, *, tip="", checked=False, enabled=True, hidden=False):
+    def __init__(self, *, tip="", checked=False, enabled=True, hidden=False,
+                 source=DRIVEN_BY_ROBOT_HAND):
         self._tip = tip
+        self._source = source
         self._checked = checked
         self._enabled = enabled
         self._hidden = hidden
@@ -102,6 +105,9 @@ class FakeButton:
 
     def isHidden(self):
         return self._hidden
+
+    def source(self):
+        return self._source
 
     def setChecked(self, on):
         self._checked = on
@@ -554,6 +560,20 @@ def test_a_bar_word_moves_its_bar_the_way_its_key_does(router):
 
     assert motion.speed == 45
     assert slideshows.said == ["speed 45, amp 50"]
+
+
+@pytest.mark.parametrize("source", [DRIVEN_BY_FUNSCRIPT, None])
+def test_the_osr2s_speed_is_set_only_while_the_robot_hand_drives_it(router, source):
+    motion = FakeMotion()
+    voice, _host, slideshows = router(motion=motion, buttons={"drive": FakeButton(source=source)})
+
+    voice.on_command(AppCommand.SPEED_UP)
+    voice.on_command(BarSetting("speed", 70))
+    voice.on_command(BarSetting("amp", 70))
+
+    assert (motion.speed, motion.amplitude) == (40, 70)
+    assert slideshows.said[:2] == ["ignored while the Robot Hand isn't driving the OSR2"] * 2
+    assert slideshows.kinds[:2] == [WARNING] * 2
 
 
 def test_a_spoken_number_puts_a_bar_where_it_says(router):

@@ -3,6 +3,7 @@ from __future__ import annotations
 from funestra.as_he_reads_it import as_he_reads_it
 from funestra.hud_placement import HudCorner
 from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA
+from funestra.spoken_tens import SPOKEN_TENS
 from shared_ui.reference import CommandRef, ReferenceGroup, ReferenceSection
 
 from origenerator.gallery.collection import spoken_collections
@@ -32,7 +33,8 @@ def _heard_as(*verbs: str) -> tuple[str, ...]:
                  if verb in verbs and isinstance(match_voice_command(phrase), ToTheSlideshow))
 
 
-_SPEEDS = tuple(f"speed_{percent}" for percent in (25, 50, 75, 100, 125, 150, 175, 200))
+_SPEEDS = ("speed_min", "speed_max", *(
+    f"speed_{percent}" for percent in sorted({*SPOKEN_TENS.values(), 25, 75, 125, 150, 175, 200})))
 
 
 def _core() -> ReferenceSection:
@@ -95,8 +97,12 @@ def _osr2() -> ReferenceSection:
                  said=_said(AppCommand.DRIVE, AppCommand.DRIVE_ON, AppCommand.DRIVE_OFF)),
         )),
         ReferenceGroup("Robot Hand", (
-            _row("speed up / down", ("L", "J"), said=_said(AppCommand.SPEED_UP, AppCommand.SPEED_DOWN)),
-            _row("set speed", said=("min speed", "max speed", "speed 0–100")),
+            _row("speed up / down — spoken with OSR2 or Robot Hand first, and only while the "
+                 "Robot Hand drives the OSR2", ("L", "J"),
+                 said=_said(AppCommand.SPEED_UP, AppCommand.SPEED_DOWN)),
+            _row("set speed — only while the Robot Hand drives the OSR2",
+                 said=("OSR2 min speed", "OSR2 max speed", "OSR2 speed 0–100",
+                       "Robot Hand min speed", "Robot Hand max speed", "Robot Hand speed 0–100")),
             _row("amplitude up / down", ("9", "7"), said=_said(AppCommand.AMP_UP, AppCommand.AMP_DOWN)),
             _row("set amplitude", said=("min amp", "max amp", "amp 0–100")),
             _row("center up / down", ("O", "U"),
@@ -182,7 +188,8 @@ def _slideshow() -> ReferenceSection:
         )),
         ReferenceGroup("Playback speed", (
             _row("playback speed up / down", said=_heard_as("speed_up", "speed_down")),
-            _row("set playback speed — 0.25× to 2×", said=_heard_as(*_SPEEDS)),
+            _row("set playback speed — 0.25× to 2×; speed 0–100 is that percent of normal",
+                 said=_heard_as(*_SPEEDS)),
         )),
         ReferenceGroup("HUD", (
             *(_row(f"HUD {direction}", (f"Ctrl+{arrow}", f"Ctrl+{letter}"))

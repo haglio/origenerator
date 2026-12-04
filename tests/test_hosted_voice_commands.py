@@ -47,7 +47,7 @@ def test_a_hosting_session_hears_what_this_app_answers_while_hosted(phrase):
 
 
 @pytest.mark.parametrize("phrase", [
-    "speed up", "amp fifty", "max center", "next shape", "human inspired",
+    "osr two speed up", "robot hand max speed", "amp fifty", "max center", "next shape", "human inspired",
     "audio on", "drive off", "osr two control on", "mic off",
     "pause", "omni pause", "play", "resume", "park", "un park", "h i on",
     "stop", "relief omni pause",

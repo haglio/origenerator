@@ -5,6 +5,7 @@ from typing import Protocol
 
 from funestra.as_he_reads_it import as_he_reads_it
 from funestra.on_screen_history import OnScreenHistory
+from funestra.osr2_visualizer import DRIVEN_BY_ROBOT_HAND
 from funestra.said_to_a_funestra import missed
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
@@ -46,6 +47,7 @@ from origenerator.voice.app_commands import (
     GoToCollection,
     app_command_spelling,
     phrases_heard_only_outright,
+    sets_the_osr2s_speed,
 )
 from origenerator.voice.commands import (
     CollectionCommand,
@@ -75,6 +77,8 @@ logger = logging.getLogger(__name__)
 
 
 _ENHANCED_SAID = {AppCommand.ENHANCED_ON: True, AppCommand.ENHANCED_OFF: False}
+
+WHILE_THE_ROBOT_HAND_IS_NOT_DRIVING = "ignored while the Robot Hand isn't driving the OSR2"
 
 _BARS = {
     "speed": "set_speed",
@@ -324,19 +328,31 @@ class VoiceRouter(QObject):
 
     def _move_the_motion(self, command: AppCommand) -> None:
         move, argument = self._motion_moves[command]
-        if move is None:
-            self._say_the_motion_is_the_sessions()
+        if not self._the_motion_answers(command, move):
             return
         move() if argument is None else move(argument)
         self._slideshows.note_voice_command(self._motion.status_text())
+
+    def _the_motion_answers(self, command: AppCommand | BarSetting, move) -> bool:
+        if move is None:
+            self._say_the_motion_is_the_sessions()
+            return False
+        if sets_the_osr2s_speed(command) and not self._the_robot_hand_drives():
+            self._slideshows.note_voice_command(WHILE_THE_ROBOT_HAND_IS_NOT_DRIVING,
+                                                kind=WARNING)
+            return False
+        return True
+
+    def _the_robot_hand_drives(self) -> bool:
+        drive = self._switches.get(_DRIVE)
+        return drive is not None and drive.source() == DRIVEN_BY_ROBOT_HAND
 
     def _say_the_motion_is_the_sessions(self) -> None:
         self._slideshows.note_voice_command("the motion is the session's here", kind=WARNING)
 
     def _set_motion_bar(self, setting: BarSetting) -> None:
         set_the_bar = self._bar_setters[setting.bar]
-        if set_the_bar is None:
-            self._say_the_motion_is_the_sessions()
+        if not self._the_motion_answers(setting, set_the_bar):
             return
         set_the_bar(setting.value)
         self._slideshows.note_voice_command(self._motion.status_text())

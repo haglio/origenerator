@@ -3,6 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+from funestra.said_to_the_osr2 import SAID_TO_THE_OSR2
+from funestra.spoken_tens import SPOKEN_TENS
+
 from origenerator.gallery.collection import collection, spoken_collections
 from origenerator.voice.spoken_spelling import run_together
 
@@ -138,8 +141,6 @@ _say(AppCommand.ENHANCED_OFF, "enhanced off")
 _say(AppCommand.FAVORITES_OFF, "favorites off")
 _say(AppCommand.FILTER_OFF, "clear filter", "no filter", "filter off")
 
-_say(AppCommand.SPEED_UP, "speed up")
-_say(AppCommand.SPEED_DOWN, "speed down", "slow down")
 _say(AppCommand.AMP_UP, "amp up")
 _say(AppCommand.AMP_DOWN, "amp down")
 _say(AppCommand.CENTER_UP, "center up")
@@ -182,18 +183,26 @@ _STANDALONES_ALONE = frozenset({AppCommand.SWITCH, AppCommand.PAUSE, AppCommand.
                                 AppCommand.STOP, AppCommand.QUIT, AppCommand.REFERENCE,
                                 AppCommand.REFERENCE_CLOSE})
 
-_BARS = ("speed", "amp", "center")
-_TENS: dict[str, int] = {
-    "zero": 0, "ten": 10, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
-    "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "one hundred": 100,
-}
+SPEED_BAR = "speed"
 _EXTREMES: dict[str, int] = {"min": 0, "max": 100}
 
-for _bar in _BARS:
-    for _word, _value in _TENS.items():
+for _bar in ("amp", "center"):
+    for _word, _value in SPOKEN_TENS.items():
         _say(BarSetting(_bar, _value), f"{_bar} {_word}")
     for _label, _value in _EXTREMES.items():
         _say(BarSetting(_bar, _value), f"{_label} {_bar}")
+
+for _said, _speed in SAID_TO_THE_OSR2.items():
+    if _speed.percent is not None:
+        _say(BarSetting(SPEED_BAR, _speed.percent), _said)
+    else:
+        _say(AppCommand.SPEED_UP if _speed.step > 0 else AppCommand.SPEED_DOWN, _said)
+
+
+def sets_the_osr2s_speed(command: AppCommand | BarSetting) -> bool:
+    if isinstance(command, BarSetting):
+        return command.bar == SPEED_BAR
+    return command in (AppCommand.SPEED_UP, AppCommand.SPEED_DOWN)
 
 
 def phrases_heard_only_outright() -> frozenset[str]:

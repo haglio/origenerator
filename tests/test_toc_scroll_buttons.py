@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QPoint, QSize
+from PySide6.QtCore import QPoint, QSize, Qt
 from PySide6.QtWidgets import QAbstractItemView, QApplication, QFrame, QLabel
 from shared_ui.icons import qt_icon
 from shared_ui.spacing import (
@@ -13,7 +13,7 @@ from shared_ui.spacing import (
 )
 
 from origenerator import ui_scale
-from origenerator.gallery.shapes import BOTH, LANDSCAPE, PORTRAIT, TOGETHER
+from origenerator.gallery.shapes import BOTH, LANDSCAPE, PORTRAIT, SEPARATE, TOGETHER
 from origenerator.gui.gallery_tree import GROUP_ROLE
 from origenerator.gui.split_folder_tree import SplitFolderTree
 from tests.test_folder_tree import _folder_row
@@ -113,6 +113,88 @@ def test_together_shows_no_landscape_pair(qtbot):
     assert toc.over_the_lists.reticle.isVisible()
 
 
+def _live_reticles(toc):
+    return {shape for shape, pair in _pairs(toc).items() if pair.reticle.isEnabled()}
+
+
+def test_only_the_reticle_of_the_list_with_the_current_folder_is_live(qtbot):
+    toc, rows = _toc_too_long_for_its_height(qtbot)
+    none_selected = _live_reticles(toc)
+
+    toc.setCurrentItem(rows[PORTRAIT][5])
+    in_portrait = _live_reticles(toc)
+    toc.setCurrentItem(rows[LANDSCAPE][5])
+
+    assert (none_selected, in_portrait, _live_reticles(toc)) == (set(), {PORTRAIT}, {LANDSCAPE})
+
+
+def test_the_reticles_follow_a_current_folder_set_while_the_toc_is_redrawn(qtbot):
+    toc, rows = _toc_too_long_for_its_height(qtbot)
+    toc.setCurrentItem(rows[PORTRAIT][5])
+
+    toc.blockSignals(True)
+    toc.clear()
+    emptied = _live_reticles(toc)
+    folder = _folder_row("folder", f"{LANDSCAPE}/0")
+    toc.root_for(LANDSCAPE).addChild(folder)
+    toc.setCurrentItem(folder)
+    toc.blockSignals(False)
+
+    assert (emptied, _live_reticles(toc)) == (set(), {LANDSCAPE})
+
+
+def test_a_reticle_grays_when_its_lists_current_folder_is_taken_out(qtbot):
+    toc, _rows = _toc_too_long_for_its_height(qtbot)
+    only = _folder_row("folder", f"{BOTH}/0")
+    toc.root_for(BOTH).addChild(only)
+    toc.choose_shapes(TOGETHER)
+    toc.setCurrentItem(only)
+    selected = toc.over_the_lists.reticle.isEnabled()
+
+    toc.root_for(BOTH).removeChild(only)
+
+    assert (selected, toc.over_the_lists.reticle.isEnabled()) == (True, False)
+
+
+def test_the_pair_over_the_lists_answers_for_the_list_shown_under_it(qtbot):
+    toc, rows = _toc_too_long_for_its_height(qtbot)
+    toc.setCurrentItem(rows[PORTRAIT][5])
+    rows[PORTRAIT][0].treeWidget().scrollToBottom()
+
+    toc.choose_shapes(TOGETHER)
+    together = toc.over_the_lists.reticle.isEnabled(), toc.over_the_lists.up_arrow.isEnabled()
+    toc.choose_shapes(SEPARATE)
+
+    assert together == (False, False)
+    assert toc.over_the_lists.reticle.isEnabled()
+    assert toc.over_the_lists.up_arrow.isEnabled()
+
+
+@pytest.mark.parametrize(("shape", "other"), [(PORTRAIT, LANDSCAPE), (LANDSCAPE, PORTRAIT)])
+def test_a_lists_up_arrow_is_live_only_while_that_list_is_below_its_top(qtbot, shape, other):
+    toc, rows = _toc_too_long_for_its_height(qtbot)
+    up_arrow = _pairs(toc)[shape].up_arrow
+    at_the_top = up_arrow.isEnabled()
+
+    rows[shape][0].treeWidget().verticalScrollBar().setValue(1)
+    scrolled = up_arrow.isEnabled(), _pairs(toc)[other].up_arrow.isEnabled()
+    up_arrow.click()
+
+    assert (at_the_top, scrolled, up_arrow.isEnabled()) == (False, (True, False), False)
+
+
+def test_a_press_that_grays_its_own_button_leaves_the_keyboard_where_it_was(qtbot):
+    toc, rows = _toc_too_long_for_its_height(qtbot)
+    tree = rows[PORTRAIT][0].treeWidget()
+    toc.activateWindow()
+    tree.setFocus()
+    tree.scrollToBottom()
+
+    qtbot.mouseClick(toc.over_the_lists.up_arrow, Qt.MouseButton.LeftButton)
+
+    assert toc.focusWidget() is tree
+
+
 def _in_view(tree, row) -> bool:
     place = tree.visualItemRect(row)
     return place.isValid() and tree.viewport().rect().contains(place)
@@ -141,23 +223,16 @@ def test_a_lists_reticle_scrolls_its_current_folder_into_view(qtbot, shape):
 @pytest.mark.parametrize(("shape", "other"), [(PORTRAIT, LANDSCAPE), (LANDSCAPE, PORTRAIT)])
 def test_a_lists_reticle_leaves_the_other_list_where_it_is(qtbot, shape, other):
     toc, rows = _toc_too_long_for_its_height(qtbot)
-    toc.setCurrentItem(rows[other][5])
-    _scrolled_away_from(rows[other][5], rows[other])
+    toc.setCurrentItem(rows[shape][5])
+    for each in (PORTRAIT, LANDSCAPE):
+        rows[each][0].treeWidget().scrollToBottom()
     before = toc.scroll_places()
 
     _pairs(toc)[shape].reticle.click()
 
-    assert toc.scroll_places() == before
-
-
-def test_the_reticle_does_nothing_with_no_current_folder(qtbot):
-    toc, rows = _toc_too_long_for_its_height(qtbot)
-    tree = rows[PORTRAIT][0].treeWidget()
-    tree.verticalScrollBar().setValue(7)
-
-    toc.over_the_lists.reticle.click()
-
-    assert tree.verticalScrollBar().value() == 7
+    after = toc.scroll_places()
+    assert after[shape] < before[shape]
+    assert after[other] == before[other]
 
 
 @pytest.mark.parametrize(("shape", "other"), [(PORTRAIT, LANDSCAPE), (LANDSCAPE, PORTRAIT)])

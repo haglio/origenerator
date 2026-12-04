@@ -43,6 +43,7 @@ def _core() -> ReferenceSection:
                  "the play/pause button does the same", ("Esc",),
                  said=_said(AppCommand.PAUSE, AppCommand.PLAY)
                  + said_to_the_slideshow(SlideshowCommand.PAUSE)),
+            _row("pause everything and turn the OSR2 control off", said=_said(AppCommand.STOP)),
             _row("open the slideshow", said=said_to_the_slideshow(SlideshowCommand.START)),
             _row("find", ("Ctrl+F",)),
             _row("back / forward", said=_said(AppCommand.BACK, AppCommand.FORWARD)),

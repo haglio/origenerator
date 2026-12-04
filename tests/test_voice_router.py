@@ -1185,3 +1185,13 @@ def test_words_the_mic_heard_that_mean_nothing_are_shown_in_yellow_as_fun_time_s
 
     assert slideshows.said == ["unrecognized voice command: put the kettle on"]
     assert slideshows.kinds == [WARNING]
+
+
+def test_stop_pauses_everything_and_turns_the_osr2_control_off_as_in_fun_time(router):
+    drive = FakeButton(tip="Drive the OSR2", checked=True)
+    voice, _host, slideshows = router(buttons={"drive": drive})
+
+    voice.on_command(AppCommand.STOP)
+
+    assert slideshows.room_asked == [True]
+    assert drive.set_to == [False]

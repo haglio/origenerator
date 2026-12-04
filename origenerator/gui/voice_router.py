@@ -268,6 +268,9 @@ class VoiceRouter(QObject):
             self._slideshows.switch_sides()
         elif command in (AppCommand.PAUSE, AppCommand.PLAY):
             self._slideshows.set_the_room_paused(command is AppCommand.PAUSE)
+        elif command is AppCommand.STOP:
+            self._slideshows.set_the_room_paused(True)
+            self._flip_switch(AppCommand.DRIVE_OFF)
         elif command in _MOTION:
             self._move_the_motion(command)
         elif self._slideshows.showing is not None and command in _ABOUT_THE_SLIDE:

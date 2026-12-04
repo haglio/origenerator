@@ -12,6 +12,7 @@ class AppCommand(Enum):
     FORWARD = "forward"
     PAUSE = "pause"
     PLAY = "play"
+    STOP = "stop"
 
     CULL = "trash"
     LOCK = "lock"
@@ -94,6 +95,7 @@ _say(AppCommand.FORWARD, "forward", "go forward", "next", "next slide")
 
 _say(AppCommand.PAUSE, "pause", "omni pause")
 _say(AppCommand.PLAY, "play", "resume", "un pause", "omni play")
+_say(AppCommand.STOP, "stop", "relief omni pause")
 
 _say(AppCommand.CULL, "trash", "delete", "delete it")
 _say(AppCommand.LOCK, "lock", "hold")
@@ -169,7 +171,8 @@ SWITCHES: dict[AppCommand, tuple[str, bool | None, str]] = {
     AppCommand.MIC_OFF: (MIC_SWITCH, False, "the mic"),
 }
 SWITCHES_A_HOST_HOLDS = (RADIO_SWITCH, DRIVE_SWITCH, MIC_SWITCH)
-_STANDALONES_ALONE = frozenset({AppCommand.SWITCH, AppCommand.PAUSE, AppCommand.PLAY})
+_STANDALONES_ALONE = frozenset({AppCommand.SWITCH, AppCommand.PAUSE, AppCommand.PLAY,
+                                AppCommand.STOP})
 
 _BARS = ("speed", "amp", "center")
 _TENS: dict[str, int] = {

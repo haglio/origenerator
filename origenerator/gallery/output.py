@@ -65,7 +65,14 @@ def makes_flicks(workflow_name: str | None) -> bool:
 
 
 def is_a_flick(row: dict) -> bool:
-    return makes_flicks(row.get("workflow_name")) and media_type_of_row(row) is MediaType.VIDEO
+    return not without_flicks([row])
+
+
+def without_flicks(rows: list[dict]) -> list[dict]:
+    flick_makers = {name for name in {row.get("workflow_name") for row in rows}
+                    if makes_flicks(name)}
+    return [row for row in rows if row.get("workflow_name") not in flick_makers
+            or media_type_of_row(row) is not MediaType.VIDEO]
 
 
 def counted(rows) -> str:

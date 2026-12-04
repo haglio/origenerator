@@ -11,6 +11,7 @@ from shared_ui.orientation import orientation_of_size as shape_of_size
 from origenerator import gallery
 from origenerator.config import OUTPUT_PLACES
 from origenerator.gallery.collection import ALL_ITEMS_KEY, folder_collection
+from origenerator.gallery.output import without_flicks
 from origenerator.gallery.shapes import LANDSCAPE, SHAPES_AND_BOTH, on_shape
 from origenerator.gallery.signatures import canonical_settings
 from origenerator.generation_state import GenerationStatus
@@ -56,7 +57,7 @@ def what_plays_at(key: str | None, rows: list[dict]) -> list[dict]:
 
 
 def plays_in_a_slideshow(rows: Iterable[dict]) -> list[dict]:
-    return [row for row in rows if not gallery.is_a_flick(row)]
+    return without_flicks(list(rows))
 
 
 def together(rows: list[dict], more: list[dict]) -> list[dict]:

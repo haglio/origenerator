@@ -5,7 +5,7 @@ import json
 from origenerator import config, gallery
 from origenerator.gallery import output
 from origenerator.gallery.output import item_type_of
-from origenerator.item_shape import key_holds
+from origenerator.item_shape import key_holds, plays_in_a_slideshow
 from origenerator.media import ItemType, icon_name
 from origenerator.workflows.non_ai import NonAiWorkflow, non_ai_workflow
 
@@ -23,6 +23,17 @@ def _kept(prompt_id: str, workflow_name: str, filename: str) -> dict:
 _AN_IMAGE = _kept("one", "sdxl_t2i", "image one.png")
 _A_VIDEO = _kept("two", "wan22_t2v", "video one.mp4")
 _A_FLICK = _kept("three", "wan22_flf2v_loop", "video two.mp4")
+
+
+def test_the_flicks_of_a_listing_are_left_out_by_asking_once_what_each_workflow_makes(monkeypatch):
+    asked = []
+    monkeypatch.setattr(output, "makes_flicks",
+                        lambda name: asked.append(name) or name == _A_FLICK["workflow_name"])
+
+    kept = plays_in_a_slideshow([_AN_IMAGE, _A_VIDEO, _A_FLICK] * 20)
+
+    assert kept == [_AN_IMAGE, _A_VIDEO] * 20
+    assert len(asked) == 3, "every item of a listing of thousands was asked of its workflow"
 
 
 def test_an_item_is_an_image_a_video_or_what_a_looping_workflow_made_which_is_a_flick():

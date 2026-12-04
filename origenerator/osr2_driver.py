@@ -142,7 +142,7 @@ class Osr2Driver(QObject):
         return self._drive is not None and self._frozen
 
     def start(self, player, script: Funscript) -> None:
-        self.stop()
+        self.hand_over()
         self._drive = _Drive(player, script)
         self._streaming = False
         self._broker.want(not self._frozen)
@@ -154,15 +154,20 @@ class Osr2Driver(QObject):
                     len(self._drive.times), self._drive.duration_ms)
 
     def stop(self) -> None:
-        if self._drive is None:
+        if not self.hand_over():
             return
+        if not self._frozen:
+            self._broker.ask(PARK)
+        logger.info("OSR2 drive released: parked")
+
+    def hand_over(self) -> bool:
+        if self._drive is None:
+            return False
         self._stop_the_clock()
         self._running_ahead.close()
         self._drive = None
         self._broker.want(False)
-        if not self._frozen:
-            self._broker.ask(PARK)
-        logger.info("OSR2 drive released: parked")
+        return True
 
     def _start_the_clock(self) -> None:
         self._ticker = self._make_ticker(self.poll, self._interval_s)

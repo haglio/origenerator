@@ -74,15 +74,25 @@ class Osr2MotionDriver(QObject):
         self.active_changed.emit(True)
 
     def stop(self) -> None:
+        if self._stop_sending():
+            self._ask_the_broker(PARK)
+            logger.info("OSR2 motion released: parked")
+            self.active_changed.emit(False)
+
+    def hand_over(self) -> None:
+        if self._stop_sending():
+            self._asked = None
+            logger.info("OSR2 motion handed over")
+            self.active_changed.emit(False)
+
+    def _stop_sending(self) -> bool:
         if not self._active:
-            return
+            return False
         self._active = False
         self._state.state.playing = False
         self._stop_the_clock()
         self._broker.want(False)
-        self._ask_the_broker(PARK)
-        logger.info("OSR2 motion released: parked")
-        self.active_changed.emit(False)
+        return True
 
     def _sending(self) -> bool:
         return self._active and not self._frozen and self._held is None

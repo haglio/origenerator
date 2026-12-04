@@ -828,6 +828,13 @@ class _SignalMotion(QObject):
         if was_active:
             self.active_changed.emit(False)
 
+    def hand_over(self):
+        was_active = self.active
+        self.active = False
+        self.calls.append(("hand_over",))
+        if was_active:
+            self.active_changed.emit(False)
+
     def adjust_speed(self, delta):
         self.calls.append(("speed", delta))
 

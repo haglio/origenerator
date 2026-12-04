@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from typing import Protocol
 
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject
 
-from origenerator.one_look import one_look
+from origenerator.gui.turn_shares import TurnShares
 
 
 class FormInSteps(Protocol):
@@ -16,8 +16,6 @@ class FormInSteps(Protocol):
 
 
 class FormsAhead(QObject):
-    SHARE_OF_A_TURN_S = 0.008
-
     def __init__(self, parent: QObject, start_form: Callable[[str, object], FormInSteps],
                  definitions_of: Callable[[str], object], every_key: Callable[[], Iterable[str]],
                  is_shown: Callable[[], bool], *, clock: Callable[[], float] = time.perf_counter):
@@ -25,19 +23,14 @@ class FormsAhead(QObject):
         self._start_form = start_form
         self._definitions_of = definitions_of
         self._every_key = every_key
-        self._is_shown = is_shown
-        self._clock = clock
         self._made: dict[str, tuple[object, FormInSteps]] = {}
         self._being_built: str | None = None
         self._on_show: str | None = None
-        self._next_turn = QTimer(self)
-        self._next_turn.setSingleShot(True)
-        self._next_turn.setInterval(0)
-        self._next_turn.timeout.connect(self.make_some)
+        self.shares = TurnShares(self, self._build_a_step, may_go_on=is_shown, clock=clock)
 
     def take(self, key: str) -> FormInSteps | None:
         self._on_show = key
-        self._next_turn.start()
+        self.shares.start()
         made_from, made = self._made.pop(key, (None, None))
         if made is None:
             return None
@@ -49,20 +42,24 @@ class FormsAhead(QObject):
             return None
         return made
 
-    def came_into_sight(self) -> None:
-        self._next_turn.start()
+    def building(self, key: str) -> Iterator[None]:
+        if key not in self._made:
+            definitions = self._definitions_of(key)
+            self._made[key] = (definitions, self._start_form(key, definitions))
+        made = self._made[key][1]
+        while made.build_a_step():
+            yield
+        if self._being_built == key:
+            self._being_built = None
 
-    def make_some(self) -> None:
-        if not self._is_shown():
-            return
-        with one_look():
-            until = self._clock() + self.SHARE_OF_A_TURN_S
-            while self._clock() < until:
-                if self._being_built is None and not self._start_the_next():
-                    return
-                if not self._made[self._being_built][1].build_a_step():
-                    self._being_built = None
-        self._next_turn.start()
+    def came_into_sight(self) -> None:
+        self.shares.start()
+    def _build_a_step(self) -> bool:
+        if self._being_built is None and not self._start_the_next():
+            return False
+        if not self._made[self._being_built][1].build_a_step():
+            self._being_built = None
+        return True
 
     def _start_the_next(self) -> bool:
         owed = [key for key in self._every_key() if key not in self._made and key != self._on_show]

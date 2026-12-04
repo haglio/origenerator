@@ -5857,3 +5857,21 @@ def test_an_item_shown_lines_up_the_labels_once(saved_panel, monkeypatch):
     tab.show_saved_generation(image, [image])
 
     assert lined_up == [tab], "every click lined up the labels of every section five times"
+
+
+def _widget_kinds(widget) -> Counter:
+    return Counter(type(child).__name__ for child in widget.findChildren(QWidget))
+
+
+def test_a_tab_built_a_part_at_a_time_ends_as_the_tab_built_at_once(qtbot, tmp_path):
+    db = Database(tmp_path / "test.db")
+    at_once = GenerateTab(ComfyUIClient(folders=SUITE_FOLDERS), db)
+    in_parts = GenerateTab(ComfyUIClient(folders=SUITE_FOLDERS), db, built_at_once=False)
+    for built in (at_once, in_parts):
+        qtbot.addWidget(built)
+
+    parts = sum(1 for _part in in_parts.building_its_ui())
+
+    assert parts > 3, "each part of a tab is its own turn, so a tab put back never freezes the window"
+    assert _widget_kinds(in_parts) == _widget_kinds(at_once)
+    assert in_parts._workflow_dropdown.currentData() == at_once._workflow_dropdown.currentData()

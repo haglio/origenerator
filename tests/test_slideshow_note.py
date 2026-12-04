@@ -129,12 +129,12 @@ def test_the_app_says_it_is_working_for_as_long_as_it_is(qtbot, tmp_path, monkey
     assert "working out" in words_shown(window._note)
 
 
-def test_the_mic_going_on_hearing_does_not_empty_the_corner(qtbot, tmp_path, monkeypatch):
+def test_words_heard_mid_request_show_and_then_the_request_line_comes_back(qtbot, tmp_path, monkeypatch):
     view = _mid_request(qtbot, tmp_path, monkeypatch)
     window = view.slideshows.showing.shown
 
     view._voice.listener.heard.emit("something else entirely")
 
-    assert "heard" in words_shown(window._note)
+    assert "something else entirely" in words_shown(window._note)
     _fade(window)
     assert "working out" in words_shown(window._note)

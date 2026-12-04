@@ -401,3 +401,36 @@ def test_a_job_that_finishes_has_the_library_worked_out_in_a_read_handed_off(
     assert set(built_in) == {"in the read handed off"}, (
         "the library a finished job changed is worked out off the window's thread, which "
         "only draws it")
+
+
+def test_a_click_on_a_tile_lists_no_folder_on_the_windows_thread_that_the_poll_looked_in(
+        qtbot, tmp_path, monkeypatch):
+    places = OutputPlaces.in_one_folder(tmp_path)
+    made = [_image(name, "scene one", 50, seed) for seed, name in enumerate(("i1", "i2"))]
+    for row in made:
+        (tmp_path / json.loads(row["output_files"])[0]["filename"]).write_bytes(b"x")
+    view = GalleryView(database_of(made),
+                       actions=FakeActions(places=places, thumb_dir=tmp_path / "thumbs"))
+    qtbot.addWidget(view)
+    view.refresh()
+    view._on_thumbnail_clicked("i1")
+    where = ["on the window's thread"]
+    listed_in = []
+    scandir = os.scandir
+    monkeypatch.setattr(one_look.os, "scandir",
+                        lambda folder: listed_in.append(where[0]) or scandir(folder))
+    hops = []
+    view.off_thread = lambda work, done: hops.append((work, done))
+    view._poll()
+    while hops:
+        work, done = hops.pop(0)
+        where[0] = "in the read handed off"
+        answer = work()
+        where[0] = "on the window's thread"
+        done(answer)
+
+    view._on_thumbnail_clicked("i2")
+
+    assert "on the window's thread" not in listed_in, (
+        "his output folders, thousands of files on the cloud drive, were listed again at "
+        "every click, three and a half seconds in two clicks on 2026-12-03")

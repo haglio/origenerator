@@ -467,3 +467,24 @@ def test_a_rebuild_takes_an_item_that_has_gone_off_the_tab_showing_it(qtbot, tmp
     view.refresh()
 
     assert not tab._viewport.is_showing_any([gone])
+
+
+def test_an_item_shown_in_one_tab_leaves_every_other_tabs_generate_button_alone(
+        qtbot, monkeypatch):
+    rows = [_image(name, "a cat", steps, 1) for name, steps in (("i1", 20), ("i2", 30), ("i3", 30))]
+    view = GalleryView(database_of(rows), client=ComfyUIClient(folders=SUITE_FOLDERS))
+    qtbot.addWidget(view)
+    view.refresh()
+    view._on_thumbnail_clicked("i1")
+    view.generate_pane.pin_current_tab()
+    view._on_thumbnail_clicked("i2")
+    front = view.generate_pane.current_generate_tab()
+    others = [tab for tab in view.generate_pane.generate_tabs() if tab is not front]
+    reread = []
+    for tab in others:
+        monkeypatch.setattr(tab, "reread_generate_button", lambda tab=tab: reread.append(tab))
+
+    view._on_thumbnail_clicked("i3")
+
+    assert (len(others), view.generate_pane.current_generate_tab()) == (1, front)
+    assert reread == [], "every click re-aimed the Generate button of every tab open"

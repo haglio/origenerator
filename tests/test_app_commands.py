@@ -271,6 +271,8 @@ def test_switch_is_a_word_of_its_own():
     ("resume", AppCommand.PLAY),
     ("un pause", AppCommand.PLAY),
     ("omni play", AppCommand.PLAY),
+    ("stop", AppCommand.STOP),
+    ("relief omni pause", AppCommand.STOP),
     ("park", AppCommand.DRIVE_OFF),
     ("park it", AppCommand.DRIVE_OFF),
     ("un park", AppCommand.DRIVE_ON),

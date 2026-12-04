@@ -19,13 +19,14 @@ def section_headings(rows, *, zone: tzinfo | None = None,
         return [None] * len(rows)
     if today is None:
         today = datetime.now(UTC).astimezone(zone).date()
-    made = [moment_of(stamp).astimezone(zone) for stamp in stamps]
+    made = [moment_of(stamp) for stamp in stamps]
     placed = list(accumulate(reversed(made), max))[::-1]
     starts = [index for index in range(len(placed))
               if index == 0 or placed[index - 1] - placed[index] >= BREAK_BETWEEN_SECTIONS]
     headings: list[str | None] = [None] * len(placed)
     for start, end in pairwise([*starts, len(placed)]):
-        headings[start] = _heading(oldest=placed[end - 1], newest=placed[start], today=today)
+        headings[start] = _heading(oldest=placed[end - 1].astimezone(zone),
+                                   newest=placed[start].astimezone(zone), today=today)
     return headings
 
 

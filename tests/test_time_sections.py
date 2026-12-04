@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone, tzinfo
 
 from origenerator import gallery
 
@@ -69,3 +69,28 @@ def test_new_work_opens_no_section_where_nothing_says_when_it_was_made():
 
     assert not gallery.new_work_opens_a_section([], now=much_later)
     assert not gallery.new_work_opens_a_section([{"prompt_id": "g1"}], now=much_later)
+
+
+class _ReadsTheClock(tzinfo):
+    def __init__(self):
+        self.read = 0
+
+    def utcoffset(self, _moment):
+        return timedelta(hours=-7)
+
+    def dst(self, _moment):
+        return timedelta(0)
+
+    def fromutc(self, moment):
+        self.read += 1
+        return super().fromutc(moment)
+
+
+def test_only_where_a_section_begins_and_ends_is_put_on_the_viewers_clock():
+    rows = [{"prompt_id": f"g{n}", "created_at": f"2026-09-12 19:{59 - n:02d}:00"}
+            for n in range(50)]
+    clock = _ReadsTheClock()
+
+    gallery.section_headings(rows, zone=clock, today=_TODAY)
+
+    assert clock.read == 2, "a listing of thousands put every item's time on the viewer's clock"

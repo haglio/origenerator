@@ -8,7 +8,7 @@ import pytest
 import shiboken6
 from PySide6.QtCore import QObject
 
-from origenerator.gui.off_thread import _in_flight, _Result, _Task, run_off_thread
+from origenerator.gui.off_thread import _Result, _Task, awaiting_answers, run_off_thread
 
 
 @pytest.fixture
@@ -63,16 +63,16 @@ def test_a_collection_mid_flight_does_not_take_the_answer_with_it(qtbot, owner):
 
 def test_the_carrier_is_held_from_a_root_until_it_delivers(qtbot, owner):
     got = []
-    before = len(_in_flight)
+    before = len(awaiting_answers)
 
     run_off_thread(lambda: 1, got.append, owner=owner)
-    assert len(_in_flight) == before + 1, (
+    assert len(awaiting_answers) == before + 1, (
         "the set is the whole of what keeps the carrier and its handler alive: a reference cycle"
         " alone let the collector free the handler while the pool thread's emit was still queued,"
         " an access violation and not an exception")
 
     _wait_for(qtbot, got)
-    assert len(_in_flight) == before
+    assert len(awaiting_answers) == before
 
 
 class _Answered:
@@ -114,7 +114,7 @@ class _SetNotingThreads(set):
 def test_the_carrier_set_is_touched_only_on_the_calling_thread(qtbot, owner, monkeypatch,
                                                                waits_long):
     noted, got = _SetNotingThreads(), []
-    monkeypatch.setattr("origenerator.gui.off_thread._in_flight", noted)
+    monkeypatch.setattr("origenerator.gui.off_thread.awaiting_answers", noted)
 
     run_off_thread(lambda: 1, got.append, owner=owner, waits_long=waits_long)
     _wait_for(qtbot, got)
@@ -133,13 +133,13 @@ def test_an_answer_whose_carrier_the_app_took_on_its_way_out_is_let_go_of(qtbot)
 
 def test_an_answer_that_lands_after_its_owner_is_gone_is_dropped(qtbot, owner):
     release, got = threading.Event(), []
-    before = set(_in_flight)
+    before = set(awaiting_answers)
 
     run_off_thread(lambda: release.wait(5) and "late", got.append, owner=owner)
-    carrier = _in_flight - before
+    carrier = awaiting_answers - before
     shiboken6.delete(owner)
     release.set()
-    qtbot.waitUntil(lambda: not carrier & _in_flight, timeout=5000)
+    qtbot.waitUntil(lambda: not carrier & awaiting_answers, timeout=5000)
 
     assert got == []
 

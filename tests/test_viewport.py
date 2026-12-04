@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 import gc
-import threading
 from io import BytesIO
 from unittest.mock import MagicMock, call
 
 import pytest
 from app_support.black_margins import Picture
-from app_support.threading_utils import wait_until
 from PIL import Image
 from PySide6.QtCore import SIGNAL, QEvent, QPoint, QPointF, QSize, Qt, QUrl
 from PySide6.QtGui import QColor, QHideEvent, QImage, QMouseEvent, QMovie, QResizeEvent, QShowEvent
@@ -1622,33 +1620,15 @@ def test_a_video_a_model_made_is_neither_zoomed_nor_measured(qtbot, tmp_path):
     assert zoom.asked_to_measure == []
 
 
-def test_a_video_no_model_made_whose_margins_are_unknown_is_zoomed_once_they_are_measured(qtbot, tmp_path):
+def test_a_video_no_model_made_whose_margins_are_unknown_is_measured_for_next_time_and_never_zoomed_while_it_plays(
+        qtbot, tmp_path):
     video = tmp_path / "video one.mp4"
     zoom = _KnownMargins()
     w = _landscape_preview(qtbot, zoom)
+
     w.show_video(video, past_black_margins=True)
-    [(asked, then)] = zoom.asked_to_measure
-    assert asked == video
-    assert w._video.rootObject().scale() == 1
 
-    measuring = threading.Thread(target=then, args=(video, Picture(480, 480, 80, 0)))
-    measuring.start()
-    measuring.join()
-
-    wait_until(lambda: w._video.rootObject().scale() == pytest.approx(4 / 3), pump=QApplication.processEvents)
-
-
-def test_margins_measured_for_a_video_no_longer_shown_change_nothing(qtbot, tmp_path):
-    video, other = tmp_path / "video one.mp4", tmp_path / "video two.mp4"
-    zoom = _KnownMargins()
-    w = _landscape_preview(qtbot, zoom)
-    w.show_video(video, past_black_margins=True)
-    [(_asked, then)] = zoom.asked_to_measure
-    w.show_video(other)
-
-    then(video, Picture(480, 480, 80, 0))
-    QApplication.processEvents()
-
+    assert zoom.asked_to_measure == [(video, None)], "nothing waits on the measurement to zoom partway through"
     assert w._video.rootObject().scale() == 1
 
 

@@ -622,3 +622,15 @@ def test_a_wave_with_no_amplitude_stands_at_the_floor_of_its_bars():
     motion_engine.set_bars(motion.state, speed=50, amplitude=0, center=50)
 
     assert motion_engine._envelope_fraction(motion) == 0.0
+
+
+def test_motion_started_while_paused_after_handing_over_while_paused_parks_again(qapp):
+    broker = FakeBroker()
+    driver = Osr2MotionDriver(broker=broker)
+    driver.set_frozen(True)
+    driver.start()
+    driver.hand_over()
+    driver.start()
+
+    assert broker.parked == 2
+    driver.stop()

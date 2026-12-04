@@ -56,18 +56,25 @@ class Osr2Driving(QObject):
                       else None)
             wants_motion = engaged and target is None
             if not wants_motion and self.motion.active:
-                self.motion.stop()
-            self._drive(target)
+                self._end(self.motion, succeeded=target is not None)
+            self._drive(target, succeeded=wants_motion and not held)
             if wants_motion and not self.motion.active:
                 self.motion.start()
             self.control.settled.emit()
         finally:
             self._reconciling = False
 
-    def _drive(self, target) -> None:
+    @staticmethod
+    def _end(sender: Osr2Driver | Osr2MotionDriver, *, succeeded: bool) -> None:
+        if succeeded:
+            sender.hand_over()
+        else:
+            sender.stop()
+
+    def _drive(self, target, *, succeeded: bool) -> None:
         if target is None:
             if self._driving is not None:
-                self.driver.stop()
+                self._end(self.driver, succeeded=succeeded)
                 self._driving = None
             return
         video_path, player, actions = target

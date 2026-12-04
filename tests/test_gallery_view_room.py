@@ -87,6 +87,9 @@ class _FakeDriver:
         self.stopped += 1
         self.active = False
 
+    def hand_over(self):
+        self.stop()
+
     def trace(self, count, seconds):
         return ()
 
@@ -163,7 +166,7 @@ def _handoff_log(view, driver):
     for name, owner, method in (("script takes", driver, "start"),
                                 ("script lets go", driver, "stop"),
                                 ("motion takes", view.osr2.motion, "start"),
-                                ("motion lets go", view.osr2.motion, "stop")):
+                                ("motion lets go", view.osr2.motion, "hand_over")):
         setattr(owner, method, _logging(log, name, getattr(owner, method)))
     return log
 

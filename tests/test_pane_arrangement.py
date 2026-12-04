@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from PySide6.QtWidgets import QWidget
+from PySide6.QtCore import QPoint
+from PySide6.QtWidgets import QApplication, QWidget
 
 from origenerator.gui.pane_arrangement import PaneArrangement
 
@@ -13,6 +14,15 @@ def _arrangement(qtbot):
     return PaneArrangement(**parts), parts
 
 
+def _folded(arrangement):
+    arrangement.fold_into_the_session_column()
+    return arrangement.panes
+
+
+def _on(root, widget):
+    return widget.rect().translated(widget.mapTo(root, QPoint()))
+
+
 def _taller(qtbot, root, height):
     root.resize(1200, height)
     qtbot.wait(20)
@@ -20,7 +30,7 @@ def _taller(qtbot, root, height):
 
 def test_standalone_puts_the_queue_under_the_folders_and_the_generate_column_beside_them(qtbot):
     arrangement, parts = _arrangement(qtbot)
-    root = arrangement.standalone()
+    root = arrangement.panes
     root.show()
     qtbot.addWidget(root)
     _taller(qtbot, root, 700)
@@ -35,7 +45,7 @@ def test_standalone_puts_the_queue_under_the_folders_and_the_generate_column_bes
 
 def test_standalone_queue_keeps_its_height_when_the_window_grows(qtbot):
     arrangement, parts = _arrangement(qtbot)
-    root = arrangement.standalone()
+    root = arrangement.panes
     root.show()
     qtbot.addWidget(root)
     _taller(qtbot, root, 700)
@@ -50,20 +60,27 @@ def test_standalone_queue_keeps_its_height_when_the_window_grows(qtbot):
 
 def test_hosted_stacks_generate_then_folders_then_the_queue_across_the_foot(qtbot):
     arrangement, parts = _arrangement(qtbot)
-    root = arrangement.hosted()
+    root = _folded(arrangement)
+    root.show()
     qtbot.addWidget(root)
+    root.resize(600, 900)
+    QApplication.processEvents()
+    generate, toc, gallery, queue = (_on(root, parts[name]) for name in (
+        "generate_column", "toc", "gallery_pane", "queue"))
 
-    assert [root.widget(i) for i in range(3)] == [parts["generate_column"], arrangement.panes, parts["queue"]], (
+    assert generate.bottom() < toc.top()
+    assert generate.bottom() < gallery.top()
+    assert max(toc.bottom(), gallery.bottom()) < queue.top()
+    assert (queue.left(), queue.right()) == (toc.left(), gallery.right()), (
         "hosted, the Job Queue spans the whole foot of the rect, so the corner under the TOC is "
         "the Job Queue rather than more TOC, which is where a standalone window's eye finds "
         "it, and the Generate pane leads because it is what the user is doing: a tall rect that "
         "opens on a folder listing puts the form they came to fill below the fold")
-    assert arrangement.left_column is None
 
 
 def test_hosted_queue_keeps_its_height_when_the_rect_grows(qtbot):
     arrangement, parts = _arrangement(qtbot)
-    root = arrangement.hosted()
+    root = _folded(arrangement)
     root.show()
     qtbot.addWidget(root)
     root.resize(600, 900)
@@ -79,7 +96,7 @@ def test_hosted_queue_keeps_its_height_when_the_rect_grows(qtbot):
 def test_standalone_leaves_the_generate_pane_no_floor_of_its_own(qtbot):
     arrangement, parts = _arrangement(qtbot)
 
-    qtbot.addWidget(arrangement.standalone())
+    qtbot.addWidget(arrangement.panes)
 
     assert parts["generate_pane"].minimumWidth() == 0, (
         "the Generate tab inside it reports what its settings need, and an explicit minimum "
@@ -95,7 +112,7 @@ def _widened(qtbot, root, width):
 
 def test_standalone_the_folder_tree_keeps_its_width_and_the_gallery_pane_takes_the_growth(qtbot):
     arrangement, parts = _arrangement(qtbot)
-    root = arrangement.standalone()
+    root = arrangement.panes
     root.show()
     qtbot.addWidget(root)
     _widened(qtbot, root, 1200)
@@ -109,7 +126,7 @@ def test_standalone_the_folder_tree_keeps_its_width_and_the_gallery_pane_takes_t
 
 def test_standalone_the_folders_gain_more_of_a_wider_window_than_the_generate_column(qtbot):
     arrangement, parts = _arrangement(qtbot)
-    root = arrangement.standalone()
+    root = arrangement.panes
     root.show()
     qtbot.addWidget(root)
     _widened(qtbot, root, 1200)
@@ -125,7 +142,7 @@ def test_standalone_the_folders_gain_more_of_a_wider_window_than_the_generate_co
 
 def test_hosted_the_folder_tree_sits_beside_the_gallery_pane_and_keeps_its_width(qtbot):
     arrangement, parts = _arrangement(qtbot)
-    root = arrangement.hosted()
+    root = _folded(arrangement)
     root.show()
     qtbot.addWidget(root)
     root.resize(600, 900)
@@ -135,23 +152,25 @@ def test_hosted_the_folder_tree_sits_beside_the_gallery_pane_and_keeps_its_width
     root.resize(900, 900)
     qtbot.wait(20)
 
-    assert [arrangement.panes.widget(0), arrangement.panes.widget(1)] == [parts["toc"], arrangement.folder_panes]
+    toc, gallery = _on(root, parts["toc"]), _on(root, parts["gallery_pane"])
+    assert toc.right() < gallery.left()
+    assert toc.top() == gallery.top()
     assert parts["toc"].width() == tree_before
 
 
 def test_hosted_the_folders_row_gains_more_of_a_taller_rect_than_the_generate_tabs(qtbot):
     arrangement, parts = _arrangement(qtbot)
-    root = arrangement.hosted()
+    root = _folded(arrangement)
     root.show()
     qtbot.addWidget(root)
     root.resize(600, 900)
     qtbot.wait(20)
-    folders_before, generate_before = arrangement.panes.height(), parts["generate_column"].height()
+    folders_before, generate_before = arrangement.folder_panes.height(), parts["generate_column"].height()
 
     root.resize(600, 1500)
     qtbot.wait(20)
 
-    folders_gain = arrangement.panes.height() - folders_before
+    folders_gain = arrangement.folder_panes.height() - folders_before
     generate_gain = parts["generate_column"].height() - generate_before
     assert generate_gain > 0
     assert folders_gain > generate_gain, (

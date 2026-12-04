@@ -181,6 +181,25 @@ def test_the_request_button_is_a_sweeping_bar_of_its_own_size_while_a_request_is
     assert (_sweeping_bars(exchange), button.isHidden()) == ([], False)
 
 
+def test_the_request_bar_says_the_model_is_loading_until_it_answers(qtbot):
+    exchange = _exchange(qtbot)
+    exchange.add_turn("brighter")
+
+    exchange.loading_the_model()
+
+    assert _sweeping_bars(exchange) == ["Loading the model"]
+    exchange.answered(("brighter", "Brighter now."))
+    assert _sweeping_bars(exchange) == []
+
+
+def test_an_exchange_shown_while_its_model_loads_says_so(qtbot):
+    exchange = _exchange(qtbot)
+
+    exchange.show_exchange(EXCHANGE, asking="brighter", loading=True)
+
+    assert _sweeping_bars(exchange) == ["Loading the model"]
+
+
 def test_an_exchange_shown_with_a_request_still_being_worked_out_waits_on_it(qtbot):
     exchange = _exchange(qtbot)
 

@@ -12,7 +12,7 @@ from origenerator.db import Database, NewGeneration, NewRequest
 from origenerator.db_requests import Turn
 from origenerator.graphics_card import leave_the_graphics_card
 from origenerator.gui.request_answering import RequestAnswerer
-from origenerator.prompt_edit import ADD, NO_GRAPHICS_CARD, REWRITTEN, PromptRevision, unanswered
+from origenerator.prompt_edit import ADD, REWRITTEN, TOO_BUSY, PromptRevision, unanswered
 from origenerator.queue_line import ModelHold
 from tests.waiting import until
 
@@ -39,7 +39,7 @@ def _answerer(qtbot, tmp_path, *, work_out, wait=lambda comfyui, holder, **setti
     answerer = RequestAnswerer(db, jobs, client, notes_path=tmp_path / "notes.json",
                                work_out=work_out, wait_for_the_graphics_card=wait, parent=parent,
                                leave_the_graphics_card=stand_ins.pop("leave_the_graphics_card", lambda: None),
-                               **stand_ins)
+                               has_loaded=stand_ins.pop("has_loaded", lambda: True), **stand_ins)
     return answerer, db, jobs, parent
 
 
@@ -171,7 +171,7 @@ def test_the_line_is_let_go_even_when_the_one_who_asked_is_gone(qtbot, tmp_path)
     assert answers == []
 
 
-def test_a_comfyui_that_stays_busy_answers_that_the_model_could_not_get_the_graphics_card(
+def test_a_comfyui_that_stays_busy_answers_that_what_the_model_needs_is_too_busy(
         qtbot, tmp_path):
     def never(*args, **settings):
         raise AssertionError("the model was asked")
@@ -185,7 +185,7 @@ def test_a_comfyui_that_stays_busy_answers_that_the_model_could_not_get_the_grap
 
     qtbot.waitUntil(lambda: bool(answers), timeout=5000)
     assert (answers[0].positive, answers[0].negative) == ("a woman, a hat, soft light", "blurry")
-    assert answers[0].answer == NO_GRAPHICS_CARD
+    assert answers[0].answer == TOO_BUSY
 
 
 def test_with_no_comfyui_the_card_is_not_waited_for(qtbot, tmp_path):
@@ -367,3 +367,74 @@ def test_the_claim_is_given_back_though_the_model_could_not_be_told_to_leave():
     leave_the_graphics_card(unload=unload, give_back=lambda: done.append("claim"))
 
     assert done == ["claim"]
+
+
+def test_the_graphics_card_is_waited_for_no_longer_than_a_request_may_take(qtbot, tmp_path):
+    waited = {}
+
+    def wait(comfyui, holder, **settings):
+        waited.update(settings)
+        return True
+
+    answerer, _db, _jobs, parent = _answerer(qtbot, tmp_path, work_out=_the_revision, wait=wait)
+
+    _answered(qtbot, answerer, parent)
+
+    assert waited["deadline_s"] == config.REQUEST_ANSWERS_WITHIN_S == 10
+
+
+def test_a_loaded_model_has_until_ten_seconds_after_the_request_to_answer(qtbot, tmp_path):
+    seen = {}
+
+    def work_out(*_args, **known):
+        seen.update(known)
+        return _THE_REVISION
+
+    answerer, _db, _jobs, parent = _answerer(qtbot, tmp_path, work_out=work_out, clock=lambda: 100.0)
+
+    _answered(qtbot, answerer, parent)
+
+    assert seen["answer_by"] == 110.0
+
+
+def _asked_while_loading(qtbot, tmp_path, *, has_loaded):
+    asked, loading = [], []
+
+    def work_out(*_args, **known):
+        asked.append(known["answer_by"])
+        return _THE_REVISION
+
+    answerer, _db, _jobs, parent = _answerer(qtbot, tmp_path, work_out=work_out, has_loaded=has_loaded)
+    answers = []
+    answerer.ask("g1", ("a woman", ""), "a hat", owner=parent, then=answers.append,
+                 loading=lambda: loading.append(threading.current_thread()))
+    until(lambda: answers == [_THE_REVISION])
+    return asked, loading, (answerer, parent)
+
+
+def test_a_model_that_must_load_first_is_said_to_be_loading_and_given_time_to_load(qtbot, tmp_path):
+    asked, loading, _answering = _asked_while_loading(qtbot, tmp_path, has_loaded=lambda: False)
+
+    until(lambda: loading == [threading.main_thread()])
+    assert asked == [None]
+
+
+def test_a_model_already_loaded_is_not_said_to_be_loading(qtbot, tmp_path):
+    asked, loading, _answering = _asked_while_loading(qtbot, tmp_path, has_loaded=lambda: True)
+
+    assert loading == []
+    assert asked != [None]
+
+
+def test_a_model_origenerator_still_holds_is_not_asked_about_or_said_to_be_loading(qtbot, tmp_path):
+    loaded = iter([False])
+    _asked, loading, (answerer, parent) = _asked_while_loading(
+        qtbot, tmp_path, has_loaded=lambda: next(loaded))
+    until(lambda: len(loading) == 1)
+    answers, again = [], []
+
+    answerer.ask("g1", ("a woman", ""), "a scarf", owner=parent, then=answers.append,
+                 loading=lambda: again.append("loading"))
+
+    until(lambda: answers == [_THE_REVISION])
+    assert again == []

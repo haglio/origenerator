@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from dataclasses import dataclass, replace
 from functools import partial
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 
 from origenerator import local_llm, request_settings
 from origenerator.box_breaks import unboxed
@@ -31,7 +32,8 @@ REMOVE = "remove"
 REWRITTEN = "rewritten"
 UNANSWERED = "unanswered"
 NO_ANSWER = "The model couldn't answer, so nothing changed."
-NO_GRAPHICS_CARD = "The model couldn't get the graphics card, so nothing changed."
+TOO_BUSY = ("The resources the model needs are too busy right now for it to answer you in a "
+            "reasonable amount of time.")
 
 _WINDOWS_TOKENS = (8192, 16384, 32768)
 _ANSWER_TOKENS = 512
@@ -177,6 +179,7 @@ class WhatIsKnown:
     settings: tuple = ()
     weights: bool = True
     his_prompts: tuple = ()
+    answer_by: float | None = None
 
 
 def work_out(positive: str, negative: str, request: str, *, in_scenes: bool = False, ask=None,
@@ -191,9 +194,12 @@ def work_out(positive: str, negative: str, request: str, *, in_scenes: bool = Fa
     asked = [request, *(turn[0] for turn in told.exchange)]
     revisions = []
     for scene, scene_negative in zip(scenes, each_negative, strict=True):
-        revision = _answered((scene, scene_negative), parsed,
-                             partial(ask or answer_to, scene, scene_negative, request, told),
-                             told, asked)
+        try:
+            revision = _answered((scene, scene_negative), parsed,
+                                 partial(ask or answer_to, scene, scene_negative, request, told),
+                                 told, asked)
+        except _OutOfTime:
+            return unanswered(positive, negative, request, TOO_BUSY)
         if revision is None:
             return unanswered(positive, negative, request)
         revisions.append(revision)
@@ -209,6 +215,8 @@ def _answered(pair: tuple[str, str], parsed: tuple, asking, told: WhatIsKnown,
     except Exception as exc:  # noqa: BLE001 -- model down or unreadable: the rules' own edit stands
         logger.warning("prompt_edit: the model could not answer the request (%s)",
                        type(exc).__name__)
+        if _ran_out_of_time(exc):
+            raise _OutOfTime from exc
         return None
     if not isinstance(answer, dict):
         return None
@@ -219,6 +227,24 @@ def _answered(pair: tuple[str, str], parsed: tuple, asking, told: WhatIsKnown,
                           without_nothing_weighted(outcome.negative), term, polarity, REWRITTEN,
                           outcome.line, tuple(outcome.settings.items()),
                           tuple(request_settings.described(outcome.settings, settings)))
+
+
+class _OutOfTime(Exception):
+    pass
+
+
+def _ran_out_of_time(exc: Exception) -> bool:
+    return isinstance(exc, TimeoutError) or (
+        isinstance(exc, URLError) and isinstance(exc.reason, TimeoutError))
+
+
+def _time_left(answer_by: float | None, clock) -> float:
+    if answer_by is None:
+        return LOCAL_LLM_ANSWERS_WITHIN_S
+    left = answer_by - clock()
+    if left <= 0:
+        raise TimeoutError("the Request is out of time")
+    return left
 
 
 def _his_words(told: WhatIsKnown) -> frozenset:
@@ -483,11 +509,15 @@ def answer_to(positive: str, negative: str, request: str, known: WhatIsKnown, *,
 
 
 def ask_the_model(positive: str, negative: str, request: str, known: WhatIsKnown, *,
-                  llm=None) -> dict:
+                  llm=None, clock=time.monotonic) -> dict:
     messages = build_request_messages(positive, negative, request, known, REQUEST_SYSTEM_PROMPT)
-    asking = partial(llm or local_llm.ask, base_url=LOCAL_LLM_BASE_URL, model=REQUEST_LLM_MODEL,
-                     timeout=LOCAL_LLM_ANSWERS_WITHIN_S, json_answer=True,
-                     reads_tokens=_window_tokens(messages), stays_loaded=_STAYS_LOADED)
+
+    def asking(said: list[dict], **how) -> dict:
+        return (llm or local_llm.ask)(
+            said, base_url=LOCAL_LLM_BASE_URL, model=REQUEST_LLM_MODEL,
+            timeout=_time_left(known.answer_by, clock), json_answer=True,
+            reads_tokens=_window_tokens(messages), stays_loaded=_STAYS_LOADED, **how)
+
     said = _asked_again_if_the_model_failed_to_load(partial(asking, messages, temperature=0.4))
 
     def ask_again(question: str) -> dict:

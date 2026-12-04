@@ -297,6 +297,7 @@ class GenerateTab(DropZones):
         self._request_aims = (views.request_aims if views.request_aims is not None
                               else RequestAims(parent=self))
         self._request_aims.answered.connect(self._on_request_answered)
+        self._request_aims.loading.connect(self._on_request_loading)
         self._requests = views.requests or RequestAnswerer(db, None, client, parent=self)
         self._go_to_folder = QAction("Go to folder", self)
         self._go_to_folder.setToolTip(_GO_TO_FOLDER_TIP)
@@ -1524,7 +1525,7 @@ class GenerateTab(DropZones):
         exchange.set_generate_offered(self._turn_makes_a_new_image)
         exchange.set_remade_by(self._item_a_turn_remakes)
         exchange.show_exchange(aim.every_turn(), started_on=aim.started_on, asking=aim.asking,
-                               showing=prompt_id)
+                               showing=prompt_id, loading=aim.loading)
         if aim.turns:
             self._param_form.set_prompts(aim.turns[-1].new_positive, aim.turns[-1].new_negative,
                                          typed=True)
@@ -1648,13 +1649,17 @@ class GenerateTab(DropZones):
             words, settings=request_settings.settings_to_tell(self._param_form.definitions(), params),
             in_scenes=self._param_form.tells_a_story(), since=tuple(aim.turns),
             weights=workflow_named(self._form_workflow_key).prompts_take_weights,
-            owner=self._request_aims, then=then)
+            owner=self._request_aims, then=then, loading=self._request_aims.loading_of(aim))
 
     def _on_request_canceled(self) -> None:
         aim = self._request_aim
         if aim is not None and aim.asking is not None:
             self._request_aims.cancel(aim)
             self._param_form.request_exchange().canceled()
+
+    def _on_request_loading(self, aim: RequestAim) -> None:
+        if aim is self._request_aim:
+            self._param_form.request_exchange().loading_the_model()
 
     def _on_request_answered(self, aim: RequestAim, revision) -> None:
         if aim is not self._request_aim:

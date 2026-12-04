@@ -2,16 +2,16 @@ from __future__ import annotations
 
 import logging
 import time
+from functools import partial
 
 import shiboken6
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, Signal
 
-from origenerator import collection_notes, config, graphics_card, prompt_edit
+from origenerator import collection_notes, config, graphics_card, local_llm, prompt_edit
 from origenerator.gui.off_thread import run_off_thread
 
 logger = logging.getLogger(__name__)
 
-GRAPHICS_CARD_DEADLINE_S = 600.0
 HOLDER = "Origenerator's Request"
 
 
@@ -31,7 +31,14 @@ def _how_it_ended(by_the_model: bool, revision) -> str:
     return "A Request was answered by the model in %.1f s"
 
 
+def _say_it_is_loading(owner: QObject, loading) -> None:
+    if shiboken6.isValid(owner):
+        loading()
+
+
 class RequestAnswerer(QObject):
+    _loading = Signal(object, object)
+
     def __init__(self, db, jobs, client, *, parent=None, **stand_ins):
         super().__init__(parent)
         self._db = db
@@ -44,20 +51,31 @@ class RequestAnswerer(QObject):
         self._leave_the_graphics_card = stand_ins.get(
             "leave_the_graphics_card", graphics_card.leave_the_graphics_card)
         self._clock = stand_ins.get("clock", time.monotonic)
+        self._has_loaded = stand_ins.get("has_loaded", partial(
+            local_llm.has_loaded, base_url=config.LOCAL_LLM_BASE_URL, model=config.REQUEST_LLM_MODEL))
+        self._loading.connect(_say_it_is_loading)
 
     def ask(self, about: str | None, pair: tuple[str, str], words: str, *, owner: QObject, then,
-            **told) -> None:
+            loading=None, **told) -> None:
         exchange = [*_exchange_of(self._db, about), *told.pop("since", ())]
         still_loaded = self._hold is not None and self._hold.hold()
-        run_off_thread(lambda: self._answer(pair, words, exchange, told, still_loaded),
+        say_it_is_loading = partial(self._loading.emit, owner, loading or (lambda: None))
+        run_off_thread(lambda: self._answer(pair, words, exchange, told, still_loaded,
+                                            say_it_is_loading),
                        lambda answered: self._deliver(owner, then, answered),
                        owner=self, waits_long=True)
 
-    def _answer(self, pair: tuple[str, str], words: str, exchange, told: dict, still_loaded: bool):
+    def _answer(self, pair: tuple[str, str], words: str, exchange, told: dict, still_loaded: bool,
+                say_it_is_loading):
         by_the_model, revision, began = still_loaded, None, self._clock()
         try:
             by_the_model = still_loaded or self._takes_the_graphics_card()
-            revision = self._worked_out(pair, words, exchange, told, by_the_model)
+            answer_by = began + config.REQUEST_ANSWERS_WITHIN_S
+            if by_the_model and not still_loaded and not self._has_loaded():
+                say_it_is_loading()
+                answer_by = None
+            revision = self._worked_out(pair, words, exchange, {**told, "answer_by": answer_by},
+                                        by_the_model)
             return revision, by_the_model
         except Exception as exc:  # noqa: BLE001 -- answered with nothing, never raised off-thread
             logger.warning("Could not work out a request (%s)", type(exc).__name__)
@@ -71,11 +89,11 @@ class RequestAnswerer(QObject):
 
     def _takes_the_graphics_card(self) -> bool:
         return self._client is None or self._wait_for_the_graphics_card(
-            self._client, HOLDER, deadline_s=GRAPHICS_CARD_DEADLINE_S)
+            self._client, HOLDER, deadline_s=config.REQUEST_ANSWERS_WITHIN_S)
 
     def _worked_out(self, pair: tuple[str, str], words: str, exchange, told: dict, by_the_model: bool):
         if not by_the_model:
-            return prompt_edit.unanswered(*pair, words, prompt_edit.NO_GRAPHICS_CARD)
+            return prompt_edit.unanswered(*pair, words, prompt_edit.TOO_BUSY)
         return self._work_out(*pair, words, exchange=exchange,
                               notes=collection_notes.read(self._notes_path),
                               **prompt_edit.known_from(_his_prompts(self._db), words), **told)

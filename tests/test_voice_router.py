@@ -957,6 +957,18 @@ def test_a_finished_request_is_asked_of_the_model_about_the_image_it_was_said_ov
     assert slideshow.requests == [("working out “no hat”…", True, INFO)]
 
 
+def test_a_spoken_request_whose_model_is_loading_says_so_over_the_slideshow(router):
+    requests = AnswererThatAsksNoLocalModel()
+    slideshow = FakeSlideshow()
+    voice, _host, _slideshows = router(rows=[_row("g1")], requests=requests,
+                                       slideshows=FakeSlideshows(showing=slideshow))
+    voice._begin_request("g1", Spoken("no hat"))
+
+    requests.told["loading"]()
+
+    assert slideshow.requests[-1] == ("loading the model to work out “no hat”…", True, INFO)
+
+
 def test_a_spoken_request_tells_the_model_whether_the_items_prompts_take_weights(router):
     requests = AnswererThatAsksNoLocalModel()
     voice, _host, _slideshows = router(

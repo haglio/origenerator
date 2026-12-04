@@ -93,6 +93,7 @@ from origenerator.gui.look_training_controller import LookTrainingController
 from origenerator.gui.mini_toc import MiniToc
 from origenerator.gui.param_form import STRENGTH_ONE_HELP, ParamForm
 from origenerator.gui.pills import Pill
+from origenerator.gui.progress_bar import ProgressBar
 from origenerator.gui.seed_dropdown import SeedDropdown
 from origenerator.gui.source_tile import SourceTile
 from origenerator.gui.stylesheet import build_stylesheet
@@ -3756,6 +3757,37 @@ class _HoldsAnswers:
         self.held.append(then)
 
 
+class _LoadsTheModel:
+    def __init__(self):
+        self.loading = []
+
+    def ask(self, *args, then, loading, **settings):
+        self.loading.append(loading)
+
+
+def _request_bars(tab) -> list[str]:
+    exchange = tab._param_form.request_exchange()
+    return [bar.caption() for bar in exchange.findChildren(ProgressBar)
+            if not bar.isHidden() and bar.maximum() == 0]
+
+
+def test_a_request_whose_model_is_loading_says_so_on_its_bar_after_its_image_is_shown_again(
+        saved_panel, qtbot):
+    tab, db = saved_panel
+    tab._requests = _LoadsTheModel()
+    image = _image_row(db, "img1", prompt="a woman on a couch")
+    owl = _image_row(db, "img2", prompt="an owl", filename="sdxl_img2.png")
+    tab.show_saved_generation(image, [image, owl])
+    _ask(tab, qtbot, "a hat")
+
+    tab._requests.loading[0]()
+
+    assert _request_bars(tab) == ["Loading the model"]
+    tab.show_saved_generation(owl, [image, owl])
+    tab.show_saved_generation(image, [image, owl])
+    assert _request_bars(tab) == ["Loading the model"]
+
+
 def _landed(db, prompt_id, prompt, *, asked):
     _image_being_made(db, prompt_id, prompt=prompt)
     db.record_request(NewRequest(prompt_id=prompt_id, heard="", new_positive=prompt,
@@ -3898,7 +3930,7 @@ class _AnswersHeldBack:
     def __init__(self):
         self._waiting = []
 
-    def ask(self, about, pair, words, *, owner, then, since=(), **told):
+    def ask(self, about, pair, words, *, owner, then, since=(), loading=None, **told):
         self._waiting.append(lambda: then(prompt_edit.work_out(*pair, words, **told)))
 
     def answer_the_first(self):

@@ -7,16 +7,39 @@ from contextvars import ContextVar
 from functools import wraps
 from pathlib import Path
 
-_ANSWERS: ContextVar[dict | None] = ContextVar("answers", default=None)
+
+class Look(dict):
+    def __init__(self, ahead: Look | None = None):
+        self._ahead = {} if ahead is None else dict(ahead)
+
+    def __missing__(self, question):
+        asked, args = question
+        self[question] = (self._ahead[question] if question in self._ahead else asked(*args))
+        return self[question]
+
+
+_LOOK: ContextVar[Look | None] = ContextVar("look", default=None)
 
 
 @contextmanager
-def one_look() -> Iterator[None]:
-    token = _ANSWERS.set(_ANSWERS.get() if _ANSWERS.get() is not None else {})
+def one_look(ahead: Look | None = None) -> Iterator[Look]:
+    look = _LOOK.get() if _LOOK.get() is not None else Look(ahead)
+    token = _LOOK.set(look)
     try:
-        yield
+        yield look
     finally:
-        _ANSWERS.reset(token)
+        _LOOK.reset(token)
+
+
+def folders_listed_in(look: Look) -> list[Path]:
+    return [args[0] for asked, args in look if asked is _listing.__wrapped__]
+
+
+def a_look_in(folders) -> Look:
+    with one_look() as look:
+        for folder in folders:
+            entries_in(folder)
+    return look
 
 
 def looking_once(asked):
@@ -30,18 +53,14 @@ def looking_once(asked):
 def once_a_look(asked):
     @wraps(asked)
     def answered(*args):
-        answers = _ANSWERS.get()
-        if answers is None:
-            return asked(*args)
-        if (asked, args) not in answers:
-            answers[asked, args] = asked(*args)
-        return answers[asked, args]
+        look = _LOOK.get()
+        return asked(*args) if look is None else look[asked, args]
     return answered
 
 
 def is_file(path) -> bool:
     path = Path(path)
-    if _ANSWERS.get() is None:
+    if _LOOK.get() is None:
         return path.is_file()
     entry = entries_in(path.parent).get(os.path.normcase(path.name))
     return entry is not None and entry.is_file()
@@ -49,7 +68,7 @@ def is_file(path) -> bool:
 
 def stat_of(path) -> os.stat_result:
     path = Path(path)
-    if _ANSWERS.get() is None:
+    if _LOOK.get() is None:
         return path.stat()
     entry = entries_in(path.parent).get(os.path.normcase(path.name))
     if entry is None:

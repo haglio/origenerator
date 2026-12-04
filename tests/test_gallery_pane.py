@@ -28,6 +28,7 @@ from origenerator.gallery.collection import (
 )
 from origenerator.gallery.shapes import LANDSCAPE, SHAPES_AND_BOTH
 from origenerator.gui import gallery_pane, pane_place
+from origenerator.gui.corner_buttons import CornerButtons
 from origenerator.gui.folder_tile import FolderTile
 from origenerator.gui.gallery_pane import (
     GalleryPane,
@@ -39,6 +40,8 @@ from origenerator.gui.gallery_pane import (
 from origenerator.gui.inflight import RunReading
 from origenerator.gui.item_tile import ItemTile
 from origenerator.gui.item_type_icon import VideoLength
+from origenerator.gui.job_queue import CanMove
+from origenerator.gui.tile_pane import TILE_SPACING
 from origenerator.item_shape import shaped_key
 from origenerator.library_views import LibrarySnapshot
 from origenerator.one_look import entries_in
@@ -76,6 +79,9 @@ class _StubJobQueue:
         self.queue_order = list(order)
         self.training = None
         self._leading = leading
+
+    def can_move(self):
+        return CanMove(up=set(), down=set())
 
     def job_for(self, key):
         return None if self._leading is None else SimpleNamespace(prompt_id=self._leading)
@@ -1212,6 +1218,68 @@ def test_a_redraw_of_the_latest_collection_keeps_the_tiles_it_already_drew(qtbot
     assert all(shiboken6.isValid(tile) and tile.parent() is not None for tile in drawn.values())
 
 
+def test_a_redraw_of_the_open_folder_leaves_its_tiles_where_they_stand(qtbot, db):
+    rows = [_row("a", 1), _row("b", 2)]
+    pane, scroll = _pane(qtbot, db, rows, host=_pane_host(selected="k1"))
+    pane.show_thumbnails(gallery.SettingsGroup(key="k1", label="scene one", rows=rows))
+    drawn, tiles = scroll.widget(), dict(pane._thumb_widgets)
+
+    new = _row("c", 3)
+    pane.show_thumbnails(gallery.SettingsGroup(key="k1", label="scene one", rows=[new, *rows]))
+
+    assert scroll.widget() is drawn
+    assert {key: pane._thumb_widgets[key] for key in tiles} == tiles
+    assert _shown_in_order(scroll) == ["c", "a", "b"]
+
+
+def test_a_redraw_tells_a_tile_that_changed_nothing_about_its_corners(qtbot, db, monkeypatch):
+    rows = [_row("a", 1), _row("b", 2)]
+    pane, _scroll = _pane(qtbot, db, rows, host=_pane_host(selected="k1"))
+    pane.show_thumbnails(gallery.SettingsGroup(key="k1", label="scene one", rows=rows))
+    told = []
+    show_for = CornerButtons.show_for
+    monkeypatch.setattr(CornerButtons, "show_for", lambda corners, **shown: (
+        told.append(corners.parent().prompt_id), show_for(corners, **shown)))
+
+    pane.show_thumbnails(gallery.SettingsGroup(
+        key="k1", label="scene one", rows=[{**rows[0], "favorite": 1}, rows[1]]))
+
+    assert told == ["a"]
+
+
+def test_a_folder_drawn_again_with_more_tiles_has_room_for_them_at_once(qtbot, db):
+    rows = [_row(f"g{n}", n) for n in range(60)]
+    pane, scroll = _pane(qtbot, db, rows, host=_pane_host(selected="k1"))
+    scroll.setWidgetResizable(True)
+    scroll.resize(300, 700)
+    scroll.show()
+    pane.show_thumbnails(gallery.SettingsGroup(key="k1", label="scene one", rows=rows[:1]))
+    QApplication.processEvents()
+
+    pane.show_thumbnails(gallery.SettingsGroup(key="k1", label="scene one", rows=rows[:12]))
+
+    drawn = [tile.geometry() for tile in pane._thumb_widgets.values()]
+    assert len(drawn) > 4
+    assert all(scroll.widget().rect().contains(place) for place in drawn), (
+        "a press on a tile the pane had not grown to hold yet reached nothing")
+
+
+def test_a_folder_shown_again_starts_at_its_top(qtbot, db):
+    rows = [_row(f"g{n}", n) for n in range(60)]
+    pane, scroll = _pane(qtbot, db, rows, host=_pane_host(selected="k1"))
+    scroll.setWidgetResizable(True)
+    scroll.resize(700, 400)
+    scroll.show()
+    folder = gallery.SettingsGroup(key="k1", label="scene one", rows=rows)
+    pane.show_thumbnails(folder)
+    QApplication.processEvents()
+    scroll.verticalScrollBar().setValue(300)
+
+    pane.show_thumbnails(folder)
+
+    assert scroll.verticalScrollBar().value() == 0
+
+
 def test_a_kept_tile_takes_the_star_its_row_now_wears(qtbot, db):
     rows = [_row("a", 1)]
     pane, _scroll = _pane(qtbot, db, rows)
@@ -1484,7 +1552,7 @@ def test_every_tile_of_a_folder_sits_on_the_grid_at_every_width(qtbot, db, count
 
     tiles = [pane._thumb_widgets[row["prompt_id"]] for row in rows]
     drawn = scroll.widget()
-    places = _grid_places(count, drawn.width(), tiles[0].size(), gallery_pane._TILE_SPACING)
+    places = _grid_places(count, drawn.width(), tiles[0].size(), TILE_SPACING)
     assert [(tile.x(), tile.y()) for tile in tiles] == places
     assert drawn.height() == max(scroll.viewport().height(),
                                  places[-1][1] + tiles[-1].height())

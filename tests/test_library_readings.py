@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import gc
 import json
+import weakref
 
-from origenerator import gallery, library_readings
+from origenerator import combine_runs, gallery, item_names, library_readings, library_views
+from origenerator.gallery.collection import ALL_ITEMS_KEY
+from origenerator.gallery.placement import Placement
 from origenerator.item_names import ItemNames
 from origenerator.library_readings import LibraryReadings, read_whole
 from origenerator.workflows import WORKFLOW_REGISTRY
@@ -296,3 +300,100 @@ def test_a_reading_writes_its_new_item_numbers_where_it_is_worked_out_never_wher
     assert (written, sorted(db.list_item_numbers())) == ([], ["a", "b"]), (
         "the window's thread takes the reading, and a write there waits for any other "
         "program writing to the database")
+
+
+def test_a_row_the_library_already_holds_is_handed_on_by_a_read_instead_of_its_copy(tmp_path):
+    readings, db, _published = _readings(tmp_path, _image("a"), _image("b"))
+    readings.take(*readings.read(), _SHAPES)
+    db.set_generation_favorite("b", True)
+
+    read = readings.read_and_prepare(None, _SHAPES)
+
+    held = readings.reading
+    assert [row is held.row_for(row["prompt_id"]) for row in sorted(
+        read.rows, key=lambda row: row["prompt_id"])] == [True, False], (
+        "the copies of the rows that did not change go where they were read, so the window's "
+        "thread never frees a library's worth of them")
+
+
+def test_a_library_worked_out_where_it_is_read_leaves_nothing_to_work_out_where_it_is_drawn(
+        tmp_path, monkeypatch):
+    readings, db, published = _readings(tmp_path, _image("a"), _image("b"))
+    readings.take(*readings.read(), _SHAPES)
+    put_rows(db, [_image("c")])
+    read = readings.read_and_prepare(None, _SHAPES)
+    worked_out = []
+    for where, name in [(gallery, "recently_worked_folders"), (gallery, "enhancement_recency"),
+                        (combine_runs, "rebuildable_videos"), (item_names, "stems_made_as"),
+                        (library_views, "JobRows"), (library_readings, "_arrived")]:
+        monkeypatch.setattr(where, name, lambda *_a, _name=name, **_kw: worked_out.append(_name))
+
+    library = readings.take(read.rows, read.meta, _SHAPES, read.prepared)
+
+    drawn = (library.recently_worked(_SHAPES), library.recency, library.animations_made,
+             library.job_rows, [row["prompt_id"] for row in readings.just_arrived],
+             readings.live_ids)
+    assert (worked_out, drawn[-2:], len(published)) == ([], (["c"], {"a", "b", "c"}), 2)
+
+
+def test_what_was_asked_about_the_map_of_one_reading_is_ready_in_the_next_where_it_is_drawn(
+        tmp_path, monkeypatch):
+    readings, db, _published = _readings(tmp_path, _image("a"), _image("b"))
+    readings.take(*readings.read(), _SHAPES)
+    [a, _b] = sorted(readings.reading.rows, key=lambda row: row["prompt_id"])
+    readings.reading.nav_index("landscape").seed_group(a)
+    readings.reading.group_keys("landscape", by_seed_group=True)
+    put_rows(db, [_image("c")])
+    read = readings.read_and_prepare(None, _SHAPES)
+    worked_out = []
+    keyed = gallery.settings_folder_key
+    monkeypatch.setattr(gallery, "settings_folder_key",
+                        lambda row, index=None: worked_out.append(row) or keyed(row, index))
+
+    library = readings.take(read.rows, read.meta, _SHAPES, read.prepared)
+
+    group = library.nav_index("landscape").seed_group(library.row_for("c"))
+    assert (sorted(row["prompt_id"] for row in group),
+            sorted(library.group_keys("landscape", by_seed_group=True)), worked_out) == (
+        ["a", "b", "c"], ["a", "b", "c"], []), (
+        "a slideshow asks at every finished job, and working the map of the whole library out "
+        "then held the window for a fifth of a second")
+
+
+def test_a_superseded_reading_is_let_go_of_where_the_next_is_read_never_where_it_is_taken(tmp_path):
+    readings, db, _published = _readings(tmp_path, _image("pic-1"))
+
+    def draw_the_next(prompt_id):
+        put_rows(db, [_image(prompt_id)])
+        read = readings.read_and_prepare(None, ("landscape",))
+        readings.take(read.rows, read.meta, ("landscape",), read.prepared)
+
+    draw_the_next("pic-2")
+    superseded = weakref.ref(readings.reading)
+    draw_the_next("pic-3")
+    draw_the_next("pic-4")
+    gc.collect()
+    assert superseded() is not None, (
+        "letting go of a library of thousands took the window's thread 20 ms at each redraw")
+
+    readings.read_and_prepare(None, ("landscape",))
+    gc.collect()
+    assert superseded() is None
+
+
+def test_a_list_asked_of_one_reading_is_gathered_for_the_next_where_it_is_read(
+        tmp_path, monkeypatch):
+    readings, db, _published = _readings(tmp_path, _image("a"))
+    readings.take(*readings.read(), _SHAPES)
+    readings.reading.in_collection(ALL_ITEMS_KEY, "both", gallery.ALL_KEY)
+    _ = readings.reading.image_rows
+    put_rows(db, [_image("b")])
+    read = readings.read_and_prepare(None, _SHAPES)
+    library = readings.take(read.rows, read.meta, _SHAPES, read.prepared)
+    worked_out = []
+    monkeypatch.setattr(Placement, "held_by", lambda *_: worked_out.append("list"))
+    monkeypatch.setattr(gallery, "media_type_of_row", lambda _row: worked_out.append("images"))
+
+    listed = library.in_collection(ALL_ITEMS_KEY, "both", gallery.ALL_KEY), library.image_rows
+
+    assert (worked_out, [len(rows) for rows in listed]) == ([], [2, 2])

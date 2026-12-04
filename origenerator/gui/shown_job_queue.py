@@ -21,6 +21,7 @@ from origenerator.gui.inflight import (
     jobs_to_cancel,
 )
 from origenerator.gui.job_queue_view import JobQueueView
+from origenerator.job_rows import JobRows
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,7 @@ class ShownJobQueue(QObject):
     changed = Signal(object, int)
 
     def __init__(self, jobs, client, *, starting, in_flight: Callable[..., list],
-                 listed: Callable[[], tuple[list, list]], asks_over: QWidget,
+                 listed: Callable[[], tuple[JobRows, list]], asks_over: QWidget,
                  cursor: Callable[[], QPoint] = QCursor.pos) -> None:
         super().__init__(asks_over)
         self._jobs = jobs
@@ -65,9 +66,9 @@ class ShownJobQueue(QObject):
         jobs.reordered.connect(self.update)
         starting.changed.connect(self.update)
 
-    def items(self, rows=None, requests=None) -> list:
+    def items(self, listed: JobRows | None = None, requests=None) -> list:
         return [self._redrawn_on_cancel(item) for item in self._starting.placed_among(
-            self._in_flight(rows=rows, requests=requests), self._jobs)]
+            self._in_flight(listed=listed, requests=requests), self._jobs)]
 
     def _redrawn_on_cancel(self, item):
         if item.cancel is None:
@@ -79,9 +80,9 @@ class ShownJobQueue(QObject):
         return replace(item, cancel=cancel_and_redraw)
 
     def now(self) -> tuple[list, int]:
-        rows, requests = self._listed()
-        holds_every_job = {row["prompt_id"] for row in rows} >= set(self._jobs.queue_order)
-        items = self.items(rows=rows, requests=requests) if holds_every_job else self.items()
+        listed, requests = self._listed()
+        items = (self.items(listed, requests) if listed.holds_all(self._jobs.queue_order)
+                 else self.items())
         return items, self._foreign.total
 
     def update(self, items=None) -> None:

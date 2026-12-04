@@ -1123,8 +1123,8 @@ def test_an_action_with_no_video_under_it_is_grayed_out(combine, monkeypatch):
                         lambda rows, intent, checked=(): [r["prompt_id"] for r in rows])
     controller, _host = combine()
 
-    controller.offer_the_actions([_video("clip"), _image("img"),
-                               _video("half", status="running")])
+    controller.offer_the_actions(module.combine_runs.rebuildable_videos(
+        [_video("clip"), _image("img"), _video("half", status="running")]))
 
     assert controller.widget.available == ["clip"]
 
@@ -1138,7 +1138,7 @@ def test_the_actions_offered_come_only_from_videos_the_video_slot_would_take(com
             _image("img")]
     controller, _host = combine(rows=(rows))
 
-    controller.offer_the_actions(rows)
+    controller.offer_the_actions(module.combine_runs.rebuildable_videos(rows))
 
     taken = [row["prompt_id"] for row in rows
              if controller.widget.video_lent_by(row["prompt_id"])]

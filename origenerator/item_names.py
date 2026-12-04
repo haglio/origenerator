@@ -15,6 +15,7 @@ from origenerator.trash_collection import trash_items
 class Naming(NamedTuple):
     names: dict[str, str]
     wearing: dict[str, str]
+    by_file: dict[str, str]
     numbers_to_record: dict
     version: int
 
@@ -65,7 +66,9 @@ class ItemNames:
         names.update({frame: names[video] for frame, video in video_of_frame.items()
                       if video in names})
         named_before = self._names
-        return Naming(names, wearing, changed,
+        by_file = {stem: name for row in rows if (name := names.get(row["prompt_id"]))
+                   for stem in stems_made_as(row)}
+        return Naming(names, wearing, by_file, changed,
                       self.version if names == named_before else self.version + 1)
 
     def record(self, naming: Naming) -> None:
@@ -82,10 +85,6 @@ class ItemNames:
 
     def prompt_id_of(self, name: str) -> str | None:
         return self._wearing.get(name)
-
-    def by_file(self, rows: list[dict]) -> dict[str, str]:
-        return {stem: name for row in rows if (name := self.of(row["prompt_id"]))
-                for stem in stems_made_as(row)}
 
 
 def _videos_of_starting_frames(rows: list[dict], held_rows: list[dict],

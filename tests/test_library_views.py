@@ -219,6 +219,17 @@ def test_a_folders_latest_is_what_that_folder_holds_of_the_shape_newest_first():
     assert [row["prompt_id"] for row in library.in_collection(ALL_ITEMS_KEY, "portrait", ALL_KEY)] == ["tall"]
 
 
+def test_what_a_collection_holds_in_a_folder_is_gathered_once():
+    rows = [_made_with("a1", "alpha.safetensors", completed_at="2026-11-01 09:00:00")]
+    library = LibrarySnapshot(rows)
+    alpha = _models_in(library, "landscape")["alpha"]
+
+    listed = [library.in_collection(ALL_ITEMS_KEY, "landscape", alpha) for _ in range(2)]
+
+    assert listed[0] is listed[1], (
+        "the list of every item was gathered again at each question of the buttons over it")
+
+
 def test_favorites_are_the_items_that_are_favorites_themselves_whatever_their_folder_is():
     rows = [_made_with("a1", "alpha.safetensors", favorite=True),
             _made_with("a2", "alpha.safetensors"),
@@ -634,3 +645,22 @@ def test_a_new_name_for_a_start_image_draws_again_the_folders_that_show_it():
     showing = [key for key, group in redrawn.items() if group.label == "image renamed"]
     assert showing
     assert all(redrawn[key] is not drawn[key] for key in showing)
+
+
+def test_the_one_item_for_each_stretch_is_found_from_settings_the_library_has_read_before(
+        tmp_path, monkeypatch):
+    db = Database(tmp_path / "test.db")
+    _image(db, "pic-1", 1)
+    _image(db, "pic-2", 2)
+    before = LibrarySnapshot(db.list_generations())
+    before.one_per_stretch(before.rows)
+    _image(db, "pic-3", 3)
+    library = LibrarySnapshot(db.list_generations(), previous=before)
+    keyed = []
+    settings_key = gallery.settings_folder_key
+    monkeypatch.setattr(gallery, "settings_folder_key", lambda row, index: keyed.append(
+        row["prompt_id"]) or settings_key(row, index))
+
+    [stands_for_all] = library.one_per_stretch(library.rows)
+
+    assert (stands_for_all["prompt_id"], keyed) == ("pic-3", ["pic-3"])

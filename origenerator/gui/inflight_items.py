@@ -5,11 +5,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 
-from origenerator import gallery, timing
+from origenerator import gallery
 from origenerator.content import an_item, as_sentence
 from origenerator.generation_state import GenerationStatus
 from origenerator.gui.generation_job import display_status
 from origenerator.gui.inflight import FOLDER_CELLS, InFlightItem, RunReading
+from origenerator.job_rows import JobRows
 from origenerator.voice.dictation import words_of
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.derived_size import resolve_input_image_path
@@ -50,22 +51,19 @@ class InFlightItems:
         self._on_go_to_item = callbacks.go_to_item
         self._on_shield = callbacks.shield
 
-    def build(self, rows=None, requests=None) -> list[InFlightItem]:
+    def build(self, listed: JobRows | None = None, requests=None) -> list[InFlightItem]:
         job_by_pid = {job.prompt_id: (key, job)
                          for key, jobs in self._jobs.jobs_by_folder.items()
                          for job in jobs}
         records = {r["prompt_id"]: r for r in (self._db.list_requests()
                                                if requests is None else requests)}
-        typical: dict[str, float | None] = {}
         stablemates: dict[str, tuple] = {}
-        if rows is None:
-            rows = self._db.list_generations()
-        row_by_id = {r.get("prompt_id"): r for r in rows}
+        if listed is None:
+            listed = JobRows(self._db.list_generations())
+        can_move = self._jobs.can_move()
         items = []
         sent = set()
-        for row in rows:
-            if not gallery.is_in_progress(row):
-                continue
+        for row in listed.in_progress:
             pid = row["prompt_id"]
             tracked = job_by_pid.get(pid)
             if tracked is not None:
@@ -82,9 +80,9 @@ class InFlightItems:
                 stop_populate = partial(self._populate.stop, folder_key)
                 state = job.state
                 move_up = (partial(self._jobs.move_up, pid)
-                           if self._jobs.can_move_up(pid) else None)
+                           if pid in can_move.up else None)
                 move_down = (partial(self._jobs.move_down, pid)
-                             if self._jobs.can_move_down(pid) else None)
+                             if pid in can_move.down else None)
             else:
                 folder_key = gallery.settings_folder_key(row, self._image_index())
                 frame, progress, cancel, foreign, started = None, None, None, None, None
@@ -96,7 +94,7 @@ class InFlightItems:
             params = gallery.parse_params(row.get("params_json"))
             kind = gallery.job_kind_label(workflow_name)
             source_video = (None if row.get("action")
-                            else row_by_id.get(row.get("source_video")))
+                            else listed.row_for(row.get("source_video")))
             workflow = WORKFLOW_REGISTRY.get(workflow_name)
             if kind == gallery.JobKind.ENHANCE:
                 reveal = partial(self._go_to_the_image_of, row)
@@ -112,7 +110,7 @@ class InFlightItems:
                     pass_progress=pass_progress,
                     stage=stage,
                     started_at=started,
-                    typical_seconds=self._typical_seconds(workflow_name, typical, rows),
+                    typical_seconds=listed.typical_seconds(workflow_name),
                 ),
                 reveal=reveal,
                 item_type=gallery.item_type_of(row),
@@ -128,7 +126,7 @@ class InFlightItems:
                 batch_modified=pid in records and not words_of(records[pid]),
                 source_image=start_frame_of(kind, params),
                 source_file=source_file_of(
-                    row_by_id.get((records.get(pid) or {}).get("source_prompt_id")),
+                    listed.row_for((records.get(pid) or {}).get("source_prompt_id")),
                     params, kind),
                 action=row.get("action") or "",
                 source_video_thumbnail=(source_video or {}).get("thumbnail_path"),
@@ -177,13 +175,6 @@ class InFlightItems:
                 row["thumbnail_path"] for row in rows if row.get("thumbnail_path")
             )[:FOLDER_CELLS]
         return cache[folder_key]
-
-    @staticmethod
-    def _typical_seconds(workflow_name: str, cache: dict, rows: list[dict]):
-        if workflow_name not in cache:
-            cache[workflow_name] = timing.estimate_seconds(
-                timing.recent_durations_among(rows, workflow_name))
-        return cache[workflow_name]
 
 
 def start_frame_of(kind: str, params: dict) -> str | None:

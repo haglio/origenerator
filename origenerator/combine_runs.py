@@ -7,6 +7,7 @@ from origenerator import action_settings, animation_paths, animation_settings, g
 from origenerator.action_vocabulary import vocabulary
 from origenerator.animation_names import Animation
 from origenerator.generation_state import GenerationStatus
+from origenerator.item_actions import actions_of
 from origenerator.media import MediaType
 from origenerator.published_actions import give_the_launch_its_actions
 from origenerator.workflows import WORKFLOW_REGISTRY
@@ -28,6 +29,11 @@ def rebuildable_video(row: dict | None) -> bool:
 def rebuildable_videos(rows: list[dict]) -> list[dict]:
     return [row for row in rows
             if row.get("status") == GenerationStatus.COMPLETED and rebuildable_video(row)]
+
+
+def one_of_each_animation(videos: list[dict]) -> list[dict]:
+    return list({(action_settings.lane_of(video), actions_of(video, MediaType.VIDEO)): video
+                 for video in videos}.values())
 
 
 def offered_actions(videos: list[dict], lane: str, checked: tuple[str, ...],

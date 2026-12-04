@@ -49,7 +49,7 @@ def _below_the_top(scroll, tile) -> int:
 
 
 def bring_into_view(scroll, tile) -> None:
-    _lay_out_now(scroll)
+    lay_out_now(scroll)
     bar = scroll.verticalScrollBar()
     seen = scroll.viewport().rect().height()
     tall = tile.size().height()
@@ -58,7 +58,7 @@ def bring_into_view(scroll, tile) -> None:
     bar.setValue(min(max(bar.value(), top + tall + room - seen), top - room))
 
 
-def _lay_out_now(scroll) -> None:
+def lay_out_now(scroll) -> None:
     content = scroll.widget()
     show_the_tiles_qt_queued_to_show(content)
     if content.layout() is not None:

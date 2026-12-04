@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import gc
+import json
+import os
 import weakref
 from unittest.mock import MagicMock, call
 
@@ -9,12 +11,15 @@ from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QApplication, QWidget
 
-from origenerator import item_names, library_views, search
+from origenerator import item_names, library_views, one_look, search
 from origenerator.comfyui_api import ForeignQueue
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.gui.gallery_view import GalleryView
+from origenerator.gui.inflight_items import InFlightItems
+from origenerator.output_places import OutputPlaces
 from tests.gallery_view_support import (
     _REROLL_HISTORY,
+    FakeActions,
     _image,
     _new_tile,
     _reroll_client,
@@ -289,6 +294,57 @@ def test_a_change_the_poll_finds_is_worked_out_in_the_read_it_hands_off(qtbot, m
         "the folders, the item names, the counts of the collections and what a search finds "
         "of a library that changed are worked out off the window's thread, which only draws "
         "them")
+
+
+def test_a_change_the_poll_finds_is_drawn_from_folders_listed_in_the_read_it_hands_off(
+        qtbot, tmp_path, monkeypatch):
+    places = OutputPlaces.in_one_folder(tmp_path)
+    made = [_image(name, "scene one", 50, seed) for seed, name in enumerate(("i1", "i2"))]
+    for row in made:
+        (tmp_path / json.loads(row["output_files"])[0]["filename"]).write_bytes(b"x")
+    db = database_of(made[:1])
+    view = GalleryView(db, actions=FakeActions(places=places, thumb_dir=tmp_path / "thumbs"))
+    qtbot.addWidget(view)
+    view.refresh()
+    put_rows(db, made[1:])
+    view.refresh()
+    put_rows(db, [_image("i3", "scene one", 50, 3)])
+    where = ["on the window's thread"]
+    listed_in = []
+    scandir = os.scandir
+    monkeypatch.setattr(one_look.os, "scandir",
+                        lambda folder: listed_in.append(where[0]) or scandir(folder))
+    hops = []
+    view.off_thread = lambda work, done: hops.append((work, done))
+
+    view._poll()
+    while hops:
+        work, done = hops.pop(0)
+        where[0] = "in the read handed off"
+        answer = work()
+        where[0] = "on the window's thread"
+        done(answer)
+
+    assert "i3" in view.library.live_ids
+    assert set(listed_in) == {"in the read handed off"}, (
+        "a folder of thousands of files took the window's thread a tenth of a second to list, "
+        "at every job that ended")
+
+
+def test_a_change_the_poll_finds_has_the_jobs_listed_once(qtbot, monkeypatch):
+    db = database_of([_image("i1", "scene one", 50, 1)])
+    view = _gallery(qtbot, db)
+    view.refresh()
+    put_rows(db, [_image("i2", "scene two", 50, 2)])
+    listed = []
+    listing = InFlightItems.build
+    monkeypatch.setattr(InFlightItems, "build",
+                        lambda *a: listed.append(1) or listing(*a))
+
+    view._poll()
+
+    assert "i2" in view.library.live_ids
+    assert len(listed) == 1
 
 
 def test_a_refresh_handed_off_the_windows_thread_draws_the_library_and_then_says_so(

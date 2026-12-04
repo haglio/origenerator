@@ -82,6 +82,10 @@ class InFlightTile(QWidget):
         if item.item_type:
             ItemTypeIcon(item.item_type, self).place(self._image.geometry())
 
+    @staticmethod
+    def look_of(item: InFlightItem) -> tuple:
+        return item.item_type, item.populating
+
     @property
     def key(self) -> str:
         return self._key

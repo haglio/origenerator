@@ -7,6 +7,8 @@ import pytest
 import shiboken6
 from PIL import Image
 from PySide6.QtCore import (
+    QCoreApplication,
+    QEvent,
     QPoint,
     Qt,
 )
@@ -1126,6 +1128,7 @@ def test_a_thumbnail_redrawn_away_mid_drag_still_puts_its_combine_slot_out(
     def drag_loop_through_a_grid_redraw(drag, _action):
         view._db.update_generation("vid", thumbnail_path="moved.jpg")
         view.refresh()
+        QCoreApplication.sendPostedEvents(tile, QEvent.Type.DeferredDelete)
         in_flight["zone lit"] = zone.property("dragActive")
         in_flight["drag alive"] = shiboken6.isValid(drag)
 

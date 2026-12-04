@@ -14,6 +14,9 @@ class TilesInSight:
         self._tallest = 0
         self._told: set = set()
 
+    def drawn_again(self) -> None:
+        self._placed_as = None
+
     def follow(self, drawn, tiles, top: int, foot: int) -> None:
         placed_as = _placed_as(drawn, tiles)
         if placed_as is not None and placed_as == self._placed_as:

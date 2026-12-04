@@ -11,7 +11,7 @@ from functools import partial
 from pathlib import Path
 
 from origenerator import graphics_card, local_llm
-from origenerator.config import LOCAL_LLM_BASE_URL, LOCAL_LLM_MODEL
+from origenerator.config import LOCAL_LLM_ANSWERS_WITHIN_S, LOCAL_LLM_BASE_URL, LOCAL_LLM_MODEL
 from origenerator.prompts import COLLECTION_NOTES_SYSTEM_PROMPT
 
 logger = logging.getLogger(__name__)
@@ -24,7 +24,6 @@ TOLD_CHARS = 80_000
 _NOTE_TOKENS = 600
 _PATTERNS_TOKENS = 1200
 _NEARLY_FULL_TOKENS = 256
-_ASK_TIMEOUT_S = 1800.0
 
 
 @dataclass
@@ -138,7 +137,7 @@ def take(prompts: list[str], notes: CollectionNotes | None, *, ask: Callable,
             return notes
         batch = groups[len(notes.batch_notes)]
         batch_started = clock()
-        answer = ask(_messages(_note_request(batch)), temperature=0.6, timeout=_ASK_TIMEOUT_S,
+        answer = ask(_messages(_note_request(batch)), temperature=0.6, timeout=LOCAL_LLM_ANSWERS_WITHIN_S,
                      json_answer=False, reads_tokens=WINDOW_TOKENS, answers_tokens=_NOTE_TOKENS,
                      stays_loaded=None)
         if _fills_the_window(answer, _NOTE_TOKENS):
@@ -156,7 +155,7 @@ def take(prompts: list[str], notes: CollectionNotes | None, *, ask: Callable,
     if clock() - started >= budget_s:
         let_go()
         return notes
-    answer = ask(_messages(_patterns_request(notes)), temperature=0.8, timeout=_ASK_TIMEOUT_S,
+    answer = ask(_messages(_patterns_request(notes)), temperature=0.8, timeout=LOCAL_LLM_ANSWERS_WITHIN_S,
                  json_answer=False, reads_tokens=WINDOW_TOKENS, answers_tokens=_PATTERNS_TOKENS,
                  stays_loaded="0")
     notes.patterns = local_llm.text_of(answer)

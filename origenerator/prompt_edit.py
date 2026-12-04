@@ -10,6 +10,7 @@ from origenerator import local_llm, request_settings
 from origenerator.box_breaks import unboxed
 from origenerator.collection_notes import CollectionNotes
 from origenerator.config import (
+    LOCAL_LLM_ANSWERS_WITHIN_S,
     LOCAL_LLM_BASE_URL,
     REQUEST_LLM_MODEL,
     REQUEST_MODEL_STAYS_LOADED_S,
@@ -36,7 +37,6 @@ _WINDOWS_TOKENS = (8192, 16384, 32768)
 _ANSWER_TOKENS = 512
 _CHARACTERS_A_TOKEN = 3.5
 _NOTES_CHARS = 3000
-_ASK_TIMEOUT_S = 180.0
 
 
 def _both_spellings(words: set) -> frozenset:
@@ -486,7 +486,7 @@ def ask_the_model(positive: str, negative: str, request: str, known: WhatIsKnown
                   llm=None) -> dict:
     messages = build_request_messages(positive, negative, request, known, REQUEST_SYSTEM_PROMPT)
     asking = partial(llm or local_llm.ask, base_url=LOCAL_LLM_BASE_URL, model=REQUEST_LLM_MODEL,
-                     timeout=_ASK_TIMEOUT_S, json_answer=True,
+                     timeout=LOCAL_LLM_ANSWERS_WITHIN_S, json_answer=True,
                      reads_tokens=_window_tokens(messages), stays_loaded=_STAYS_LOADED)
     said = _asked_again_if_the_model_failed_to_load(partial(asking, messages, temperature=0.4))
 

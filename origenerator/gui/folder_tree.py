@@ -417,6 +417,11 @@ class FolderTree(QTreeWidget):
         self.setCurrentItem(row)
         self.scroll_into_view(row)
 
+    def scroll_to_the_current_folder(self) -> None:
+        current = self.currentItem()
+        if current is not None:
+            self.scroll_into_view(current)
+
     def scroll_into_view(self, row) -> None:
         self.scrollToItem(row, QAbstractItemView.ScrollHint.PositionAtTop)
         bar = self.verticalScrollBar()

@@ -255,7 +255,8 @@ def test_fun_time_gallery_draws_the_whole_row_over_its_toc_at_the_gallery_pane_b
         view.show()
 
     row = (view._tree.separate_button, view._tree.together_button,
-           view._tree.current_folder_button, view._tree.top_button)
+           view._tree.over_the_lists.reticle, view._tree.over_the_lists.up_arrow,
+           view._tree.over_landscape.reticle, view._tree.over_landscape.up_arrow)
     assert all(button.isVisible() for button in row)
     assert {button.size() for button in row} == {view._buttons.favorite.size()}
 

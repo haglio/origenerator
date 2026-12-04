@@ -47,9 +47,6 @@ def _negative_conditioning(negative_prompt: str) -> dict:
 
 
 _POSE_LORA = os.path.join(POSE_LORA_FOLDER, "krea2_turbo_openpose_controlnet.safetensors")
-_POSE_ONLY = "Krea 2's pose model reads only a pose, so Structure from is always pose here."
-_HELD_THROUGHOUT = ("Krea 2's pose model holds the pose for the whole drawing, so Structure hold "
-                    "does nothing here.")
 
 
 def _reference_method(conditioning_ref: list) -> dict:
@@ -122,7 +119,7 @@ class Krea2T2iWorkflow(WorkflowTemplate):
                           options=list_pose_lora_files([defaults["controlnet"]], accepts=(KREA2,)),
                           folder="loras"),),
                 from_choices=(POSE,),
-                idle={"control_mode": _POSE_ONLY, "controlnet_end": _HELD_THROUGHOUT})),
+                left_off=("control_mode", "controlnet_end"))),
             ParamDef("seed", "Seed", ParamType.SEED, defaults["seed"]),
             ParamDef("width", "Width", ParamType.INT, defaults["width"], min_val=512, max_val=2048, step=16),
             ParamDef("height", "Height", ParamType.INT, defaults["height"], min_val=512, max_val=2048, step=16),

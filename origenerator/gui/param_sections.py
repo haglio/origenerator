@@ -37,7 +37,7 @@ SECTIONS: tuple[Section, ...] = (
     ), collapsed=True),
     Section("Size", ("width", "height", "resolution", "aspect_ratio", "quality"),
             collapsed=True),
-    Section("Video", ("frame_count", "frame_rate"), collapsed=True),
+    Section("Video", ("frame_count", "frame_rate", "duration"), collapsed=True),
     Section("Audio", (
         "enable_audio", "audio_prompt", "audio_negative_prompt", "audio_seed",
         "voice", "voice_sample", "voice_sample_text",

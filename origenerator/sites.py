@@ -9,8 +9,23 @@ from app_support.site_pages import page_address
 from origenerator.media import MediaType
 
 SETTING = "site_pages"
-IMAGE_OPTIONS = "image_options"
 NAMED_AS_TODAY = "site_names_as_of_today"
+DURATION = "duration"
+
+
+def size_of(resolution: str) -> tuple[int, int] | None:
+    width, _, height = str(resolution).partition("x")
+    return (int(width), int(height)) if width.isdigit() and height.isdigit() else None
+
+
+def seconds_of(duration: str) -> float:
+    number = str(duration).split(" ", 1)[0]
+    return float(number) if number.replace(".", "", 1).isdigit() else 0.0
+
+
+def lies_down(resolution: str) -> bool | None:
+    size = size_of(resolution)
+    return None if size is None or size[0] == size[1] else size[0] > size[1]
 
 
 def _pages_of(site: str) -> dict:
@@ -21,8 +36,12 @@ def _pages_of(site: str) -> dict:
     return pages if isinstance(pages, dict) else {}
 
 
-def makes_images(site: str) -> bool:
-    return bool(_pages_of(site).get(IMAGE))
+def options_setting(made: MediaType) -> str:
+    return f"{made}_options"
+
+
+def makes(site: str, made: MediaType) -> bool:
+    return bool(_pages_of(site).get(made))
 
 
 @dataclass(frozen=True)
@@ -40,6 +59,22 @@ class SiteOptions:
     @property
     def creativities(self) -> tuple[str, ...]:
         return tuple(self.told.get("creativity", ()))
+
+    def qualities_under(self, model: str) -> tuple[str, ...]:
+        if not self.knows(model):
+            return self.qualities
+        return tuple(quality for quality in self.qualities if self.sizes_under(model, quality))
+
+    def durations_under(self, model: str) -> tuple[str, ...]:
+        return tuple(self.told.get("durations", {}).get(model, ()))
+
+    @property
+    def durations(self) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(each for under in self.told.get("durations", {}).values()
+                                   for each in under))
+
+    def duration_nearest(self, seconds: float) -> str:
+        return min(self.durations, key=lambda each: abs(seconds_of(each) - seconds), default="")
 
     def knows(self, model: str) -> bool:
         return model in self.told.get("models", {})
@@ -67,15 +102,33 @@ class SiteOptions:
             return {key: value for key, value in today.items() if key != "style"}
         return today
 
+    def shape_offered(self, params: dict) -> str:
+        shape, resolution = str(params.get("aspect_ratio") or ""), str(params.get("resolution") or "")
+        offered = self.sizes_under(str(params.get("model") or ""), str(params.get("quality") or ""))
+        if not offered or shape in offered:
+            return shape
+        return next((each for each, size in offered.items() if lies_down(size) == lies_down(resolution)),
+                    shape)
 
-def image_options(site: str) -> SiteOptions | None:
-    told = _pages_of(site).get(IMAGE_OPTIONS)
-    return SiteOptions(told) if isinstance(told, dict) and makes_images(site) else None
+    def duration_asked(self, params: dict) -> str:
+        offered = self.durations_under(str(params.get("model") or ""))
+        return str(params.get(DURATION) or (offered[0] if offered else ""))
 
 
-def address_asking_for_an_image(site: str, params: dict) -> str:
+def options_for(site: str, made: MediaType) -> SiteOptions | None:
+    told = _pages_of(site).get(options_setting(made))
+    return SiteOptions(told) if isinstance(told, dict) and makes(site, made) else None
+
+
+def address_asking_for(site: str, made: MediaType, params: dict) -> str:
     pages = _pages_of(site)
-    options = image_options(site)
+    options = options_for(site, made)
     asked = options.as_its_form_takes(params) if options is not None else params
-    return page_address({"source_image": recorded_block(asked, MediaType.IMAGE)},
-                        image_page=pages[IMAGE], video_page=pages.get(VIDEO, ""), submit=True)
+    block = recorded_block(asked, made)
+    if made == MediaType.VIDEO:
+        record = {"video": block if options is None else {
+            **block, "aspect_ratio": options.shape_offered(asked), DURATION: options.duration_asked(asked)}}
+    else:
+        record = {"source_image": block}
+    return page_address(record, image_page=pages.get(IMAGE, ""), video_page=pages.get(VIDEO, ""),
+                        submit=True)

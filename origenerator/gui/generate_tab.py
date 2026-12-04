@@ -1349,8 +1349,10 @@ class GenerateTab(DropZones):
         self._end_modify_batch()
         workflow_name = row.get("workflow_name", "")
         with self._not_showing_the_folders_newest():
-            if workflow_named(workflow_name) is not None:
-                self.prefill(workflow_name, merge_denormalized(row))
+            workflow = workflow_named(workflow_name)
+            if workflow is not None:
+                self.prefill(workflow_name, {**merge_denormalized(row),
+                                             **workflow.what_only_its_file_says(row)})
             else:
                 with self._loading():
                     self._workflow_dropdown.setCurrentIndex(-1)

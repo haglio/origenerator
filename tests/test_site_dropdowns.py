@@ -5,9 +5,9 @@ import pytest
 from origenerator.gui.param_fields import WorkflowTraits
 from origenerator.gui.param_form import ParamForm
 from origenerator.media import MediaType
-from origenerator.sites import NAMED_AS_TODAY
-from origenerator.workflows.outside import OutsideWorkflow
-from tests.site_support import write_a_site
+from origenerator.sites import DURATION, NAMED_AS_TODAY
+from origenerator.workflows.outside import OutsideWorkflow, VideoKind
+from tests.site_support import write_a_site, write_a_site_that_makes_videos
 
 AS_TODAY = {"model": "Alpha", "style": "Neon", "creativity": "Loose", "quality": "Top",
             "aspect_ratio": "7:9", "resolution": "700x900", NAMED_AS_TODAY: True}
@@ -130,11 +130,11 @@ def test_style_lists_the_styles_of_the_model_picked(form):
 
 def test_style_is_left_off_under_a_model_that_has_none(form):
     form.set_values(AS_TODAY)
-    assert not _row(form, "style").isHidden()
+    assert _row(form, "style").isVisibleTo(form)
 
     _pick(form, "model", "Beta")
 
-    assert _row(form, "style").isHidden()
+    assert not _row(form, "style").isVisibleTo(form)
 
 
 def test_style_comes_back_with_a_model_that_has_styles(form):
@@ -143,7 +143,7 @@ def test_style_comes_back_with_a_model_that_has_styles(form):
 
     _pick(form, "model", "Alpha")
 
-    assert not _row(form, "style").isHidden()
+    assert _row(form, "style").isVisibleTo(form)
 
 
 def test_an_older_image_keeps_what_its_record_says(form):
@@ -190,3 +190,90 @@ def test_every_pick_tells_the_tab_once_that_the_settings_changed(form):
     _pick(form, "quality", "Low")
 
     assert told[-1] == "70x90"
+
+
+@pytest.fixture
+def video_form(qtbot, monkeypatch, tmp_path):
+    write_a_site_that_makes_videos(monkeypatch, tmp_path)
+    workflow = OutsideWorkflow("a-site", MediaType.VIDEO, VideoKind.TEXT_TO_VIDEO)
+    made = ParamForm(workflow.param_definitions(),
+                     WorkflowTraits(lora_keys=workflow.lora_keys, generates_here=False,
+                                    site_options=workflow.site_options))
+    qtbot.addWidget(made)
+    return made
+
+
+A_GRAND_VIDEO = {"model": "Grand", "quality": "Big", "aspect_ratio": "9:16",
+                 "resolution": "360x640", DURATION: "10 seconds", NAMED_AS_TODAY: True}
+A_VIDEO_FROM_BEFORE = {"model": "First Video", "quality": "Big", "aspect_ratio": "2:3",
+                       "resolution": "720x1280"}
+
+
+def test_a_videos_quality_lists_what_its_model_offers(video_form):
+    video_form.set_values(A_GRAND_VIDEO)
+
+    assert _offered(video_form, "quality") == ["Mid", "Big"]
+    assert _offered(video_form, "resolution") == ["360", "640"]
+
+
+def test_a_videos_duration_lists_what_its_model_offers(video_form):
+    video_form.set_values(A_GRAND_VIDEO)
+
+    assert _offered(video_form, DURATION) == ["5 seconds", "10 seconds"]
+    assert _shown(video_form, DURATION) == ["10 seconds"]
+    assert video_form.get_values()[DURATION] == "10 seconds"
+
+
+def test_the_shortest_duration_is_kept_as_no_duration_at_all(video_form):
+    video_form.set_values(A_GRAND_VIDEO)
+
+    _pick(video_form, DURATION, "5 seconds")
+
+    assert video_form.get_values()[DURATION] == ""
+
+
+def test_a_video_with_no_duration_recorded_shows_the_shortest(video_form):
+    video_form.set_values({**A_GRAND_VIDEO, DURATION: ""})
+
+    assert _shown(video_form, DURATION) == ["5 seconds"]
+    assert video_form.get_values()[DURATION] == ""
+
+
+def test_picking_a_model_drops_a_quality_and_a_duration_it_does_not_offer(video_form):
+    video_form.set_values(A_GRAND_VIDEO)
+
+    _pick(video_form, "model", "Swift")
+
+    values = video_form.get_values()
+    assert (values["quality"], values[DURATION]) == ("Small", "")
+    assert _offered(video_form, DURATION) == ["5 seconds"]
+    assert (values["resolution"], values["aspect_ratio"]) == ("90x160", "9:16")
+
+
+def test_an_older_video_starts_on_the_model_that_made_it_and_keeps_its_record(video_form):
+    video_form.set_values(A_VIDEO_FROM_BEFORE)
+
+    assert _shown(video_form, "model", "quality", "resolution", "aspect_ratio") == [
+        "Swift", "Big", "720", "1280"]
+    values = video_form.get_values()
+    assert {key: values[key] for key in A_VIDEO_FROM_BEFORE} == A_VIDEO_FROM_BEFORE
+
+
+def test_a_site_that_lists_no_creativity_shows_no_creativity_row(video_form):
+    video_form.set_values(A_GRAND_VIDEO)
+
+    assert "creativity" not in video_form._widgets or not _row(
+        video_form, "creativity").isVisibleTo(video_form)
+
+
+def test_an_older_images_dropdowns_offer_no_blank_and_no_model_under_its_old_name(form):
+    form.set_values(FROM_BEFORE)
+
+    assert _offered(form, "model") == ["Alpha", "Beta", "Gamma"]
+    assert _offered(form, "creativity") == ["Tight", "Loose", "7"]
+
+
+def test_an_older_videos_model_dropdown_offers_only_the_sites_models(video_form):
+    video_form.set_values(A_VIDEO_FROM_BEFORE)
+
+    assert _offered(video_form, "model") == ["Swift", "Grand"]

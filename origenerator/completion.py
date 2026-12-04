@@ -51,7 +51,7 @@ def home_of_what_it_makes(workflow, folders: OutputFolders, params: dict, *,
     filed_under = workflow_named(params.get(IMAGE_MADE_BY)) or workflow
     among_the_enhanced = _among_the_enhanced_of_its_image(params, places) if workflow.name == ENHANCE_WORKFLOW else {}
     if filed_under.site_that_made_its_images is not None:
-        return library_homes.home_of_a_sites_images(
+        return library_homes.home_of_a_sites_items(
             filed_under.site_that_made_its_images, geometry_of=geometry_of, **among_the_enhanced)
     _one_flick, many_flicks = content.genau_flick_words()
     return library_homes.home_of_what_a_workflow_makes(
@@ -119,7 +119,8 @@ def animate_before_filing(workflow, history_data, places: OutputPlaces, thumb_di
         animate_if_video(saved, thumb_dir, name=prompt_id)
 
 
-def mark_generation_completed(db, prompt_id, files, thumb_path, duration):
+def mark_generation_completed(db, prompt_id, files, thumb_path, duration, *,
+                              places: OutputPlaces = OUTPUT_PLACES):
     fields = {
         "status": GenerationStatus.COMPLETED,
         "output_files": json.dumps(files),
@@ -131,6 +132,6 @@ def mark_generation_completed(db, prompt_id, files, thumb_path, duration):
     finished = {**(db.get_generation(prompt_id) or {}), **fields}
     fields["shape"] = geometry_its_files_say(finished)
     db.update_generation(prompt_id, **fields)
-    length = video_length_of(finished, OUTPUT_PLACES)
+    length = video_length_of(finished, places)
     if length is not None:
         db.set_library_record(prompt_id, **as_recorded(length))

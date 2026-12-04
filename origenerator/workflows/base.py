@@ -305,6 +305,9 @@ class WorkflowTemplate(ABC):
     def kept_apart_by(self, _params: dict) -> dict:
         return {}
 
+    def what_only_its_file_says(self, _row: dict) -> dict:
+        return {}
+
     def pins_reused_seed(self) -> bool:
         return self.output_type != MediaType.VIDEO
 

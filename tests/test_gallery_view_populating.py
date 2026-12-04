@@ -15,6 +15,7 @@ from origenerator.gallery.collection import (
     POPULATING_LABEL,
 )
 from origenerator.gallery.shapes import LANDSCAPE
+from origenerator.gui import gallery_view as gallery_view_module
 from origenerator.gui.gallery_pane_buttons import POPULATE_TIP
 from origenerator.gui.gallery_tree import TREE_KEY_ROLE
 from origenerator.gui.gallery_view import _GROUP_ROLE, GalleryView
@@ -221,3 +222,17 @@ def test_every_job_populate_starts_takes_its_turn(qtbot, tmp_path):
     _finish_reroll(view, started)
 
     assert (started.takes_turns, view._live_jobs[first].takes_turns) == (True, True)
+
+
+def test_the_buttons_ask_once_whether_a_folders_files_are_still_installed(
+        qtbot, tmp_path, monkeypatch):
+    view, first, _second = _two_folders(qtbot, tmp_path)
+    _open(view, first)
+    asked = []
+    real = gallery_view_module.files_not_installed
+    monkeypatch.setattr(gallery_view_module, "files_not_installed",
+                        lambda *args: asked.append(args) or real(*args))
+
+    view.button_states()
+
+    assert len(asked) == 1, "each click asked the disk twice whether the models were installed"

@@ -222,7 +222,7 @@ from origenerator.item_shape import (
 from origenerator.job_rows import JobRows
 from origenerator.library_readings import LibraryReadings, Prepared, Read
 from origenerator.media import MediaType
-from origenerator.one_look import a_look_in, folders_listed_in, looking_once, one_look
+from origenerator.one_look import Look, a_look_in, folders_listed_in, looking_once, one_look
 from origenerator.output_places import OutputFolders
 from origenerator.prompt_tokens import boxed_as_typed
 from origenerator.radio import OrigeneratorRadio
@@ -237,6 +237,7 @@ logger = logging.getLogger(__name__)
 
 
 _POLL_INTERVAL_MS = 1500
+_FOLDERS_A_CLICK_KEEPS_LISTED = 16
 _SATELLITE_SHAPES = ("portrait", "landscape")
 
 
@@ -454,6 +455,8 @@ class GalleryView(QWidget):
         self._poll_inflight = False
         self._last_poll_read = None
         self._folders_listed_at_the_last_redraw: list[Path] = []
+        self._folders_clicks_listed: list[Path] = []
+        self._look_for_clicks: Look | None = None
         self._poll_timer = QTimer(self)
         self._poll_timer.setInterval(_POLL_INTERVAL_MS)
         self._poll_timer.timeout.connect(self._poll)
@@ -781,7 +784,7 @@ class GalleryView(QWidget):
             lambda prompt_id, pos: self.generation_menu([prompt_id], pos))
         tab.displayed_changed.connect(self.osr2.reconcile)
         tab.displayed_changed.connect(self.enhance.reconcile)
-        tab.displayed_changed.connect(self._reconcile_generating)
+        tab.displayed_changed.connect(lambda tab=tab: self._reconcile_generating_in(tab))
         tab.enhance_requested.connect(lambda pid: self.enhance.enhance_items([pid]))
         tab.versions_delete_requested.connect(lambda prompt_id, filenames: self.edit_versions(
             prompt_id, lambda row: self._edits.delete_versions(row, filenames)))
@@ -884,15 +887,17 @@ class GalleryView(QWidget):
 
     def _reconcile_generating(self):
         for tab in self.generate_pane.generate_tabs():
-            live = [(origin, job) for origin in tab.launched_runs()
-                    if (job := self._jobs.job_for_origin(origin)) is not None]
-            tab.forget_launched({origin for origin in tab.launched_runs()
-                                   if origin not in {o for o, _ in live}})
-            job = live[0][1] if live else None
-            tab.set_generating(job is not None,
-                                 populating=self._populating(job))
-            tab.reread_generate_button()
+            self._reconcile_generating_in(tab)
         self.combine.reconcile_generating()
+
+    def _reconcile_generating_in(self, tab) -> None:
+        live = [(origin, job) for origin in tab.launched_runs()
+                if (job := self._jobs.job_for_origin(origin)) is not None]
+        tab.forget_launched({origin for origin in tab.launched_runs()
+                               if origin not in {o for o, _ in live}})
+        job = live[0][1] if live else None
+        tab.set_generating(job is not None, populating=self._populating(job))
+        tab.reread_generate_button()
 
     def _populating(self, job) -> bool:
         key = self._job_folder_key(job)
@@ -1081,8 +1086,10 @@ class GalleryView(QWidget):
             self._poll_inflight = False
             raise
         read_at = self.library.drawn_version
-        self.off_thread(self._read_and_work_out(self._last_poll_read),
-                        lambda read: self._finish_poll_rebuild(read, read_at))
+        work_out, clicks_listed = self._read_and_work_out(self._last_poll_read), tuple(
+            self._folders_clicks_listed)
+        self.off_thread(lambda: _Polled(work_out(), a_look_in(clicks_listed)),
+                        lambda polled: self._finish_poll_rebuild(polled, read_at))
 
     def _read_and_work_out(self, last, *, even_unmoved: bool = False) -> Callable[[], Read]:
         library, index, shapes = self.library, self.search.index, tuple(self._tree.shapes)
@@ -1100,10 +1107,11 @@ class GalleryView(QWidget):
                 look=a_look_in(folders_listed)))
         return work
 
-    def _finish_poll_rebuild(self, read, read_at: int):
+    def _finish_poll_rebuild(self, polled: _Polled | None, read_at: int):
         try:
-            if read is None:
+            if polled is None:
                 return
+            read, look_for_clicks = polled
             self._last_poll_read = read
             if self.library.is_news(read, read_at):
                 self._rebuild(read.rows, read.meta, prepared=read.prepared)
@@ -1113,6 +1121,7 @@ class GalleryView(QWidget):
                 self.job_queue.update(self.job_queue.items(read.job_rows, read.requests))
             self.enhance.show_where_each_run_is()
             self._refresh_wait_note()
+            self._look_for_clicks = look_for_clicks
         finally:
             self._poll_inflight = False
 
@@ -1128,6 +1137,7 @@ class GalleryView(QWidget):
               self._buttons_aimed_once_at_the_end(), self._gallery_pane.listing_the_jobs_once()):
             self._redraw(rows, meta, prepared)
         self._folders_listed_at_the_last_redraw = folders_listed_in(look)
+        self._look_for_clicks = None
 
     @contextmanager
     def _buttons_aimed_once_at_the_end(self):
@@ -1768,6 +1778,7 @@ class GalleryView(QWidget):
         can_go_back, can_go_forward = self._trail
         undo_label = self._edits.undo_label()
         redo_label = self._edits.redo_label()
+        populate = self._populate_switch()
         return ButtonStates(
             back=Button(enabled=can_go_back, tip="Back"),
             forward=Button(enabled=can_go_forward, tip="Forward"),
@@ -1785,12 +1796,12 @@ class GalleryView(QWidget):
                        else Button(visible=self.slideshows.anything_to_play(),
                                    tip=f"Play {self.slideshow_subject()} as a slideshow",
                                    checked=self.slideshows.plays_what_is_listed())),
-            populate=self._populate_switch(),
-            populate_tip=self._populate_elsewhere_tip(),
+            populate=populate,
+            populate_tip=self._populate_elsewhere_tip(populate),
         )
 
-    def _populate_elsewhere_tip(self) -> str:
-        if self._populate_switch().tip:
+    def _populate_elsewhere_tip(self, populate: Button) -> str:
+        if populate.tip:
             return ""
         group = self.current_group()
         return populate_elsewhere_tip(
@@ -2539,9 +2550,14 @@ class GalleryView(QWidget):
         return self.library.row_for(prompt_id)
 
     def _on_thumbnail_clicked(self, prompt_id: str):
-        if not self._show_generation(prompt_id):
-            return
-        self._navigation.record(prompt_id)
+        with one_look(self._look_for_clicks) as look:
+            if self._show_generation(prompt_id):
+                self._navigation.record(prompt_id)
+        self._remember_what_a_click_listed(folders_listed_in(look))
+
+    def _remember_what_a_click_listed(self, folders: list[Path]) -> None:
+        self._folders_clicks_listed = list(dict.fromkeys(
+            [*folders, *self._folders_clicks_listed]))[:_FOLDERS_A_CLICK_KEEPS_LISTED]
 
     def _show_generation(self, prompt_id: str) -> bool:
         row = self.row_for(prompt_id)
@@ -2626,6 +2642,11 @@ def _group_workflow(group) -> str | None:
         return group.workflow_name
     rows = gallery.rows_under(group)
     return rows[0]["workflow_name"] if rows else None
+
+
+class _Polled(NamedTuple):
+    read: Read
+    look_for_clicks: Look
 
 
 class _PollFacts(NamedTuple):

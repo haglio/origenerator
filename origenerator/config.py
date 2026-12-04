@@ -113,11 +113,11 @@ KINO_TRASH_DIR = kino_folder.trash_folder_in(KINO_DIR)
 GENAU_SOURCE = haglio_settings.value("genau_source")
 GENAU_DIR = Path(haglio_settings.value("genau_dir"))
 _GENAU_FLICKS = flick_folder.flicks_folder_in(GENAU_DIR)
+_GENAU_VR_FLICKS = None if _GENAU_FLICKS is None else flick_folder.vr_flicks_in(_GENAU_FLICKS)
 GENAU_FLICKS_NO_MODEL_MADE = () if _GENAU_FLICKS is None else (
-    flick_folder.non_ai_flicks_in(_GENAU_FLICKS), flick_folder.vr_flicks_in(_GENAU_FLICKS))
+    flick_folder.non_ai_flicks_in(_GENAU_FLICKS), _GENAU_VR_FLICKS)
 VR_DIR = _folder_the_settings_may_name("vr_videos_dir")
-VR_FOLDERS = tuple(folder for folder in (VR_DIR, _GENAU_FLICKS and flick_folder.vr_flicks_in(_GENAU_FLICKS))
-                   if folder is not None)
+VR_FOLDERS = tuple(folder for folder in (VR_DIR, _GENAU_VR_FLICKS) if folder is not None)
 
 OUTPUT_PLACES = replace(
     OutputPlaces.from_settings(haglio_settings.load(), comfyui_dir=COMFYUI_DIR, trash=TRASH_DIR,

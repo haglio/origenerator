@@ -41,6 +41,7 @@ from origenerator.gui.drag_thumbnail import (
 )
 from origenerator.gui.generation_drag import generation_mime
 from origenerator.gui.inline_gallery import InlineGallery
+from origenerator.gui.keeping_step import StepWithTheSlideshows
 from origenerator.gui.live_frames import pixmap_of
 from origenerator.gui.looping_preview import put_down
 from origenerator.gui.off_thread import run_off_thread
@@ -114,6 +115,8 @@ class Viewport(QWidget):
         self.customContextMenuRequested.connect(self._on_context_menu)
 
         self._player = player if player is not None else make_player(self)
+        self._step = StepWithTheSlideshows(self._player, showing=self.video_on_screen,
+                                           pause_moved=self._play_where_it_is_seen, parent=self)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -164,6 +167,7 @@ class Viewport(QWidget):
         self._player.durationChanged.connect(scrubber.set_duration)
         self._player.positionChanged.connect(scrubber.set_position)
         scrubber.scrubbed.connect(self._player.setPosition)
+        scrubber.scrubbed.connect(self._step.scrub_to)
         scrubber.held.connect(self._hold_for_a_scrub)
         return scrubber
 
@@ -171,7 +175,10 @@ class Viewport(QWidget):
         if held:
             self._playing_before_the_scrub = self._player.isPlaying()
             self._player.pause()
-        elif self._playing_before_the_scrub:
+            self._step.hold()
+            return
+        self._step.let_go()
+        if self._playing_before_the_scrub:
             self._play_where_it_is_seen()
 
     def _take_the_pane(self, media, *, generation: str | None = None,
@@ -181,6 +188,8 @@ class Viewport(QWidget):
         self._pixmap = self._image_size = None
         self._show_only(None)
         self._hide_scrubber()
+        self._step.let_go()
+        self._step.watch(False)
         if stop_player:
             self._stop_playback()
         if not enhancing:
@@ -397,9 +406,13 @@ class Viewport(QWidget):
         if self.is_showing_video():
             self._play_where_it_is_seen()
 
+    def follow(self, slideshow_playing) -> None:
+        self._step.follow(slideshow_playing)
+
     def _play_where_it_is_seen(self) -> None:
         seen = not (self._behind or self._window_hidden)
-        if seen and not omnipause.frozen():
+        self._step.watch(seen)
+        if seen and not (omnipause.frozen() or self._step.paused):
             self._player.play()
         else:
             self._player.pause()

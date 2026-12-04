@@ -25,6 +25,7 @@ from origenerator.gui import (
 from origenerator.gui.combination import Combination
 from origenerator.gui.drag_thumbnail import THUMBNAIL_MAX
 from origenerator.gui.frame_files import FrameFiles
+from origenerator.gui.funestra_playhead import FunestraPlayhead
 from origenerator.gui.funestra_slideshow import FunestraSlideshow, Playing, Seat
 from origenerator.gui.generation_drag import GENERATION_MIME
 from origenerator.gui.viewport import Viewport
@@ -1707,3 +1708,116 @@ def test_dragging_an_item_out_leaves_the_pause_as_it_was(make_preview, tmp_path,
     _drag_out(w)
 
     assert asked == ["pause or play", "pause or play"]
+
+
+class _ASlideshow:
+    def __init__(self, *, position_ms: int = 1_700, paused: bool = False) -> None:
+        self.playhead = FunestraPlayhead(lambda: 100.0)
+        self.says(position_ms=position_ms, paused=paused)
+        self.scrubs: list = []
+
+    def says(self, *, position_ms: int, paused: bool = False) -> None:
+        self.playhead.heard({"position_ms": str(position_ms), "read_at": "100.0",
+                             "paused": str(int(paused)), "speed": "1.0"})
+
+    def scrub_to(self, ms: int) -> None:
+        self.scrubs.append(ms)
+
+    def scrub_done(self) -> None:
+        self.scrubs.append("done")
+
+
+def _viewport_beside(qtbot, tmp_path, slideshow, *, shows="id-a", duration=5_000):
+    w = _scrubber_preview(qtbot)
+    w._player.duration.return_value = duration
+    w._player.playbackRate.return_value = 1.0
+    w.follow(lambda prompt_id: slideshow if prompt_id == "id-a" else None)
+    w.show_video(_scripted_video(tmp_path), shows)
+    return w
+
+
+def test_a_video_shown_while_a_slideshow_plays_it_goes_where_the_slideshow_has_it(qtbot, tmp_path):
+    w = _viewport_beside(qtbot, tmp_path, _ASlideshow())
+
+    w._player.setPosition.assert_called_once_with(1_700)
+
+
+def test_a_video_no_slideshow_plays_plays_by_itself(qtbot, tmp_path):
+    w = _viewport_beside(qtbot, tmp_path, _ASlideshow(), shows="id-b")
+
+    w._player.setPosition.assert_not_called()
+
+
+def test_a_video_opening_beside_a_slideshow_goes_where_it_is_once_it_is_open(qtbot, tmp_path):
+    w = _viewport_beside(qtbot, tmp_path, _ASlideshow(), duration=0)
+    before_it_opened = w._player.setPosition.call_count
+
+    w._player.duration.return_value = 5_000
+    for heard in w._player.durationChanged.connect.call_args_list:
+        heard.args[0](5_000)
+
+    assert before_it_opened == 0
+    w._player.setPosition.assert_called_once_with(1_700)
+
+
+def test_a_video_is_kept_where_the_slideshow_has_it_while_it_shows(qtbot, tmp_path):
+    slideshow = _ASlideshow()
+    w = _viewport_beside(qtbot, tmp_path, slideshow)
+    w._player.reset_mock()
+    w._player.position.return_value = 1_700
+
+    slideshow.says(position_ms=4_000)
+    w._step._timer.timeout.emit()
+
+    w._player.setPosition.assert_called_once_with(4_000)
+
+
+def test_a_video_pauses_and_plays_with_the_slideshow(qtbot, tmp_path):
+    slideshow = _ASlideshow()
+    w = _viewport_beside(qtbot, tmp_path, slideshow)
+    w._player.reset_mock()
+
+    slideshow.says(position_ms=1_700, paused=True)
+    w._step.keep()
+    w._step.keep()
+    paused = _pauses_and_plays(w._player)
+    slideshow.says(position_ms=1_700)
+    w._step.keep()
+
+    assert paused == [call.pause()]
+    assert _pauses_and_plays(w._player) == [call.pause(), call.play()]
+
+
+def test_a_viewport_behind_another_tab_asks_no_slideshow(qtbot, tmp_path):
+    w = _viewport_beside(qtbot, tmp_path, _ASlideshow())
+    w.set_behind(True)
+    w._player.reset_mock()
+
+    w._step.keep()
+
+    assert w._player.method_calls == []
+
+
+def test_a_drag_on_the_timeline_moves_the_slideshows_video_too(qtbot, tmp_path):
+    slideshow = _ASlideshow()
+    w = _viewport_beside(qtbot, tmp_path, slideshow)
+
+    w._scrubber.held.emit(True)
+    w._scrubber.scrubbed.emit(900)
+    w._player.reset_mock()
+    w._step.keep()
+    while_held = list(w._player.method_calls)
+    w._scrubber.held.emit(False)
+
+    assert (slideshow.scrubs, while_held) == ([900, "done"], [])
+
+
+def test_a_drag_cut_short_by_another_item_lets_the_slideshows_video_go(qtbot, tmp_path):
+    slideshow = _ASlideshow()
+    w = _viewport_beside(qtbot, tmp_path, slideshow)
+    w._scrubber.held.emit(True)
+    w._scrubber.scrubbed.emit(900)
+
+    w.show_image(_make_png(tmp_path / "p.png"))
+
+    assert slideshow.scrubs == [900, "done"]

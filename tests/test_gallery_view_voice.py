@@ -5,6 +5,7 @@ from functools import partial
 
 import pytest
 from funestra.main_hud import (
+    OSR2_DRIVING,
     OSR2_PARKED,
 )
 from PySide6.QtCore import (
@@ -1205,14 +1206,16 @@ def test_a_spoken_number_puts_a_bar_where_it_says(qtbot, tmp_path):
     view._voice.listener.speak("center 30")
     assert bars.intended_center == 30
 
-    view._voice.listener.speak("max speed")
+    view.osr2.control.set_state(OSR2_DRIVING)
+    view._voice.listener.speak("robot hand max speed")
     assert bars.speed == motion_engine.MAX_SPEED
 
 
 def test_min_speed_lands_on_the_slowest_the_bar_actually_moves(qtbot, tmp_path):
     view = _listening(qtbot, tmp_path)
 
-    view._voice.listener.speak("min speed")
+    view.osr2.control.set_state(OSR2_DRIVING)
+    view._voice.listener.speak("robot hand min speed")
 
     assert view.osr2.motion.state.state.speed == motion_engine.MIN_SPEED
 

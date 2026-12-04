@@ -46,8 +46,9 @@ def test_back_and_skip_jump_ten_seconds_as_in_fun_time(said, verb):
 
 
 def test_the_motion_bars_keep_fun_times_phrases():
-    assert match_app_command("speed up") is AppCommand.SPEED_UP
-    assert match_app_command("slow down") is AppCommand.SPEED_DOWN
+    assert match_app_command("osr two speed up") is AppCommand.SPEED_UP
+    assert match_app_command("robot hand slow down") is AppCommand.SPEED_DOWN
+    assert match_app_command("o s r two speed down") is AppCommand.SPEED_DOWN
     assert match_app_command("amp down") is AppCommand.AMP_DOWN
     assert match_app_command("center up") is AppCommand.CENTER_UP
 
@@ -65,9 +66,9 @@ def test_cruise_control_is_no_word_here(said):
 
 @pytest.mark.parametrize(("said", "wanted"), [
     ("amp fifty", BarSetting("amp", 50)),
-    ("speed thirty", BarSetting("speed", 30)),
+    ("robot hand speed thirty", BarSetting("speed", 30)),
     ("center seventy", BarSetting("center", 70)),
-    ("speed zero", BarSetting("speed", 0)),
+    ("osr two speed zero", BarSetting("speed", 0)),
     ("amp one hundred", BarSetting("amp", 100)),
 ])
 def test_a_bar_takes_the_number_said(said, wanted):
@@ -77,8 +78,8 @@ def test_a_bar_takes_the_number_said(said, wanted):
 
 
 @pytest.mark.parametrize(("said", "wanted"), [
-    ("min speed", BarSetting("speed", 0)),
-    ("max speed", BarSetting("speed", 100)),
+    ("robot hand min speed", BarSetting("speed", 0)),
+    ("oh es are two max speed", BarSetting("speed", 100)),
     ("min amp", BarSetting("amp", 0)),
     ("max amp", BarSetting("amp", 100)),
     ("min center", BarSetting("center", 0)),
@@ -94,8 +95,21 @@ def test_a_number_counts_whether_whisper_wrote_it_in_words_or_digits(said):
 
 
 def test_the_nudges_still_outrank_the_grid_they_sit_beside():
-    assert match_app_command("speed up") is AppCommand.SPEED_UP
-    assert match_app_command("speed ten") == BarSetting("speed", 10)
+    assert match_app_command("osr two speed up") is AppCommand.SPEED_UP
+    assert match_app_command("osr two speed ten") == BarSetting("speed", 10)
+
+
+@pytest.mark.parametrize(("said", "verb"), [
+    ("speed up", "speed_up"),
+    ("slow down", "speed_down"),
+    ("speed down", "speed_down"),
+    ("min speed", "speed_min"),
+    ("max speed", "speed_max"),
+    ("speed fifty", "speed_50"),
+])
+def test_a_speed_said_without_naming_the_osr2_is_the_slideshows_playback_speed(said, verb):
+    assert match_app_command(said) is None
+    assert match_voice_command(said) == ToTheSlideshow(verb)
 
 
 def test_a_two_word_command_is_not_shadowed_by_its_first_word():
@@ -209,8 +223,8 @@ def test_the_recognizer_is_asked_to_hear_every_way_a_command_is_said_in_words():
     heard = spoken_phrases()
     for phrase in ("experiments", "go to experiments", "trash", "favorite it", "go to favorites",
                    "populate on",
-                   "mic off", "o s r two off", "clear filter", "slow down",
-                   "human inspired off", "amp fifty", "center one hundred", "max speed"):
+                   "mic off", "o s r two off", "clear filter", "robot hand slow down",
+                   "human inspired off", "amp fifty", "center one hundred", "osr two max speed"):
         assert phrase in heard
 
 

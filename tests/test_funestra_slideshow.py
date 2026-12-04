@@ -3347,3 +3347,93 @@ def test_an_image_drawn_again_that_no_funestra_shows_sends_nothing(qtbot, tmp_pa
     slideshow.show_again("two.png")
 
     assert _sent(slideshow) == []
+
+
+_TWO_VIDEOS = [("a.mp4", "video", "id-a"), ("b.mp4", "video", "id-b")]
+
+
+def _slideshow_on_a_video(qtbot, tmp_path, hosting=_NO_HOSTING, **status) -> FunestraSlideshow:
+    slideshow = _slideshow(qtbot, tmp_path, items=_TWO_VIDEOS, hosting=hosting)
+    _says(slideshow, video="a.mp4", duration_ms=5_000, **status)
+    slideshow.tick()
+    _sent(slideshow)
+    return slideshow
+
+
+@pytest.mark.parametrize(("prompt_id", "plays"), [("id-a", True), ("id-b", False)])
+def test_a_slideshow_plays_the_video_its_funestra_is_on_and_no_other(qtbot, tmp_path, prompt_id, plays):
+    assert _slideshow_on_a_video(qtbot, tmp_path).plays(prompt_id) is plays
+
+
+def test_a_slideshow_whose_funestra_is_still_opening_the_video_does_not_play_it(qtbot, tmp_path):
+    slideshow = _slideshow(qtbot, tmp_path, items=_TWO_VIDEOS)
+
+    assert slideshow.plays("id-a") is False
+
+
+def test_a_slideshow_on_an_image_plays_no_video(qtbot, tmp_path):
+    slideshow = _slideshow(qtbot, tmp_path, items=[("a.png", "image", "id-a")])
+    _says(slideshow, video="a.png", image=True)
+    slideshow.tick()
+
+    assert slideshow.plays("id-a") is False
+
+
+def test_a_slideshows_playhead_is_where_its_funestra_said_and_counted_on_from_then(qtbot, tmp_path):
+    now = [100.0]
+    slideshow = _slideshow_on_a_video(qtbot, tmp_path, Hosting(clock=lambda: now[0]),
+                                      position_ms=2_000, read_at=100.0)
+
+    now[0] += 0.3
+
+    assert slideshow.playhead.position() == 2_300
+
+
+def test_a_scrub_of_the_video_tells_its_funestra_where_and_when_it_is_over(qtbot, tmp_path):
+    slideshow = _slideshow_on_a_video(qtbot, tmp_path)
+
+    slideshow.scrub_to(1_500)
+    slideshow.scrub_done()
+
+    assert _sent(slideshow) == ["SCRUB_TO 1500 a.mp4", "SCRUB_DONE"]
+
+
+def test_a_scrub_moves_the_playhead_before_the_funestra_has_heard_of_it(qtbot, tmp_path):
+    now = [100.0]
+    slideshow = _slideshow_on_a_video(qtbot, tmp_path, Hosting(clock=lambda: now[0]),
+                                      position_ms=2_000, read_at=100.0)
+
+    slideshow.scrub_to(4_000)
+    held = (slideshow.playhead.position(), slideshow.playhead.paused)
+    slideshow.scrub_done()
+    now[0] += 0.1
+    _says(slideshow, video="a.mp4", duration_ms=5_000, position_ms=2_100, read_at=100.1)
+    slideshow.tick()
+
+    assert held == (4_000, True)
+    assert (slideshow.playhead.position(), slideshow.playhead.paused) == (4_100, False)
+
+
+def test_a_while_after_a_scrub_the_playhead_is_where_the_funestra_says_again(qtbot, tmp_path):
+    now = [100.0]
+    slideshow = _slideshow_on_a_video(qtbot, tmp_path, Hosting(clock=lambda: now[0]),
+                                      position_ms=2_000, read_at=100.0)
+    slideshow.scrub_to(4_000)
+    slideshow.scrub_done()
+
+    now[0] += 1
+    _says(slideshow, video="a.mp4", duration_ms=5_000, position_ms=2_900, read_at=101.0)
+    slideshow.tick()
+
+    assert slideshow.playhead.position() == 2_900
+
+
+def test_a_paused_video_scrubbed_stays_paused_and_a_second_let_go_changes_nothing(qtbot, tmp_path):
+    slideshow = _slideshow_on_a_video(qtbot, tmp_path, paused=True)
+
+    slideshow.scrub_to(1_500)
+    slideshow.scrub_to(1_600)
+    slideshow.scrub_done()
+    slideshow.scrub_done()
+
+    assert (slideshow.playhead.position(), slideshow.playhead.paused) == (1_600, True)

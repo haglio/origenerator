@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import time
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -19,10 +18,12 @@ from funestra.funestra_verbs import (
     PREV,
     PREV_FIX,
     RELOAD_PLAYLIST,
+    SCRUB_DONE,
     SET_PACE,
     SHOW_FRAME,
     TRASH,
     play_file,
+    scrub_to,
     step_version,
 )
 from funestra.hud_title import SHUFFLE_LABEL
@@ -49,6 +50,7 @@ from shared_ui.message_shape import (
 from origenerator.deferred import defer
 from origenerator.gui.action_presses import ActionPresses
 from origenerator.gui.funestra_outbox import FunestraOutbox
+from origenerator.gui.funestra_playhead import FunestraPlayhead
 from origenerator.gui.funestra_transport import FunestraTransport
 from origenerator.gui.off_thread import run_off_thread
 from origenerator.gui.on_a_sessions_funestra import OnASessionsFunestra
@@ -102,8 +104,9 @@ class FunestraSlideshow(QObject):
     def __init__(self, playing: Playing, seat: Seat, hosting: Hosting = NO_HOSTING, parent=None):
         super().__init__(parent)
         start, versions, opening = playing.start, playing.versions, playing.opening
-        self._clock = hosting.clock or time.monotonic
+        self._clock = hosting.clock
         self._on_screen = OnScreenHistory()
+        self.playhead = FunestraPlayhead(self._clock)
         self._orientation, self._frames, self.channel = seat.orientation, seat.frames, seat.channel
         self._outbox = FunestraOutbox(seat.channel, run=self._off_the_window,
                                       lost=self._dropped)
@@ -299,6 +302,7 @@ class FunestraSlideshow(QObject):
     def _follow_the_funestra(self, fields: dict) -> None:
         status = parse_status(fields)
         self.transport.heard(status, fields)
+        self.playhead.heard(fields)
         locked_on_before = self._on_funestra.item if self._locked else None
         self._locked = status.locked
         asked_for = self._a_step_was_asked_for(fields)
@@ -924,6 +928,20 @@ class FunestraSlideshow(QObject):
 
     def video_file_on_screen(self) -> str | None:
         return self._video_on_screen()
+
+    def plays(self, prompt_id: str) -> bool:
+        video = self._video_on_screen()
+        return (video is not None and self.shown.plays_the_slideshow
+                and self._set.current_prompt_id() == prompt_id
+                and self._on_funestra.file == video)
+
+    def scrub_to(self, ms: int) -> None:
+        self.playhead.scrub_to(ms)
+        self._send(scrub_to(ms, self._on_funestra.file))
+
+    def scrub_done(self) -> None:
+        self.playhead.scrub_done()
+        self._send(SCRUB_DONE)
 
     def _video_on_screen(self) -> str | None:
         current = self._set.playlist.current()

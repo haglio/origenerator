@@ -54,6 +54,7 @@ class HudOnFile:
 class OnASessionsFunestra:
 
     player = None
+    plays_the_slideshow = True
 
     def __init__(self, slideshow, orientation: str, channel, messages=None, *, actions) -> None:
         self._slideshow = slideshow

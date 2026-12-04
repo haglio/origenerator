@@ -73,7 +73,7 @@ class NonAiPlaces:
         if self.reorganized_library is not None:
             return _played_from_a_reorganized_library(self.reorganized_library)
         return ((video, video.parent.relative_to(kept.named_from).as_posix())
-                for kept in self.kept for video in non_ai_videos(kept.folder))
+                for kept in self.kept for video in finished_videos_under(kept.folder))
 
     @property
     def libraries_elsewhere(self) -> tuple[Path, ...]:
@@ -84,13 +84,18 @@ class NonAiPlaces:
 
 
 def _played_from_a_reorganized_library(library: Path) -> Iterator[tuple[Path, str]]:
+    return ((video, folder_of_what_is_filed_at(filed)) for video, filed in played_from_a_reorganized_library(library)
+            if not filed.made_by_a_model)
+
+
+def played_from_a_reorganized_library(library: Path) -> Iterator[tuple[Path, library_layout.Place]]:
     _one_flick, many_flicks = content.genau_flick_words()
     there = [video for item_type in (library_layout.VIDEOS, many_flicks)
-             for stage in library_plays.folders_played(library, item_type) for video in non_ai_videos(stage)]
+             for stage in library_plays.folders_played(library, item_type) for video in finished_videos_under(stage)]
     for video in library_plays.played(there):
         filed = library_layout.place_filed_at(video)
-        if filed is not None and not filed.made_by_a_model:
-            yield video, folder_of_what_is_filed_at(filed)
+        if filed is not None:
+            yield video, filed
 
 
 def places_here() -> NonAiPlaces:
@@ -230,7 +235,7 @@ def tell_fun_time_of_favorites(rows, favorite: bool, records: Path, *,
                                favorite)
 
 
-def non_ai_videos(folder: Path) -> list[Path]:
+def finished_videos_under(folder: Path) -> list[Path]:
     return sorted(path for path in (folder.rglob("*") if folder.is_dir() else ())
                   if path.is_file() and could_be_a_finished_video(path.name)
                   and media_type_from_filename(path.name) == MediaType.VIDEO)

@@ -2,13 +2,20 @@ from __future__ import annotations
 
 import json
 import threading
+from dataclasses import replace
 from pathlib import Path
 
-from origenerator import config, warm_gun_records
+from origenerator import config, content, warm_gun_records
 from origenerator.db import Database
 from origenerator.generation_state import GenerationSource
 from origenerator.media import VideoHeader
-from origenerator.warm_gun_records import FILE_NAME, PhoneRecords, PlayedFrom, records_for_the_phone
+from origenerator.warm_gun_records import (
+    FILE_NAME,
+    PhoneRecords,
+    PlayedFrom,
+    PlayedFromAReorganizedLibrary,
+    records_for_the_phone,
+)
 from tests.media_files import write_mp4
 
 
@@ -298,3 +305,41 @@ def test_the_phones_records_list_the_videos_folders_rather_than_asking_after_eac
 
     assert len(records) == 4
     assert asked == []
+
+
+def _filed_in_a_reorganized_library(library, stage: str, item_type: str, presentation: str,
+                                    intelligence: str, name: str):
+    path = (library / "items" / stage / item_type / presentation / "portrait" / intelligence
+            / "origenerator" / "sample" / name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"not really a video")
+    return path
+
+
+def test_from_a_reorganized_library_the_phone_gets_the_ai_videos_kino_and_genau_play(tmp_path):
+    db, library = Database(tmp_path / "gallery.db"), tmp_path / "library"
+    _one_flick, flicks = content.genau_flick_words()
+    _made_here(db, "m1", "wan22_i2v_00001_.mp4")
+    _filed_in_a_reorganized_library(library, "originals", "videos", "2D", "AI", "wan22_i2v_00001_.mp4")
+    _filed_in_a_reorganized_library(library, "enhanced", "videos", "2D", "AI", "wan22_i2v_00001__topaz.mp4")
+    _filed_in_a_reorganized_library(library, "enhanced", flicks, "2D", "AI", "wan22_i2v_00001_-audio.mp4")
+    _filed_in_a_reorganized_library(library, "enhanced", "videos", "2D", "non_AI", "wan22_i2v_00001_.mp4")
+    _filed_in_a_reorganized_library(library, "originals", "videos", "VR", "AI", "wan22_i2v_00001_.mp4")
+
+    records = records_for_the_phone(db.list_generations(), PlayedFromAReorganizedLibrary(library),
+                                    measured=_lasting(60.0))
+
+    assert {place: record["video"]["type"] for place, record in records.items()} == {
+        "items/enhanced/videos/2D/portrait/AI/origenerator/sample/wan22_i2v_00001__topaz.mp4": "full_length",
+        f"items/enhanced/{flicks}/2D/portrait/AI/origenerator/sample/wan22_i2v_00001_-audio.mp4": "genau_flick"}
+
+
+def test_once_the_library_is_reorganized_the_phones_file_lists_what_plays_from_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "OUTPUT_PLACES", replace(config.OUTPUT_PLACES, reorganized_library=tmp_path / "library"))
+    monkeypatch.setattr(warm_gun_records, "records_folder", lambda _checkout, _root: None)
+    listed = []
+    monkeypatch.setattr(PhoneRecords, "__init__", lambda self, db, **where: listed.append(where["played_from"]) or None)
+
+    PhoneRecords.of_this_library(Database(tmp_path / "gallery.db"), preview=False)
+
+    assert listed == [PlayedFromAReorganizedLibrary(tmp_path / "library")]

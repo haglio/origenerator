@@ -21,7 +21,7 @@ from origenerator.gallery.output import (
 )
 from origenerator.one_look import looking_once
 from origenerator.output_files import library_paths_in
-from origenerator.output_places import OutputPlaces
+from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.thumbnail import generate_thumbnail
 from origenerator.trash import (
     Genau,
@@ -253,8 +253,10 @@ class GalleryEdits:
                 [path for record in records
                  for path in TrashedBatch.from_record(record.get("batch") or {}).trashed_files()])
         restored = None
+        thumb_dir = self._environment.thumb_dir
+        today = OutputFolders(self._places, thumb_dir) if thumb_dir is not None else None
         for record in records:
-            restored = trash_collection.restore(self._db, record)
+            restored = trash_collection.restore(self._db, record, where_it_would_be_made_today=today)
         return restored
 
 

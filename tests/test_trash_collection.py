@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from origenerator.db import Database, NewGeneration
 from origenerator.db_connection import SqliteFile
 from origenerator.gallery.output import resolve_preview
 from origenerator.media import MediaType
-from origenerator.output_places import OutputPlaces
+from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.trash import Trash
 from origenerator.workflows import WORKFLOW_REGISTRY
 
@@ -131,6 +132,74 @@ def test_restore_puts_the_row_and_its_files_back(tmp_path):
     assert db.get_generation("p1") == row
     assert source.read_bytes() == b"data"
     assert db.get_trashed("p1") is None
+
+
+def _trashed_before_the_library_was_reorganized(tmp_path) -> tuple[Database, OutputFolders]:
+    db = Database(tmp_path / "test.db")
+    db.insert_generation(NewGeneration(prompt_id="p1", workflow_name="sdxl_t2i",
+                         workflow_version="v1", params_json="{}", workflow_json="{}"))
+    kept = json.dumps([{"filename": "one.png", "subfolder": "image", "type": "output"}])
+    db.update_generation("p1", status="completed", output_files=kept, original_files=kept)
+    db.update_generation("p1", shape="portrait")
+    row = db.get_generation("p1")
+    places = OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash")
+    batch = Trash.of(places).store([_file(tmp_path / "output" / "image" / "one.png", b"data")])
+    db.delete_generation("p1")
+    db.record_trashed("p1", row, batch.record())
+    return db, OutputFolders(replace(places, reorganized_library=tmp_path / "library"), tmp_path / "thumbnails")
+
+
+def test_an_item_trashed_before_the_library_was_reorganized_is_restored_to_the_home_a_new_one_would_get(tmp_path):
+    db, folders = _trashed_before_the_library_was_reorganized(tmp_path)
+
+    trash_collection.restore(db, db.get_trashed("p1"), where_it_would_be_made_today=folders)
+
+    filed = "items/originals/images/2D/portrait/AI/origenerator/T2I_SDXL"
+    assert (tmp_path / "library" / filed / "one.png").read_bytes() == b"data"
+    assert not (tmp_path / "output" / "image" / "one.png").exists()
+    restored = db.get_generation("p1")
+    assert [json.loads(restored[column]) for column in ("output_files", "original_files")] == [
+        [{"filename": "one.png", "subfolder": filed, "type": "output"}]] * 2
+
+
+def test_what_was_trashed_from_beside_an_items_file_under_its_name_is_restored_beside_it_at_its_home(tmp_path):
+    db = Database(tmp_path / "test.db")
+    db.insert_generation(NewGeneration(prompt_id="p1", workflow_name="sdxl_t2i",
+                         workflow_version="v1", params_json="{}", workflow_json="{}"))
+    db.update_generation("p1", status="completed", shape="portrait", output_files=json.dumps(
+        [{"filename": "one.png", "subfolder": "image", "type": "output"}]))
+    row = db.get_generation("p1")
+    places = OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash")
+    batch = Trash.of(places).store([_file(tmp_path / "output" / "image" / "one.png"),
+                                    _file(tmp_path / "output" / "image" / "one.mp4", b"beside"),
+                                    _file(tmp_path / "thumbnails" / "p1.jpg", b"thumb")])
+    db.delete_generation("p1")
+    db.record_trashed("p1", row, batch.record())
+
+    trash_collection.restore(db, db.get_trashed("p1"), where_it_would_be_made_today=OutputFolders(
+        replace(places, reorganized_library=tmp_path / "library"), tmp_path / "thumbnails"))
+
+    filed = tmp_path / "library/items/originals/images/2D/portrait/AI/origenerator/T2I_SDXL"
+    assert ((filed / "one.mp4").read_bytes(), (tmp_path / "thumbnails" / "p1.jpg").read_bytes()) == (
+        b"beside", b"thumb")
+
+
+def test_an_item_trashed_before_shapes_were_recorded_is_restored_by_the_shape_its_trashed_file_measures(tmp_path):
+    db = Database(tmp_path / "test.db")
+    places = OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash")
+    made = tmp_path / "output" / "image" / "one.png"
+    made.parent.mkdir(parents=True)
+    Image.new("RGB", (30, 20)).save(made)
+    batch = Trash.of(places).store([made])
+    row = {"prompt_id": "p1", "workflow_name": "sdxl_t2i", "workflow_version": "v1", "params_json": "{}",
+           "workflow_json": "{}", "status": "completed",
+           "output_files": json.dumps([{"filename": "one.png", "subfolder": "image", "type": "output"}])}
+    db.record_trashed("p1", row, batch.record())
+
+    trash_collection.restore(db, db.get_trashed("p1"), where_it_would_be_made_today=OutputFolders(
+        replace(places, reorganized_library=tmp_path / "library"), tmp_path / "thumbnails"))
+
+    assert (tmp_path / "library/items/originals/images/2D/landscape/AI/origenerator/T2I_SDXL/one.png").is_file()
 
 
 def test_a_restored_item_whose_file_name_a_newer_image_took_lists_its_new_name(tmp_path):

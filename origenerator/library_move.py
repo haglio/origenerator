@@ -12,24 +12,17 @@ from app_support.comfy_file_refs import OUTPUT_TAG, split_annotation
 from app_support.file_channel import write_whole
 
 from origenerator import config
-from origenerator.completion import home_of_what_it_makes
 from origenerator.db import Database
 from origenerator.funscript import funscript_path_for
-from origenerator.gallery.enhance import original_files_of
 from origenerator.gallery.output import (
-    key_of_its_own_place,
-    output_file_path,
     output_file_reference,
-    parse_file_list,
-    place_of_its_own,
 )
+from origenerator.homes_of_a_row import follows, homes_of_a_rows_files
 from origenerator.library_filing import made_as_down
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.record_fold import file_key
 from origenerator.relocate import followed_in_every_file_list
-from origenerator.reorganized_homes import shape_of_a_saved_file
-from origenerator.workflows import workflow_named
 
 
 def moves_of_what_was_made_here(rows: Iterable[dict], places: OutputPlaces, library: Path, *,
@@ -63,20 +56,9 @@ def _home_of_evolvers_copy(copy: Path, lane: Path, made_as: str, home: Path | No
 
 def _moves_of_a_rows_files(row: dict, places: OutputPlaces, reorganized: OutputFolders,
                            copies: _CopiesDownTheLanes) -> Iterator[tuple[Path, Path | None]]:
-    kept_here = [record for record in parse_file_list(row["output_files"]) if not place_of_its_own(record)]
-    if not kept_here:
-        return
-    workflow = workflow_named(row["workflow_name"])
-    home_of = workflow and home_of_what_it_makes(
-        workflow, reorganized, {}, shape_of=lambda saved: row["shape"] or shape_of_a_saved_file(saved))
-    before_it_was_enhanced = {file_key(record) for record in original_files_of(row)}
-    for record in kept_here:
-        kept_in, name = file_key(record)
-        saved = output_file_path(record, places)
-        home = home_of and reorganized.places.folder(home_of(kept_in, saved)) / name
-        is_an_enhanced_version = bool(before_it_was_enhanced) and file_key(record) not in before_it_was_enhanced
-        yield saved, library_layout.filed_again(home, stage=library_layout.ENHANCED) if (
-            home and is_an_enhanced_version) else home
+    for record, saved, home in homes_of_a_rows_files(row, places, reorganized):
+        _kept_in, name = file_key(record)
+        yield saved, home
         funscript = funscript_path_for(saved, places=places)
         if home and media_type_from_filename(name) == MediaType.VIDEO and funscript.is_file():
             yield funscript, library_layout.funscript_of(home)
@@ -102,7 +84,7 @@ THE_FILES_HAVE_MOVED = "--the-files-have-moved"
 def records_that_follow(db: Database, planned: dict, places: OutputPlaces, reorganized: OutputPlaces) -> int:
     home_of = {Path(saved): Path(home) for saved, home, *_how_the_mover_tells_it in planned["moves"]}
     following = followed_in_every_file_list(
-        db, lambda files: sum(_follows(record, home_of, places, reorganized) for record in files))
+        db, lambda files: sum(follows(record, home_of, places, reorganized) for record in files))
     for row in db.list_generations():
         enhanced_by_evolver = home_of.get(Path(row.get("evolver_upscale") or ""))
         if enhanced_by_evolver:
@@ -142,18 +124,6 @@ def _named_at_its_home(named: str, home_of: dict[Path, Path], places: OutputPlac
     home = home_of.get(places.file(file))
     return home and output_file_reference(
         [{"filename": home.name, "subfolder": reorganized.subfolder_of(home.parent)}])
-
-
-def _follows(record: dict, home_of: dict[Path, Path], places: OutputPlaces, reorganized: OutputPlaces) -> bool:
-    home = home_of.get(output_file_path(record, places))
-    if home is None:
-        return False
-    names_its_own_place = key_of_its_own_place(record)
-    if names_its_own_place:
-        record[names_its_own_place] = str(home)
-    else:
-        record["subfolder"] = reorganized.subfolder_of(home.parent)
-    return True
 
 
 def main(argv: list[str] | None = None, *, db_path: Path | None = None, places: OutputPlaces | None = None,

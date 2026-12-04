@@ -54,16 +54,22 @@ def _move_script(was: Path, now: Path, places: OutputPlaces) -> None:
 def followed_in_every_file_list(db, followed_in: Callable[[list], int]) -> int:
     moved = 0
     for row in db.list_generations():
-        updates = {}
-        for column in FILE_LISTS:
-            files = parse_file_list(row.get(column))
-            followed = followed_in(files) if files else 0
-            if followed:
-                updates[column] = json.dumps(files)
-                moved += followed
+        updates, followed = followed_in_a_rows_file_lists(row, followed_in)
         if updates:
             db.update_generation(row["prompt_id"], **updates)
+            moved += followed
     return moved
+
+
+def followed_in_a_rows_file_lists(row: dict, followed_in: Callable[[list], int]) -> tuple[dict[str, str], int]:
+    updates, moved = {}, 0
+    for column in FILE_LISTS:
+        files = parse_file_list(row.get(column))
+        followed = followed_in(files) if files else 0
+        if followed:
+            updates[column] = json.dumps(files)
+            moved += followed
+    return updates, moved
 
 
 def relocate_moved_outputs(db, places: OutputPlaces) -> int:

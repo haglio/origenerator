@@ -1103,3 +1103,25 @@ def test_other_versions_are_kept_in_the_library_s_stages_once_it_is_reorganized_
     assert where_other_versions_are_kept(today, **asked) == asked
     assert where_other_versions_are_kept(replace(today, reorganized_library=tmp_path / "library"), **asked) == {
         "library": TheLibrarysStages(tmp_path / "library", own_source="origenerator")}
+
+
+def test_restoring_on_a_reorganized_library_brings_an_item_trashed_before_it_to_the_home_a_new_one_would_get(
+        tmp_path):
+    db = Database(tmp_path / "test.db")
+    db.insert_generation(NewGeneration(prompt_id="p1", workflow_name="sdxl_t2i", workflow_version="v1",
+                                       params_json="{}", workflow_json="{}"))
+    db.update_generation("p1", status="completed", shape="portrait", output_files=json.dumps(
+        [{"filename": "one.png", "subfolder": "image", "type": "output"}]))
+    before = OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash")
+    made = tmp_path / "output" / "image" / "one.png"
+    made.parent.mkdir(parents=True)
+    made.write_bytes(b"data")
+    GalleryEdits(db, before, Trash.of(before)).delete_rows([db.get_generation("p1")])
+    today = replace(before, reorganized_library=tmp_path / "library")
+    actions = GalleryEdits(db, today, Trash.of(today), environment=GalleryEnvironment(thumb_dir=tmp_path / "thumbs"))
+
+    actions.restore_deleted(["p1"])
+
+    filed = "items/originals/images/2D/portrait/AI/origenerator/T2I_SDXL"
+    assert (tmp_path / "library" / filed / "one.png").read_bytes() == b"data"
+    assert json.loads(db.get_generation("p1")["output_files"])[0]["subfolder"] == filed

@@ -20,10 +20,12 @@ from origenerator.gallery.output import (
 from origenerator.gallery.signatures import parse_params
 from origenerator.gallery.tree import settings_folder_key
 from origenerator.generation_state import GenerationStatus
+from origenerator.homes_of_a_row import follows, homes_of_a_rows_files
 from origenerator.one_look import is_file, looking_once, one_look
-from origenerator.output_places import OutputPlaces
+from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.outside_videos import leave_out_for_good
 from origenerator.regeneration import why_it_cannot_be_made_again
+from origenerator.relocate import followed_in_a_rows_file_lists
 from origenerator.thumbnail import generate_thumbnail
 from origenerator.trash import Trash, TrashedBatch
 from origenerator.workflows import workflow_named
@@ -90,11 +92,28 @@ def _trashed_path(record: dict, original: str) -> str:
     return str(held) if held is not None else original
 
 
-def restore(db, record: dict) -> str:
-    renamed = TrashedBatch.from_record(record.get("batch") or {}).restore()
-    db.restore_generation(with_files_renamed(record["row"], renamed))
+def restore(db, record: dict, *, where_it_would_be_made_today: OutputFolders | None = None) -> str:
+    row, batch = record["row"], TrashedBatch.from_record(record.get("batch") or {})
+    if where_it_would_be_made_today is not None and where_it_would_be_made_today.places.reorganized_library:
+        row = _headed_for_the_home_it_would_be_made_in(row, batch, where_it_would_be_made_today)
+    db.restore_generation(with_files_renamed(row, batch.restore()))
     db.forget_trashed(record["prompt_id"])
     return record["prompt_id"]
+
+
+def _headed_for_the_home_it_would_be_made_in(row: dict, batch: TrashedBatch, today: OutputFolders) -> dict:
+    home_of = {saved: home for _record, saved, home in homes_of_a_rows_files(
+        row, today.places, today, held_at=lambda saved: batch.holding(saved) or saved)
+        if home is not None}
+    batch.moves = [(_beside_its_items_file_at_home(original, home_of), trashed) for original, trashed in batch.moves]
+    followed, _how_many = followed_in_a_rows_file_lists(row, lambda files: sum(
+        follows(record, home_of, today.places, today.places) for record in files))
+    return {**row, **followed}
+
+
+def _beside_its_items_file_at_home(original: Path, home_of: dict[Path, Path]) -> Path:
+    return next((home.with_name(original.name) for saved, home in home_of.items()
+                 if (original.parent, original.stem) == (saved.parent, saved.stem)), original)
 
 
 def purge(db, record: dict) -> None:

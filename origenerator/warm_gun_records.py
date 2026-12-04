@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
-from app_support import library_layout
+from app_support import library_plays
 from app_support.gallery_records import GalleryReading, size_labels
 from app_support.gallery_rows import made_here
 from app_support.kino_folder import is_ai_video
@@ -39,7 +39,7 @@ class PlayedFromAReorganizedLibrary(NamedTuple):
     def ai_videos(self) -> Iterator[tuple[Path, bool]]:
         _one_flick, many_flicks = content.genau_flick_words()
         for video, filed in played_from_a_reorganized_library(self.library_root):
-            if filed.made_by_a_model and filed.presentation != library_layout.VR:
+            if not library_plays.plays_as_it_was_made(filed):
                 yield video, filed.item_type == many_flicks
 
 

@@ -116,3 +116,30 @@ def test_how_much_a_question_took_is_read_off_the_answer():
 def test_an_answer_with_no_json_in_it_is_no_answer():
     with pytest.raises(json.JSONDecodeError):
         local_llm.answer_of({"message": {"content": "sorry, no"}})
+
+
+def _loaded(models, *, model="huihui_ai/example:27b"):
+    asked = {}
+
+    def urlopen(request, timeout=None):
+        asked["url"], asked["timeout"] = request.full_url, timeout
+        if isinstance(models, Exception):
+            raise models
+        return _Resp({"models": [{"name": name, "model": name} for name in models]})
+
+    return local_llm.has_loaded(base_url="http://x/", model=model, opened=urlopen), asked
+
+
+def test_ollama_is_asked_which_models_it_holds_and_answers_quickly():
+    loaded, asked = _loaded(["huihui_ai/example:27b"])
+
+    assert loaded
+    assert asked == {"url": "http://x/api/ps", "timeout": local_llm.LOADED_ANSWERS_WITHIN_S}
+
+
+def test_a_model_ollama_does_not_hold_is_not_loaded():
+    assert not _loaded(["another/example:7b"])[0]
+
+
+def test_an_ollama_that_cannot_be_asked_holds_nothing():
+    assert not _loaded(OSError("Ollama is not running"))[0]

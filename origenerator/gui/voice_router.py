@@ -421,6 +421,8 @@ class VoiceRouter(QObject):
             settings=request_settings.settings_to_tell(workflow.param_definitions(), params),
             in_scenes=workflow.tells_a_story(), weights=workflow.prompts_take_weights,
             owner=self,
+            loading=lambda: self._answer_request(
+                slideshow, f"loading the model to work out “{spoken.text}”…", spoken, working=True),
             then=lambda revision, context=(row, workflow, params, spoken, shape, standing):
                 self._on_revised(context, revision, kept=kept))
 

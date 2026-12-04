@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import logging
 from functools import partial
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 
 import pytest
 
@@ -15,6 +15,7 @@ from origenerator.prompt_edit import (
     NO_ANSWER,
     REMOVE,
     REWRITTEN,
+    TOO_BUSY,
     UNANSWERED,
     WhatIsKnown,
     answer_to,
@@ -140,6 +141,15 @@ def test_a_model_that_cannot_be_asked_changes_nothing_and_says_the_model_did_not
     assert revision.action == UNANSWERED
     assert revision.answer == "The model couldn't answer, so nothing changed."
     assert caplog.messages == ["prompt_edit: the model could not answer the request (OSError)"]
+
+
+@pytest.mark.parametrize("ran_out", [TimeoutError("timed out"), URLError(TimeoutError("timed out"))])
+def test_a_model_out_of_time_changes_nothing_and_says_what_it_needs_is_too_busy(ran_out):
+    revision = work_out("a woman, soft light", "blurry", "freckles", ask=_Model(ran_out))
+
+    assert (revision.positive, revision.negative) == ("a woman, soft light", "blurry")
+    assert revision.action == UNANSWERED
+    assert revision.answer == TOO_BUSY
 
 
 def test_an_answer_that_is_no_list_of_changes_changes_nothing_and_says_the_model_did_not_answer():
@@ -508,16 +518,32 @@ def test_only_words_put_into_the_positive_prompt_are_checked():
     assert len(asked) == 1
 
 
-def test_a_model_still_reading_on_a_busy_computer_is_given_as_long_as_the_notes_give_theirs():
+def _timeout_sent(known: WhatIsKnown, *, now: float) -> float:
     sent = {}
 
     def ask(messages, **settings):
         sent.update(settings)
         return {"message": {"content": '{"changes": []}'}}
 
-    ask_the_model("a woman", "", "a hat, and no scarf", WhatIsKnown(), llm=ask)
+    ask_the_model("a woman", "", "a hat, and no scarf", known, llm=ask, clock=lambda: now)
+    return sent["timeout"]
 
-    assert sent["timeout"] == config.LOCAL_LLM_ANSWERS_WITHIN_S >= 1800
+
+def test_a_model_still_loading_is_given_as_long_as_the_notes_give_theirs():
+    assert _timeout_sent(WhatIsKnown(), now=100.0) == config.LOCAL_LLM_ANSWERS_WITHIN_S >= 1800
+
+
+def test_a_loaded_model_is_given_only_the_time_the_request_has_left():
+    assert _timeout_sent(WhatIsKnown(answer_by=107.5), now=100.0) == 7.5
+
+
+def test_a_request_already_out_of_time_does_not_ask_the_model():
+    def never(messages, **settings):
+        raise AssertionError("the model was asked")
+
+    with pytest.raises(TimeoutError):
+        ask_the_model("a woman", "", "a hat", WhatIsKnown(answer_by=100.0), llm=never,
+                      clock=lambda: 100.0)
 
 
 def test_asking_the_model_sends_one_question_and_leaves_the_model_loaded():

@@ -17,6 +17,7 @@ class RequestAim:
     values: list = field(default_factory=list)
     asking: str | None = None
     awaited: object | None = None
+    loading: bool = False
 
     def every_turn(self) -> list:
         return self.earlier + self.turns
@@ -63,6 +64,7 @@ class RequestAim:
 
 class RequestAims(QObject):
     answered = Signal(object, object)
+    loading = Signal(object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -78,16 +80,25 @@ class RequestAims(QObject):
         self._by_item.pop(prompt_id, None)
 
     def awaiting(self, aim: RequestAim, words: str, values: dict):
-        aim.asking, aim.awaited = words, object()
+        aim.asking, aim.awaited, aim.loading = words, object(), False
         return partial(self._take_answer, aim, values, aim.awaited)
+
+    def loading_of(self, aim: RequestAim):
+        return partial(self._take_loading, aim, aim.awaited)
 
     def cancel(self, aim: RequestAim) -> None:
         aim.asking = aim.awaited = None
+        aim.loading = False
+
+    def _take_loading(self, aim: RequestAim, awaited: object) -> None:
+        if aim.awaited is awaited:
+            aim.loading = True
+            self.loading.emit(aim)
 
     def _take_answer(self, aim: RequestAim, values: dict, awaited: object, revision) -> None:
         if aim.awaited is not awaited:
             return
-        said, aim.asking, aim.awaited = aim.asking, None, None
+        said, aim.asking, aim.awaited, aim.loading = aim.asking, None, None, False
         if revision is not None:
             aim.answered(revision.turn(said), {**values, **dict(revision.settings)})
         self.answered.emit(aim, revision)

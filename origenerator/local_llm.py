@@ -60,6 +60,19 @@ def let_go(*, base_url: str, model: str, timeout: float = 30.0, opened=None) -> 
     _post(base_url, {"model": model, "messages": [], "keep_alive": "0"}, timeout, opened)
 
 
+LOADED_ANSWERS_WITHIN_S = 2.0
+
+
+def has_loaded(*, base_url: str, model: str, opened=None) -> bool:
+    try:
+        asked = urllib.request.Request(base_url.rstrip("/") + "/api/ps", method="GET")
+        with (opened or urllib.request.urlopen)(asked, timeout=LOADED_ANSWERS_WITHIN_S) as response:
+            held = json.loads(response.read()).get("models") or []
+    except (OSError, ValueError):
+        return False
+    return any(model in (entry.get("name"), entry.get("model")) for entry in held)
+
+
 def _post(base_url: str, payload: dict, timeout: float, opened=None) -> dict:
     request = urllib.request.Request(
         base_url.rstrip("/") + "/api/chat", data=json.dumps(payload).encode("utf-8"),

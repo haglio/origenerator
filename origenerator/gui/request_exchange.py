@@ -34,6 +34,7 @@ from origenerator.gui.inflight import RunReading, cancel_tooltip
 
 _ASK = "What to change, e.g. two women"
 _REQUEST = "Request"
+_LOADING_THE_MODEL = "Loading the model"
 _FAILED = "couldn't work that into the prompts"
 _LINES_AT_MOST = 20
 _THUMBNAIL_LINES = 2
@@ -54,13 +55,14 @@ def _column_without_margins(host: QWidget) -> QVBoxLayout:
 
 
 class _Entry:
-    def __init__(self, turn, *, waiting: bool = False):
+    def __init__(self, turn, *, waiting: bool = False, loading: bool = False):
         self.said = turn[0]
         self.take(turn)
         self.waiting = waiting
+        self.loading = loading
 
     def take(self, turn) -> None:
-        self.waiting = False
+        self.waiting = self.loading = False
         self.answered = turn[1]
         turn = Turn(*turn)
         self.made = turn.made
@@ -367,15 +369,16 @@ class RequestExchange(QWidget):
         self._line.setEnabled(not waiting)
         if waiting:
             self._working.setFixedSize(self._request.size())
-            self._working.show_progress(_REQUEST, None)
+            self._working.show_progress(_LOADING_THE_MODEL if self._held[-1].loading else _REQUEST,
+                                        None)
         self._request.setHidden(waiting)
         self._working.setVisible(waiting)
 
-    def show_exchange(self, turns, *, started_on: str | None = None,
-                      asking: str | None = None, showing: str | None = None) -> None:
+    def show_exchange(self, turns, *, started_on: str | None = None, asking: str | None = None,
+                      showing: str | None = None, loading: bool = False) -> None:
         self._held = [_Entry(turn) for turn in turns]
         if asking:
-            self._held.append(_Entry((asking, ""), waiting=True))
+            self._held.append(_Entry((asking, ""), waiting=True, loading=loading))
         self._started_on = started_on
         self._showing = showing
         self._draw()
@@ -385,6 +388,11 @@ class RequestExchange(QWidget):
         self._held.append(_Entry((said, ""), waiting=True))
         self._draw()
         self._settle()
+
+    def loading_the_model(self) -> None:
+        if self._held and self._held[-1].waiting:
+            self._held[-1].loading = True
+            self._settle()
 
     def answered(self, turn) -> None:
         self._held[-1].take(turn)

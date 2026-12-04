@@ -23,9 +23,12 @@ def looping_movie(path: str, size: QSize, parent) -> QMovie:
     return _running(_fitted(path, size, parent))
 
 
-def play_in(label, path: str, size: QSize) -> QMovie:
+def play_in(label, path: str, size: QSize, *,
+            cache: QMovie.CacheMode = QMovie.CacheMode.CacheNone) -> QMovie:
     stop_what_plays_in(label)
     movie = _fitted(path, size, label)
+    # Qt: a QMovie told to keep its frames once it has started stops at the end of its first pass.
+    movie.setCacheMode(cache)
     # A QLabel handed a running movie repaints only the rect its frames fill,
     # leaving the previous video showing around one of another shape.
     label.setMovie(movie)

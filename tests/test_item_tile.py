@@ -813,6 +813,15 @@ def test_a_looping_tile_holds_still_while_its_window_is_minimized(qtbot, tmp_pat
     assert (minimized, movie.state()) == (QMovie.MovieState.Paused, QMovie.MovieState.Running)
 
 
+def test_a_looping_tile_loops_on_past_its_first_pass(qtbot, tmp_path):
+    _window, _tile, movie = _a_looping_tile_in_a_window(qtbot, tmp_path)
+
+    for _frame in range(2 * movie.frameCount()):
+        movie.jumpToNextFrame()
+
+    assert movie.state() == QMovie.MovieState.Running
+
+
 def test_a_looping_tile_keeps_its_frames_while_in_sight_and_none_once_out_of_it(qtbot, tmp_path):
     _window, tile, movie = _a_looping_tile_in_a_window(qtbot, tmp_path)
     for _frame in range(movie.frameCount()):

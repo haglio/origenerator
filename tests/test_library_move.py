@@ -210,3 +210,28 @@ def test_evolvers_copy_of_a_video_whose_workflow_is_no_longer_known_is_planned_w
         thumb_dir=tmp_path / "records" / "thumbnails")
 
     assert moves == [(tmp_path / "output/video/old.mp4", None), (sent, None)]
+
+
+def test_a_run_started_from_a_file_that_moved_names_that_files_home_wherever_its_settings_or_graph_name_it(
+        tmp_path, capsys):
+    gallery = _a_gallery_with_one_tall_image(tmp_path)
+    by_reference, by_path = "image/one.png [output]", str(tmp_path / "output" / "image" / "one.png")
+    gallery.insert_generation(NewGeneration(
+        prompt_id="b", workflow_name="wan22_i2v", workflow_version="1", source="generated",
+        params_json=json.dumps({"input_image": by_reference, "browsed": by_path, "words": "one.png", "steps": 4}),
+        workflow_json=json.dumps({"3": {"inputs": {"image": by_reference, "others": [by_path, 7]}}})))
+    _asked(tmp_path)
+    capsys.readouterr()
+
+    _asked(tmp_path, library_move.THE_FILES_HAVE_MOVED)
+    _asked(tmp_path, library_move.THE_FILES_HAVE_MOVED)
+
+    assert [json.loads(line) for line in capsys.readouterr().out.splitlines()] == [
+        {"records that follow": 2}, {"records that follow": 0}]
+    filed = "items/originals/images/2D/portrait/AI/origenerator/T2I_SDXL/one.png"
+    started_from = gallery.get_generation("b")
+    assert json.loads(started_from["params_json"]) == {
+        "input_image": f"{filed} [output]", "browsed": str(tmp_path / "library" / filed), "words": "one.png",
+        "steps": 4}
+    assert json.loads(started_from["workflow_json"]) == {
+        "3": {"inputs": {"image": f"{filed} [output]", "others": [str(tmp_path / "library" / filed), 7]}}}

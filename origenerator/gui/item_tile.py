@@ -148,8 +148,8 @@ class ItemTile(QWidget):
 
     def _fill_the_thumbnail(self, thumb_path: str | None, movie_path: str | None) -> None:
         if movie_path and Path(movie_path).exists():
-            play_in(self._image_label, movie_path, _IMAGE_SIZE).setCacheMode(
-                QMovie.CacheMode.CacheAll)
+            play_in(self._image_label, movie_path, _IMAGE_SIZE,
+                    cache=QMovie.CacheMode.CacheAll)
         elif thumb_path and Path(thumb_path).exists():
             pm = QPixmap(str(thumb_path))
             self._image_label.setPixmap(

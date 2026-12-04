@@ -508,6 +508,18 @@ def test_only_words_put_into_the_positive_prompt_are_checked():
     assert len(asked) == 1
 
 
+def test_a_model_still_reading_on_a_busy_computer_is_given_as_long_as_the_notes_give_theirs():
+    sent = {}
+
+    def ask(messages, **settings):
+        sent.update(settings)
+        return {"message": {"content": '{"changes": []}'}}
+
+    ask_the_model("a woman", "", "a hat, and no scarf", WhatIsKnown(), llm=ask)
+
+    assert sent["timeout"] == config.LOCAL_LLM_ANSWERS_WITHIN_S >= 1800
+
+
 def test_asking_the_model_sends_one_question_and_leaves_the_model_loaded():
     sent = {}
 

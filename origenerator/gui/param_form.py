@@ -39,7 +39,6 @@ from origenerator.gui.param_fields import (
     NO_TRAITS,
     NOT_KNOWN,
     FormHelpers,
-    WorkflowRow,
     WorkflowTraits,
     field_kind,
     grey_out_of_reach,
@@ -164,7 +163,7 @@ class ParamForm(QWidget):
         in_steps: bool = False,
     ):
         super().__init__(parent)
-        self._workflow_row: WorkflowRow | None = None
+        self._hosts_the_workflow_row = False
         self._lora_keys = tuple(traits.lora_keys)
         self.training = TrainingRows()
         self._heights = helpers.heights
@@ -452,17 +451,17 @@ class ParamForm(QWidget):
         rank = param_sections.key_rank(key)
         return sum(1 for k in present if param_sections.key_rank(k) < rank)
 
-    def host_the_workflow_row(self, workflow_row: WorkflowRow) -> None:
-        self._workflow_row = workflow_row
+    def host_the_workflow_row(self, dropdown: QComboBox) -> None:
+        self._hosts_the_workflow_row = True
         form = self._sections[param_sections.WORKFLOW_TITLE].content_form()
-        label_cell = LabelCell(workflow_row.warning, ElidingLabel("Workflow"), form.label_column)
-        copy = CopyButton(workflow_row.field.currentText)
+        label_cell = LabelCell(WarningMark(), ElidingLabel("Workflow"), form.label_column)
+        copy = CopyButton(dropdown.currentText)
         self._copy_buttons["workflow"] = copy
-        form.insertRow(0, label_cell, self._field_cell(workflow_row.field, (), copy, label_cell))
+        form.insertRow(0, label_cell, self._field_cell(dropdown, (), copy, label_cell))
         self._refresh_section_visibility()
 
     def _rows_above_keys(self, title: str) -> int:
-        return int(self._workflow_row is not None and title == param_sections.WORKFLOW_TITLE)
+        return int(self._hosts_the_workflow_row and title == param_sections.WORKFLOW_TITLE)
 
     def _refresh_section_visibility(self):
         for title, section in self._sections.items():

@@ -14,6 +14,7 @@ from typing import NamedTuple
 
 from PySide6.QtCore import QObject, QTimer
 
+from origenerator.graphics_card_work import graphics_card_work_between, read_graphics_card_work
 from origenerator.where_the_time_went import (
     LooksAtAThread,
     ProcessorTime,
@@ -146,6 +147,7 @@ class _Stall:
     began_reading: ProcessorTime
     looks: LooksAtAThread
     programs_when_seen: dict
+    graphics_card_when_seen: dict
 
 
 @dataclass
@@ -155,15 +157,17 @@ class _Unwritten:
     inside: Counter = field(default_factory=Counter)
     innermost: Counter = field(default_factory=Counter)
     held: Held = field(default_factory=Held)
+    graphics_card: Held = field(default_factory=Held)
 
     def add(self, lasted: float, spent: ProcessorTime, looks: LooksAtAThread,
-            held: Held) -> None:
+            held: Held, graphics_card: Held) -> None:
         inside, innermost = looks.seconds_inside(lasted)
         self.lasted.append(lasted)
         self.spent += spent
         self.inside += inside
         self.innermost += innermost
         self.held += held
+        self.graphics_card += graphics_card
 
     def said(self) -> str:
         longest_first = sorted(self.lasted, reverse=True)
@@ -180,13 +184,16 @@ class _Unwritten:
                 f"{most_often_first(self.inside, FUNCTIONS_NAMED_IN_A_MINUTE, '{:.2f}')}; "
                 f"and at which line of its own code it stood innermost: "
                 f"{most_often_first(self.innermost, LINES_NAMED_IN_A_MINUTE, '{:.2f}')}"
-                f"{_programs_said(self.held, 'they were')}")
+                f"{_programs_said(self.held, self.graphics_card, 'they were')}")
 
 
-def _programs_said(held: Held, who: str) -> str:
-    if not held.seconds:
-        return ""
-    return f"; and which programs had the processors while {who} seen stalled: {held.said()}"
+def _programs_said(held: Held, graphics_card: Held, who: str) -> str:
+    said = ""
+    if held.seconds:
+        said += f"; and which programs had the processors while {who} seen stalled: {held.said()}"
+    if graphics_card.seconds:
+        said += f"; and what the graphics card did while {who} seen stalled: {graphics_card.said()}"
+    return said
 
 
 @dataclass
@@ -207,7 +214,8 @@ class StallRecord:
     def __init__(self, window: AnsweringWindow, window_thread: int, *,
                  read: Callable[[], ProcessorTime], clock=time.monotonic, wall=time.time,
                  stacks=every_threads_stack, pause=None,
-                 programs: Callable[[], dict] = read_programs) -> None:
+                 programs: Callable[[], dict] = read_programs,
+                 graphics_card: Callable[[], dict] = read_graphics_card_work) -> None:
         self._window = window
         self._window_thread = window_thread
         self._read = read
@@ -215,6 +223,7 @@ class StallRecord:
         self._wall = wall
         self._stacks = stacks
         self._programs = programs
+        self._graphics_card = graphics_card
         self._program_names = ProgramNames()
         self._stopped = threading.Event()
         self._pause = pause or self._stopped.wait
@@ -240,7 +249,7 @@ class StallRecord:
             if self._stall is None:
                 self._stall = _Stall(asked_at, asked_on_the_wall, reading,
                                      LooksAtAThread(self._window_thread, stacks=self._stacks),
-                                     self._programs_now())
+                                     self._programs_now(), self._graphics_card_now())
             self._stall.looks.look()
             return
         now = self._clock()
@@ -258,6 +267,12 @@ class StallRecord:
         except OSError:
             return {}
 
+    def _graphics_card_now(self) -> dict:
+        try:
+            return self._graphics_card()
+        except OSError:
+            return {}
+
     def _keep_watching(self) -> None:
         try:
             while not self._stopped.is_set():
@@ -267,16 +282,19 @@ class StallRecord:
 
     def _note_the_stall(self, lasted: float, spent: ProcessorTime) -> None:
         self._minute.stalls.append(lasted)
-        held = held_between(self._stall.programs_when_seen, self._programs_now(),
-                            self._program_names)
+        programs = self._programs_now()
+        held = held_between(self._stall.programs_when_seen, programs, self._program_names)
+        graphics_card = graphics_card_work_between(self._stall.graphics_card_when_seen,
+                                                   self._graphics_card_now(), programs,
+                                                   self._program_names)
         if len(self._minute.stalls) > STALL_LINES_A_MINUTE:
-            self._minute.unwritten.add(lasted, spent, self._stall.looks, held)
+            self._minute.unwritten.add(lasted, spent, self._stall.looks, held, graphics_card)
             return
         began = datetime.fromtimestamp(self._stall.began_on_the_wall, UTC).astimezone()
         logger.info("Window stall: %.2f s without answering, from %s; %s; %s%s", lasted,
                     began.strftime("%H:%M:%S.%f")[:-3], spent.said(),
                     self._stall.looks.said_in_one_line(most=FUNCTIONS_NAMED_IN_A_STALL),
-                    _programs_said(held, "it was"))
+                    _programs_said(held, graphics_card, "it was"))
 
 
 def _now() -> str:

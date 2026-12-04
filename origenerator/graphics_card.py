@@ -34,6 +34,14 @@ def _comfyui_busy(comfyui) -> bool | None:
         return None
 
 
+def _say_who_kept_it(comfyui_busy: bool | None, holder: str | None, deadline_s: float) -> None:
+    if comfyui_busy:
+        logger.info("ComfyUI was still making something after %.0f s; the model is not loaded", deadline_s)
+    else:
+        logger.info("%s still held the graphics card after %.0f s; the model is not loaded",
+                    holder or "Another program", deadline_s)
+
+
 def wait_for_the_graphics_card(comfyui, holder: str, *, deadline_s: float = 600.0,
                                claim_path=None, **machine) -> bool:
     needed_mib = machine.get("needed_mib", GRAPHICS_CARD_MIB_NEEDED)
@@ -48,8 +56,7 @@ def wait_for_the_graphics_card(comfyui, holder: str, *, deadline_s: float = 600.
                 and card_claim.take(holder, pid, claim_path)):
             break
         if clock() >= deadline:
-            logger.info("The graphics card was still ComfyUI's or another program's after %.0f s; the "
-                        "model is not loaded", deadline_s)
+            _say_who_kept_it(busy, card_claim.holder_other_than(pid, claim_path), deadline_s)
             return False
         sleep(_POLL_S)
     if busy is None:

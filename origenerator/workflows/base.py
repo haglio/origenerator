@@ -199,7 +199,6 @@ class ParamDef:
     beside_model: str = ""
     folder: str = ""
     switch: bool = False
-    idle_because: str = ""
 
     def __post_init__(self):
         self.type = ParamType(self.type)

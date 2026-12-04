@@ -33,10 +33,6 @@ def _installed_pose_model(expert: str) -> str:
     return installed[0] if installed else ""
 
 
-_FOLLOWED_THROUGHOUT = ("WAN's pose models follow the Structure image fully for the whole "
-                        "drawing, so {row} does nothing here.")
-
-
 class Wan22T2iWorkflow(WorkflowTemplate):
     name = "wan22_t2i"
     version = "v002"
@@ -96,8 +92,7 @@ class Wan22T2iWorkflow(WorkflowTemplate):
                  model_dropdown("pose_unet_low", "Structure model (second pass)",
                                 defaults["pose_unet_low"], "diffusion_models",
                                 accepts=(WAN_FUN_CONTROL,), expert="low")),
-                idle={"controlnet_strength": _FOLLOWED_THROUGHOUT.format(row="Structure strength"),
-                      "controlnet_end": _FOLLOWED_THROUGHOUT.format(row="Structure hold")})),
+                left_off=("controlnet_strength", "controlnet_end"))),
             ParamDef("noise_seed", "Seed", ParamType.SEED, defaults["noise_seed"]),
             ParamDef("width", "Width", ParamType.INT, defaults["width"], min_val=64, max_val=2048, step=16),
             ParamDef("height", "Height", ParamType.INT, defaults["height"], min_val=64, max_val=2048, step=16),

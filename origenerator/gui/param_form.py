@@ -266,8 +266,7 @@ class ParamForm(QWidget):
         for row, (in_use, shut_down_help) in _IN_USE_WHILE.items():
             if row not in self._widgets:
                 continue
-            unused_because = (shut_down_help(values) if not in_use(values)
-                              else self._defs[row].idle_because)
+            unused_because = None if in_use(values) else shut_down_help(values)
             if unused_because:
                 self._shut_down[row] = unused_because
             else:

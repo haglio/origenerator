@@ -44,6 +44,8 @@ def _core() -> ReferenceSection:
                  said=_said(AppCommand.PAUSE, AppCommand.PLAY)
                  + said_to_the_slideshow(SlideshowCommand.PAUSE)),
             _row("pause everything and turn the OSR2 control off", said=_said(AppCommand.STOP)),
+            _row("open / close this reference — the question-mark button does the same",
+                 said=_said(AppCommand.REFERENCE, AppCommand.REFERENCE_CLOSE)),
             _row("open the slideshow", said=said_to_the_slideshow(SlideshowCommand.START)),
             _row("find", ("Ctrl+F",)),
             _row("back / forward", said=_said(AppCommand.BACK, AppCommand.FORWARD)),

@@ -9,6 +9,8 @@ from pathlib import Path
 from funestra.funestra_verbs import (
     CLEAR_FRAME,
     FORGET_VERSIONS,
+    HOLD_OFF,
+    HOLD_ON,
     HOLD_PICTURE,
     LOCK_OFF,
     LOCK_ON,
@@ -122,10 +124,9 @@ class FunestraSlideshow(QObject):
         self.action_presses = ActionPresses(lambda: self._set, lambda: self._actions,
                                             flash=self._flash, jump_to=self._jump_to,
                                             loop=self.slideshow_loop)
-        self._funestra_locked = False
-        self._locked = playing.locked
-        self._keep_told: bool | None = None
-        self._gesture_owed = False
+        self._locked = False
+        self._hold_told = False
+        self._gesture_owed_on: str | None = None
         self._the_session_leads = False
         self._refusal_checked = False
         self._loads_seen: str | None = None
@@ -137,6 +138,7 @@ class FunestraSlideshow(QObject):
             self._on_funestra = _heard(self.channel.status())
         self._publish()
         self._hand_over(land=opened_on_a_slide)
+        self._lock(playing.locked)
         QTimer.singleShot(0, self, self._look_for_scripts_from_now_on)
         self._timer = QTimer(self)
         self._timer.setInterval(_POLL_MS)
@@ -156,13 +158,12 @@ class FunestraSlideshow(QObject):
     def play(self, playing: Playing) -> None:
         if playing.actions is not None:
             self._actions = playing.actions
-        self._unlock()
-        self._locked = playing.locked
         self._take_set(replace(playing, opening=None))
         self._versions = {}
         self._take_versions(playing.versions or {})
-        self._hand_over(land=True)
-        self._publish()
+        with self._outbox.gathered():
+            self._hand_over(land=True)
+            self._lock(playing.locked)
 
     @looking_once
     def _hand_over(self, *, land: bool = False) -> None:
@@ -181,7 +182,7 @@ class FunestraSlideshow(QObject):
             self._comparing = False
             self._send(FORGET_VERSIONS)
         self._tell_the_pace()
-        self._tell_the_keep()
+        self._tell_the_hold()
         if lands:
             self._send(play_file(self._funestra_item(current)))
         self._send(RELOAD_PLAYLIST)
@@ -193,12 +194,11 @@ class FunestraSlideshow(QObject):
     def _funestra_pace(self) -> int:
         return 0 if self._comparing else self._pace.seconds
 
-    def _tell_the_keep(self, *, on_the_slide_he_locked: bool = False) -> None:
-        keeps = self._keeps()
-        if keeps != self._keep_told:
-            self._keep_told = keeps
-            self._send(LOCK_OFF if not keeps else
-                       self._lock_on_the_current() if on_the_slide_he_locked else LOCK_ON)
+    def _tell_the_hold(self) -> None:
+        holds = self._holds()
+        if holds != self._hold_told:
+            self._hold_told = holds
+            self._send(HOLD_ON if holds else HOLD_OFF)
 
     def _lock_on_the_current(self) -> str:
         current = self._set.playlist.current()
@@ -206,8 +206,8 @@ class FunestraSlideshow(QObject):
             return LOCK_ON
         return f"{LOCK_ON} {self._file_of(current)}"
 
-    def _keeps(self) -> bool:
-        return self._locked or self._request_holds_it or self._on_the_run()
+    def _holds(self) -> bool:
+        return self._request_holds_it or self._on_the_run()
 
     def _on_the_run(self) -> bool:
         current = self._set.playlist.current()
@@ -256,7 +256,7 @@ class FunestraSlideshow(QObject):
 
     def _pass_changed(self, kept: bool) -> None:
         if self._set.loop is not None:
-            self._unlock()
+            self._lock(False)
         self._hand_over(land=not kept)
         self._publish()
 
@@ -280,7 +280,8 @@ class FunestraSlideshow(QObject):
     def _follow_the_funestra(self, fields: dict) -> None:
         status = parse_status(fields)
         self.transport.heard(status, fields)
-        self._funestra_locked = status.locked
+        locked_on_before = self._on_funestra.item if self._locked else None
+        self._locked = status.locked
         asked_for = self._a_step_was_asked_for(fields)
         if asked_for and fields.get("asked_load") == fields.get("loads"):
             self._on_screen.a_change_was_asked_for()
@@ -292,19 +293,19 @@ class FunestraSlideshow(QObject):
         if moved:
             self._follow(status.video)
             self._held_short = False
-            self._hold_what_is_being_made_for_half()
             self._frame_on_funestra = None
             self._show_what_is_being_made()
+            self._hold_what_is_being_made_for_half()
         if asked_for and self._mind_a_step(asked_for):
             self._send(NEXT)
         self._step_past_a_file_that_would_not_open(fields, status)
-        self._tell_the_keep()
-        self._give_the_lock_its_gesture()
+        self._tell_the_hold()
+        self._give_the_lock_its_gesture(locked_on_before=locked_on_before)
 
     def _hold_what_is_being_made_for_half(self) -> None:
         current, pace = self._set.playlist.current(), self._funestra_pace()
         held_for = self._set.pace_for(current, pace) if current is not None else pace
-        if held_for < pace and not self._keeps():
+        if held_for < pace:
             self._send(f"{HOLD_PICTURE} {held_for:g}")
             self._held_short = True
         elif self._held_short:
@@ -319,7 +320,7 @@ class FunestraSlideshow(QObject):
         self._refusal_checked = True
         logger.warning("The %s Funestra would not open a file; stepping past it: %s, which is %s",
                        self._shape, status.video, _on_disk_or_not(status.video))
-        self._unlock()
+        self._lock(False)
         self._send(NEXT)
 
     def _show_what_is_being_made(self) -> None:
@@ -448,7 +449,7 @@ class FunestraSlideshow(QObject):
         return int(fields.get("asked_step") or 0)
 
     def _mind_a_step(self, delta: int) -> bool:
-        self._unlock()
+        self._lock(False)
         played_on = delta > 0 and self._play_on_past_a_pass_of_one()
         self._leave_the_versions()
         return played_on
@@ -461,19 +462,23 @@ class FunestraSlideshow(QObject):
         self.set_locked(not self.locked)
 
     def set_locked(self, locked: bool, *, the_session_leads: bool = False) -> bool:
-        if locked == self.locked:
-            return False
+        changes = locked != self.locked
         self._lock(locked, by_him=True)
-        if locked:
-            self._gesture_owed = True
+        current = self._set.playlist.current()
+        if locked and current is not None:
+            self._gesture_owed_on = self._file_of(current)
             self._the_session_leads = the_session_leads
-            self._give_the_lock_its_gesture()
-        return True
+        return changes
 
-    def _give_the_lock_its_gesture(self) -> None:
-        if not (self._gesture_owed and self._funestra_locked):
+    def _give_the_lock_its_gesture(self, *, locked_on_before: str | None) -> None:
+        owed_on, locked_on = self._gesture_owed_on, self._on_funestra.item
+        if owed_on is None or not self._locked:
             return
-        self._gesture_owed = False
+        if locked_on == locked_on_before:
+            if locked_on == owed_on:
+                self._gesture_owed_on = None
+            return
+        self._gesture_owed_on = None
         self.favorite()
         self._enhance_current()
         prompt_id = self._set.current_prompt_id()
@@ -483,15 +488,11 @@ class FunestraSlideshow(QObject):
     def _lock(self, on: bool, *, by_him: bool = False) -> None:
         if on:
             self._set.end_loop()
-        self._locked = on
-        if not on:
-            self._gesture_owed = False
-        self._tell_the_keep(on_the_slide_he_locked=by_him)
+            self._send(self._lock_on_the_current() if by_him else LOCK_ON)
+        else:
+            self._gesture_owed_on = None
+            self._send(LOCK_OFF)
         self._publish()
-
-    def _unlock(self) -> None:
-        if self.locked:
-            self._lock(False)
 
     def slideshow_cull(self) -> None:
         item = self._set.playlist.current()
@@ -562,11 +563,11 @@ class FunestraSlideshow(QObject):
         self._hand_over(land=True)
 
     def retune(self, items) -> None:
-        self._unlock()
+        self._lock(False)
         self._set.retune(items)
 
     def reorder(self, items, *, order_label: str, keep_slide: bool = False) -> None:
-        self._unlock()
+        self._lock(False)
         self._set.reorder(items, order_label=order_label, keep_slide=keep_slide)
 
     def show_item(self, path, *, lock: bool = False) -> bool:
@@ -591,7 +592,7 @@ class FunestraSlideshow(QObject):
         self.show_item(path, lock=True)
 
     def _jump_to(self, slide) -> None:
-        self._unlock()
+        self._lock(False)
         self._set.jump_to(slide)
         self._leave_the_versions()
         self._send(play_file(self._funestra_item(slide)))
@@ -630,7 +631,7 @@ class FunestraSlideshow(QObject):
             self._flash(looping_note(self._set))
         else:
             self._flash("Unlocked" if self.locked else "Loop off")
-            self._unlock()
+            self._lock(False)
 
     def slideshow_more_seeds(self) -> None:
         if self._set.more_seeds():
@@ -895,7 +896,7 @@ class FunestraSlideshow(QObject):
 
     def pause_for_request(self, paused: bool, note: str = "") -> None:
         self._request_holds_it = paused
-        self._tell_the_keep()
+        self._tell_the_hold()
         self.shown.dictating(note if paused else "")
 
     def note_request(self, message: str, request=None, *, working: bool = False,
@@ -969,8 +970,8 @@ class FunestraSlideshow(QObject):
         self._open = False
         if self._comparing:
             self._send(f"{SET_PACE} {self._pace.seconds}")
-        if self._keep_told and not self._locked:
-            self._send(LOCK_OFF)
+        if self._hold_told:
+            self._send(HOLD_OFF)
         slide = self._set.playlist.current()
         self._timer.stop()
         self.shown.gone()

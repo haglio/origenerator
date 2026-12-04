@@ -70,6 +70,7 @@ from tests.gallery_view_support import (
 )
 from tests.marked_words import words
 from tests.real_db import keep_on_disk, kept_file, kept_on_disk
+from tests.slideshow_hud_support import tick_the_funestra
 from tests.text_readers import clip_reader
 from tests.waiting import until
 
@@ -449,11 +450,11 @@ def test_saying_request_pauses_the_slideshow_until_over(qtbot, tmp_path, monkeyp
     view = _requesting_view(qtbot, tmp_path, monkeypatch)
 
     view._voice.listener.speak("Request.")
-    assert view.slideshows.showing._keeps()
+    assert view.slideshows.showing._holds()
     assert "Request" in words(view.slideshows.showing.shown._note)
 
     view._voice.listener.speak("no hat. Submit.")
-    assert not view.slideshows.showing._keeps()
+    assert not view.slideshows.showing._holds()
 
 
 def test_a_finished_request_stands_in_every_job_queue_until_its_job_does(
@@ -636,7 +637,7 @@ def test_a_request_that_never_hears_over_says_so_and_resumes(
     view._voice.listener.speak("Request.")
     view._voice.listener.speak("no hat")
 
-    assert not view.slideshows.showing._keeps()
+    assert not view.slideshows.showing._holds()
     assert "never heard" in words(view.slideshows.showing.shown._note)
     assert view._live_jobs == {}
 
@@ -682,13 +683,21 @@ def test_a_request_landing_takes_the_place_of_its_image_on_a_slideshow_locked_on
     view = _requesting_view(qtbot, tmp_path, monkeypatch)
     _speak_request(view, qtbot, "Request, no hat, submit.")
     slideshow = view.slideshows.showing
-    slideshow.show_item(kept_file("sdxl_t2i_orig.png"), lock=True)
     (job,) = view._live_jobs.values()
+    monkeypatch.setattr(slideshow, "_enhance_current", lambda: None)
+    slideshow.show_item(kept_file("sdxl_t2i_orig.png"), lock=True)
+    _the_funestra_answers(slideshow)
 
     _comfyui_finishes(view._client, job)
     view.refresh()
+    _the_funestra_answers(slideshow)
 
     assert (slideshow.voice_target(), slideshow.locked) == (job.prompt_id, True)
+
+
+def _the_funestra_answers(slideshow) -> None:
+    tick_the_funestra(slideshow)
+    slideshow.tick()
 
 
 def test_a_request_item_shows_its_words_in_its_tab_s_request_section(

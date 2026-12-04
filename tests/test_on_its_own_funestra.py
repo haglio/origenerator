@@ -118,7 +118,7 @@ def _time_passes(view, seconds: float):
 
 
 def _will_move_on(view) -> bool:
-    return not view._paused and not view.slideshow._keeps()
+    return not view._paused and not view.slideshow.locked and not view.slideshow._holds()
 
 
 def _wired(kw: dict) -> dict:
@@ -1326,6 +1326,7 @@ def test_asking_to_let_go_releases_only_what_was_locked(qtbot):
     view.slideshow.set_locked(True)
     _settle(view)
     assert view.slideshow.set_locked(False) is True
+    _settle(view)
     assert not view.slideshow.locked
 
 

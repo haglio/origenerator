@@ -50,6 +50,7 @@ from tests.gallery_view_support import (
 )
 from tests.qt_exec import faking_exec
 from tests.real_db import database_of, keep_on_disk
+from tests.test_funestra_slideshow import _says
 from tests.test_slideshow_hud import _inflight
 
 
@@ -99,7 +100,7 @@ def test_side_verbs_drive_the_slideshow_holding_that_region(qtbot, tmp_path, mon
     (tmp_path / "origenerator_cmd.txt").write_text("PORTRAIT_NEXT\n", encoding="utf-8")
     bridge._tick()
 
-    assert _told(tmp_path, "portrait") == ["NEXT"]
+    assert _told(tmp_path, "portrait") == ["LOCK_OFF", "NEXT"]
 
 
 def test_a_verb_for_an_empty_region_is_dropped(qtbot, tmp_path):
@@ -114,26 +115,37 @@ def test_a_verb_for_an_empty_region_is_dropped(qtbot, tmp_path):
 
 def test_lock_verb_locks_the_slide(qtbot, tmp_path, monkeypatch):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
-    slideshow = _open_portrait_slideshow(qtbot, view, monkeypatch, tmp_path)
+    _open_portrait_slideshow(qtbot, view, monkeypatch, tmp_path)
 
     (tmp_path / "origenerator_cmd.txt").write_text("PORTRAIT_LOCK\n", encoding="utf-8")
     bridge._tick()
 
-    assert slideshow.locked
+    assert _lock_told(tmp_path) == "LOCK_ON"
+
+
+def _lock_told(tmp_path) -> str | None:
+    locks = [verb.split()[0] for verb in _told(tmp_path, "portrait") if verb.startswith("LOCK_")]
+    return locks[-1] if locks else None
+
+
+def _the_funestra_says_it_locked(slideshow) -> None:
+    _says(slideshow, video=str(slideshow._set.playlist.current().path), locked=True)
+    slideshow.tick()
 
 
 def test_the_spoken_lock_and_unlock_each_leave_the_slide_the_way_they_name(
         qtbot, tmp_path, monkeypatch):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
-    slideshow = _open_portrait_slideshow(qtbot, view, monkeypatch, tmp_path)
-    held = []
+    _open_portrait_slideshow(qtbot, view, monkeypatch, tmp_path)
+    _told(tmp_path, "portrait")
+    asked = []
 
     for line in ("portrait_lock_on", "portrait_lock_on", "portrait_lock_off",
                  "portrait_lock_off"):
         _press(bridge, tmp_path, line)
-        held.append(slideshow.locked)
+        asked.append(_lock_told(tmp_path))
 
-    assert held == [True, True, False, False]
+    assert asked == ["LOCK_ON", "LOCK_ON", "LOCK_OFF", "LOCK_OFF"]
 
 
 def test_reset_verb_puts_the_side_back_how_it_started(qtbot, tmp_path, monkeypatch):
@@ -141,12 +153,13 @@ def test_reset_verb_puts_the_side_back_how_it_started(qtbot, tmp_path, monkeypat
     slideshow = _open_portrait_slideshow(qtbot, view, monkeypatch, tmp_path)
     slideshow._set.playlist.jump_to(2)
     slideshow.slideshow_toggle_lock()
-    assert slideshow.locked
+    _the_funestra_says_it_locked(slideshow)
+    _told(tmp_path, "portrait")
 
     (tmp_path / "origenerator_cmd.txt").write_text("PORTRAIT_RESET\n", encoding="utf-8")
     bridge._tick()
 
-    assert not slideshow.locked
+    assert _lock_told(tmp_path) == "LOCK_OFF"
     assert slideshow._set.playlist.index == 0
 
 
@@ -875,8 +888,8 @@ def test_a_run_watched_on_a_funestra_is_held_there_while_it_is_made_still_moving
     _a_run_watched_on_a_funestra(qtbot, tmp_path)
 
     told = _told(tmp_path, "landscape")
-    locks = [verb for verb in told if verb.startswith("LOCK_")]
-    assert (locks[-1], "SET_PACE 0" in told) == ("LOCK_ON", False)
+    holds = [verb for verb in told if verb in ("HOLD_ON", "HOLD_OFF")]
+    assert (holds[-1], "SET_PACE 0" in told) == ("HOLD_ON", False)
 
 
 def test_a_run_watched_on_a_funestra_lands_there_as_its_finished_item(
@@ -904,12 +917,15 @@ def test_the_sessions_loop_key_reaches_the_slideshow_on_that_side(qtbot, tmp_pat
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     slideshow = _open_portrait_slideshow(qtbot, view, monkeypatch, tmp_path)
 
-    _press(bridge, tmp_path, "portrait_loop")
-    assert slideshow.locked, (
-        "a slideshow of items no library maps has nothing to loop, so the press is the lock")
+    _told(tmp_path, "portrait")
 
     _press(bridge, tmp_path, "portrait_loop")
-    assert not slideshow.locked
+    assert _lock_told(tmp_path) == "LOCK_ON", (
+        "a slideshow of items no library maps has nothing to loop, so the press is the lock")
+
+    _the_funestra_says_it_locked(slideshow)
+    _press(bridge, tmp_path, "portrait_loop")
+    assert _lock_told(tmp_path) == "LOCK_OFF"
 
 
 def test_the_maps_own_verbs_all_reach_the_slideshow(qtbot, tmp_path, monkeypatch):

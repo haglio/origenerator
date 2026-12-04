@@ -677,6 +677,8 @@ def test_the_huds_map_is_the_gamma_around_the_slide_on_screen(qtbot, tmp_path, m
     assert model.locked is False
 
     slideshow.slideshow_toggle_lock()
+    _the_funestra_says(slideshow, locked=True)
+    slideshow.tick()
     assert slideshow_hud_model("portrait", slideshow).locked is True
 
 
@@ -732,7 +734,8 @@ def test_a_hud_map_click_jumps_the_slideshow_to_that_item(qtbot, tmp_path, monke
     slideshow.show_item(str(still_b), lock=True)
 
     assert slideshow._set.playlist.current()[0] == str(still_b)
-    assert slideshow.locked
+    told = consume_command_file(slideshow.channel.command_file, uppercase=False)
+    assert [verb for verb in told if verb.startswith("LOCK_")][-1].startswith("LOCK_ON")
 
 
 def test_a_latest_slideshow_plays_newest_first_not_shuffled(qtbot, tmp_path, monkeypatch):

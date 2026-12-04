@@ -8,14 +8,16 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
+from app_support import library_layout
 from app_support.gallery_records import GalleryReading, size_labels
 from app_support.gallery_rows import made_here
 from app_support.kino_folder import is_ai_video
 
-from origenerator import config
+from origenerator import config, content
 from origenerator.evolver_agreement import evolver_checkout, records_folder
 from origenerator.evolver_export import PARTIAL_MARKER
 from origenerator.media import MediaType, VideoHeader, media_type_from_filename, video_header
+from origenerator.non_ai_videos import played_from_a_reorganized_library
 
 FILE_NAME = "gallery_records.json"
 
@@ -25,21 +27,34 @@ class PlayedFrom(NamedTuple):
     kino: Path
     genau: Path
 
+    def ai_videos(self) -> Iterator[tuple[Path, bool]]:
+        for folder in (self.kino, self.genau):
+            for video in _videos_in(folder, self.library_root):
+                yield video, folder == self.genau
 
-def records_for_the_phone(rows: list[dict], played_from: PlayedFrom, *,
+
+class PlayedFromAReorganizedLibrary(NamedTuple):
+    library_root: Path
+
+    def ai_videos(self) -> Iterator[tuple[Path, bool]]:
+        _one_flick, many_flicks = content.genau_flick_words()
+        for video, filed in played_from_a_reorganized_library(self.library_root):
+            if filed.made_by_a_model and filed.presentation != library_layout.VR:
+                yield video, filed.item_type == many_flicks
+
+
+def records_for_the_phone(rows: list[dict], played_from: PlayedFrom | PlayedFromAReorganizedLibrary, *,
                           measured: Callable[[Path, dict, bool], dict]) -> dict[str, dict]:
     reading = GalleryReading(rows)
     records, measured_rows = {}, {}
-    for folder in (played_from.kino, played_from.genau):
-        for video in _videos_in(folder, played_from.library_root):
-            row = reading.row_of(video)
-            if row is None:
-                continue
-            genau = folder == played_from.genau
-            row = measured_rows[row["prompt_id"]] = measured(
-                video, measured_rows.get(row["prompt_id"], row), genau)
-            records[video.relative_to(played_from.library_root).as_posix()] = reading.record_of(
-                row, where=video, genau=genau)
+    for video, genau in played_from.ai_videos():
+        row = reading.row_of(video)
+        if row is None:
+            continue
+        row = measured_rows[row["prompt_id"]] = measured(
+            video, measured_rows.get(row["prompt_id"], row), genau)
+        records[video.relative_to(played_from.library_root).as_posix()] = reading.record_of(
+            row, where=video, genau=genau)
     return records
 
 
@@ -80,9 +95,10 @@ class PhoneRecords:
     def of_this_library(cls, db, *, preview: bool, **timing) -> PhoneRecords:
         records = None if preview else records_folder(evolver_checkout(), config.LIBRARY_ROOT)
         held = records is not None and records.is_dir()
+        reorganized = config.OUTPUT_PLACES.reorganized_library
         return cls(db, write_to=records / FILE_NAME if held else None,
-                   played_from=PlayedFrom(config.LIBRARY_ROOT, config.KINO_UPSCALES_DIR,
-                                          config.GENAU_DIR), **timing)
+                   played_from=PlayedFrom(config.LIBRARY_ROOT, config.KINO_UPSCALES_DIR, config.GENAU_DIR)
+                   if reorganized is None else PlayedFromAReorganizedLibrary(reorganized), **timing)
 
     def watch(self) -> None:
         if self._write_to is None:

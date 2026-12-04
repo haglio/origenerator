@@ -44,7 +44,7 @@ from origenerator.gui.drop_zone import DropZone
 from origenerator.gui.eliding import ElidingLabel
 from origenerator.gui.generation_drag import generation_mime
 from origenerator.gui.item_type_icon import VideoLength
-from origenerator.gui.param_fields import NO_TRAITS, FormHelpers, WorkflowRow, WorkflowTraits
+from origenerator.gui.param_fields import NO_TRAITS, FormHelpers, WorkflowTraits
 from origenerator.gui.param_form import (
     AUDIO_OFF_HELP,
     BOTH_STRENGTHS_ONE_HELP,
@@ -300,7 +300,7 @@ def test_the_workflow_row_copies_the_workflow_it_shows(qtbot):
     dropdown = QComboBox()
     dropdown.addItems(["Sample T2I", "Sample I2V"])
     dropdown.setCurrentIndex(1)
-    form.host_the_workflow_row(WorkflowRow(QWidget(), dropdown))
+    form.host_the_workflow_row(dropdown)
 
     form._copy_buttons["workflow"].click()
 

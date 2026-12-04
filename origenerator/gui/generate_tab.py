@@ -117,7 +117,6 @@ from origenerator.gui.panes import PaneSplitter, pane
 from origenerator.gui.param_form import (
     FormHelpers,
     ParamForm,
-    WorkflowRow,
     WorkflowTraits,
 )
 from origenerator.gui.prompt_marks import RESOLVE_DUPLICATES
@@ -456,7 +455,8 @@ class GenerateTab(DropZones):
         buttons.addLayout(self._build_button_row(), 1)
         self._viewport_column.addLayout(buttons)
         self._settings_split = PaneSplitter(Qt.Orientation.Vertical)
-        settings_side = beside_its_mini_toc(GENERATION_SETTINGS, self._settings_scroll)
+        settings_side = beside_its_mini_toc(GENERATION_SETTINGS, self._settings_scroll,
+                                            above=self._workflow_warning)
         self._item_pane = beside_its_mini_toc(ITEM_INFO, self._item_scroll)
         line_up((settings_side.findChild(MiniToc), self._item_pane.findChild(MiniToc)))
         self._settings_split.addWidget(settings_side)
@@ -753,14 +753,11 @@ class GenerateTab(DropZones):
         self._param_form.deleteLater()
         self._param_form = None
 
-    def _workflow_row(self) -> WorkflowRow:
-        return WorkflowRow(self._workflow_warning, self._workflow_dropdown)
-
     def _clear_form(self):
         had_form = self._param_form is not None
         if self._bare_form is None:
             self._bare_form = ParamForm([])
-            self._bare_form.host_the_workflow_row(self._workflow_row())
+            self._bare_form.host_the_workflow_row(self._workflow_dropdown)
             self._form_host_column.addWidget(self._bare_form)
         self._detach_form()
         self._form_workflow_key = None
@@ -771,7 +768,7 @@ class GenerateTab(DropZones):
         self._detach_form()
         self._drop_bare_form()
         self._param_form = form
-        self._param_form.host_the_workflow_row(self._workflow_row())
+        self._param_form.host_the_workflow_row(self._workflow_dropdown)
         self._param_form.changed.connect(self.form_edited)
         self._param_form.text_fields_changed.connect(self.prompt_fields_changed)
         self._param_form.changed.connect(self._note_user_edit)

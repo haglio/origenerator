@@ -115,22 +115,36 @@ def line_up(tocs: tuple[MiniToc, ...]) -> None:
 
 
 class _PaneWithMiniToc(QWidget):
-    def __init__(self, heading: str, scroll: QScrollArea):
+    def __init__(self, heading: str, scroll: QScrollArea, above: QWidget | None):
         super().__init__()
         self._toc = MiniToc(heading, scroll)
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
         row.addWidget(self._toc)
-        row.addWidget(scroll, 1)
+        row.addLayout(_scroll_under(above, scroll), 1)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self._toc.show_if_there_is_room()
 
 
-def beside_its_mini_toc(heading: str, scroll: QScrollArea) -> QWidget:
-    return _PaneWithMiniToc(heading, scroll)
+def _scroll_under(above: QWidget | None, scroll: QScrollArea) -> QVBoxLayout:
+    column = QVBoxLayout()
+    column.setContentsMargins(0, 0, 0, 0)
+    column.setSpacing(0)
+    if above is not None:
+        holder = QHBoxLayout()
+        holder.setContentsMargins(MARGIN_STANDARD, MARGIN_STANDARD, MARGIN_STANDARD, 0)
+        holder.addWidget(above, 0, Qt.AlignmentFlag.AlignLeft)
+        column.addLayout(holder)
+    column.addWidget(scroll, 1)
+    return column
+
+
+def beside_its_mini_toc(heading: str, scroll: QScrollArea,
+                        above: QWidget | None = None) -> QWidget:
+    return _PaneWithMiniToc(heading, scroll, above)
 
 
 def scroll_floor(scroll: QScrollArea) -> int:

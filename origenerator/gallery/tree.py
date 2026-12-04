@@ -4,6 +4,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from typing import NamedTuple
 
 from app_support.gallery_rows import source_of
 
@@ -477,6 +478,13 @@ def start_frame_index(rows: list[dict]) -> dict:
     )
 
 
+class _KeptFolder(NamedTuple):
+    parts: list
+    depends_on: tuple
+    folder: object
+    inside: dict
+
+
 class KeptFolders:
     def __init__(self, before: KeptFolders | None = None, *, drawn_with: tuple = (),
                  named_with: object = None):
@@ -490,11 +498,18 @@ class KeptFolders:
 
     def kept(self, key, parts: list, make: Callable, *made_from, depends_on: tuple = ()):
         before = self._before.get(key)
-        same = (before is not None and all_the_same(before[0], parts)
-                and before[1] == depends_on)
-        folder = before[2] if same else make(*made_from)
-        self._now[key] = (parts, depends_on, folder)
-        return folder
+        same = (before is not None and all_the_same(before.parts, parts)
+                and before.depends_on == depends_on)
+        self._now[key] = before if same else self._made(before, parts, depends_on, make, made_from)
+        return self._now[key].folder
+
+    def _made(self, before: _KeptFolder | None, parts, depends_on, make, made_from) -> _KeptFolder:
+        around = self._before, self._now
+        self._before, self._now = before.inside if before is not None else {}, {}
+        folder = make(*made_from)
+        inside = self._now
+        self._before, self._now = around
+        return _KeptFolder(parts, depends_on, folder, inside)
 
 
 def all_the_same(these, those) -> bool:

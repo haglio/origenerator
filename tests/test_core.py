@@ -1719,12 +1719,12 @@ def _headset_tick(win) -> None:
 
 def test_a_crossing_leaves_the_panes_side_by_side(qtbot, tmp_path):
     win = _window(qtbot, tmp_path, fun_time=_hosted_with_a_channel(tmp_path))
-    assert win._gallery_view._arrangement.stack is not None, "it did not open folded"
+    assert win._gallery_view._arrangement.folded, "it did not open folded"
 
     _say(win, tmp_path, f"HAND_OVER|{tmp_path / 'frame.bin'}|{tmp_path / 'input.txt'}")
     assert win.hands_its_window_over is not None
 
-    assert win._gallery_view._arrangement.stack is None, "the room got the upright fold"
+    assert not win._gallery_view._arrangement.folded, "the room got the upright fold"
 
 
 def test_a_crossing_takes_the_presses_the_room_writes(qtbot, tmp_path):
@@ -2431,7 +2431,7 @@ def test_a_window_handed_back_can_be_taken_by_the_next_session(qtbot, tmp_path):
     win.become_standalone()
 
     assert _fills(win, LANDSCAPE_MONITOR)
-    assert win._gallery_view._arrangement.stack is None
+    assert not win._gallery_view._arrangement.folded
     qtbot.waitUntil(lambda: win.findChildren(FunTimeBridge) == [])
 
 

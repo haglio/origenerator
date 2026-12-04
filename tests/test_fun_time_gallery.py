@@ -16,7 +16,7 @@ from funestra.status import FunestraStatus, status_fields
 from PIL import Image
 from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QKeyEvent, QMovie, QPixmap
-from PySide6.QtWidgets import QApplication, QLabel, QSplitter
+from PySide6.QtWidgets import QApplication, QLabel
 from shared_ui.message_shape import INFO, WARNING
 from shared_ui.testing import icons_drawn
 
@@ -164,25 +164,62 @@ def test_fun_time_gallery_does_not_put_the_standalone_osr2_state_on_but_hands_it
         "one state file")
 
 
+def _the_panes(view):
+    arrangement = view._arrangement
+    return (view.generate_pane, arrangement.folder_panes.widget(0),
+            arrangement.folder_panes.widget(1), view.job_queue.view)
+
+
+def _placement(view) -> dict[str, bool]:
+    generate, toc, gallery, queue = (
+        pane.rect().translated(pane.mapTo(view, QPoint())) for pane in _the_panes(view))
+    return {
+        "the Generate pane over the TOC": generate.bottom() < toc.top(),
+        "the TOC beside the Gallery pane": (toc.right() < gallery.left()
+                                            and toc.top() == gallery.top()),
+        "the Job Queue under the TOC": toc.bottom() < queue.top(),
+        "the Job Queue beside the Generate pane": queue.right() < generate.left(),
+    }
+
+
+def _shown(qtbot, view, size=(600, 900)):
+    view.resize(*size)
+    with qtbot.waitExposed(view):
+        view.show()
+    return view
+
+
+_FOLDED = {"the Generate pane over the TOC": True, "the TOC beside the Gallery pane": True,
+           "the Job Queue under the TOC": True, "the Job Queue beside the Generate pane": False}
+_SIDE_BY_SIDE = {"the Generate pane over the TOC": False, "the TOC beside the Gallery pane": True,
+                 "the Job Queue under the TOC": True, "the Job Queue beside the Generate pane": True}
+
+
 def test_fun_time_gallery_stacks_the_generate_tabs_over_the_gallery_pane(qtbot):
-    view = _fun_time_view(qtbot)
-    stack = view._arrangement.stack
-    assert isinstance(stack, QSplitter)
-    assert stack.orientation() == Qt.Orientation.Vertical
-    assert stack.count() == 3
-    assert stack.widget(0).findChild(type(view.generate_pane)) is view.generate_pane
-    assert stack.widget(1) is view._arrangement.panes
-    assert view._arrangement.panes.count() == 2
-    assert view._arrangement.panes.widget(1) is view._arrangement.folder_panes
-    assert stack.widget(2) is view.job_queue.view
+    view = _shown(qtbot, _fun_time_view(qtbot))
+
+    assert view._arrangement.folded
+    assert _placement(view) == _FOLDED
+
+
+def test_a_gallery_folds_into_a_session_and_back_without_moving_a_pane_out_of_its_place(qtbot):
+    view = GalleryView(database_of([]))
+    qtbot.addWidget(view)
+    holders = [pane.parentWidget() for pane in _the_panes(view)]
+
+    view.become_hosted(_session())
+    held_while_hosted = [pane.parentWidget() for pane in _the_panes(view)]
+    view.become_standalone()
+
+    assert held_while_hosted == holders, (
+        "a pane moved to another holder takes every widget in it through Qt's restyling, which"
+        " froze the window for seconds as Fun Time took it in")
+    assert [pane.parentWidget() for pane in _the_panes(view)] == holders
 
 
 def test_fun_time_gallery_gives_the_lower_corner_to_the_queue(qtbot):
-    view = _fun_time_view(qtbot)
-    view.resize(600, 900)
-    with qtbot.waitExposed(view):
-        view.show()
-    toc = view._arrangement.panes.widget(0)
+    view = _shown(qtbot, _fun_time_view(qtbot))
+    toc = view._arrangement.folder_panes.widget(0)
     corner = view.job_queue.view.mapTo(view, view.job_queue.view.rect().bottomLeft())
     tree_foot = toc.mapTo(view, toc.rect().bottomLeft())
     assert tree_foot.y() < corner.y()
@@ -206,13 +243,10 @@ def test_fun_time_gallery_has_no_chevron_to_fold_its_toc_away(qtbot):
 
 
 def test_fun_time_gallery_opens_its_toc_wider_than_a_window_of_its_own_starts_it(qtbot):
-    view = _fun_time_view(qtbot)
-    view.resize(900, 1400)
-    with qtbot.waitExposed(view):
-        view.show()
+    view = _shown(qtbot, _fun_time_view(qtbot), (900, 1400))
 
     assert SESSION_TOC_OPENING_WIDTH > TOC_OPENING_WIDTH
-    assert view._arrangement.panes.widget(0).width() == SESSION_TOC_OPENING_WIDTH
+    assert view._arrangement.folder_panes.widget(0).width() == SESSION_TOC_OPENING_WIDTH
 
 
 def test_fun_time_gallery_draws_the_whole_row_over_its_toc_at_the_gallery_pane_buttons_size(qtbot):
@@ -229,10 +263,10 @@ def test_fun_time_gallery_draws_the_whole_row_over_its_toc_at_the_gallery_pane_b
 def test_standalone_gallery_keeps_its_panes_side_by_side(qtbot):
     view = GalleryView(database_of([]))
     qtbot.addWidget(view)
-    assert view._arrangement.panes.count() == 2
-    assert view._arrangement.panes.widget(0) is view._arrangement.left_column
-    assert view._arrangement.panes.widget(1).findChild(type(view.generate_pane)) is view.generate_pane
-    assert view._arrangement.folder_panes.count() == 2
+    _shown(qtbot, view, (1400, 900))
+
+    assert not view._arrangement.folded
+    assert _placement(view) == _SIDE_BY_SIDE
 
 
 def test_a_headset_gallery_keeps_the_standalone_panes_side_by_side(qtbot):
@@ -240,10 +274,8 @@ def test_a_headset_gallery_keeps_the_standalone_panes_side_by_side(qtbot):
         _session(), frames_file=Path("frame.bin"), input_file=Path("input.txt")))
     qtbot.addWidget(view)
 
-    assert view._arrangement.stack is None, (
+    assert not view._arrangement.folded, (
         "the headset got the upright fold, which is the Random Faves Browser's rect asking for it")
-    assert view._arrangement.panes.widget(0) is view._arrangement.left_column
-    assert view._arrangement.folder_panes.count() == 2
 
 
 def _row_of(item) -> dict:
@@ -1489,15 +1521,9 @@ def test_a_gallery_taken_into_a_session_stands_as_a_hosted_one_is_built(qtbot):
     assert not view.osr2.control.isEnabled()
     assert not built.osr2.control.isEnabled()
     assert view._motion_pane.isHidden()
-    stack = view._arrangement.stack
-    assert stack.orientation() == Qt.Orientation.Vertical
-    assert stack.count() == built._arrangement.stack.count() == 3
-    assert stack.widget(0).findChild(type(view.generate_pane)) is view.generate_pane
-    assert stack.widget(1) is view._arrangement.panes
-    assert stack.widget(2) is view.job_queue.view
-    assert view._arrangement.panes.count() == built._arrangement.panes.count()
-    assert view._arrangement.panes.widget(1) is view._arrangement.folder_panes
-    assert view._arrangement.folder_panes.count() == built._arrangement.folder_panes.count()
+    assert view._arrangement.folded
+    assert built._arrangement.folded
+    assert _placement(_shown(qtbot, view)) == _placement(_shown(qtbot, built)) == _FOLDED
 
 
 def test_a_gallery_driving_the_device_lets_go_of_it_as_a_session_takes_it_over(qtbot):
@@ -1550,16 +1576,10 @@ def test_a_gallery_handed_back_from_a_session_stands_as_a_standalone_one_is_buil
 
     view.become_standalone()
 
-    arrangement = view._arrangement
-    assert arrangement.stack is None
-    assert arrangement.panes.count() == built._arrangement.panes.count() == 2
-    assert arrangement.panes.widget(0) is arrangement.left_column
-    generate_pane = arrangement.panes.widget(1)
-    assert generate_pane.findChild(type(view.generate_pane)) is view.generate_pane
-    assert generate_pane.minimumWidth() == view.generate_pane.minimumWidth() == 0
-    assert arrangement.left_column.widget(0) is arrangement.folder_panes
-    assert arrangement.left_column.widget(1) is view.job_queue.view
-    assert arrangement.folder_panes.count() == built._arrangement.folder_panes.count() == 2
+    assert not view._arrangement.folded
+    assert view.generate_pane.minimumWidth() == built.generate_pane.minimumWidth() == 0
+    assert (_placement(_shown(qtbot, view, (1400, 900)))
+            == _placement(_shown(qtbot, built, (1400, 900))) == _SIDE_BY_SIDE)
 
 
 def test_a_gallery_taken_into_fun_time_goes_on_offering_separate_and_together(qtbot):

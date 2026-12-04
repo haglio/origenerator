@@ -581,10 +581,8 @@ class GalleryView(QWidget):
             generate_pane=self.generate_pane, queue=self.job_queue.view)
         self.job_queue.changed.connect(self._tell_of_the_queue)
         self._folder_actions.saved.connect(self.generate_pane.hear_actions)
-        folded = self._fun_time is not None and not self._fun_time.in_a_headset
-        layout.addWidget(self._arrangement.hosted() if folded
-                         else self._arrangement.standalone(), 1)
-        hold_the_borders_still(self, self._fun_time is not None)
+        layout.addWidget(self._arrangement.panes, 1)
+        self.wear_the_room(self._fun_time)
 
     def _build_the_toc(self):
         self.toc = GalleryTree()
@@ -750,12 +748,11 @@ class GalleryView(QWidget):
             drawn.draw_at_the_huds_scale_again()
 
     def wear_the_room(self, session) -> None:
-        folded = self._arrangement.stack is not None
         wants_the_fold = session is not None and not session.in_a_headset
-        if wants_the_fold and not folded:
-            self._arrangement.fold_into_the_session_column(self.layout())
-        elif folded and not wants_the_fold:
-            self._arrangement.unfold_from_the_session_column(self.layout())
+        if wants_the_fold and not self._arrangement.folded:
+            self._arrangement.fold_into_the_session_column()
+        elif self._arrangement.folded and not wants_the_fold:
+            self._arrangement.unfold_from_the_session_column()
         hold_the_borders_still(self, session is not None)
 
     def become_standalone(self) -> None:

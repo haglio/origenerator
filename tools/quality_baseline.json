@@ -52,7 +52,7 @@
     "tests/test_folder_tree.py": 10,
     "tests/test_freeze_watch.py": 11,
     "tests/test_fun_time_bridge.py": 3,
-    "tests/test_fun_time_gallery.py": 5,
+    "tests/test_fun_time_gallery.py": 4,
     "tests/test_fun_time_watch.py": 19,
     "tests/test_funestra_slideshow.py": 1,
     "tests/test_gallery_pane.py": 11,

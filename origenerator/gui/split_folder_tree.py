@@ -114,7 +114,7 @@ class _ScrollButtons(QHBoxLayout):
 
     def gray_what_would_do_nothing(self) -> None:
         tree = self._tree_they_scroll()
-        self.reticle.setEnabled(tree.currentItem() is not None)
+        self.reticle.setEnabled(tree.scrolling_to_the_current_folder_would_move_it())
         self.up_arrow.setEnabled(tree.verticalScrollBar().value() > 0)
 
 
@@ -288,8 +288,9 @@ class SplitFolderTree(QWidget):
         tree.favorite_clicked.connect(self.favorite_clicked)
         tree.delete_clicked.connect(self.delete_clicked)
         tree.dropped.connect(self.dropped)
+        bar = tree.verticalScrollBar()
         for moved in (tree.selectionModel().currentChanged, tree.model().modelReset,
-                      tree.verticalScrollBar().valueChanged):
+                      bar.valueChanged, bar.rangeChanged, tree.expanded, tree.collapsed):
             moved.connect(self._gray_the_scroll_buttons)
         column.addWidget(tree, 1)
 

@@ -92,6 +92,15 @@ def _path_of(row, group_role, all_key) -> list:
     return [] if _is_all(row, group_role, all_key) else [*_folders_around(row, group_role, all_key), row]
 
 
+def _every_folder_around_it_is_open(row) -> bool:
+    node = row.parent()
+    while node is not None:
+        if not node.isExpanded():
+            return False
+        node = node.parent()
+    return True
+
+
 def _folders_around(row, group_role, all_key) -> list:
     folders = []
     node = row.parent() if row is not None else None
@@ -421,6 +430,22 @@ class FolderTree(QTreeWidget):
         current = self.currentItem()
         if current is not None:
             self.scroll_into_view(current)
+
+    def scrolling_to_the_current_folder_would_move_it(self) -> bool:
+        current = self.currentItem()
+        if current is None:
+            return False
+        if not _every_folder_around_it_is_open(current):
+            return True
+        bar = self.verticalScrollBar()
+        where = bar.value()
+        heard = bar.blockSignals(True)
+        try:
+            self.scroll_into_view(current)
+            return bar.value() != where
+        finally:
+            bar.setValue(where)
+            bar.blockSignals(heard)
 
     def scroll_into_view(self, row) -> None:
         self.scrollToItem(row, QAbstractItemView.ScrollHint.PositionAtTop)

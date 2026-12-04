@@ -135,25 +135,41 @@ def test_the_reticles_follow_a_current_folder_set_while_the_toc_is_redrawn(qtbot
     toc.blockSignals(True)
     toc.clear()
     emptied = _live_reticles(toc)
-    folder = _folder_row("folder", f"{LANDSCAPE}/0")
-    toc.root_for(LANDSCAPE).addChild(folder)
-    toc.setCurrentItem(folder)
+    folders = [_folder_row(f"folder {n}", f"{LANDSCAPE}/{n}") for n in range(60)]
+    toc.root_for(LANDSCAPE).addChildren(folders)
+    toc.setCurrentItem(folders[30])
     toc.blockSignals(False)
 
     assert (emptied, _live_reticles(toc)) == (set(), {LANDSCAPE})
 
 
-def test_a_reticle_grays_when_its_lists_current_folder_is_taken_out(qtbot):
-    toc, _rows = _toc_too_long_for_its_height(qtbot)
-    only = _folder_row("folder", f"{BOTH}/0")
-    toc.root_for(BOTH).addChild(only)
-    toc.choose_shapes(TOGETHER)
-    toc.setCurrentItem(only)
-    selected = toc.over_the_lists.reticle.isEnabled()
+def test_a_reticle_is_gray_while_its_current_folder_is_where_a_press_would_put_it(qtbot):
+    toc, rows = _toc_too_long_for_its_height(qtbot)
+    reticle = toc.over_the_lists.reticle
+    toc.setCurrentItem(rows[PORTRAIT][5])
 
-    toc.root_for(BOTH).removeChild(only)
+    reticle.click()
+    pressed = reticle.isEnabled()
+    rows[PORTRAIT][0].treeWidget().verticalScrollBar().setValue(1)
 
-    assert (selected, toc.over_the_lists.reticle.isEnabled()) == (True, False)
+    assert (pressed, reticle.isEnabled()) == (False, True)
+
+
+def test_a_reticle_is_live_while_its_current_folder_is_inside_a_closed_folder(qtbot):
+    toc = SplitFolderTree(GROUP_ROLE)
+    qtbot.addWidget(toc)
+    outer = _folder_row("outer", f"{PORTRAIT}/0")
+    inner = _folder_row("inner", f"{PORTRAIT}/0/0")
+    outer.addChild(inner)
+    toc.root_for(PORTRAIT).addChild(outer)
+    toc.show()
+    outer.setExpanded(True)
+    toc.setCurrentItem(inner)
+    opened = toc.over_the_lists.reticle.isEnabled()
+
+    outer.setExpanded(False)
+
+    assert (opened, toc.over_the_lists.reticle.isEnabled()) == (False, True)
 
 
 def test_the_pair_over_the_lists_answers_for_the_list_shown_under_it(qtbot):

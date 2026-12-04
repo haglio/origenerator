@@ -123,7 +123,7 @@ OUTPUT_PLACES = replace(
     OutputPlaces.from_settings(haglio_settings.load(), comfyui_dir=COMFYUI_DIR, trash=TRASH_DIR,
                                down_the_lanes=(EVOLVER_AI_DIR, KINO_DIR, GENAU_DIR),
                                library=LIBRARY_VIDEOS_DIR,
-                               reorganized_library=LIBRARY_ROOT if haglio_settings.library_is_reorganized() else None),
+                               reorganized_library=haglio_settings.the_library_if_reorganized()),
     numbers_given=LIBRARY_STATE_DIR / "numbers_given.json")
 COMFYUI_INPUT_DIR = COMFYUI_DIR / "input"
 COMFYUI_TEMP_DIR = COMFYUI_DIR / "temp"

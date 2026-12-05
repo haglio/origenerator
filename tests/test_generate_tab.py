@@ -111,6 +111,7 @@ from origenerator.workflows.model_arch import KREA2, WAN
 from origenerator.workflows.model_files import NO_LORA
 from tests import drops
 from tests.comfyui_folders import SUITE_FOLDERS
+from tests.conftest import _widgets_something_still_holds
 from tests.funscript_files import back_and_forth_actions, write_funscript
 from tests.gallery_view_support import _struck_and_lit, listed_workflows, offered_in_order
 from tests.marked_words import words_shown
@@ -5927,3 +5928,19 @@ def test_a_tab_built_a_part_at_a_time_ends_as_the_tab_built_at_once(qtbot, tmp_p
     assert parts > 3, "each part of a tab is its own turn, so a tab put back never freezes the window"
     assert _widget_kinds(in_parts) == _widget_kinds(at_once)
     assert in_parts._workflow_dropdown.currentData() == at_once._workflow_dropdown.currentData()
+
+
+@pytest.mark.parametrize("parts_built", [1, 2, 3, 4])
+def test_a_tab_deleted_before_it_is_built_leaves_none_of_its_parts_behind(tmp_path, parts_built):
+    db = Database(tmp_path / "test.db")
+    before = _widgets_something_still_holds()
+    in_parts = GenerateTab(ComfyUIClient(folders=SUITE_FOLDERS), db, built_at_once=False)
+    parts = in_parts.building_its_ui()
+    for _part in range(parts_built):
+        next(parts)
+
+    shiboken6.delete(in_parts)
+    del in_parts, parts
+
+    assert _widgets_something_still_holds() == before, (
+        "a tab deleted before it was built kept the parts it had made alive for good")

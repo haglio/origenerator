@@ -39,6 +39,10 @@ def funscript_of(video_path, *, places: OutputPlaces) -> Path | None:
     original = original_stem(video_path)
     if original is not None:
         return _script_of_upscaled(original, places) or _filed_in_the_library(video_path, places)
+    return funscript_kept_here_for(video_path, places=places)
+
+
+def funscript_kept_here_for(video_path, *, places: OutputPlaces) -> Path | None:
     return _first_file([funscript_path_for(video_path, places=places),
                         _filed_under(Path(video_path).stem, places),
                         _beside(video_path)])

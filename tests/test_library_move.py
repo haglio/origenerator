@@ -177,6 +177,18 @@ def test_a_videos_funscript_is_planned_into_the_funscripts_tree_where_its_videos
                              / "I2V_WAN_2.2" / "one.funscript")
 
 
+def test_a_videos_funscript_filed_the_older_way_under_its_name_is_planned_with_it_as_the_app_plays_it(tmp_path):
+    places = OutputPlaces.in_one_folder(tmp_path / "output")
+    funscript = _kept(places.scripts / "one.funscript")
+
+    _the_video, the_funscript = library_move.moves_of_what_was_made_here(
+        [_row("wan22_i2v", ("video", "one.mp4"))], places, tmp_path / "library",
+        thumb_dir=tmp_path / "records" / "thumbnails")
+
+    assert the_funscript == (funscript, tmp_path / "library/funscripts/non_trash/videos/2D/landscape/AI/origenerator"
+                             / "I2V_WAN_2.2" / "one.funscript")
+
+
 def _kept(file):
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_bytes(b"made up")

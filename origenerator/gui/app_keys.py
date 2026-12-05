@@ -40,6 +40,7 @@ class Presses:
     redo: Callable[[], None]
     open_find: Callable[[], None]
     pause_or_play: Callable[[], None]
+    relieve: Callable[[], None]
     motion_key: Callable[[int], bool]
     slideshows_key: Callable[[QEvent], bool]
 
@@ -105,8 +106,9 @@ class AppKeys(QObject):
         if self._escape_cancels_something():
             return False
         if modifiers & Qt.KeyboardModifier.ShiftModifier and self._standalone():
-            return False
-        self._presses.pause_or_play()
+            self._presses.relieve()
+        else:
+            self._presses.pause_or_play()
         return True
 
     def _escape_cancels_something(self) -> bool:

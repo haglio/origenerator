@@ -502,6 +502,9 @@ class FakeHost:
         self.room_paused.append(paused)
         self.slideshows.set_room_paused(paused)
 
+    def relieve(self):
+        self.room_paused.append("relief")
+
 
 
 class _ReadingItFailsTheTest(dict):
@@ -2198,6 +2201,17 @@ def test_trash_said_over_a_slide_since_left_puts_that_slide_back_and_takes_it_aw
     director.run_on_slide(AppCommand.CULL, said_at=7.5)
 
     assert made[0].done == [("back to", 7.5), ("cull",)]
+
+
+@pytest.mark.parametrize(("command", "words"), [
+    (AppCommand.CULL, "delete it"), (AppCommand.LOCK, "hold")])
+def test_trash_and_lock_say_the_words_he_said_as_fun_time_does(slideshows, command, words):
+    director, _host, made = slideshows()
+    director.open([("a.png", "image", "g1", None)])
+
+    director.run_on_slide(command, said_at=7.5, words=words)
+
+    assert made[0].said == [words]
 
 
 def test_a_favorite_said_over_a_slide_since_left_puts_that_slide_back_and_favorites_it(

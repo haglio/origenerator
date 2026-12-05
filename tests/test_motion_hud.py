@@ -18,7 +18,6 @@ class _Motion:
 
 
 _KEYS = [
-    (Qt.Key.Key_Space, ("toggle",)),
     (Qt.Key.Key_J, ("adjust_speed", -5)),
     (Qt.Key.Key_L, ("adjust_speed", 5)),
     (Qt.Key.Key_7, ("adjust_amplitude", -10)),
@@ -55,18 +54,10 @@ def test_a_key_the_cluster_does_not_answer_falls_through_untouched(key):
 
 
 def test_no_driver_means_every_key_falls_through():
-    assert apply_motion_key(None, Qt.Key.Key_Space) is False, (
+    assert apply_motion_key(None, Qt.Key.Key_J) is False, (
         "inside a Fun Time session the OSR2 is the Main Funestra's alone and this app holds no "
         "driver, so none of these keys may be swallowed here")
 
 
-def test_space_reaches_the_switch_it_is_given_rather_than_the_motions_own():
-    motion = _Motion()
-    pressed = []
-
-    apply_motion_key(motion, Qt.Key.Key_Space, on_drive_toggle=lambda: pressed.append(1))
-
-    assert pressed == [1]
-    assert motion.asked == [], (
-        "driving the OSR2 is one switch, the one handed in, so Space never starts the motion "
-        "beside a script already streaming")
+def test_space_is_no_motion_key_since_it_pauses_the_room_as_in_fun_time():
+    assert apply_motion_key(_Motion(), Qt.Key.Key_Space) is False

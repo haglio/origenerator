@@ -445,6 +445,7 @@ class GalleryView(QWidget):
                 delete=self._delete_selection, copy_names=self._copy_names_of_the_selection,
                 undo=self._undo, redo=self._redo, open_find=self._open_find,
                 pause_or_play=self.slideshows.pause_or_play_the_room,
+                relieve=self.relieve,
                 motion_key=self._motion_key,
                 slideshows_key=self.slideshows.take_key))
         self.keys.intercept(True)
@@ -562,7 +563,10 @@ class GalleryView(QWidget):
         self._voice.note_picks(self._gallery_pane.picks(), now=time.monotonic())
 
     def _motion_key(self, key) -> bool:
-        if not apply_motion_key(self.osr2.motion, key, on_drive_toggle=self.osr2.toggle):
+        if key == Qt.Key.Key_Space:
+            self.slideshows.set_the_room_paused(True)
+            return True
+        if not apply_motion_key(self.osr2.motion, key):
             return False
         self._osr2_controls.refresh()
         return True
@@ -1924,7 +1928,12 @@ class GalleryView(QWidget):
             logger.info("The room is %s", "paused" if paused else "playing")
         self.slideshows.set_room_paused(paused)
         self._two_screens.on_top.room_paused(paused)
+        if self._fun_time is None:
+            self._voice.room_paused(paused, at=time.monotonic())
         omnipause.freeze(paused)
+
+    def relieve(self) -> None:
+        self._voice.on_command(AppCommand.STOP)
 
     def hud_place(self, shape: str) -> tuple:
         return self.slideshows.hud_place(shape)

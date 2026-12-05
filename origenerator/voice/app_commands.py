@@ -3,9 +3,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+from funestra import said_to_either_app as either
+from funestra.omnipause import VoiceHold
+from funestra.robot_hand import AMPLITUDE_STEP, CENTER_STEP, SPEED_STEP
+from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA
+from funestra.said_to_either_app import SAID_TO_EITHER_APP, level_said
 from funestra.said_to_the_osr2 import SAID_TO_THE_OSR2
 from funestra.speeds_said import ASKED_FASTER, ASKED_SLOWER, speed_percent
-from funestra.spoken_tens import SPOKEN_TENS
 from voice_core.spelling import run_together
 
 from origenerator.gallery.collection import collection, spoken_collections
@@ -97,20 +101,52 @@ def say_collections(collections, said: dict | None = None) -> None:
 
 say_collections(spoken_collections())
 
-_say(AppCommand.BACK, "previous")
-_say(AppCommand.FORWARD, "next")
+_FROM_EITHER_APP = {
+    either.PAUSE: AppCommand.PAUSE,
+    either.PLAY: AppCommand.PLAY,
+    either.RELIEF: AppCommand.STOP,
+    either.QUIT: AppCommand.QUIT,
+    either.REFERENCE: AppCommand.REFERENCE,
+    either.REFERENCE_CLOSE: AppCommand.REFERENCE_CLOSE,
+    either.MIC_OFF: AppCommand.MIC_OFF,
+    either.PARK: AppCommand.DRIVE_OFF,
+    either.UNPARK: AppCommand.DRIVE_ON,
+    either.AMP_UP: AppCommand.AMP_UP,
+    either.AMP_DOWN: AppCommand.AMP_DOWN,
+    either.CENTER_UP: AppCommand.CENTER_UP,
+    either.CENTER_DOWN: AppCommand.CENTER_DOWN,
+    either.NEXT_SHAPE: AppCommand.NEXT_SHAPE,
+    either.PREVIOUS_SHAPE: AppCommand.PREVIOUS_SHAPE,
+    either.HUMAN_INSPIRED: AppCommand.LEARNED,
+    either.HUMAN_INSPIRED_ON: AppCommand.LEARNED_ON,
+    either.HUMAN_INSPIRED_OFF: AppCommand.LEARNED_OFF,
+}
+for _said, _verb in SAID_TO_EITHER_APP.items():
+    _level = level_said(_verb)
+    if _level is not None:
+        _say(BarSetting(*_level), _said)
+    elif _verb in _FROM_EITHER_APP:
+        _say(_FROM_EITHER_APP[_verb], _said)
 
-_say(AppCommand.PAUSE, "pause", "omni pause")
-_say(AppCommand.PLAY, "play", "resume", "un pause", "omni play")
-_say(AppCommand.STOP, "stop", "relief omni pause")
-_say(AppCommand.QUIT, "quit")
-for _word in ("help", "reference", "hot keys", "voice commands"):
-    _say(AppCommand.REFERENCE, _word)
-    _say(AppCommand.REFERENCE_CLOSE, f"close {_word}")
+_FROM_A_FUNESTRA = {
+    "prev": AppCommand.BACK,
+    "next": AppCommand.FORWARD,
+    "trash": AppCommand.CULL,
+    "lock_on": AppCommand.LOCK,
+    "lock_off": AppCommand.UNLOCK,
+    "enhanced_on": AppCommand.ENHANCED_ON,
+    "enhanced_off": AppCommand.ENHANCED_OFF,
+    "favorites_off": AppCommand.FAVORITES_OFF,
+    "no_filter": AppCommand.FILTER_OFF,
+}
+for _said, _verb in SAID_TO_A_FUNESTRA.items():
+    if _verb in _FROM_A_FUNESTRA:
+        _say(_FROM_A_FUNESTRA[_verb], _said)
 
-_say(AppCommand.CULL, "trash", "delete", "delete it")
-_say(AppCommand.LOCK, "lock", "hold")
-_say(AppCommand.UNLOCK, "unlock", "release")
+_say(AppCommand.LOCK, "hold")
+_say(AppCommand.UNLOCK, "release")
+_say(AppCommand.ENHANCED_ON, "filter enhanced", "enhanced filter", "filter enhanced only",
+     "enhanced only", "enhancements", "enhancements only", "filter enhancements")
 _say(AppCommand.FAVORITE, "favorite", "favorite it", "favorite this")
 _say(AppCommand.UNDO, "undo")
 _say(AppCommand.REDO, "redo")
@@ -125,40 +161,15 @@ for _words, (_toggle, _on, _off) in (
         _say(_toggle, _word)
         _say(_on, f"{_word} on")
         _say(_off, f"{_word} off")
-_say(AppCommand.MIC_OFF, "mic off", "voice off")
 _say(AppCommand.SWITCH, "switch")
-# Whisper writes the letters any of three ways: "osr two", "o s r two" or "oh es are two".
-_say(AppCommand.DRIVE_OFF, "osr two off", "o s r two off")
-_say(AppCommand.DRIVE_OFF, "park", "park it")
-_say(AppCommand.DRIVE_ON, "un park")
-for _osr2 in ("osr two", "o s r two", "oh es are two"):
-    _say(AppCommand.DRIVE_OFF, f"{_osr2} control off")
-    _say(AppCommand.DRIVE_ON, f"{_osr2} control on")
-
-_say(AppCommand.ENHANCED_ON, "enhanced", "enhanced on", "filter enhanced", "enhanced filter",
-     "filter enhanced only", "enhanced only",
-     "enhancements", "enhancements only", "filter enhancements")
-_say(AppCommand.ENHANCED_OFF, "enhanced off")
-_say(AppCommand.FAVORITES_OFF, "favorites off")
-_say(AppCommand.FILTER_OFF, "clear filter", "no filter", "filter off")
-
-_say(AppCommand.AMP_UP, "amp up")
-_say(AppCommand.AMP_DOWN, "amp down")
-_say(AppCommand.CENTER_UP, "center up")
-_say(AppCommand.CENTER_DOWN, "center down")
-_say(AppCommand.NEXT_SHAPE, "next shape")
-_say(AppCommand.PREVIOUS_SHAPE, "previous shape")
-_say(AppCommand.LEARNED, "human inspired")
-_say(AppCommand.LEARNED_ON, "human inspired on", "h i on")
-_say(AppCommand.LEARNED_OFF, "human inspired off", "h i off")
 
 MOTION_MOVES: dict[AppCommand, tuple[str, int | bool | None]] = {
-    AppCommand.SPEED_UP: ("adjust_speed", 5),
-    AppCommand.SPEED_DOWN: ("adjust_speed", -5),
-    AppCommand.AMP_UP: ("adjust_amplitude", 10),
-    AppCommand.AMP_DOWN: ("adjust_amplitude", -10),
-    AppCommand.CENTER_UP: ("adjust_center", 5),
-    AppCommand.CENTER_DOWN: ("adjust_center", -5),
+    AppCommand.SPEED_UP: ("adjust_speed", SPEED_STEP),
+    AppCommand.SPEED_DOWN: ("adjust_speed", -SPEED_STEP),
+    AppCommand.AMP_UP: ("adjust_amplitude", AMPLITUDE_STEP),
+    AppCommand.AMP_DOWN: ("adjust_amplitude", -AMPLITUDE_STEP),
+    AppCommand.CENTER_UP: ("adjust_center", CENTER_STEP),
+    AppCommand.CENTER_DOWN: ("adjust_center", -CENTER_STEP),
     AppCommand.NEXT_SHAPE: ("cycle_shape", 1),
     AppCommand.PREVIOUS_SHAPE: ("cycle_shape", -1),
     AppCommand.LEARNED: ("toggle_learned", None),
@@ -177,21 +188,12 @@ SWITCHES: dict[AppCommand, tuple[str, bool | None, str]] = {
     AppCommand.DRIVE: (DRIVE_SWITCH, None, "OSR2"),
     AppCommand.DRIVE_ON: (DRIVE_SWITCH, True, "OSR2"),
     AppCommand.DRIVE_OFF: (DRIVE_SWITCH, False, "OSR2"),
-    AppCommand.MIC_OFF: (MIC_SWITCH, False, "the mic"),
+    AppCommand.MIC_OFF: (MIC_SWITCH, False, "mic"),
 }
 SWITCHES_A_HOST_HOLDS = (RADIO_SWITCH, DRIVE_SWITCH, MIC_SWITCH)
-_STANDALONES_ALONE = frozenset({AppCommand.SWITCH, AppCommand.PAUSE, AppCommand.PLAY,
-                                AppCommand.STOP, AppCommand.QUIT, AppCommand.REFERENCE,
-                                AppCommand.REFERENCE_CLOSE})
+_STANDALONES_ALONE = frozenset({AppCommand.SWITCH, *_FROM_EITHER_APP.values()})
 
 SPEED_BAR = "speed"
-_EXTREMES: dict[str, int] = {"min": 0, "max": 100}
-
-for _bar in ("amp", "center"):
-    for _word, _value in SPOKEN_TENS.items():
-        _say(BarSetting(_bar, _value), f"{_bar} {_word}")
-    for _label, _value in _EXTREMES.items():
-        _say(BarSetting(_bar, _value), f"{_label} {_bar}")
 
 _SPEED_STEPS = {ASKED_FASTER: AppCommand.SPEED_UP, ASKED_SLOWER: AppCommand.SPEED_DOWN}
 for _said, _verb in SAID_TO_THE_OSR2.items():
@@ -215,6 +217,10 @@ def phrases_for(*commands: AppCommand | GoToCollection) -> frozenset[str]:
 
 def said_as(command: AppCommand | GoToCollection) -> tuple[str, ...]:
     return tuple(phrase for phrase, meant in _PHRASES.items() if meant == command)
+
+
+def answered_during(hold: VoiceHold) -> frozenset[AppCommand]:
+    return frozenset(_FROM_EITHER_APP[verb] for verb in hold.heard if verb in _FROM_EITHER_APP)
 
 
 def spoken_phrases() -> frozenset[str]:

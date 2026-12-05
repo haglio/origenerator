@@ -228,24 +228,19 @@ def test_toggle_on_with_no_video_shown_moves_instead(qtbot):
     assert view.osr2.motion.held == OSR2_PARKED
 
 
-def test_space_flips_the_one_switch_rather_than_the_motion_alone(qtbot):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: ("A.mp4", "pA", "aA")
+def test_space_pauses_the_room_as_fun_time_does_and_leaves_the_osr2_switch_alone(qtbot):
+    view, _driver, _tab = _osr2_view(qtbot)
     _on_screen(qtbot, view, 1400, 900)
     view.osr2.control.setChecked(True)
-    assert driver.started == [("pA", "aA")]
-    assert not view.osr2.motion.active
 
     gestures.press_key(view, Qt.Key.Key_Space)
 
-    assert not view.osr2.control.isChecked(), (
-        "sent to the motion directly, Space would start a second source beside a funscript the "
-        "switch already had streaming")
-    assert driver.stopped >= 1
-    assert view.osr2.motion.held == OSR2_PARKED
+    assert (omnipause.frozen(), view.osr2.control.isChecked()) == (True, True)
+    gestures.press_key(view, Qt.Key.Key_Space)
+    assert omnipause.frozen() is True, "as in Fun Time, only Esc plays the room again"
 
 
-def test_space_after_a_click_in_the_generate_pane_drives_rather_than_pressing_it_again(qtbot):
+def test_space_after_a_click_in_the_generate_pane_pauses_rather_than_pressing_it_again(qtbot):
     view, _driver, _panel = _osr2_view(qtbot)
     section = next(iter(_tab_with_prompts(view)._param_form._sections.values()))
     _on_screen(qtbot, view, 1400, 900)
@@ -255,17 +250,8 @@ def test_space_after_a_click_in_the_generate_pane_drives_rather_than_pressing_it
 
     gestures.press_key(view, Qt.Key.Key_Space)
 
-    assert view.osr2.control.isChecked()
+    assert omnipause.frozen() is True
     assert section.is_collapsed() == folded
-
-
-def test_a_slideshow_gets_space_wired_to_the_switch(qtbot):
-    view, _driver, _panel = _osr2_view(qtbot)
-    slideshow = _double_click_slideshow(view, qtbot)
-    assert slideshow._actions.drive_toggle == view.osr2.toggle, (
-        "every surface that answers the motion keys sends Space to the one switch rather than "
-        "to the motion it was handed, the slideshow as much as the main window, since a "
-        "slideshow is where the device is usually driven from")
 
 
 def test_browsing_to_a_new_video_retargets_the_running_driver(qtbot):
@@ -633,7 +619,6 @@ def test_closing_a_slideshow_leaves_the_motion_running(qtbot, monkeypatch):
     keep_rows_on_disk(monkeypatch)
     view, _key = _populating_view(qtbot, monkeypatch, [_image("i1", "a cat", 50, 1)])
     view.slideshows.start()
-    assert view.slideshows.showing._actions.drive_toggle == view.osr2.toggle
     view.osr2.control.setChecked(True)
     view.slideshows.showing.close()
     assert view.osr2.motion.active
@@ -947,7 +932,7 @@ def test_esc_on_a_freshly_opened_app_pauses_the_room_rather_than_starting_anythi
     assert not view.osr2.control.isChecked()
 
 
-def test_shift_esc_in_core_opens_no_slideshow_and_leaves_the_room_playing(
+def test_shift_esc_in_core_pauses_the_room_and_turns_the_osr2_off_as_fun_time_does(
         qtbot, tmp_path, monkeypatch):
     view, _radio, _key = _startable_view(qtbot, tmp_path, monkeypatch)
     _viewport_of(view).show_frame(_png_bytes())
@@ -955,9 +940,12 @@ def test_shift_esc_in_core_opens_no_slideshow_and_leaves_the_room_playing(
     view.activateWindow()
     QTest.qWaitForWindowActive(view)
 
+    view.osr2.control.setChecked(True)
+
     gestures.press_key(view, Qt.Key.Key_Escape, Qt.KeyboardModifier.ShiftModifier)
 
-    assert (view.slideshows.showing, omnipause.frozen()) == (None, False)
+    assert (view.slideshows.showing, omnipause.frozen(), view.osr2.control.isChecked()) == (
+        None, True, False)
 
 
 def test_esc_leaves_the_mic_listening(qtbot, tmp_path, monkeypatch):

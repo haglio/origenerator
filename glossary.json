@@ -1409,9 +1409,9 @@
         "dwell",
         "pace"
       ],
-      "code_word": null,
-      "status": "kept",
-      "ruled": "Fun Time's HUD words, shared with its Satellites; ruled in Fun Time's glossary"
+      "code_word": "clip seconds",
+      "status": "ruled",
+      "ruled": "2026-12-05, his words: \"Clip seconds\" is correct, and the code is changed to match the screen"
     },
     {
       "id": "scene",

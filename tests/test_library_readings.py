@@ -397,3 +397,21 @@ def test_a_list_asked_of_one_reading_is_gathered_for_the_next_where_it_is_read(
     listed = library.in_collection(ALL_ITEMS_KEY, "both", gallery.ALL_KEY), library.image_rows
 
     assert (worked_out, [len(rows) for rows in listed]) == ([], [2, 2])
+
+
+def test_the_settings_of_the_images_asked_of_one_reading_are_ready_in_the_next_where_it_is_read(
+        tmp_path, monkeypatch):
+    readings, db, _published = _readings(tmp_path, _image("a"))
+    readings.take(*readings.read(), _SHAPES)
+    _ = readings.reading.image_config_index
+    put_rows(db, [_image("b")])
+    read = readings.read_and_prepare(None, _SHAPES)
+    library = readings.take(read.rows, read.meta, _SHAPES, read.prepared)
+    worked_out = []
+    monkeypatch.setattr(gallery, "build_image_config_index", worked_out.append)
+
+    index = library.image_config_index
+
+    assert (worked_out, sorted(index)) == ([], ["a.png", "b.png"]), (
+        "every Generate tab asks it of each redraw, and working it out over the whole library "
+        "held the window's thread for a tenth of a second at each job that started or finished")

@@ -402,6 +402,8 @@ class LibrarySnapshot:
             self.nav_index(shape).make_ready_where(index)
         for shape, by_seed_group in list(before._group_keys):
             self.group_keys(shape, by_seed_group=by_seed_group)
+        if "image_config_index" in vars(before):
+            _ = self.image_config_index
 
     def _of_kind(self, kind: MediaType) -> list[dict]:
         return [row for row in self.rows if gallery.media_type_of_row(row) == kind]

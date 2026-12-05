@@ -952,27 +952,30 @@ def test_the_modify_batch_tile_stays_with_a_folders_only_section(qtbot, db):
 
 
 def test_the_run_in_front_stands_after_the_modify_batch_tile_where_its_image_will_land(qtbot, db):
-    rows = [_row("g1", 1, _ago(minutes=5))]
-    tiles = LeadTiles(reroll=QLabel("new"), modify_batch=QLabel("modify batch"),
-                      generating=QLabel("generating"))
-    pane, scroll = _pane(qtbot, db, rows, host=_pane_host(lead_tiles=lambda group: tiles))
+    finished = _row("g1", 1, _ago(minutes=5))
+    rows = [_running("r1", 2), finished]
+    tiles = LeadTiles(reroll=QLabel("new"), modify_batch=QLabel("modify batch"))
+    pane, scroll = _pane(qtbot, db, rows, jobs=_StubJobQueue(order=["r1"], leading="r1"),
+                         host=_pane_host(lead_tiles=lambda group: tiles))
 
     pane.show_thumbnails(gallery.SettingsGroup(key="k1", label="scene one", rows=rows))
 
-    [heading] = gallery.section_headings(rows)
-    assert _shown_in_order(scroll) == [heading, "new", "modify batch", "generating", "g1"]
+    [heading] = gallery.section_headings([finished])
+    assert _shown_in_order(scroll) == [heading, "new", "modify batch", "InFlightTile", "g1"]
 
 
-def test_the_run_in_front_stays_beside_the_plus_when_the_modify_batch_tile_stands_above(qtbot, db):
-    rows = [_row("g1", 1, _ago(minutes=5)), _row("g2", 2, _ago(hours=5))]
-    tiles = LeadTiles(reroll=QLabel("new"), modify_batch=QLabel("modify batch"),
-                      generating=QLabel("generating"))
-    pane, scroll = _pane(qtbot, db, rows, host=_pane_host(lead_tiles=lambda group: tiles))
+def test_the_run_in_front_stays_beside_the_new_tile_when_the_modify_batch_tile_stands_above(
+        qtbot, db):
+    finished = [_row("g1", 1, _ago(minutes=5)), _row("g2", 2, _ago(hours=5))]
+    rows = [_running("r1", 3), *finished]
+    tiles = LeadTiles(reroll=QLabel("new"), modify_batch=QLabel("modify batch"))
+    pane, scroll = _pane(qtbot, db, rows, jobs=_StubJobQueue(order=["r1"], leading="r1"),
+                         host=_pane_host(lead_tiles=lambda group: tiles))
 
     pane.show_thumbnails(gallery.SettingsGroup(key="k1", label="scene one", rows=rows))
 
-    first, second = gallery.section_headings(rows)
-    assert _shown_in_order(scroll) == ["modify batch", first, "new", "generating", "g1",
+    first, second = gallery.section_headings(finished)
+    assert _shown_in_order(scroll) == ["modify batch", first, "new", "InFlightTile", "g1",
                                        second, "g2"]
 
 
@@ -980,8 +983,7 @@ def test_oldest_first_puts_a_folders_new_work_after_its_newest_item_and_the_modi
         qtbot, db):
     finished = [_row("g1", 1, _ago(minutes=5)), _row("g2", 2, _ago(hours=5))]
     rows = [_running("r1", 3), _waiting("r2", 4), *finished]
-    tiles = LeadTiles(reroll=QLabel("new"), modify_batch=QLabel("modify batch"),
-                      generating=QLabel("generating"))
+    tiles = LeadTiles(reroll=QLabel("new"), modify_batch=QLabel("modify batch"))
     pane, scroll = _pane(qtbot, db, rows,
                          jobs=_StubJobQueue(order=["r1", "r2"], leading="r1"),
                          host=_pane_host(lead_tiles=lambda group: tiles, sort=sort_order.OLDEST))
@@ -990,27 +992,27 @@ def test_oldest_first_puts_a_folders_new_work_after_its_newest_item_and_the_modi
 
     newer, older = gallery.section_headings(finished)
     assert _shown_in_order(scroll) == ["modify batch", older, "g2", newer, "g1",
-                                       "generating", "InFlightTile", "new"]
+                                       "InFlightTile", "InFlightTile", "new"]
 
 
 def test_a_folder_draws_its_runs_back_of_the_line_first_and_the_one_in_front_last(qtbot, db):
     finished = _row("g1", 1, _ago(minutes=5))
     rows = [_running("r1", 2), _waiting("r2", 3), _waiting("r3", 4), finished]
-    tiles = LeadTiles(reroll=QLabel("new"), generating=QLabel("generating"))
+    tiles = LeadTiles(reroll=QLabel("new"))
     pane, scroll = _pane(qtbot, db, rows, jobs=_StubJobQueue(order=["r1", "r2", "r3"], leading="r1"), host=_pane_host(lead_tiles=lambda group: tiles))
 
     pane.show_thumbnails(gallery.SettingsGroup(key="k1", label="scene one", rows=rows))
 
     [heading] = gallery.section_headings([finished])
     assert _shown_in_order(scroll) == [heading, "new", "InFlightTile", "InFlightTile",
-                                       "generating", "g1"]
-    assert list(pane._inflight_tiles) == ["r3", "r2"]
+                                       "InFlightTile", "g1"]
+    assert list(pane._inflight_tiles) == ["r3", "r2", "r1"]
 
 
 def test_a_folder_holding_runs_is_not_redrawn_as_latest_when_the_line_changes(qtbot, db):
     finished = _row("g1", 1, _ago(minutes=5))
     rows = [_running("r1", 2), _waiting("r2", 3), _waiting("r3", 4), finished]
-    tiles = LeadTiles(reroll=QLabel("new"), generating=QLabel("generating"))
+    tiles = LeadTiles(reroll=QLabel("new"))
     jobs = _StubJobQueue(order=["r1", "r2", "r3"], leading="r1")
     pane, scroll = _pane(qtbot, db, rows, jobs=jobs, host=_pane_host(lead_tiles=lambda group: tiles))
     pane.show_thumbnails(gallery.SettingsGroup(key="k1", label="scene one", rows=rows))

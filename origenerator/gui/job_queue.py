@@ -823,11 +823,6 @@ class JobQueue(QObject):
             self._set_aside_for(self._waiting[0])
         self._pump()
 
-    def cancel(self, key: str):
-        job = self.job_for(key)
-        if job is not None:
-            self.cancel_job(job.prompt_id)
-
     def cancel_job(self, prompt_id: str):
         job = self.job_for_prompt(prompt_id)
         if job is None:

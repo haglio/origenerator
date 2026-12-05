@@ -40,6 +40,7 @@ from origenerator.gui.combine import CombineRequest
 from origenerator.gui.gallery_view import _GROUP_ROLE, GalleryView
 from origenerator.gui.hud_queue import queue_section
 from origenerator.gui.inflight import InFlightItem, RunReading, cancel_tooltip
+from origenerator.gui.inflight_tile import InFlightTile
 from origenerator.item_shape import base_of
 from origenerator.media import ItemType
 from origenerator.output_places import OutputPlaces
@@ -57,6 +58,7 @@ from tests.gallery_view_support import (
     _answer_confirmation,
     _answer_menu,
     _at,
+    _click_the_running_tile,
     _collection,
     _combine_db,
     _comfyui_finishes,
@@ -68,7 +70,6 @@ from tests.gallery_view_support import (
     _frame_shown,
     _front_panel,
     _generate_in_current_tab,
-    _generating_tile,
     _image,
     _image_workflow,
     _key,
@@ -80,6 +81,7 @@ from tests.gallery_view_support import (
     _row,
     _running_reroll,
     _running_row,
+    _running_tile,
     _search_for,
     _seeded_db,
     _select_first_leaf,
@@ -171,7 +173,7 @@ def test_reconnected_reroll_shows_live_tile_then_finalizes(qtbot, tmp_path):
     view.reconnect_running_jobs()
     view.refresh()
     _select_first_leaf(view)
-    assert _generating_tile(view) is not None
+    assert _running_tile(view) is not None
 
     client.job_completed.emit("rr", _REROLL_HISTORY)
 
@@ -229,7 +231,7 @@ def test_canceling_a_reroll_removes_its_running_row(qtbot, tmp_path):
     prompt_id = view._live_jobs[key].prompt_id
     assert db.get_generation(prompt_id) is not None
 
-    _generating_tile(view).cancel_requested.emit()
+    _running_tile(view)._bar.clicked.emit()
 
     assert db.get_generation(prompt_id) is None
 
@@ -345,12 +347,12 @@ def test_cancel_from_the_tile_dequeues_and_stops_the_run_by_name(qtbot, tmp_path
     prompt_id = view._live_jobs[key].prompt_id
 
     client.node_executing.emit(prompt_id, "5")
-    _generating_tile(view).cancel_requested.emit()
+    _running_tile(view)._bar.clicked.emit()
 
     client.cancel_prompt.assert_called_once_with(prompt_id)
     client.interrupt.assert_called_once_with(prompt_id)
     assert key not in view._live_jobs
-    assert _generating_tile(view) is None
+    assert _running_tile(view) is None
     assert _new_tile(view).isEnabled()
 
 
@@ -364,7 +366,7 @@ def test_active_reroll_survives_a_refresh(qtbot, tmp_path):
     view.refresh()
 
     assert key in view._live_jobs
-    assert _generating_tile(view) is not None
+    assert _running_tile(view) is not None
 
 
 
@@ -378,7 +380,7 @@ def test_selecting_a_running_reroll_shows_its_live_preview_in_the_generate_pane(
     client.preview_image.emit(job.prompt_id, frame)
     _viewport_of(view).show_frame = MagicMock()
 
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
 
     _viewport_of(view).show_frame.assert_called_once_with(frame, generation=ANY)
 
@@ -389,7 +391,7 @@ def test_new_frames_route_to_the_generate_pane_while_the_reroll_is_selected(qtbo
     qtbot.addWidget(view)
     view.refresh()
     _key, job = _running_reroll(view)
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
     _viewport_of(view).show_frame = MagicMock()
 
     client.preview_image.emit(job.prompt_id, _png_bytes())
@@ -417,8 +419,8 @@ def test_a_selected_runs_tile_drawn_over_by_another_pane_is_let_go_of_quietly(qt
     qtbot.addWidget(view)
     view.refresh()
     _running_reroll(view)
-    tile = _generating_tile(view)
-    tile.selected.emit()
+    tile = _running_tile(view)
+    tile.clicked.emit(tile.key)
     view._gallery_pane.show_empty()
     assert not shiboken6.isValid(tile)
 
@@ -438,9 +440,9 @@ def test_selecting_the_reroll_highlights_its_tile_and_drops_thumbnail_picks(qtbo
     view._gallery_pane.apply_selection("orig", _NO_MOD)
     assert view.selected_prompt_ids() == ["orig"]
 
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
 
-    assert _generating_tile(view)._selected
+    assert _running_tile(view)._selected
     assert view.selected_prompt_ids() == []
 
 
@@ -450,7 +452,7 @@ def test_finishing_a_selected_reroll_clears_the_reroll_selection(qtbot, tmp_path
     qtbot.addWidget(view)
     view.refresh()
     _key, job = _running_reroll(view)
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
 
     client.job_completed.emit(job.prompt_id, _REROLL_HISTORY)
 
@@ -560,11 +562,11 @@ def test_canceling_a_selected_reroll_releases_the_generate_pane(qtbot, tmp_path)
     qtbot.addWidget(view)
     view.refresh()
     key, _job = _running_reroll(view)
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
     tab = view.generate_pane.current_generate_tab()
     assert tab.watched_key() == key
 
-    view._cancel_reroll(key)
+    view._cancel_job(view._live_jobs[key].prompt_id)
 
     assert view._selected_reroll_key is None
     assert tab.watched_key() is None, (
@@ -573,7 +575,7 @@ def test_canceling_a_selected_reroll_releases_the_generate_pane(qtbot, tmp_path)
 
 def _a_streaming_run_listed_in_flight(view, client):
     key, job = _running_reroll(view)
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
     client.preview_image.emit(job.prompt_id, _png_bytes())
     view._poll()
     return key, job
@@ -730,7 +732,7 @@ def test_a_canceled_generation_is_taken_out_of_the_slideshow_watching_it(qtbot, 
     slideshow = _double_click_slideshow(view, qtbot, media=None)
     assert job.prompt_id in [slide.prompt_id for slide in slideshow._set.playlist.in_play_order()]
 
-    view._cancel_reroll(key)
+    view._cancel_job(view._live_jobs[key].prompt_id)
     view._poll()
 
     assert job.prompt_id not in [slide.prompt_id
@@ -745,10 +747,10 @@ def test_a_canceled_generation_leaves_a_slideshow_of_a_saved_file_alone(qtbot, t
     qtbot.addWidget(view)
     view.refresh()
     key, _job = _running_reroll(view)
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
     slideshow = _double_click_slideshow(view, qtbot)
 
-    view._cancel_reroll(key)
+    view._cancel_job(view._live_jobs[key].prompt_id)
 
     assert slideshow.is_showing()
     slideshow.close()
@@ -764,7 +766,7 @@ def test_clicking_add_opens_a_tab_on_the_run_it_started(qtbot, tmp_path):
 
     assert view.generate_pane.current_generate_tab().watched_key() == key
     assert view._selected_reroll_key == key
-    assert _generating_tile(view)._selected
+    assert _running_tile(view)._selected
 
 
 def test_selecting_a_reroll_before_any_frame_avoids_the_idle_placeholder(qtbot, tmp_path):
@@ -773,7 +775,7 @@ def test_selecting_a_reroll_before_any_frame_avoids_the_idle_placeholder(qtbot, 
     view.refresh()
     _running_reroll(view)
 
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
 
     viewport = _viewport_of(view)
     assert (viewport._image_label.text(), viewport._live) == ("Waiting for preview…", True), (
@@ -789,7 +791,7 @@ def _waiting_view(qtbot, tmp_path, backlog):
     qtbot.addWidget(view)
     view.refresh()
     _running_reroll(view)
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
     return view, client
 
 
@@ -874,7 +876,7 @@ def test_selected_reroll_survives_the_rebuild_its_running_row_triggers(qtbot, tm
     key, job = _running_reroll(view)
     frame = _png_bytes()
     client.preview_image.emit(job.prompt_id, frame)
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
     tab = view.generate_pane.current_generate_tab()
     assert tab.watched_key() == key
     assert _frame_shown(tab._viewport, frame)
@@ -882,7 +884,7 @@ def test_selected_reroll_survives_the_rebuild_its_running_row_triggers(qtbot, tm
     view._poll()
 
     assert view._selected_reroll_key == key
-    assert _generating_tile(view)._selected
+    assert _running_tile(view)._selected
     assert view.generate_pane.current_generate_tab() is tab
     assert tab.watched_key() == key
     assert _frame_shown(tab._viewport, frame)
@@ -904,7 +906,7 @@ def test_a_rebuild_selects_a_running_run_again_only_on_its_own_folder(qtbot, tmp
     qtbot.addWidget(view)
     view.refresh()
     key, _job = _running_reroll(view)
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
     go_to(view)
     view.select_generation("orig")
 
@@ -924,7 +926,7 @@ def test_i2v_video_stage_keeps_the_last_image_frame_until_it_previews(qtbot, tmp
     key = _select_leaf_of(view, "vid")
     _new_tile(view).add_requested.emit()
     img_job = view._live_jobs[key]
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
     image_frame = _png_bytes()
     client.preview_image.emit(img_job.prompt_id, image_frame)
 
@@ -1347,17 +1349,16 @@ def _a_tabs_generate_running_in_folder(prompt_id, prompt, steps, seed):
                 f"{prompt_id}.png", status="running", output_files="[]")
 
 
-def test_open_folder_shows_a_running_generation_on_its_generating_tile(qtbot, tmp_path):
+def test_a_folder_draws_its_running_item_as_every_item_being_made_is_drawn(qtbot, tmp_path):
     view = GalleryView(_seeded_db(tmp_path, seed=7), client=_reroll_client())
     qtbot.addWidget(view)
     view.refresh()
     _key, job = _running_reroll(view)
 
-    assert _generating_tile(view) is not None, (
-        "a tab's Generate is a re-roll, so a generation running in a folder is the folder's "
-        "generating tile")
-    assert job.prompt_id not in view._gallery_pane._inflight_tiles, (
-        "its running row must not also appear as a separate in-flight tile in that folder")
+    drawn = view._scroll.widget().findChildren(InFlightTile)
+    assert [tile.key for tile in drawn] == [job.prompt_id], (
+        "the item at the front of the folder's line is drawn by the same tile as the items "
+        "behind it and the ones in Latest")
     assert job.prompt_id not in view.listed_prompt_ids()
     assert view.listed_prompt_ids() == ["orig"]
 
@@ -1383,8 +1384,8 @@ def test_open_folder_does_not_double_show_a_reroll_running_in_it(qtbot, tmp_path
 
     view._rerender_current_leaf()
 
-    assert _generating_tile(view) is not None
-    assert job.prompt_id not in view._gallery_pane._inflight_tiles
+    drawn = [tile.key for tile in view._scroll.widget().findChildren(InFlightTile)]
+    assert drawn == [job.prompt_id]
 
 
 def test_a_reroll_finishing_drops_its_inflight_tile(qtbot):
@@ -2287,7 +2288,7 @@ def test_the_random_seed_survives_a_cancel_so_re_generate_is_another_variation(
     assert asked == [], "a Generate over a duplicate takes a fresh seed, no question asked"
     first = next(iter(view._live_jobs.values())).params["seed"]
     key = next(iter(view._live_jobs))
-    view._cancel_reroll(key)
+    view._cancel_job(view._live_jobs[key].prompt_id)
     assert view._live_jobs == {}
 
     tab._on_generate()

@@ -43,8 +43,8 @@ from origenerator.slideshow_buttons import answer
 from tests.gallery_view_support import (
     FakeActions,
     _answer_confirmation,
+    _click_the_running_tile,
     _comfyui_finishes,
-    _generating_tile,
     _image,
     _png_bytes,
     _reroll_client,
@@ -889,7 +889,7 @@ def _a_run_watched_on_a_funestra(qtbot, tmp_path, *, alone_in_its_folder=False, 
     if alone_in_its_folder:
         db.delete_generation("orig")
     view.refresh()
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
     client.preview_image.emit(job.prompt_id, _png_bytes())
     _viewport_of(view).open_fullscreen()
     return client, job

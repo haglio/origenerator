@@ -7,11 +7,10 @@ from PIL import Image
 from PySide6.QtGui import QImage
 
 from origenerator.gui import live_frames
-from origenerator.gui.generating_tile import GeneratingTile
-from origenerator.gui.inflight import RunReading
+from origenerator.gui.inflight import InFlightItem, RunReading
+from origenerator.gui.inflight_tile import InFlightTile
 from origenerator.gui.item_tile import ItemTile
 from origenerator.gui.viewport import Viewport
-from tests.test_generating_tile import FakeJob
 
 
 def _frame(shade: int) -> bytes:
@@ -38,14 +37,15 @@ def test_a_frame_shown_on_its_tile_its_tab_and_its_enhancing_tile_is_decoded_onc
         qtbot, monkeypatch):
     decoded = _counting_decodes(monkeypatch)
     frame = _frame(201)
-    job = FakeJob(state="running")
-    tile = GeneratingTile(job)
+    tile = InFlightTile(InFlightItem(key="p1", caption="item one", reveal=lambda: None,
+                                     reading=RunReading(status="running")))
     viewport = Viewport(player=MagicMock(), make_player=lambda _parent: MagicMock())
     enhancing = ItemTile("i1", None, "item one")
     for widget in (tile, viewport, enhancing):
         qtbot.addWidget(widget)
 
-    job.preview.emit(frame)
+    tile.update_item(InFlightItem(key="p1", caption="item one", reveal=lambda: None,
+                                  reading=RunReading(status="running", frame=frame)))
     viewport.show_frame(frame)
     enhancing.set_enhancing(RunReading(status="running", frame=frame))
 

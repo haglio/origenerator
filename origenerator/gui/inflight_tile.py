@@ -11,6 +11,8 @@ from origenerator.gui.corner_buttons import CornerButtons, bar_between_the_botto
 from origenerator.gui.inflight import TICK_MS, InFlightItem, cancel_tooltip, queue_wait_text
 from origenerator.gui.item_type_icon import ItemTypeIcon
 from origenerator.gui.live_frames import pixmap_of
+from origenerator.gui.style_property import set_style_property
+from origenerator.gui.tile_rules import ITEM_TILE, SELECTED
 from origenerator.gui.tile_status_scrim import TileStatusScrim
 
 _IMAGE_SIZE = tile_shape.THUMBNAIL_SIZE
@@ -34,7 +36,8 @@ class InFlightTile(QWidget):
         self._key = item.key
         self._item = item
         self._shown: tuple | None = None
-        self.setObjectName("thumbnailTile")
+        self._selected = False
+        self.setObjectName(ITEM_TILE)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -89,6 +92,10 @@ class InFlightTile(QWidget):
     @property
     def key(self) -> str:
         return self._key
+
+    def set_selected(self, selected: bool):
+        self._selected = selected
+        set_style_property(self, SELECTED, selected)
 
     def update_item(self, item: InFlightItem):
         self._item = item

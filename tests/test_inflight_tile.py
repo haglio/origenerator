@@ -9,9 +9,10 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QEnterEvent
 from PySide6.QtWidgets import QApplication
 
-from origenerator.gui.inflight import InFlightItem, RunReading, foreign_queue_text
+from origenerator.gui.inflight import InFlightItem, RunReading, cancel_tooltip, foreign_queue_text
 from origenerator.gui.inflight_tile import InFlightTile
 from origenerator.gui.item_type_icon import ItemTypeIcon
+from origenerator.gui.tile_rules import SELECTED
 
 
 def _png_bytes(color=(200, 50, 50)):
@@ -334,3 +335,20 @@ def test_a_tile_brought_up_to_date_still_wears_one_item_type_icon(qtbot):
 
     assert len(tile.findChildren(ItemTypeIcon)) == 1, (
         "a job's kind is fixed, so the icon is placed once when the tile is made")
+
+
+def test_a_picked_tile_wears_the_look_of_a_picked_item(qtbot):
+    tile = InFlightTile(_item(status="running"))
+    qtbot.addWidget(tile)
+
+    tile.set_selected(True)
+    assert tile.property(SELECTED) is True
+    tile.set_selected(False)
+    assert tile.property(SELECTED) is False
+
+
+def test_the_bar_offers_the_next_seed_on_a_populating_folders_tile(qtbot):
+    tile = InFlightTile(_item(status="running", populating=True, cancel=lambda: None))
+    qtbot.addWidget(tile)
+
+    assert tile._bar.toolTip() == cancel_tooltip(True)

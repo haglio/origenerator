@@ -375,7 +375,7 @@ def test_open_slideshow_says_the_same_thing(qtbot, tmp_path, monkeypatch):
 def test_a_double_clicked_images_slideshow_opens_at_the_clip_seconds_set(
         qtbot, tmp_path, monkeypatch):
     view = _voiceable(qtbot, tmp_path, monkeypatch)
-    view._pace.set_seconds(7)
+    view._clip_seconds.restore(7)
 
     slideshow = _double_click_slideshow(view, qtbot)
 

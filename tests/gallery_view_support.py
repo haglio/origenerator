@@ -53,12 +53,13 @@ from origenerator.motion_engine import Motion
 from origenerator.output_places import OutputPlaces
 from origenerator.prompt_edit import work_out
 from origenerator.trash import Trash
+from origenerator.voice.slideshow_commands import SlideshowCommand
 from origenerator.workflows import WORKFLOW_REGISTRY, grouped_by_item_type, offered_workflows
 from tests import gestures
 from tests.comfyui_folders import SUITE_FOLDERS
 from tests.qt_exec import faking_exec
 from tests.real_db import database_of, keep_on_disk, keep_rows_on_disk
-from tests.slideshow_hud_support import funestra_of, press_key_on
+from tests.slideshow_hud_support import funestra_of
 
 _SDXL = WORKFLOW_REGISTRY["sdxl_t2i"]
 
@@ -885,8 +886,8 @@ def _a_slideshow_standing_on_its_own(qtbot, monkeypatch, **gallery):
     return view, slideshow
 
 
-def _press_enter(slideshow):
-    press_key_on(slideshow, Qt.Key.Key_Return)
+def _stop_the_slideshow(view):
+    view.slideshows.run_slideshow_command(SlideshowCommand.STOP, None)
 
 
 def _press_escape(view):

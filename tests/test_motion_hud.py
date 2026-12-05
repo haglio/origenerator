@@ -25,7 +25,6 @@ _KEYS = [
     (Qt.Key.Key_U, ("adjust_center", -5)),
     (Qt.Key.Key_O, ("adjust_center", 5)),
     (Qt.Key.Key_I, ("cycle_shape",)),
-    (Qt.Key.Key_Semicolon, ("toggle_learned",)),
 ]
 
 
@@ -44,7 +43,7 @@ def test_each_motion_key_asks_the_driver_for_its_own_move(key, asked):
         "agreed would leave one of the two keys doing nothing a user could see")
 
 
-@pytest.mark.parametrize("key", [Qt.Key.Key_K, Qt.Key.Key_Slash],
+@pytest.mark.parametrize("key", [Qt.Key.Key_K, Qt.Key.Key_Slash, Qt.Key.Key_Semicolon],
                          ids=lambda v: getattr(v, "name", None))
 def test_a_key_the_cluster_does_not_answer_falls_through_untouched(key):
     motion = _Motion()
@@ -61,3 +60,14 @@ def test_no_driver_means_every_key_falls_through():
 
 def test_space_is_no_motion_key_since_it_pauses_the_room_as_in_fun_time():
     assert apply_motion_key(_Motion(), Qt.Key.Key_Space) is False
+
+
+@pytest.mark.parametrize(("key", "faster"), [(Qt.Key.Key_J, False), (Qt.Key.Key_L, True)])
+def test_j_and_l_step_the_playback_speed_while_the_robot_hand_is_not_driving_as_in_fun_time(
+        key, faster):
+    motion, stepped = _Motion(), []
+
+    handled = apply_motion_key(motion, key, robot_hand_drives=lambda: False,
+                               playback_speed=stepped.append)
+
+    assert (handled, stepped, motion.asked) == (True, [faster], [])

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from funestra.osr2_visualizer import DRIVEN_BY_ROBOT_HAND
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QApplication
 
@@ -42,6 +43,9 @@ class Osr2Driving(QObject):
 
     def toggle(self) -> None:
         self.control.setChecked(not self.control.isChecked())
+
+    def robot_hand_drives(self) -> bool:
+        return self.control.source() == DRIVEN_BY_ROBOT_HAND
 
     def reconcile(self) -> None:
         if self.driver is None or self._reconciling:

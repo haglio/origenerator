@@ -82,7 +82,6 @@ from origenerator.gui.on_its_own_funestra import HudWear, OnItsOwnFunestra, OwnW
 from origenerator.gui.region_openings import RegionOpening, RegionOpenings
 from origenerator.gui.regions_left import RegionLeft, restored_regions, saved_regions
 from origenerator.gui.slideshow_lock import LockedOn, lock_held
-from origenerator.gui.slideshow_pace import SlideshowPace
 from origenerator.gui.slideshow_wiring import (
     NOTHING_CARRIED,
     Carrying,
@@ -247,8 +246,7 @@ class SlideshowDirector:
         self._enhancing_of = surroundings.enhancing_of
         self._volume_left_at: VolumeHud | None = None
         self._runs_being_made: dict[str, dict] = {}
-        self._pace = surroundings.pace
-        self._region_paces: dict[str, SlideshowPace] = {}
+        self._clip_seconds = surroundings.clip_seconds
         self._motion = surroundings.motion
         self._osr2 = surroundings.osr2
         self._job_queue = surroundings.job_queue
@@ -303,7 +301,6 @@ class SlideshowDirector:
         self._fun_time = session
         self._motion = None
         self._region_slideshows = dict.fromkeys(_SHAPES)
-        self._region_paces = {}
         self.make_the_openings_ready()
 
     def become_standalone(self, motion) -> None:
@@ -346,13 +343,6 @@ class SlideshowDirector:
 
     def region_slideshow(self, shape: str):
         return _still_up(self._region_slideshows.get(shape))
-
-    def _pace_on(self, shape: str) -> SlideshowPace:
-        if self._fun_time is None:
-            return self._pace
-        if shape not in self._region_paces:
-            self._region_paces[shape] = SlideshowPace(self._pace.seconds)
-        return self._region_paces[shape]
 
     def _window_up(self):
         return _still_up(self._slideshow)
@@ -547,7 +537,7 @@ class SlideshowDirector:
                 window_shape=shape), None)
         else:
             self._standalone_window_shape = shape
-            self._show_on_its_monitor(up.shown)
+            self._show_on_its_monitor(up)
         up.shown.show_genau(path)
         return up
 
@@ -638,7 +628,7 @@ class SlideshowDirector:
         self._now_live(slideshow, location)
         filters = carrying.filters
         if filters is None:
-            filters = self._filters if self._fun_time is None else SlideshowFilters()
+            filters = self._filters
         slideshow.take_up(filters, keep_the_slide=keep_the_slide)
         self._slideshows_moved()
         if carrying.resume is not None:
@@ -676,8 +666,8 @@ class SlideshowDirector:
             slideshow.lead_with_what_is_being_made()
 
     def _slideshow_actions(self, shape: str) -> SlideshowActions:
-        def at_its_regions_base(slideshow) -> bool:
-            shown_on = self._shape_of(slideshow)
+        def at_its_base(slideshow) -> bool:
+            shown_on = self._base_side(slideshow)
             where = next((where for live, where in self._live_slideshows if live is slideshow), None)
             return shown_on is None or where == self.base_location(shown_on)
 
@@ -692,8 +682,8 @@ class SlideshowDirector:
             lock=partial(lock_held, LockedOn(self._row_for, self._host.show_generation,
                                              self._host.favorite_generation), self.items_of,
                          partial(tell_of_a_lock, self._session_channel, shape)),
-            reset=(self.reset_region if self._fun_time is not None else None),
-            at_base=(at_its_regions_base if self._fun_time is not None else None),
+            reset=self.reset_region,
+            at_base=at_its_base,
             reorder=self.reorder_slideshow,
             browse_all=self.browse_it_all,
             move=self._jobs.move,
@@ -702,7 +692,7 @@ class SlideshowDirector:
             cancel_all=self._job_queue.cancel_all,
             cancel_below=self._job_queue.cancel_below,
             core_window=self._host.window,
-            leave_for_core=self._leave_for_core,
+            robot_hand_drives=self._osr2.robot_hand_drives,
             omnipause=self._ask_the_room_to_pause(),
             relief=self._host.relieve if self._fun_time is None else None,
             accept=(self._host.accept_what_the_mic_was_not_sure_of
@@ -747,8 +737,7 @@ class SlideshowDirector:
 
 
     def _note_filters(self, filters: SlideshowFilters) -> None:
-        if self._fun_time is None:
-            self._filters = filters
+        self._filters = filters
         self._slideshows_moved()
 
     def pause_or_play_the_room(self) -> None:
@@ -781,7 +770,7 @@ class SlideshowDirector:
             Playing(items, actions=showing.actions, hud=showing.hud, versions=showing.versions,
                     opening=showing.opening, **kwargs),
             Seat(shape, channel, FrameFiles(FRAMES_BEING_MADE_DIR / shape)),
-            Hosting(pace=self._pace_on(shape)))
+            Hosting(pace=self._clip_seconds.of(shape)))
         self._region_slideshows[shape] = slideshow
         if self._room_paused:
             slideshow.set_paused(True)
@@ -802,7 +791,8 @@ class SlideshowDirector:
             Playing(items, actions=showing.actions, hud=showing.hud, versions=showing.versions,
                     **kwargs),
             Seat(shape, shown.channel, FrameFiles(FRAMES_BEING_MADE_DIR / "fullscreen")),
-            Hosting(pace=self._pace_on(shape), shown=shown.shown_for))
+            Hosting(pace=self._clip_seconds.of(self._standalone_window_shape),
+                    shown=shown.shown_for))
         shown.setParent(slideshow)
         asks.setParent(shown)
         asks.start()
@@ -816,18 +806,19 @@ class SlideshowDirector:
         if up is not None:
             up.play(Playing(items, actions=showing.actions, hud=showing.hud,
                             versions=showing.versions, **kwargs))
-            self._show_on_its_monitor(up.shown)
+            self._show_on_its_monitor(up)
             up.shown.show_kino()
             return up
         slideshow = self._a_funestra_of_the_apps_own(items, shape, showing, **kwargs)
-        self._show_on_its_monitor(slideshow.shown)
+        self._show_on_its_monitor(slideshow)
         self._wear_the_hud(slideshow.shown, shape)
         return slideshow
 
-    def _show_on_its_monitor(self, shown) -> None:
+    def _show_on_its_monitor(self, slideshow) -> None:
         if self._asked_for_by_him:
             self.two_screens.put_the_slideshow_on(self._standalone_window_shape)
-        shown.show_on(self.two_screens.slideshows_monitor())
+        slideshow.wear_the_clip_seconds(self._clip_seconds.of(self._standalone_window_shape))
+        slideshow.shown.show_on(self.two_screens.slideshows_monitor())
 
     def _have_a_funestra_waiting(self) -> None:
         if self._fun_time is None:
@@ -863,6 +854,11 @@ class SlideshowDirector:
         if not self._host.reveal(prompt_id):
             self._host.follow_link(prompt_id)
 
+    def step_the_playback_speed(self, faster: bool) -> None:
+        up = self._window_up() if self._fun_time is None else None
+        if up is not None:
+            up.shown.step_the_playback_speed(faster)
+
     def switch_sides(self) -> None:
         if self._fun_time is None:
             self.two_screens.switch()
@@ -871,7 +867,7 @@ class SlideshowDirector:
         up = self._window_up() if self._fun_time is None else None
         if up is not None:
             self._standalone_window_shape = self.two_screens.slideshow_on()
-            self._show_on_its_monitor(up.shown)
+            self._show_on_its_monitor(up)
 
     def items_of(self, rows) -> list:
         return self._library().slides_of(rows)
@@ -1036,10 +1032,23 @@ class SlideshowDirector:
     def remembered(self) -> dict:
         state = self._place_left()
         volume = self._volume_left_at
-        return {"last_show": state.saved(), "filters": SlideshowFilters.saved(self._filters),
-                "panels": as_saved(self._huds), "pace": self._pace.seconds,
+        return {"last_show": state.saved(),
+                "panels": as_saved(self._huds),
                 "volume": None if volume is None else asdict(volume),
                 "genau": genau_saved(self._where_genau_stands())}
+
+    def filters_saved(self) -> dict:
+        return self._filters.saved()
+
+    def restore_filters(self, saved) -> None:
+        if isinstance(saved, dict):
+            self._filters = SlideshowFilters.restored(saved)
+
+    def clip_seconds_saved(self) -> dict[str, int]:
+        return self._clip_seconds.saved()
+
+    def restore_clip_seconds(self, saved) -> None:
+        self._clip_seconds.restore(saved)
 
     def remember(self, saved) -> None:
         if self._fun_time is not None or not isinstance(saved, dict):
@@ -1047,8 +1056,7 @@ class SlideshowDirector:
         self._slideshow_state = SlideshowState.restored(saved.get("last_show"))
         self._filters = SlideshowFilters.restored(saved.get("filters"))
         self._genau_left = genau_restored(saved.get("genau"))
-        if type(saved.get("pace")) is int:
-            self._pace.set_seconds(saved["pace"])
+        self._clip_seconds.restore(saved.get("pace"))
         self._volume_left_at = _volume_saved_as(saved.get("volume"))
         restore(self._huds, saved.get("panels"))
 
@@ -1214,7 +1222,7 @@ class SlideshowDirector:
                      if on_that_side is slideshow), None)
 
     def reset_region(self, slideshow) -> None:
-        shape = self._shape_of(slideshow)
+        shape = self._base_side(slideshow)
         if shape is None:
             slideshow.reset_in_place()
             return

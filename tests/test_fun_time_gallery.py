@@ -358,17 +358,15 @@ def test_each_regions_clip_seconds_step_without_the_others(qtbot, tmp_path, monk
     assert landscape.dwell_s == before
 
 
-def test_a_regions_clip_seconds_open_at_standalones_and_leave_it_as_it_was(
+def test_each_satellite_opens_at_the_clip_seconds_of_its_orientation(
         qtbot, tmp_path, monkeypatch):
     view = _fun_time_view(qtbot)
-    view._pace.set_seconds(9)
+    view._clip_seconds.of("portrait").set_seconds(9)
+    view._clip_seconds.of("landscape").set_seconds(5)
+
     portrait, landscape = _both_regions_playing(view, qtbot, monkeypatch, tmp_path)
 
-    portrait.step_dwell(1)
-    landscape.step_dwell(-1)
-
-    assert (portrait.dwell_s, landscape.dwell_s) == (10, 8)
-    assert view._pace.seconds == 9
+    assert (portrait.dwell_s, landscape.dwell_s) == (9, 5)
 
 
 def test_the_next_slideshow_on_a_region_opens_at_the_clip_seconds_set_there(

@@ -31,7 +31,7 @@ class SlideshowActions:
     cancel_all: Callable[[object], None] | None = None
     cancel_below: Callable[[str, object], None] | None = None
     core_window: Callable[[], object] | None = None
-    leave_for_core: Callable[[str | None], bool] | None = None
+    robot_hand_drives: Callable[[], bool] = lambda: True
     omnipause: Callable[[], None] | None = None
     relief: Callable[[], None] | None = None
     accept: Callable[[], bool] | None = None
@@ -113,7 +113,7 @@ class DirectorSources:
 
 @dataclass(frozen=True)
 class DirectorSurroundings:
-    pace: object
+    clip_seconds: object
     motion: object
     osr2: object
     job_queue: object

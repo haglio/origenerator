@@ -40,6 +40,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from shared_ui.message_shape import HEARD_MARK, INFO, WARNING, mark_of_a_message_said_now
 
 from origenerator.gui.action_presses import ActionPresses
+from origenerator.gui.deferred import defer
 from origenerator.gui.funestra_outbox import FunestraOutbox
 from origenerator.gui.funestra_transport import FunestraTransport
 from origenerator.gui.off_thread import run_off_thread
@@ -139,7 +140,7 @@ class FunestraSlideshow(QObject):
         self._publish()
         self._hand_over(land=opened_on_a_slide)
         self._lock(playing.locked)
-        QTimer.singleShot(0, self, self._look_for_scripts_from_now_on)
+        defer(self, self._look_for_scripts_from_now_on)
         self._timer = QTimer(self)
         self._timer.setInterval(_POLL_MS)
         self._timer.timeout.connect(self.tick)

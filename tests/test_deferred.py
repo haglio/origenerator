@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+import gc
+import re
+import weakref
+from pathlib import Path
+
 import shiboken6
 from PySide6.QtCore import QObject, QTimer
 from PySide6.QtWidgets import QWidget
@@ -65,3 +70,38 @@ def test_each_deferral_is_its_own_pending_call(qtbot):
     _pump(qtbot)
 
     assert ran == ["first", "second"]
+
+
+def test_what_a_dead_owners_work_holds_is_let_go(qtbot):
+    owner = QObject()
+    held = QObject()
+    defer(owner, held.objectName)
+    held_wrapper = weakref.ref(held)
+    del held
+
+    shiboken6.delete(owner)
+    gc.collect()
+
+    assert held_wrapper() is None, "a slideshow deleted before its first turn stayed alive for good"
+
+
+def test_work_deferred_for_a_while_waits_that_long(qtbot):
+    owner = QObject()
+
+    defer(owner, lambda: None, after_ms=300)
+
+    (timer,) = [c for c in owner.children() if isinstance(c, QTimer)]
+    assert (timer.isSingleShot(), timer.isActive(), timer.interval()) == (True, True, 300)
+
+
+def test_no_code_here_hands_qt_a_timer_call_tied_to_an_owner():
+    tied = re.compile(r"singleShot\(\s*[^,()]+,\s*self\s*,")
+    package = Path(__file__).parent.parent / "origenerator"
+    found = [f"{path.relative_to(package)}:{number}"
+             for path in package.rglob("*.py")
+             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+             if tied.search(line)]
+
+    assert found == [], (
+        "Qt for Python keeps the callable of a timer tied to an owner deleted before it fires, and "
+        "everything the callable reaches with it, for as long as the app runs; defer() lets go")

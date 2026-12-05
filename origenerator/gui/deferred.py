@@ -14,12 +14,12 @@ from PySide6.QtCore import QObject, QTimer
 
 
 class _DeferredCall(QTimer):
-    def __init__(self, owner: QObject, work: Callable[[], None]):
+    def __init__(self, owner: QObject, work: Callable[[], None], after_ms: int):
         super().__init__(owner)
         self._work = work
         self.setSingleShot(True)
         self.timeout.connect(self._fire)
-        self.start(0)
+        self.start(after_ms)
 
     def _fire(self) -> None:
         work, self._work = self._work, None
@@ -28,5 +28,5 @@ class _DeferredCall(QTimer):
             work()
 
 
-def defer(owner: QObject, work: Callable[[], None]) -> None:
-    _DeferredCall(owner, work)
+def defer(owner: QObject, work: Callable[[], None], *, after_ms: int = 0) -> None:
+    _DeferredCall(owner, work, after_ms)

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from shared_ui.spacing import GAP_SMALL, MARGIN_STANDARD
 
 from origenerator.gui.collapsible_section import CollapsibleSection
+from origenerator.gui.deferred import defer
 from origenerator.gui.eliding import ElidingButton
 
 GENERATION_SETTINGS = "Generation settings"
@@ -118,7 +119,7 @@ class MiniToc(QWidget):
     def _open_alone(self, chosen: CollapsibleSection) -> None:
         for section in self._shown_sections():
             section.fold_as_if_pressed(section is not chosen)
-        QTimer.singleShot(0, self, lambda: self._bring_to_the_top(chosen))
+        defer(self, lambda: self._bring_to_the_top(chosen))
 
     def _bring_to_the_top(self, chosen: CollapsibleSection) -> None:
         host = self._scroll.widget()

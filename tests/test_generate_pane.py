@@ -322,6 +322,18 @@ def test_a_name_given_to_an_item_after_its_tab_showed_it_reaches_the_tab_and_nam
     assert (tabs.tabText(0), name in on_the_block, block.isHidden()) == (name, True, False)
 
 
+def test_a_tab_whose_name_is_unchanged_is_not_renamed_when_the_names_are_reread(tabs):
+    tabs.pin_current_tab()
+    tabs.pin_current_tab()
+    renamed = []
+    tabs.setTabText = lambda index, text: renamed.append(index)
+
+    tabs.reread_names()
+
+    assert renamed == [], (
+        "renaming a tab makes the tab bar measure every tab again, so twelve tabs renamed to "
+        "the names they had held the window's thread at every redraw")
+
 def test_copy_name_on_a_tab_showing_no_item_copies_the_folder_name_it_wears(tabs):
     _pick_workflow(tabs.currentWidget())
     QApplication.clipboard().clear()

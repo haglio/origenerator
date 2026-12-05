@@ -233,8 +233,7 @@ class GeneratePane(QTabWidget):
     def _update_tab(self, tab: GenerateTab, title: str):
         index = self.indexOf(tab)
         if index >= 0:
-            if self.tabText(index) != title:
-                self.setTabText(index, title)
+            self._retitle(index, title)
             mark = self._mark_of(tab.tab_mark_source())
             if self.tabIcon(index).cacheKey() != mark.cacheKey():
                 self.setTabIcon(index, mark)
@@ -513,8 +512,12 @@ class GeneratePane(QTabWidget):
 
     def reread_names(self):
         for tab in self.generate_tabs():
-            self.setTabText(self.indexOf(tab), tab.title())
+            self._retitle(self.indexOf(tab), tab.title())
             tab.reread_name()
+
+    def _retitle(self, index: int, title: str) -> None:
+        if self.tabText(index) != title:
+            self.setTabText(index, title)
 
     def reconcile_previews(self, live_ids):
         for tab in self.generate_tabs():

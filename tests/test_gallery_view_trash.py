@@ -1346,6 +1346,7 @@ def test_a_trash_item_wears_delete_where_every_item_does_and_restore_where_the_s
     in_the_trash = view._gallery_pane._thumb_widgets["d1"]._controls
     restore, delete, enhance = in_the_trash.buttons()
     usual = ItemTile("i1", None, "a dog")
+    qtbot.addWidget(usual)
     star, usual_delete, _usual_enhance = usual._controls.buttons()
 
     assert restore.pos() == star.pos()

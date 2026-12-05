@@ -530,8 +530,31 @@ def _the_live_widget_count_stays_flat():
     grown = _widgets_something_still_holds() - before
     assert grown <= _WIDGET_TAIL_ALLOWANCE_TWICE_THE_26_TO_27_MEASURED, (
         f"{grown} more live widgets at session end than at start: the "
-        f"per-test reap is no longer keeping the live object count flat"
+        f"per-test reap is no longer keeping the live object count flat. "
+        f"Still alive: {_windows_still_alive_and_the_tests_that_left_them()}"
     )
+
+
+_TEST_THAT_FIRST_LEFT_EACH_WINDOW: dict[int, str] = {}
+
+
+def _windows_left_alive() -> dict[int, QWidget]:
+    return {shiboken6.getCppPointer(widget)[0]: widget
+            for widget in QApplication.allWidgets() if widget.parentWidget() is None}
+
+
+def _note_the_windows_left_alive_by(test: str) -> None:
+    left_before = dict(_TEST_THAT_FIRST_LEFT_EACH_WINDOW)
+    _TEST_THAT_FIRST_LEFT_EACH_WINDOW.clear()
+    _TEST_THAT_FIRST_LEFT_EACH_WINDOW.update(
+        (address, left_before.get(address, test)) for address in _windows_left_alive())
+
+
+def _windows_still_alive_and_the_tests_that_left_them() -> str:
+    return "; ".join(
+        f"{type(window).__name__} with {len(window.findChildren(QWidget))} widgets inside, "
+        f"left by {_TEST_THAT_FIRST_LEFT_EACH_WINDOW.get(address, 'no test seen')}"
+        for address, window in _windows_left_alive().items())
 
 
 @pytest.fixture(scope="session")
@@ -550,7 +573,7 @@ def _widgets_registered_this_test():
 
 
 @pytest.fixture(autouse=True)
-def _collect_widgets_between_tests(_widgets_registered_this_test):
+def _collect_widgets_between_tests(request, _widgets_registered_this_test):
     """Widgets form reference cycles whose C++ objects linger until the cyclic collector runs; collect after each test, then deliver the deletions, and drain again at each test's start because pytest releases the last test's fixtures after every teardown hook; left to pile up across a full run, they corrupt Qt's heap."""
     _deliver_the_deletions_already_scheduled()
     yield
@@ -558,6 +581,7 @@ def _collect_widgets_between_tests(_widgets_registered_this_test):
     _widgets_registered_this_test.clear()
     gc.collect()
     _deliver_the_deletions_already_scheduled()
+    _note_the_windows_left_alive_by(request.node.nodeid)
 
 
 def _alive(widget_ref):

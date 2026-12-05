@@ -435,6 +435,8 @@ class OnItsOwnFunestra(QObject):
 
     def request_message(self, message: str, request=None, *, working: bool = False,
                      kind: str = INFO) -> None:
+        if not self._up:
+            return
         if working:
             self._promise.make(message, request)
             self._note_timer.stop()

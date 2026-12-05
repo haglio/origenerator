@@ -488,3 +488,39 @@ def test_an_item_shown_in_one_tab_leaves_every_other_tabs_generate_button_alone(
 
     assert (len(others), view.generate_pane.current_generate_tab()) == (1, front)
     assert reread == [], "every click re-aimed the Generate button of every tab open"
+
+
+def _two_tabs_open(qtbot):
+    rows = [_image(name, "a cat", steps, 1) for name, steps in (("i1", 20), ("i2", 30))]
+    view = GalleryView(database_of(rows), client=ComfyUIClient(folders=SUITE_FOLDERS))
+    qtbot.addWidget(view)
+    view.refresh()
+    view._on_thumbnail_clicked("i1")
+    view.generate_pane.pin_current_tab()
+    view._on_thumbnail_clicked("i2")
+    front = view.generate_pane.current_generate_tab()
+    [behind] = [tab for tab in view.generate_pane.generate_tabs() if tab is not front]
+    return view, front, behind
+
+
+def test_a_job_changing_reads_again_only_the_generate_button_in_front(qtbot, monkeypatch):
+    view, front, behind = _two_tabs_open(qtbot)
+    reread = []
+    for tab in (front, behind):
+        monkeypatch.setattr(tab, "reread_generate_button", lambda tab=tab: reread.append(tab))
+        monkeypatch.setattr(tab, "refresh_generate_caption", lambda tab=tab: reread.append(tab))
+
+    view.refresh()
+
+    assert behind not in reread
+    assert front in reread
+
+
+def test_a_tab_brought_to_the_front_reads_its_generate_button_again(qtbot, monkeypatch):
+    view, _front, behind = _two_tabs_open(qtbot)
+    reread = []
+    monkeypatch.setattr(behind, "reread_generate_button", lambda: reread.append(behind))
+
+    view.generate_pane.setCurrentWidget(behind)
+
+    assert reread == [behind]

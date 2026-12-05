@@ -890,7 +890,8 @@ class GalleryView(QWidget):
                                if origin not in {o for o, _ in live}})
         job = live[0][1] if live else None
         tab.set_generating(job is not None, populating=self._populating(job))
-        tab.reread_generate_button()
+        if tab is self.generate_pane.current_generate_tab():
+            tab.reread_generate_button()
 
     def _populating(self, job) -> bool:
         key = self._job_folder_key(job)
@@ -1152,8 +1153,6 @@ class GalleryView(QWidget):
             self.combine.reread_names()
         self.job_queue.update(self.job_queue.items(library.job_rows, requests))
         self._reconcile_generating()
-        for tab in self.generate_pane.generate_tabs():
-            tab.refresh_generate_caption()
         self._folder_switches.take_in_the_arrivals()
 
     @contextmanager

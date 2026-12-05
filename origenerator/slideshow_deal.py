@@ -79,7 +79,9 @@ def followed_to(playlist: SlideshowPlaylist, item_index: int, *,
 def shuffled_by_weight(items, *, start, dealing: Dealing) -> SlideshowPlaylist:
     slides = [Slide.of(item) for item in items]
     on_screen = _on_screen(slides, start)
-    picks = dealt_by_weight(slides, weight_of=dealing.weight, group_of=dealing.group,
+    weights = {id(slide): dealing.weight(slide) for slide in slides}
+    picks = dealt_by_weight(slides, weight_of=lambda slide: weights[id(slide)],
+                            group_of=dealing.group,
                             rng=_DEALER, staying=Staying(
                                 kept=lambda slide: slide == on_screen or dealing.stays(slide),
                                 never_empty=True))

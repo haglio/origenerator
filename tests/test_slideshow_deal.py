@@ -89,3 +89,18 @@ def test_a_remembered_pass_is_taken_up_comparing_each_slide_a_few_times_however_
 
     assert len(playlist.in_play_order()) == 2000
     assert _CountedPath.compared < 3 * len(slides)
+
+
+def test_a_shuffled_pass_weighs_each_slide_once():
+    weighed = []
+
+    def weight_of(path):
+        weighed.append(str(path))
+        return 1.0
+
+    items = [(f"made-up-{n}.mp4", "video") for n in range(40)]
+    grouped = Dealing(weight_of=weight_of, group_of=lambda slide, _seed: str(slide.path)[-5])
+
+    shuffled_by_weight(items, start=3, dealing=grouped)
+
+    assert sorted(weighed) == sorted(path for path, _kind in items)

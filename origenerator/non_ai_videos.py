@@ -3,6 +3,7 @@ from __future__ import annotations
 import itertools
 import json
 import uuid
+from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -13,6 +14,7 @@ from app_support.mirrored_tree import filed_record, record_path
 from app_support.video_names import (
     UPSCALE_SUFFIX,
     full_video_id_of,
+    origin_stem,
     title_while_playing,
     version_group_of,
 )
@@ -152,14 +154,8 @@ def follow_enhanced_copies(db) -> int:
 
 def _fold_moved_videos_into_their_items(db) -> int:
     rows = db.list_generations()
-    gone, there = {}, {}
-    for row in rows:
-        given = (json.loads(row["params_json"]).get(VIDEO_ID_KEY)
-                 if made_by_no_model(row) else None)
-        if given:
-            files = library_paths_in(row["output_files"])
-            (there if any(Path(video).exists() for video in files) else gone)[given] = row
-    moved = [(gone[given], row) for given, row in there.items() if given in gone]
+    gone, there = _items_by_what_names_their_video(rows)
+    moved = _one_to_one((gone[name], folded) for name, folded in there.items() if name in gone)
     for keeper, folded in moved:
         _take_the_place_of(db, keeper, folded)
         fold_record_into(db, rows, folded, keeper)
@@ -167,6 +163,35 @@ def _fold_moved_videos_into_their_items(db) -> int:
     if moved:
         publish(db)
     return len(moved)
+
+
+def _items_by_what_names_their_video(rows) -> tuple[dict, dict]:
+    gone, there = defaultdict(list), defaultdict(list)
+    for row in rows:
+        if not made_by_no_model(row):
+            continue
+        files = library_paths_in(row["output_files"])
+        side = there if any(Path(video).exists() for video in files) else gone
+        given = json.loads(row["params_json"]).get(VIDEO_ID_KEY)
+        names = {("id", given)} if given else set()
+        names |= {("made as", origin_stem(Path(video).stem)) for video in files}
+        for name in names:
+            side[name].append(row)
+    return _named_once(gone), _named_once(there)
+
+
+def _one_to_one(pairs) -> list[tuple[dict, dict]]:
+    keepers, folding, kept = set(), set(), []
+    for keeper, folded in pairs:
+        if keeper["prompt_id"] not in keepers and folded["prompt_id"] not in folding:
+            keepers.add(keeper["prompt_id"])
+            folding.add(folded["prompt_id"])
+            kept.append((keeper, folded))
+    return kept
+
+
+def _named_once(items: dict) -> dict:
+    return {name: rows[0] for name, rows in items.items() if len(rows) == 1}
 
 
 def _take_the_place_of(db, keeper: dict, folded: dict) -> None:

@@ -117,6 +117,22 @@ def test_a_video_replaced_by_its_enhanced_copy_keeps_its_item_which_then_names_t
         before["prompt_id"], [{"filename": enhanced.name, "library_path": str(enhanced)}])
 
 
+def test_a_video_evolver_redid_under_a_name_of_its_own_keeps_its_item_and_its_place(tmp_path):
+    db, places = Database(tmp_path / "test.db"), _library(tmp_path)
+    kept = write_mp4(places.videos / "sample" / "full" / "video one.mp4")
+    scan(db, places)
+    [before] = _videos(db)
+    redone = write_mp4(places.videos / "sample" / "processed" / "video one_apo8_iris2.mp4")
+    kept.unlink()
+
+    scan(db, places)
+
+    [row] = _videos(db)
+    assert (row["prompt_id"], row["completed_at"], json.loads(row["output_files"])) == (
+        before["prompt_id"], before["completed_at"],
+        [{"filename": redone.name, "library_path": str(redone)}])
+
+
 def test_the_records_take_up_at_every_start_follows_an_enhanced_copy_too(tmp_path):
     db, places = Database(tmp_path / "test.db"), _library(tmp_path)
     kept = write_mp4(places.videos / "sample" / "full" / "video one.mp4")
@@ -182,7 +198,7 @@ def test_actions_set_on_the_new_item_of_a_moved_video_stay_on_its_item(db, tmp_p
     video = write_mp4(places.videos / "sample" / "full" / "set" / "video one.mp4")
     _record(places, video, {"id": "video-one-id"})
     scan(db, places)
-    moved = places.videos / "sample" / "clips" / "video one.mp4"
+    moved = places.videos / "sample" / "clips" / "video one renamed.mp4"
     moved.parent.mkdir(parents=True)
     video.replace(moved)
     scan(db, places)

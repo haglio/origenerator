@@ -4,6 +4,7 @@ import logging
 import os
 import subprocess
 import time
+from dataclasses import dataclass
 
 from origenerator import card_claim, config, local_llm
 
@@ -34,16 +35,29 @@ def _comfyui_busy(comfyui) -> bool | None:
         return None
 
 
-def _say_who_kept_it(comfyui_busy: bool | None, holder: str | None, deadline_s: float) -> None:
+@dataclass(frozen=True)
+class Waited:
+    got: bool
+    kept_by: str | None = None
+
+    def __bool__(self) -> bool:
+        return self.got
+
+
+def _what_kept_it(comfyui_busy: bool | None, holder: str | None) -> str:
     if comfyui_busy:
-        logger.info("ComfyUI was still making something after %.0f s; the model is not loaded", deadline_s)
-    else:
-        logger.info("%s still held the graphics card after %.0f s; the model is not loaded",
-                    holder or "Another program", deadline_s)
+        return "ComfyUI is still making something"
+    return f"{holder or 'another program'} is using the graphics card"
+
+
+def _gave_up(comfyui_busy: bool | None, holder: str | None, deadline_s: float) -> Waited:
+    kept_by = _what_kept_it(comfyui_busy, holder)
+    logger.info("Gave up on the graphics card after %.0f s: %s", deadline_s, kept_by)
+    return Waited(False, kept_by)
 
 
 def wait_for_the_graphics_card(comfyui, holder: str, *, deadline_s: float = 600.0,
-                               claim_path=None, **machine) -> bool:
+                               claim_path=None, **machine) -> Waited:
     needed_mib = machine.get("needed_mib", GRAPHICS_CARD_MIB_NEEDED)
     memory = machine.get("memory", graphics_card_memory_mib)
     clock = machine.get("clock", time.monotonic)
@@ -56,11 +70,10 @@ def wait_for_the_graphics_card(comfyui, holder: str, *, deadline_s: float = 600.
                 and card_claim.take(holder, pid, claim_path)):
             break
         if clock() >= deadline:
-            _say_who_kept_it(busy, card_claim.holder_other_than(pid, claim_path), deadline_s)
-            return False
+            return _gave_up(busy, card_claim.holder_other_than(pid, claim_path), deadline_s)
         sleep(_POLL_S)
     if busy is None:
-        return True
+        return Waited(True)
     try:
         comfyui.free_memory()
     except Exception as e:  # noqa: BLE001 -- the model loads with whatever room there is
@@ -68,7 +81,7 @@ def wait_for_the_graphics_card(comfyui, holder: str, *, deadline_s: float = 600.
     room_by = clock() + _ROOM_WAIT_S
     while (reading := memory()) is not None and reading[0] < needed_mib and clock() < room_by:
         sleep(_POLL_S)
-    return True
+    return Waited(True)
 
 
 def let_go_of_the_graphics_card(claim_path=None) -> None:

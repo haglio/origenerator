@@ -36,8 +36,12 @@ TOO_BUSY = ("The resources the model needs are too busy right now for it to answ
             "reasonable amount of time.")
 
 
+def too_busy(because: str | None = None) -> str:
+    return f"{TOO_BUSY} {because[:1].upper()}{because[1:]}." if because else TOO_BUSY
+
+
 def is_unanswered(answer: str) -> bool:
-    return answer in (NO_ANSWER, TOO_BUSY)
+    return answer == NO_ANSWER or answer.startswith(TOO_BUSY)
 
 _WINDOWS_TOKENS = (8192, 16384, 32768)
 _ANSWER_TOKENS = 512

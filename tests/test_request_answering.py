@@ -10,7 +10,7 @@ from origenerator import collection_notes, config
 from origenerator.collection_notes import CollectionNotes
 from origenerator.db import Database, NewGeneration, NewRequest
 from origenerator.db_requests import Turn
-from origenerator.graphics_card import leave_the_graphics_card
+from origenerator.graphics_card import Waited, leave_the_graphics_card
 from origenerator.gui.request_answering import RequestAnswerer
 from origenerator.prompt_edit import ADD, REWRITTEN, TOO_BUSY, PromptRevision, unanswered
 from origenerator.queue_line import ModelHold
@@ -171,13 +171,14 @@ def test_the_line_is_let_go_even_when_the_one_who_asked_is_gone(qtbot, tmp_path)
     assert answers == []
 
 
-def test_a_comfyui_that_stays_busy_answers_that_what_the_model_needs_is_too_busy(
+def test_a_comfyui_that_stays_busy_answers_that_what_the_model_needs_is_too_busy_and_why(
         qtbot, tmp_path):
     def never(*args, **settings):
         raise AssertionError("the model was asked")
 
-    answerer, _db, _jobs, parent = _answerer(qtbot, tmp_path, work_out=never,
-                                             wait=lambda comfyui, holder, **settings: False)
+    answerer, _db, _jobs, parent = _answerer(
+        qtbot, tmp_path, work_out=never,
+        wait=lambda comfyui, holder, **settings: Waited(False, "ComfyUI is still making something"))
     answers = []
 
     answerer.ask("g1", ("a woman, a hat, soft light", "blurry"), "no hat", owner=parent,
@@ -185,7 +186,7 @@ def test_a_comfyui_that_stays_busy_answers_that_what_the_model_needs_is_too_busy
 
     qtbot.waitUntil(lambda: bool(answers), timeout=5000)
     assert (answers[0].positive, answers[0].negative) == ("a woman, a hat, soft light", "blurry")
-    assert answers[0].answer == TOO_BUSY
+    assert answers[0].answer == f"{TOO_BUSY} ComfyUI is still making something."
 
 
 def test_with_no_comfyui_the_card_is_not_waited_for(qtbot, tmp_path):

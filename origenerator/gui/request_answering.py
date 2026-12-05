@@ -69,13 +69,14 @@ class RequestAnswerer(QObject):
                 say_it_is_loading):
         by_the_model, revision, began = still_loaded, None, self._clock()
         try:
-            by_the_model = still_loaded or self._takes_the_graphics_card()
+            the_graphics_card = still_loaded or self._takes_the_graphics_card()
+            by_the_model = bool(the_graphics_card)
             answer_by = began + config.REQUEST_ANSWERS_WITHIN_S
             if by_the_model and not still_loaded and not self._has_loaded():
                 say_it_is_loading()
                 answer_by = None
             revision = self._worked_out(pair, words, exchange, {**told, "answer_by": answer_by},
-                                        by_the_model)
+                                        the_graphics_card)
             return revision, by_the_model
         except Exception as exc:  # noqa: BLE001 -- answered with nothing, never raised off-thread
             logger.warning("Could not work out a request (%s)", type(exc).__name__)
@@ -87,13 +88,15 @@ class RequestAnswerer(QObject):
             elif self._hold is None:
                 self._leave_the_graphics_card()
 
-    def _takes_the_graphics_card(self) -> bool:
-        return self._client is None or self._wait_for_the_graphics_card(
+    def _takes_the_graphics_card(self) -> graphics_card.Waited:
+        if self._client is None:
+            return graphics_card.Waited(True)
+        return self._wait_for_the_graphics_card(
             self._client, HOLDER, deadline_s=config.REQUEST_ANSWERS_WITHIN_S)
 
-    def _worked_out(self, pair: tuple[str, str], words: str, exchange, told: dict, by_the_model: bool):
-        if not by_the_model:
-            return prompt_edit.unanswered(*pair, words, prompt_edit.TOO_BUSY)
+    def _worked_out(self, pair: tuple[str, str], words: str, exchange, told: dict, the_graphics_card):
+        if not the_graphics_card:
+            return prompt_edit.unanswered(*pair, words, prompt_edit.too_busy(the_graphics_card.kept_by))
         return self._work_out(*pair, words, exchange=exchange,
                               notes=collection_notes.read(self._notes_path),
                               **prompt_edit.known_from(_his_prompts(self._db), words), **told)

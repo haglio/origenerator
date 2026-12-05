@@ -25,7 +25,7 @@ from origenerator.gui.progress_bar import ProgressBar
 from origenerator.gui.request_exchange import RequestExchange, _Thumbnail
 from origenerator.gui.source_tile import SourceTile
 from origenerator.gui.stylesheet import build_stylesheet
-from origenerator.prompt_edit import NO_ANSWER, TOO_BUSY
+from origenerator.prompt_edit import NO_ANSWER, TOO_BUSY, too_busy
 from tests.change_marks import shows_the_delta
 from tests.waiting import until
 
@@ -124,7 +124,8 @@ def test_his_words_wear_one_color_and_the_answer_sits_a_step_to_the_right_in_pla
     assert (words.blockFormat().leftMargin(), answer.blockFormat().leftMargin()) == (0, MARGIN_STANDARD)
 
 
-@pytest.mark.parametrize("unanswered", [NO_ANSWER, TOO_BUSY])
+@pytest.mark.parametrize(
+    "unanswered", [NO_ANSWER, TOO_BUSY, too_busy("ComfyUI is still making something")])
 def test_an_answer_the_model_never_gave_is_written_in_yellow_as_a_warning(qtbot, unanswered):
     exchange = _exchange(qtbot)
 

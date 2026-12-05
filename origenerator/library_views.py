@@ -404,6 +404,12 @@ class LibrarySnapshot:
             self.group_keys(shape, by_seed_group=by_seed_group)
         if "image_config_index" in vars(before):
             _ = self.image_config_index
+        self.slides_of(self._rows_of(list(before._slides)))
+        self.versions_of(self._rows_of(list(before._versions)))
+
+    def _rows_of(self, keys) -> list[dict]:
+        ids = {prompt_id for prompt_id, *_files in keys}
+        return [row for row in self.rows if row["prompt_id"] in ids]
 
     def _of_kind(self, kind: MediaType) -> list[dict]:
         return [row for row in self.rows if gallery.media_type_of_row(row) == kind]

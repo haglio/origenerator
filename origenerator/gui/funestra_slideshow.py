@@ -88,7 +88,7 @@ _CYCLES_TOWARD = {SEED: "right", ACTION: "down"}
 
 class FunestraSlideshow(QObject):
     open_requested = Signal(str)
-    closed = Signal()
+    closed = Signal(object)
     media_changed = Signal()
 
     def __init__(self, playing: Playing, seat: Seat, hosting: Hosting = NO_HOSTING, parent=None):
@@ -977,6 +977,6 @@ class FunestraSlideshow(QObject):
         self._timer.stop()
         self.shown.gone()
         self._frames.forget_all()
-        self.closed.emit()
+        self.closed.emit(self)
         if slide is not None:
             self.open_requested.emit(slide[2])

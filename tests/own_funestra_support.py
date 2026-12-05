@@ -44,6 +44,18 @@ def a_folder() -> Path:
     return _ThisTests.folder / f"funestra {_ThisTests.made}"
 
 
+class EachTime(list):
+    """Qt holds a connected lambda for as long as its sender lives, so one that reads the sender keeps both alive for good; it holds a bound method only weakly."""
+
+    def __init__(self, signal, read) -> None:
+        super().__init__()
+        self._read = read
+        signal.connect(self._heard)
+
+    def _heard(self) -> None:
+        self.append(self._read())
+
+
 def standalone(items, **how) -> StandaloneSlideshow:
     return StandaloneSlideshow(a_folder(), items, **how)
 

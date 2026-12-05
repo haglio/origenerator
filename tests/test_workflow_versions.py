@@ -227,7 +227,7 @@ _INSTALLED_OUTLINE_DETECTORS = ("skin_detector.pt", "hair_detector.pt")
 GRAPH_FINGERPRINTS = {
     ("flux_t2i_upscaled", "v002"): "95c66b9bc4ef0407",
     ("image_enhance", "v006"): "c0615a81049da016",
-    ("krea2_t2i", "v002"): "9f0491b260d153bc",
+    ("krea2_t2i", "v002"): "9d3a0e20c9b5e776",
     ("minimax_h3_i2v", "v001"): "3dadea242d43f242",
     ("wan22_t2v", "v001"): "1a0247fc18bcac2f",
     ("sdxl_t2i", "v004"): "8230da5f4d3a3bed",

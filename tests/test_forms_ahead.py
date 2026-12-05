@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from app_support.threading_utils import wait_until
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QApplication
@@ -118,3 +119,24 @@ def test_a_tab_coming_into_sight_goes_on_making_forms_ahead(qtbot):
 
     wait_until(lambda: sorted(form.key for form in started) == ["b", "c"],
                pump=QApplication.processEvents)
+
+
+def test_a_form_that_fails_to_start_leaves_the_next_turn_free_to_try_again(qtbot):
+    clock = _Clock()
+    started: list[_FormInSteps] = []
+    failures = [RuntimeError("not ready")]
+
+    def start(key: str, _definitions) -> _FormInSteps:
+        if failures:
+            raise failures.pop()
+        started.append(_FormInSteps(key, clock))
+        return started[-1]
+    owner = QObject()
+    ahead = FormsAhead(owner, start, {}.get, lambda: ("a", "b"), lambda: True, clock=clock)
+    ahead.take("a")
+    with pytest.raises(RuntimeError):
+        ahead.shares.take_a_share()
+
+    ahead.shares.take_a_share()
+
+    assert [form.key for form in started] == ["b"]

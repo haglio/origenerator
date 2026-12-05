@@ -5863,6 +5863,22 @@ def _widget_kinds(widget) -> Counter:
     return Counter(type(child).__name__ for child in widget.findChildren(QWidget))
 
 
+def test_a_tab_shown_before_it_is_built_makes_no_form_ahead_until_it_is(qtbot, tmp_path):
+    db = Database(tmp_path / "test.db")
+    in_parts = GenerateTab(ComfyUIClient(folders=SUITE_FOLDERS), db, built_at_once=False)
+    qtbot.addWidget(in_parts)
+    parts = in_parts.building_its_ui()
+    next(parts)
+
+    in_parts.show()
+    in_parts._forms_ahead.shares.take_a_share()
+    for _part in parts:
+        pass
+    in_parts._forms_ahead.shares.take_a_share()
+
+    assert in_parts._forms_ahead._made, "a tab shown before it was built made no form ahead once it was"
+
+
 def test_a_tab_built_a_part_at_a_time_ends_as_the_tab_built_at_once(qtbot, tmp_path):
     db = Database(tmp_path / "test.db")
     at_once = GenerateTab(ComfyUIClient(folders=SUITE_FOLDERS), db)

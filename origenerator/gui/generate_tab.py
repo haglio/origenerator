@@ -281,7 +281,7 @@ class GenerateTab(DropZones):
         self._forms_ahead = FormsAhead(
             self, lambda key, definitions: self._fresh_form_of(key, definitions, in_steps=True),
             lambda key: workflow_named(key).param_definitions(), lambda: WORKFLOW_REGISTRY,
-            self.isVisible)
+            self._in_sight_and_built)
         self._caption_timer = QTimer(self)
         self._caption_timer.setSingleShot(True)
         self._caption_timer.setInterval(_CAPTION_DELAY_MS)
@@ -303,6 +303,7 @@ class GenerateTab(DropZones):
         self._go_to_folder.setVisible(False)
         self._go_to_folder.triggered.connect(self._on_go_to_folder)
         self._can_go_to_folder = None
+        self._built = False
         self._ui_parts = self._building_ui()
         if built_at_once:
             for _part in self.building_its_ui():
@@ -360,6 +361,12 @@ class GenerateTab(DropZones):
         self._settings_border_sizes: list[int] | None = None
         yield
         self._on_workflow_changed()
+        self._built = True
+        if self.isVisible():
+            self._came_into_sight()
+
+    def _in_sight_and_built(self) -> bool:
+        return self._built and self.isVisible()
 
     def _build_viewport(self) -> Viewport:
         self._viewport = Viewport(show_scrubber=True, zoom=zoom_leaving_vr_alone(LIBRARY_ROOT, VR_FOLDERS))
@@ -507,6 +514,10 @@ class GenerateTab(DropZones):
 
     def showEvent(self, event):
         super().showEvent(event)
+        if self._built:
+            self._came_into_sight()
+
+    def _came_into_sight(self) -> None:
         self._forms_ahead.came_into_sight()
         if not self._media_shared:
             self._media_shared = True

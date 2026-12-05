@@ -172,9 +172,14 @@ class JobLine:
     shielded: bool
     can_move_up: bool
     can_move_down: bool
-    source: tuple[str | None, str | None]
+    source_image: str | None
+    source_video: str | None
     prompt_edited: bool
     folder: tuple[str, ...]
+
+    @property
+    def source(self) -> tuple[str | None, str | None]:
+        return _source_of(self.source_image, self.source_video)
 
 
 @dataclass(frozen=True)
@@ -448,8 +453,12 @@ def _paint_thumbnails(canvas, x, y, line: JobLine) -> None:
             image.alpha_composite(drawn, (cell_x, y))
 
 
+def _source_of(source_image: str | None, source_video: str | None) -> tuple[str | None, str | None]:
+    frame = resolve_input_image_path(source_image)
+    return str(frame) if frame is not None else None, source_video
+
+
 def _line(item) -> JobLine:
-    frame = resolve_input_image_path(item.source_image)
     return JobLine(
         key=item.key,
         lead=queue_lead_text(item),
@@ -461,18 +470,18 @@ def _line(item) -> JobLine:
         shielded=item.shielded,
         can_move_up=item.move_up is not None,
         can_move_down=item.move_down is not None,
-        source=(str(frame) if frame is not None else None, item.source_video_thumbnail),
+        source_image=item.source_image,
+        source_video=item.source_video_thumbnail,
         prompt_edited=item.prompt_edited,
         folder=tuple(str(path) for path in item.folder_thumbnails[:FOLDER_CELLS]),
     )
 
 
 def _leader(item) -> Leader:
-    frame = resolve_input_image_path(item.source_image)
     return Leader(
         key=item.key,
         frame=item.reading.frame,
-        source=(str(frame) if frame is not None else None, item.source_video_thumbnail),
+        source=_source_of(item.source_image, item.source_video_thumbnail),
         prompt_edited=item.prompt_edited,
         caption=item.reading.caption(),
         compact=item.reading.caption(compact=True),

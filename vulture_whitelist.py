@@ -47,3 +47,6 @@ _.textVisible  # origenerator/gui/progress_bar.py:127, the QStyleOptionProgressB
 _.features  # origenerator/gui/thumbnail_dropdown.py:144, the QStyleOptionViewItem the item delegate paints from
 _.decorationSize
 _.showDecorationSelected
+
+# --- the voice's string-dispatch table, voice/app_commands.MOTION_MOVES, names the method it calls ---
+_.toggle_learned

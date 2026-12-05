@@ -677,7 +677,7 @@ class TestTheButtonsOnTheHud:
 
         assert window.funestra.playback.speed > before
 
-    def test_a_double_click_on_its_image_leaves_the_room_as_it_was(self, qtbot):
+    def test_a_double_click_on_its_image_is_two_clicks_that_leave_it_up(self, qtbot):
         asked = []
         window = _dressed([("scene one.png", "image")], actions=SlideshowActions(
             omnipause=lambda: asked.append("the room's pause")))
@@ -685,5 +685,5 @@ class TestTheButtonsOnTheHud:
 
         window.double_click((window.width() * 3 // 4, window.height() * 3 // 4))
 
-        assert not window.is_up()
+        assert window.is_up()
         assert asked == ["the room's pause"] * 2

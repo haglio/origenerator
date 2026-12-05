@@ -45,7 +45,7 @@ from origenerator.gui.slideshow_director import (
     SlideshowDirector,
 )
 from origenerator.gui.slideshow_pace import DEFAULT_S as DEFAULT_PACE_S
-from origenerator.gui.slideshow_pace import SlideshowPace
+from origenerator.gui.slideshow_pace import ClipSeconds
 from origenerator.gui.slideshow_wiring import Listing
 from origenerator.item_actions import ItemActions, actions_of
 from origenerator.item_names import ItemNames
@@ -161,6 +161,9 @@ class FakeSlideshow(QObject):
 
     def is_showing(self):
         return self.visible
+
+    def wear_the_clip_seconds(self, clip_seconds):
+        self.pace = clip_seconds
 
     def play(self, playing):
         self.items = list(playing.items)
@@ -408,6 +411,9 @@ class _NoOsr2:
     def toggle(self):
         pass
 
+    def robot_hand_drives(self):
+        return False
+
     def reconcile(self):
         pass
 
@@ -650,7 +656,7 @@ def slideshows(monkeypatch, tmp_path):
                                 "record_group_of": records.group_of,
                                 "record_loops_of": records.loops_of}
                                if records else {})),
-            DirectorSurroundings(pace=SlideshowPace(), motion=None, osr2=_NoOsr2(),
+            DirectorSurroundings(clip_seconds=ClipSeconds(), motion=None, osr2=_NoOsr2(),
                                  job_queue=host, fun_time=fun_time,
                                  enhancing_of=lambda: host,
                                  own_funestras=OwnFunestras(tmp_path / "funestras",
@@ -1110,9 +1116,11 @@ def test_leaving_a_slideshow_that_has_its_own_monitor_shows_its_item_in_core_and
     monkeypatch.setattr(module, "bring_to_front", fronted.append)
     director.two_screens.core_is_up.emit()
 
-    stayed = made[0].actions.leave_for_core("g2")
+    made[0].hud_prompt_id = "g2"
 
-    assert (stayed, host.revealed, made[0].closes, fronted) == (True, ["g2"], 0, [host.core])
+    director.run_slideshow_command(SlideshowCommand.STOP, None)
+
+    assert (host.revealed, made[0].closes, fronted) == (["g2"], 0, [host.core])
 
 
 def test_leaving_a_slideshow_for_an_item_core_does_not_list_follows_it_to_its_folder(
@@ -1120,7 +1128,9 @@ def test_leaving_a_slideshow_for_an_item_core_does_not_list_follows_it_to_its_fo
     director, host, made = _core_showing_a_folder(slideshows, monkeypatch)
     director.two_screens.core_is_up.emit()
 
-    made[0].actions.leave_for_core("elsewhere")
+    made[0].hud_prompt_id = "elsewhere"
+
+    director.run_slideshow_command(SlideshowCommand.STOP, None)
 
     assert host.followed == ["elsewhere"]
 
@@ -1218,7 +1228,7 @@ def test_a_region_opens_armed_with_the_versions_of_the_library_it_plays(slidesho
     assert director.region_slideshow(LANDSCAPE).versions == {"g5.png": ["newer", "older"]}
 
 
-def test_a_sessions_regions_open_on_their_base_state_whatever_was_pressed(slideshows):
+def test_a_sessions_regions_open_with_the_filters_last_had(slideshows):
     gallery_pane = FakeGalleryPane(collections={ALL_PORTRAIT: [_row("g4")],
                                        ALL_LANDSCAPE: [_row("g5")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
@@ -1228,8 +1238,22 @@ def test_a_sessions_regions_open_on_their_base_state_whatever_was_pressed(slides
 
     open_both_shapes(director)
 
-    assert director.region_slideshow(PORTRAIT).taken_up == (SlideshowFilters(), False)
-    assert director.region_slideshow(LANDSCAPE).taken_up == (SlideshowFilters(), False)
+    assert director.region_slideshow(PORTRAIT).taken_up == (SlideshowFilters(enhanced=True), False)
+    assert director.region_slideshow(LANDSCAPE).taken_up == (
+        SlideshowFilters(enhanced=True), False)
+
+
+@pytest.mark.parametrize("fun_time", [None, "in Fun Time"])
+def test_the_next_launch_opens_with_the_filters_last_had(slideshows, fun_time):
+    director, _host, made = slideshows(fun_time=fun_time and FakeSession())
+    director.open([("a.png", "image", "g1", None)], shape=LANDSCAPE)
+    made[-1].actions.filters_changed(SlideshowFilters(favorites=True))
+
+    relaunched, _host, made = slideshows(fun_time=fun_time and FakeSession())
+    relaunched.restore_filters(json.loads(json.dumps(director.filters_saved())))
+    relaunched.open([("b.png", "image", "g2", None)], shape=LANDSCAPE)
+
+    assert made[-1].taken_up == (SlideshowFilters(favorites=True), False)
 
 
 def test_a_region_says_how_long_it_took_to_fill(slideshows, caplog):
@@ -1573,7 +1597,7 @@ def _director():
         host,
         DirectorSources(db=db, jobs=FakeJobQueue(), names=ItemNames(db),
                         library=lambda: LibrarySnapshot([]), listing=host.listing),
-        DirectorSurroundings(pace=SlideshowPace(), motion=None, osr2=_NoOsr2(), job_queue=host,
+        DirectorSurroundings(clip_seconds=ClipSeconds(), motion=None, osr2=_NoOsr2(), job_queue=host,
                              fun_time=None, enhancing_of=lambda: host))
 
 
@@ -1634,6 +1658,18 @@ def test_a_region_reset_re_points_what_feeds_it(slideshows):
 
     assert director._live_slideshows == [(slideshow, ALL_LANDSCAPE)]
     assert slideshow.retuned == ([("g4.png", "image", "g4", None)])
+
+
+def test_reset_standalone_brings_back_the_whole_library_of_its_orientation_as_in_fun_time(
+        slideshows):
+    gallery_pane = FakeGalleryPane(collections={ALL_PORTRAIT: [_row("g4")]})
+    director, _host, made = slideshows(gallery_pane=gallery_pane)
+    director.open([("a.png", "image", "g1", None)], location="workflow/a", shape=PORTRAIT)
+
+    made[0].actions.reset(made[0])
+
+    assert made[0].retuned == [("g4.png", "image", "g4", None)]
+    assert made[0].actions.at_base(made[0])
 
 
 def test_a_region_is_at_its_start_only_on_its_regions_base_state(slideshows):
@@ -2006,7 +2042,7 @@ def test_the_spoken_pause_with_no_slideshow_up_pauses_the_room_as_esc_does(slide
     director.run_slideshow_command(SlideshowCommand.PAUSE, None)
 
     assert host.room_paused == [True]
-    assert director._pace.seconds == DEFAULT_PACE_S
+    assert director._clip_seconds.saved() == {PORTRAIT: DEFAULT_PACE_S, LANDSCAPE: DEFAULT_PACE_S}
 
 
 def test_the_spoken_pause_pauses_the_room_and_leaves_the_slideshow_up_at_its_pace(slideshows):
@@ -2043,12 +2079,12 @@ def test_the_spoken_play_plays_a_paused_room_again_at_the_clip_seconds_set(slide
 
 
 def test_the_spoken_start_with_no_slideshow_up_opens_one_at_the_clip_seconds_set(slideshows):
-    director, _host, _made = slideshows(FakeHost(rows=[_row("g1")]))
-    director._pace.set_seconds(7)
+    director, _host, made = slideshows(FakeHost(rows=[_row("g1")]))
+    director._clip_seconds.restore(7)
 
     director.run_slideshow_command(SlideshowCommand.START, None)
 
-    assert director._pace.seconds == 7
+    assert made[-1].pace.seconds == 7
 
 
 @pytest.mark.parametrize(("command", "paused", "asked"), [
@@ -3025,33 +3061,56 @@ def test_the_next_launch_picks_up_the_slideshow_the_last_one_left(slideshows):
 
     relaunched, _host, _made = slideshows(FakeHost(location="workflow/a", rows=rows))
     relaunched.remember(json.loads(json.dumps(director.remembered())))
+    relaunched.restore_filters(json.loads(json.dumps(director.filters_saved())))
     relaunched.start()
 
     assert made[-1].resumed == replace(left, location="workflow/a")
     assert made[-1].taken_up == (SlideshowFilters(enhanced=True), False)
 
 
-def test_a_new_session_opens_its_regions_at_standalones_clip_seconds_again(slideshows):
+def test_a_satellites_clip_seconds_are_still_set_in_the_next_session(slideshows):
     director, _host, made = slideshows(fun_time=FakeSession())
-    director._pace.set_seconds(6)
     director.open([("a.png", "image", "g1", None)], shape=PORTRAIT)
-    made[-1].pace.step(3)
+    made[-1].pace.set_seconds(9)
 
     director.become_standalone(motion=None)
     director.become_hosted(FakeSession())
     director.open([("b.png", "image", "g2", None)], shape=PORTRAIT)
 
-    assert made[-1].pace.seconds == 6
+    assert made[-1].pace.seconds == 9
 
 
-def test_the_next_launch_opens_its_slideshows_at_the_pace_the_last_one_was_left_at(slideshows):
+def test_standalones_slideshow_keeps_its_own_clip_seconds_for_each_orientation(slideshows):
+    director, _host, made = slideshows()
+    director.open([("a.png", "image", "g1", None)], shape=PORTRAIT)
+    made[-1].pace.set_seconds(9)
+
+    director.open([("b.png", "image", "g2", None)], shape=LANDSCAPE)
+    on_landscape = made[-1].pace.seconds
+    director.open([("c.png", "image", "g3", None)], shape=PORTRAIT)
+
+    assert (on_landscape, made[-1].pace.seconds) == (DEFAULT_PACE_S, 9)
+
+
+@pytest.mark.parametrize("fun_time", [None, "in Fun Time"])
+def test_the_next_launch_has_each_orientations_clip_seconds_as_they_were_left(
+        slideshows, fun_time):
+    director, _host, _made = slideshows(fun_time=fun_time and FakeSession())
+    director._clip_seconds.of(PORTRAIT).set_seconds(9)
+    director._clip_seconds.of(LANDSCAPE).set_seconds(5)
+
+    relaunched, _host, _made = slideshows(fun_time=fun_time and FakeSession())
+    relaunched.restore_clip_seconds(json.loads(json.dumps(director.clip_seconds_saved())))
+
+    assert relaunched._clip_seconds.saved() == {PORTRAIT: 9, LANDSCAPE: 5}
+
+
+def test_the_one_clip_seconds_an_older_launch_left_is_both_orientations(slideshows):
     director, _host, _made = slideshows()
-    director._pace.set_seconds(9)
 
-    relaunched, _host, _made = slideshows()
-    relaunched.remember(json.loads(json.dumps(director.remembered())))
+    director.remember({"pace": 8})
 
-    assert relaunched._pace.seconds == 9
+    assert director._clip_seconds.saved() == {PORTRAIT: 8, LANDSCAPE: 8}
 
 
 def test_the_next_launch_wears_the_hud_where_the_last_one_left_it(slideshows):

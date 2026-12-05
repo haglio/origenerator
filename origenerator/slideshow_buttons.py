@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -9,6 +10,8 @@ from funestra.inclusion_pair import Included, InclusionPair, media_pair
 from funestra.loop_cycle import ACTION, SEED
 
 from origenerator.osr2_controls_commands import FILTER
+
+logger = logging.getLogger(__name__)
 
 _NEWER, _OLDER = -1, 1
 
@@ -103,3 +106,12 @@ def answer(host, action: str, argument: str = "") -> bool:
         return False
     return True
 
+
+def answer_pressed_over(host, action: str, argument: str, said_at: float | None) -> bool:
+    if said_at is not None and action in STEPS and host.moved_on_by_itself_since(said_at):
+        logger.info("%s was pressed on a slide the slideshow has since left; "
+                    "the step it asked for has happened", action)
+        return True
+    if said_at is not None and action in PRESSES_ABOUT_THE_SLIDE:
+        host.back_to_what_was_said_over(said_at)
+    return answer(host, action, argument)

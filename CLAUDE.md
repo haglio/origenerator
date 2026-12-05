@@ -937,8 +937,9 @@ monitors (`tests/his_monitors.py`).
   sends Core to the other monitor (his answer, 2026-11-12). The slideshow the
   app brings up by itself, at launch or handed back from a session, leaves
   Core where it was left.
-- Nothing inside that slideshow closes it: Enter, a second press on the slide
-  and "stop slideshow" show its item in Core and leave it playing.
+- Nothing inside that slideshow closes it: "stop slideshow" shows its item in
+  Core and leaves it playing. Enter and a double-click on the slide do there
+  what they do on a Satellite (his decision, 2026-12-05).
 - Core shows no message for what was heard: a slideshow shows it at its top
   center, and in a Fun Time session the Dashboard's log does. The OSR2
   controls are Core's alone, and no slideshow's HUD carries them.

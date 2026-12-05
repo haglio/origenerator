@@ -255,6 +255,14 @@ class FunestraSlideshow(QObject):
     def step_dwell(self, steps: int) -> None:
         self._pace.step(steps * PACE_STEP_S)
 
+    def wear_the_clip_seconds(self, clip_seconds: SlideshowPace) -> None:
+        if clip_seconds is self._pace:
+            return
+        self._pace.changed.disconnect(self._on_pace_changed)
+        self._pace = clip_seconds
+        clip_seconds.changed.connect(self._on_pace_changed)
+        self._on_pace_changed(clip_seconds.seconds)
+
     def press_the_queue(self, verb: str, payload: str) -> None:
         self.shown.press_the_queue(verb, payload)
 

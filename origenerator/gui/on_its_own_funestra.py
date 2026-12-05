@@ -7,12 +7,12 @@ from dataclasses import dataclass
 from functools import partial
 
 from funestra.dashboard import ALREADY_DONE
-from funestra.funestra_verbs import SHOW, playback_rate, set_volume
+from funestra.funestra_verbs import SHOW, SPEED_DOWN, SPEED_UP, playback_rate, set_volume
 from funestra.genau_buttons import NEXT_FLICK, PREV_FLICK, TRASH_FLICK
 from funestra.hud_kinds import MODE_BUTTONS, minimize_funestra_button
 from funestra.hud_placement import HudCorner
 from funestra.modes import MainMode
-from funestra.pointer import OMNIPAUSE_TOGGLE, PRESSED_AGAIN
+from funestra.pointer import OMNIPAUSE_TOGGLE
 from funestra.program.asks import FOCUSED, KEY
 from funestra.session_quit import SESSION_QUIT
 from funestra.status import parse_status
@@ -36,11 +36,7 @@ from origenerator.gui.slideshow_hud import (
     HudPlacement,
 )
 from origenerator.osr2_controls_commands import shape_press
-from origenerator.slideshow_buttons import (
-    PRESSES_ABOUT_THE_SLIDE,
-    PRESSES_ON_THE_QUEUE,
-    answer,
-)
+from origenerator.slideshow_buttons import PRESSES_ON_THE_QUEUE, answer, answer_pressed_over
 
 logger = logging.getLogger(__name__)
 
@@ -279,14 +275,14 @@ class OnItsOwnFunestra(QObject):
     def hud_changed(self) -> None:
         if self._slideshow is None or not self._up or not self._hud_shape:
             return
+        placed = {"hud_corner": self._corner, "hud_minimized": self._minimized,
+                  "active": True}
         if self._mode is MainMode.GENAU:
-            self._hud.publish_built(partial(self._genau.hud_model, self._hud_shape),
-                                    hud_corner=self._corner, hud_minimized=self._minimized)
+            self._hud.publish_built(partial(self._genau.hud_model, self._hud_shape), **placed)
             return
         self._hud.publish(
             self._slideshow,
-            HudPlacement(hosted=False, drives_the_osr2=self._motion is not None),
-            hud_corner=self._corner, hud_minimized=self._minimized)
+            HudPlacement(hosted=False, drives_the_osr2=self._motion is not None), **placed)
 
     def asked(self, line: str, at: float) -> None:
         if not self._up:
@@ -298,8 +294,6 @@ class OnItsOwnFunestra(QObject):
             self._key_by_name(name, held.split("+"), at)
         elif command == SESSION_QUIT:
             self._slideshow.close()
-        elif command == PRESSED_AGAIN:
-            self._leave()
         elif command != FOCUSED and not done:
             self.press(command, at)
 
@@ -327,8 +321,7 @@ class OnItsOwnFunestra(QObject):
         elif action in COLLAPSES or action == OPENS_IN:
             self._place_the_hud(action, path)
         elif action in THE_SLIDESHOWS_OWN:
-            self._about_the_slide(action, said_at)
-            answer(self._slideshow, action, path)
+            answer_pressed_over(self._slideshow, action, path, said_at)
         elif action in _CORNERS:
             if self._put_in is not None:
                 self._put_in(_CORNERS[action])
@@ -339,13 +332,8 @@ class OnItsOwnFunestra(QObject):
         elif command == minimize_funestra_button(self._hud_shape).command:
             self._program.minimize()
         else:
-            self._about_the_slide(action, said_at)
-            return answer(self._slideshow, action)
+            return answer_pressed_over(self._slideshow, action, "", said_at)
         return True
-
-    def _about_the_slide(self, action: str, said_at: float | None) -> None:
-        if said_at is not None and action in PRESSES_ABOUT_THE_SLIDE:
-            self._slideshow.back_to_what_was_said_over(said_at)
 
     def _place_the_hud(self, action: str, corner: str) -> None:
         if action == OPENS_IN:
@@ -416,13 +404,6 @@ class OnItsOwnFunestra(QObject):
         else:
             self.room_paused(not self._paused)
 
-    def _leave(self) -> None:
-        leave_for_core = self._actions.leave_for_core
-        on_screen = (self._genau.prompt_id_on_screen() if self._mode is MainMode.GENAU
-                     else self._slideshow.hud_prompt_id)
-        if leave_for_core is None or not leave_for_core(on_screen):
-            self._slideshow.close()
-
     def flash(self, text: str, *, kind: str = INFO, mark: str = "") -> None:
         self._say(text, kind=kind, mark=mark)
         self._note_timer.start(time_to_read_ms(text))
@@ -492,8 +473,6 @@ class OnItsOwnFunestra(QObject):
             self._actions.move_hud(direction)
         elif key == Qt.Key.Key_Escape and not shifted:
             self._toggle_pause()
-        elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            self._leave()
         elif not (self._genaus_key(key, shifted=shifted) if self._mode is MainMode.GENAU
                   else self._kinos_key(key, shifted=shifted, said_at=said_at)):
             return False
@@ -505,15 +484,17 @@ class OnItsOwnFunestra(QObject):
         if shifted and key in _SHIFTED_STEPS:
             answer(slideshow, _SHIFTED_STEPS[key])
         elif key == Qt.Key.Key_Left:
-            slideshow.slideshow_step(-1)
+            answer_pressed_over(slideshow, "prev", "", said_at)
         elif key == Qt.Key.Key_Right:
-            slideshow.slideshow_step(1)
+            answer_pressed_over(slideshow, "next", "", said_at)
         elif key == Qt.Key.Key_Up:
             self._on_the_slide_it_was_pressed_over(slideshow.slideshow_cull, said_at)
         elif key == Qt.Key.Key_Down:
             self._on_the_slide_it_was_pressed_over(slideshow.slideshow_toggle_lock, said_at)
         elif key in (Qt.Key.Key_E, Qt.Key.Key_Home):
             slideshow.slideshow_loop_cycle()
+        elif key == Qt.Key.Key_F:
+            answer(slideshow, "favorites")
         else:
             return self._motions_key(key)
         return True
@@ -524,7 +505,12 @@ class OnItsOwnFunestra(QObject):
         return self._motions_key(key)
 
     def _motions_key(self, key) -> bool:
-        return apply_motion_key(self._motion, key, on_drive_toggle=self._actions.drive_toggle)
+        return apply_motion_key(self._motion, key, on_drive_toggle=self._actions.drive_toggle,
+                                robot_hand_drives=self._actions.robot_hand_drives,
+                                playback_speed=self.step_the_playback_speed)
+
+    def step_the_playback_speed(self, faster: bool) -> None:
+        self.channel.send(SPEED_UP if faster else SPEED_DOWN)
 
     def _on_the_slide_it_was_pressed_over(self, answer_it, said_at: float | None) -> None:
         if said_at is not None:

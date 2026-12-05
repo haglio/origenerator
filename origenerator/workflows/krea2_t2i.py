@@ -21,7 +21,10 @@ from origenerator.workflows.lora_rows import (
 )
 from origenerator.workflows.model_arch import KREA2
 from origenerator.workflows.model_dropdowns import model_dropdown
-from origenerator.workflows.model_files import POSE_LORA_FOLDER, list_pose_lora_files
+from origenerator.workflows.model_files import (
+    POSE_LORA_FOLDER,
+    list_pose_lora_files,
+)
 from origenerator.workflows.parts import NodeRefs
 from origenerator.workflows.pose_transfer import (
     POSE,

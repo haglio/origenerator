@@ -65,7 +65,7 @@ class FormsAhead(QObject):
         owed = [key for key in self._every_key() if key not in self._made and key != self._on_show]
         if not owed:
             return False
-        self._being_built = owed[0]
         definitions = self._definitions_of(owed[0])
         self._made[owed[0]] = (definitions, self._start_form(owed[0], definitions))
+        self._being_built = owed[0]
         return True

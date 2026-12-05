@@ -790,3 +790,19 @@ def test_the_bars_writing_stays_clear_of_the_substep_progress_bar():
     substep_bar_top = hud_queue._BAR_H - 1 - hud_queue._SUBSTEP_BAR_H
     assert bottom <= substep_bar_top, (
         "the user found the writing unreadable where it crossed the light blue substep progress bar")
+
+
+def test_a_long_queue_looks_for_the_source_images_of_the_rows_it_draws_alone(monkeypatch):
+    looked_for = []
+    monkeypatch.setattr(hud_queue, "resolve_input_image_path",
+                        looked_for.append)
+    items = [_item(f"j{index}", source_image=f"frame_{index}.png [output]", typical_seconds=30)
+             for index in range(40)]
+
+    section = queue_section(items, 0, first=10)
+    section.thumbnails()
+
+    assert sorted(set(looked_for)) == sorted(
+        ["frame_0.png [output]", *(f"frame_{index}.png [output]" for index in range(10, 14))]), (
+        "a slideshow's HUD builds its Job Queue each time it hears its Funestra, and looking for "
+        "the source image of all forty waiting jobs on the disk held the window's thread")

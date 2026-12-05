@@ -403,8 +403,7 @@ def test_a_job_that_finishes_has_the_library_worked_out_in_a_read_handed_off(
         "only draws it")
 
 
-def test_a_click_on_a_tile_lists_no_folder_on_the_windows_thread_that_the_poll_looked_in(
-        qtbot, tmp_path, monkeypatch):
+def _two_images_shown(qtbot, tmp_path) -> GalleryView:
     places = OutputPlaces.in_one_folder(tmp_path)
     made = [_image(name, "scene one", 50, seed) for seed, name in enumerate(("i1", "i2"))]
     for row in made:
@@ -413,7 +412,10 @@ def test_a_click_on_a_tile_lists_no_folder_on_the_windows_thread_that_the_poll_l
                        actions=FakeActions(places=places, thumb_dir=tmp_path / "thumbs"))
     qtbot.addWidget(view)
     view.refresh()
-    view._on_thumbnail_clicked("i1")
+    return view
+
+
+def _where_folders_are_listed_after_a_poll(view, monkeypatch) -> list[str]:
     where = ["on the window's thread"]
     listed_in = []
     scandir = os.scandir
@@ -428,9 +430,32 @@ def test_a_click_on_a_tile_lists_no_folder_on_the_windows_thread_that_the_poll_l
         answer = work()
         where[0] = "on the window's thread"
         done(answer)
+    return listed_in
+
+
+def test_a_click_on_a_tile_lists_no_folder_on_the_windows_thread_that_the_poll_looked_in(
+        qtbot, tmp_path, monkeypatch):
+    view = _two_images_shown(qtbot, tmp_path)
+    view._on_thumbnail_clicked("i1")
+    listed_in = _where_folders_are_listed_after_a_poll(view, monkeypatch)
 
     view._on_thumbnail_clicked("i2")
 
     assert "on the window's thread" not in listed_in, (
         "his output folders, thousands of files on the cloud drive, were listed again at "
         "every click, three and a half seconds in two clicks on 2026-12-03")
+
+
+def test_opening_a_folder_lists_no_folder_on_the_windows_thread_that_the_poll_looked_in(
+        qtbot, tmp_path, monkeypatch):
+    view = _two_images_shown(qtbot, tmp_path)
+    folder = view._tree.currentItem()
+    view._on_folder_selected(folder, None)
+    listed_in = _where_folders_are_listed_after_a_poll(view, monkeypatch)
+
+    view._on_folder_selected(folder, None)
+
+    assert listed_in
+    assert "on the window's thread" not in listed_in, (
+        "each tile drawn as a folder opens looks for its video's file and its moving "
+        "thumbnail, and listing those folders again held the window's thread")

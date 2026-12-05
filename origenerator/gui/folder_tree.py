@@ -69,15 +69,19 @@ def offer_collapse_and_expand(menu: QMenu, rows) -> dict:
     if not any(row.childCount() for row in rows):
         return {}
     menu.addSeparator()
-    return {menu.addAction("Collapse all"): lambda: _expand_throughout(rows, False),
+    return {menu.addAction("Collapse all"): lambda: _expand_throughout(_inside(rows), False),
             menu.addAction("Expand all"): lambda: _expand_throughout(rows, True)}
+
+
+def _inside(rows) -> list:
+    return [row.child(i) for row in rows for i in range(row.childCount())]
 
 
 def _expand_throughout(rows, expanded: bool) -> None:
     for row in rows:
         if row.childCount():
             row.setExpanded(expanded)
-            _expand_throughout((row.child(i) for i in range(row.childCount())), expanded)
+            _expand_throughout(_inside([row]), expanded)
 
 
 def _mark_rect(content: QRect) -> QRect:

@@ -473,6 +473,15 @@ def test_a_closed_slideshow_shows_nowhere(qtbot):
     assert view.shown.where_it_shows() is None
 
 
+def test_a_request_still_working_says_nothing_once_its_slideshow_closed(qtbot):
+    view = _view(qtbot)
+    view.close()
+
+    view.request_message("loading the model", working=True)
+
+    assert view._promise.note == ""
+
+
 def test_closing_the_funestras_own_window_ends_the_slideshow(qtbot):
     view = _view(qtbot)
 

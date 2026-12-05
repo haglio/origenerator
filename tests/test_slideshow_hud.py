@@ -715,6 +715,8 @@ def test_the_next_item_waits_while_the_slideshow_is_locked(qtbot):
     before = slideshow_hud_model("portrait", window.slideshow).next_up_waits
 
     window.slideshow.set_locked(True)
+    window.tick_the_funestra()
+    window.slideshow.tick()
 
     assert (before, slideshow_hud_model("portrait", window.slideshow).next_up_waits) == (False, True)
 

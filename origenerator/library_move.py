@@ -13,7 +13,7 @@ from app_support.file_channel import write_whole
 
 from origenerator import config
 from origenerator.db import Database
-from origenerator.funscript import funscript_path_for
+from origenerator.funscript import funscript_kept_here_for
 from origenerator.gallery.output import (
     output_file_reference,
 )
@@ -59,8 +59,8 @@ def _moves_of_a_rows_files(row: dict, places: OutputPlaces, reorganized: OutputF
     for record, saved, home in homes_of_a_rows_files(row, places, reorganized):
         _kept_in, name = file_key(record)
         yield saved, home
-        funscript = funscript_path_for(saved, places=places)
-        if home and media_type_from_filename(name) == MediaType.VIDEO and funscript.is_file():
+        funscript = funscript_kept_here_for(saved, places=places)
+        if home and media_type_from_filename(name) == MediaType.VIDEO and funscript is not None:
             yield funscript, library_layout.funscript_of(home)
         for copy, lane in copies.get(name, ()):
             yield copy, _home_of_evolvers_copy(copy, lane, name, home)

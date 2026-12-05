@@ -21,6 +21,7 @@ from origenerator.gallery.collection import (
     FAVORITES_KEY,
     TRASH_KEY,
 )
+from origenerator.gui import corner_buttons
 from origenerator.gui import gallery_view as gallery_view_module
 from origenerator.gui import generate_tab as generate_tab_module
 from origenerator.gui.enhance_controller import NOTHING_LEFT_TO_ENHANCE
@@ -180,12 +181,17 @@ def _cancel_from_the_images_menu(view, job):
     view.enhance.cancel_for([view._db.get_generation("g0")])
 
 
+def _cancel_from_the_bar_on_the_images_tile(view, job):
+    view.run_item_action("g0", corner_buttons.CANCEL_ENHANCE)
+
+
 def _fail_on_comfyui(view, job):
     view._client.job_error.emit(job.prompt_id, "boom")
 
 
 @pytest.mark.parametrize("end_unfinished", [
-    _cancel_from_the_queue, _cancel_from_the_images_menu, _fail_on_comfyui])
+    _cancel_from_the_queue, _cancel_from_the_images_menu,
+    _cancel_from_the_bar_on_the_images_tile, _fail_on_comfyui])
 def test_an_enhancement_that_ends_unfinished_leaves_its_tab_as_before_the_press(
         qtbot, tmp_path, monkeypatch, end_unfinished):
     output_dir = tmp_path / "output"

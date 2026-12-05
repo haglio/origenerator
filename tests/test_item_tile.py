@@ -570,6 +570,21 @@ def test_an_enhancing_tile_says_so_over_the_thumbnail_and_on_a_bar(qtbot):
     assert (tw._enhancing_bar.value(), tw._enhancing_bar.maximum()) == (10, 20)
 
 
+def test_an_enhancing_bar_reads_cancel_under_the_pointer_and_a_click_cancels_it(qtbot):
+    tw = ItemTile("p1", None, "label", TileAppearance(enhancing=_run(progress=(10, 20))))
+    qtbot.addWidget(tw)
+    asked = []
+    tw.control_triggered.connect(lambda prompt_id, action: asked.append((prompt_id, action)))
+
+    QApplication.sendEvent(tw._enhancing_bar, QEnterEvent(QPointF(), QPointF(), QPointF()))
+    assert tw._enhancing_bar.text() == "Cancel", (
+        "every bar on a tile turns into Cancel under the pointer, an enhancement's included")
+    qtbot.mouseClick(tw._enhancing_bar, Qt.MouseButton.LeftButton)
+
+    wait_until(lambda: asked, pump=QApplication.processEvents)
+    assert asked == [("p1", corner_buttons.CANCEL_ENHANCE)]
+
+
 def test_the_fix_being_applied_gets_the_band_under_the_run_s_own_reading(qtbot):
     tw = ItemTile("p1", None, "label", TileAppearance(enhancing=_run(
         progress=(45, 60), pass_progress=(5, 20))))

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import sys
-from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -18,7 +17,7 @@ from origenerator.gallery.output import (
     output_file_reference,
 )
 from origenerator.homes_of_a_row import among_the_enhanced, follows, homes_of_a_rows_files
-from origenerator.library_filing import made_as_down
+from origenerator.library_filing import CopiesDownTheLanes, copies_by_the_name_each_was_made_under
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.record_fold import file_key
@@ -28,20 +27,8 @@ from origenerator.relocate import followed_in_every_file_list
 def moves_of_what_was_made_here(rows: Iterable[dict], places: OutputPlaces, library: Path, *,
                                 thumb_dir: Path) -> list[tuple[Path, Path | None]]:
     reorganized = OutputFolders(replace(places, reorganized_library=library), thumb_dir)
-    copies = _evolvers_copies_by_the_name_each_was_made_under(places.down_the_lanes)
+    copies = copies_by_the_name_each_was_made_under(places.down_the_lanes)
     return [move for row in rows for move in _moves_of_a_rows_files(row, places, reorganized, copies)]
-
-
-_CopiesDownTheLanes = dict[str, list[tuple[Path, Path]]]
-
-
-def _evolvers_copies_by_the_name_each_was_made_under(lanes: Iterable[Path]) -> _CopiesDownTheLanes:
-    copies = defaultdict(list)
-    for lane in lanes:
-        for made_as, copy in made_as_down(lane):
-            if copy.is_file():
-                copies[made_as].append((copy, Path(lane)))
-    return {made_as: sorted(worn) for made_as, worn in copies.items()}
 
 
 def _home_of_evolvers_copy(copy: Path, lane: Path, made_as: str, home: Path | None) -> Path | None:
@@ -55,7 +42,7 @@ def _home_of_evolvers_copy(copy: Path, lane: Path, made_as: str, home: Path | No
 
 
 def _moves_of_a_rows_files(row: dict, places: OutputPlaces, reorganized: OutputFolders,
-                           copies: _CopiesDownTheLanes) -> Iterator[tuple[Path, Path | None]]:
+                           copies: CopiesDownTheLanes) -> Iterator[tuple[Path, Path | None]]:
     for record, saved, home in homes_of_a_rows_files(row, places, reorganized,
                                                      stage_of_an_unknown_workflows=library_layout.TRASH):
         _kept_in, name = file_key(record)

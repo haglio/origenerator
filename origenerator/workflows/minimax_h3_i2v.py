@@ -18,15 +18,15 @@ from origenerator.workflows.video_writer import video_writer
 
 H3_FPS = 24.0
 _FIRST_FRAMES = 5
-_FRAMES_PER_STEP = 17
-_LONGEST_IT_WAS_TRAINED_ON = 362
-_MEGAPIXELS = 0.6
-_SIZE_STEPS = 32
+FRAMES_PER_STEP = 17
+LONGEST_IT_WAS_TRAINED_ON = 362
+MEGAPIXELS = 0.6
+SIZE_STEPS = 32
 
 
 def frames_on_the_models_steps(frames: int) -> int:
-    steps_past_the_first = -(-max(0, frames - _FIRST_FRAMES) // _FRAMES_PER_STEP)
-    return _FIRST_FRAMES + steps_past_the_first * _FRAMES_PER_STEP
+    steps_past_the_first = -(-max(0, frames - _FIRST_FRAMES) // FRAMES_PER_STEP)
+    return _FIRST_FRAMES + steps_past_the_first * FRAMES_PER_STEP
 
 
 _LONGEST_FRAMES = frames_on_the_models_steps(int(max(DURATION_OPTIONS) * H3_FPS))
@@ -75,8 +75,8 @@ class MiniMaxH3I2vWorkflow(WorkflowTemplate):
             ParamDef("enable_audio", "Enable audio", ParamType.BOOL, defaults["enable_audio"], switch=True),
             ParamDef("noise_seed", "Seed", ParamType.SEED, defaults["noise_seed"]),
             ParamDef("frame_count", "Duration", ParamType.INT, defaults["frame_count"], min_val=_FIRST_FRAMES,
-                     max_val=_LONGEST_FRAMES, step=_FRAMES_PER_STEP, options=DURATION_OPTIONS,
-                     unit="s", shown_in_seconds_at=H3_FPS, good=(124, _LONGEST_IT_WAS_TRAINED_ON)),
+                     max_val=_LONGEST_FRAMES, step=FRAMES_PER_STEP, options=DURATION_OPTIONS,
+                     unit="s", shown_in_seconds_at=H3_FPS, good=(124, LONGEST_IT_WAS_TRAINED_ON)),
             ParamDef("steps", "Steps", ParamType.INT, defaults["steps"], min_val=1, max_val=100, good=(6, 20)),
             model_dropdown("unet", "Model", defaults["unet"], "diffusion_models", accepts=(MINIMAX_H3,)),
             *lora_rows(defaults, LORA_KEYS, accepts=(MINIMAX_H3,)),
@@ -86,21 +86,21 @@ class MiniMaxH3I2vWorkflow(WorkflowTemplate):
         ]
 
     def derived_display_size(self, params: dict) -> tuple[int, int] | None:
-        return measure_derived_size(params.get("input_image", ""), _MEGAPIXELS, _SIZE_STEPS)
+        return measure_derived_size(params.get("input_image", ""), MEGAPIXELS, SIZE_STEPS)
 
     @staticmethod
     def segment_lengths(frame_count: int) -> list[int]:
-        lengths = [frames_on_the_models_steps(min(frame_count, _LONGEST_IT_WAS_TRAINED_ON))]
+        lengths = [frames_on_the_models_steps(min(frame_count, LONGEST_IT_WAS_TRAINED_ON))]
         made = lengths[0]
         while made < frame_count:
             lengths.append(frames_on_the_models_steps(
-                min(_LONGEST_IT_WAS_TRAINED_ON, frame_count - made + 1)))
+                min(LONGEST_IT_WAS_TRAINED_ON, frame_count - made + 1)))
             made += lengths[-1] - 1
         return lengths
 
     def build_api_payload(self, params: dict) -> dict:
         loras = self.lora_chain("4", ["1", 0], picked_loras(params, LORA_KEYS))
-        sized = self.image_size_nodes(["12", 0], params, _MEGAPIXELS, _SIZE_STEPS)
+        sized = self.image_size_nodes(["12", 0], params, MEGAPIXELS, SIZE_STEPS)
         sounds: list[list] = []
 
         def segment(at: Segment):

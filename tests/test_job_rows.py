@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from origenerator import generation_state
 from origenerator.job_rows import JobRows
 
 
@@ -64,3 +65,20 @@ def test_every_workflows_typical_time_is_worked_out_in_one_pass_over_the_rows():
         listed.typical_seconds(workflow)
 
     assert rows.passes == 1
+
+
+def test_an_audio_run_is_no_line_of_the_job_queue():
+    rows = [_row("his", "running"), _row("audio run", "running", "audio_for_video", source="audio")]
+
+    listed = JobRows(rows)
+
+    assert [row["prompt_id"] for row in listed.in_progress] == ["his"]
+    assert [row["prompt_id"] for row in listed.with_fresh({}).in_progress] == ["his"]
+    assert listed.row_for("audio run") is rows[1]
+
+
+def test_one_switch_puts_audio_runs_in_the_job_queue(monkeypatch):
+    monkeypatch.setattr(generation_state, "KEPT_OUT_OF_THE_JOB_QUEUE", ())
+    rows = [_row("his", "running"), _row("audio run", "running", "audio_for_video", source="audio")]
+
+    assert [row["prompt_id"] for row in JobRows(rows).in_progress] == ["his", "audio run"]

@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from funestra.said_to_the_osr2 import SAID_TO_THE_OSR2, SPEED_DOWN, SPEED_UP, speed_percent
+from funestra.said_to_the_osr2 import SAID_TO_THE_OSR2
+from funestra.speeds_said import ASKED_FASTER, ASKED_SLOWER, speed_percent
 from funestra.spoken_tens import SPOKEN_TENS
 
 from origenerator.gallery.collection import collection, spoken_collections
@@ -192,7 +193,7 @@ for _bar in ("amp", "center"):
     for _label, _value in _EXTREMES.items():
         _say(BarSetting(_bar, _value), f"{_label} {_bar}")
 
-_SPEED_STEPS = {SPEED_UP: AppCommand.SPEED_UP, SPEED_DOWN: AppCommand.SPEED_DOWN}
+_SPEED_STEPS = {ASKED_FASTER: AppCommand.SPEED_UP, ASKED_SLOWER: AppCommand.SPEED_DOWN}
 for _said, _verb in SAID_TO_THE_OSR2.items():
     _percent = speed_percent(_verb)
     _say(_SPEED_STEPS[_verb] if _percent is None else BarSetting(SPEED_BAR, _percent), _said)

@@ -63,7 +63,6 @@ from tests.gallery_view_support import (
     _open_all_items,
     _open_leaf,
     _pick_by_clicking,
-    _press_enter,
     _reroll_client,
     _row,
     _running_row,
@@ -72,6 +71,7 @@ from tests.gallery_view_support import (
     _seeded_db,
     _select_first_leaf,
     _set_enhance,
+    _stop_the_slideshow,
     _top_level,
 )
 from tests.his_monitors import PORTRAIT_MONITOR
@@ -926,7 +926,8 @@ def test_favorite_slideshow_plays_only_items_that_are_favorites_themselves(qtbot
     view.slideshows.showing.close()
 
 
-def test_enter_in_a_collection_slideshow_picks_the_slide_on_that_collection(qtbot, monkeypatch):
+def test_stop_slideshow_in_a_collection_slideshow_picks_the_slide_on_that_collection(
+        qtbot, monkeypatch):
     keep_rows_on_disk(monkeypatch)
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _image("i2", "a dog", 50, 2)]))
     qtbot.addWidget(view)
@@ -936,7 +937,7 @@ def test_enter_in_a_collection_slideshow_picks_the_slide_on_that_collection(qtbo
     slideshow = view.slideshows.showing
     shown = slideshow._set.playlist.current()[2]
 
-    press_key_on(slideshow, Qt.Key.Key_Return)
+    _stop_the_slideshow(view)
 
     assert view.slideshows.showing is slideshow
     assert view._tree.currentItem() is _collection(view, ALL_ITEMS_KEY)
@@ -1229,8 +1230,8 @@ def _widened_onto_a_seed_from_another_folder(qtbot, monkeypatch):
     return view, slideshow
 
 
-def _left_by_enter_then_the_slideshow_button(view, slideshow):
-    _press_enter(slideshow)
+def _left_by_stop_slideshow_then_the_slideshow_button(view, _slideshow):
+    _stop_the_slideshow(view)
     view._buttons.slideshow.click()
 
 
@@ -1241,8 +1242,8 @@ def _minimized_then_the_slideshow_button(view, slideshow):
 
 _LEFT_AND_COME_BACK_TO = pytest.mark.parametrize(
     "come_back",
-    [_left_by_enter_then_the_slideshow_button, _minimized_then_the_slideshow_button],
-    ids=["left_by_enter_then_slideshow_button", "minimized_then_slideshow_button"])
+    [_left_by_stop_slideshow_then_the_slideshow_button, _minimized_then_the_slideshow_button],
+    ids=["left_by_stop_slideshow_then_slideshow_button", "minimized_then_slideshow_button"])
 
 
 @_LEFT_AND_COME_BACK_TO
@@ -1278,10 +1279,10 @@ def test_a_row_more_seeds_widened_comes_back_widened_where_it_stood(
 
 def test_the_slideshow_button_on_another_folder_plays_that_folder_not_the_loop_left(
         qtbot, monkeypatch):
-    view, slideshow = _looping_actions_on_a_video(
+    view, _slideshow = _looping_actions_on_a_video(
         qtbot, monkeypatch, elsewhere=[_image("q1", "a dog", 50, 3)])
 
-    _press_enter(slideshow)
+    _stop_the_slideshow(view)
     view._tree.setCurrentItem(view.toc.leaf_by_id["q1"])
     view._buttons.slideshow.click()
 
@@ -1293,11 +1294,11 @@ def test_the_slideshow_button_on_another_folder_plays_that_folder_not_the_loop_l
 
 def test_leaving_a_slideshow_on_a_slide_from_another_folder_opens_that_folder_on_it(
         qtbot, monkeypatch):
-    view, slideshow = _looping_actions_on_a_video(qtbot, monkeypatch)
+    view, _slideshow = _looping_actions_on_a_video(qtbot, monkeypatch)
     folder_of_the_video = shaped_key(gallery.settings_folder_key(
         view._db.get_generation("v1"), view.library.reading.image_index), LANDSCAPE)
 
-    _press_enter(slideshow)
+    _stop_the_slideshow(view)
 
     assert view.selected_folder_key() == folder_of_the_video, (
         "the Slideshow button plays the folder on screen, so leaving on one of the image's "
@@ -1789,14 +1790,26 @@ def test_the_letters_that_stand_for_arrows_step_the_slideshow_from_core_too(
     slideshow.close()
 
 
-def test_e_pressed_in_core_cycles_the_slideshows_loop(qtbot, monkeypatch):
+@pytest.mark.parametrize("key", [Qt.Key.Key_E, Qt.Key.Key_Home])
+def test_e_and_home_pressed_in_core_cycle_the_slideshows_loop(qtbot, monkeypatch, key):
     view, slideshow, _steps = _core_beside_its_slideshow(qtbot, monkeypatch)
     cycles = []
     monkeypatch.setattr(slideshow, "slideshow_loop_cycle", lambda: cycles.append(True))
 
-    taken = _arrow_pressed_in_core(view, Qt.Key.Key_E)
+    taken = _arrow_pressed_in_core(view, key)
 
     assert (taken, cycles) == (True, [True])
+    slideshow.close()
+
+
+def test_f_pressed_in_core_turns_the_slideshows_favorites_on_as_in_fun_time(qtbot, monkeypatch):
+    view, slideshow, _steps = _core_beside_its_slideshow(qtbot, monkeypatch)
+    toggles = []
+    monkeypatch.setattr(slideshow, "toggle_favorites_filter", lambda: toggles.append(True))
+
+    taken = _arrow_pressed_in_core(view, Qt.Key.Key_F)
+
+    assert (taken, toggles) == (True, [True])
     slideshow.close()
 
 

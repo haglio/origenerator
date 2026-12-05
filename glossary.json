@@ -204,6 +204,7 @@
         "clip_prompt_nodes",
         "strength_clip",
         "clip_seconds",
+        "ClipSeconds",
         "Clip seconds",
         "Clip saved",
         "Leave each clip longer",
@@ -1117,15 +1118,15 @@
         "Together",
         "A list for each shape"
       ],
-      "his_word": "shape (2026-10-30; the tooltips' and spoken commands' word)",
+      "his_word": "orientation (2026-12-05; before that shape, 2026-10-30)",
       "code_today": [
-        "shape"
+        "shape",
+        "orientation"
       ],
-      "code_word": "shape",
+      "code_word": "orientation",
       "status": "ruled",
-      "ruled": "2026-10-30, his words on the glossary's list",
+      "ruled": "2026-12-05, his ruling: say orientation, never shape, for portrait or landscape",
       "retired": [
-        "orientation",
         "oriented key",
         "side holds"
       ],

@@ -82,7 +82,7 @@
     "tests/test_metadata_section.py": 1,
     "tests/test_modify_batch_tile.py": 1,
     "tests/test_off_thread.py": 6,
-    "tests/test_on_its_own_funestra.py": 2,
+    "tests/test_on_its_own_funestra.py": 1,
     "tests/test_osr2.py": 4,
     "tests/test_osr2_motion_driver.py": 3,
     "tests/test_own_window.py": 1,

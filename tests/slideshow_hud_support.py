@@ -76,16 +76,11 @@ def speaker_on_screen(slideshow) -> tuple[int, int]:
     return round(left + x + cx + 4), round(top + y + cy + VOLUME_CONTROL_H // 2)
 
 
-def click(slideshow, at: tuple[int, int], *, again: bool = False) -> None:
+def click(slideshow, at: tuple[int, int]) -> None:
     funestra = funestra_of(slideshow)
-    (funestra.press_again if again else funestra.press)(*at, viewport=VIEWPORT)
+    funestra.press(*at, viewport=VIEWPORT)
     funestra.release()
     tick_the_funestra(slideshow)
-
-
-def double_click(slideshow, at: tuple[int, int]) -> None:
-    click(slideshow, at)
-    click(slideshow, at, again=True)
 
 
 def press_key_on(slideshow, key) -> None:

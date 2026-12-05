@@ -94,7 +94,7 @@ from origenerator.generation_config import (
     would_reproduce_a_completed_run,
 )
 from origenerator.generation_state import GenerationSource
-from origenerator.gui import corner_buttons, icons, omnipause, square_buttons, thin_divider
+from origenerator.gui import corner_buttons, omnipause, square_buttons, thin_divider
 from origenerator.gui.action_row import sides_under
 from origenerator.gui.app_buttons import AppButtons, AppHandlers
 from origenerator.gui.app_keys import AppKeys, Presses
@@ -150,7 +150,6 @@ from origenerator.gui.gallery_tree import (
 )
 from origenerator.gui.gallery_view_parts import NO_SHARED, Shared
 from origenerator.gui.generate_pane import GeneratePane, TabViews
-from origenerator.gui.generating_tile import GeneratingTile
 from origenerator.gui.generation_failed import GenerationFailed
 from origenerator.gui.header_parts import HeadingOverParts, with_at_its_right_end
 from origenerator.gui.inflight import (
@@ -288,12 +287,6 @@ def _generate_with_random_seeds_text(rows: list[dict]) -> str:
 
 def _an_image_on_its_way(row: dict) -> bool:
     return gallery.is_in_progress(row) and gallery.media_type_of_row(row) == MediaType.IMAGE
-
-
-def _enhance_of_a_run(job, row: dict) -> str | None:
-    if job.workflow.output_type != MediaType.IMAGE:
-        return None
-    return icons.ENHANCE_QUEUED if row.get("enhance_requested_at") else icons.ENHANCE_OPEN
 
 
 class GalleryView(QWidget):
@@ -485,7 +478,6 @@ class GalleryView(QWidget):
         self._populate.stopped.connect(self._on_populate_stopped)
         self._populate_settings: dict = {}
         self._selected_reroll_key: str | None = None
-        self._generating_tile: GeneratingTile | None = None
         self._lead_drawn_for: tuple | None = None
 
     def _build_the_panes(self, db, client):
@@ -511,7 +503,7 @@ class GalleryView(QWidget):
         self.sort_by.changed.connect(self._gallery_pane.redraw_in_the_new_order)
         self.search = GallerySearchController(
             self, parent=self, library=self.library, toc=self.toc, pane=self._gallery_pane)
-        self._gallery_pane.pane_reset.connect(self._forget_generating_tile)
+        self._gallery_pane.pane_reset.connect(self._forget_the_lead_drawn)
         self._gallery_pane.thumbnail_activated.connect(self._on_thumbnail_clicked)
         self._gallery_pane.tab_pin_requested.connect(self.pin_generate_tab)
         self._gallery_pane.item_jump_requested.connect(self.follow_link)
@@ -1514,12 +1506,9 @@ class GalleryView(QWidget):
         return LeadTiles(
             reroll=plus,
             modify_batch=(self._modify_batch_tile_for(group)
-                           if self._can_modify_batch(group) else None),
-            generating=(None if job is None or self._going_to_trash(job.prompt_id)
-                        else self._generating_tile_for(group.key, job)))
+                           if self._can_modify_batch(group) else None))
 
-    def _forget_generating_tile(self):
-        self._generating_tile = None
+    def _forget_the_lead_drawn(self):
         self._lead_drawn_for = None
 
     def _lead_state(self, group) -> tuple:
@@ -1530,27 +1519,6 @@ class GalleryView(QWidget):
                         key=lambda pid: (place.get(pid, len(place)), pid))
         return (group.key, leading.prompt_id if leading is not None else None, tuple(behind),
                 self._populate.is_active(group.key))
-
-    def _generating_tile_for(self, key: str, job) -> GeneratingTile:
-        row = self._db.get_generation(job.prompt_id) or {}
-        tile = GeneratingTile(job,
-                              name=self._item_names.of(job.prompt_id),
-                              favorite=bool(row.get("favorite")),
-                              enhance=_enhance_of_a_run(job, row),
-                              kind=job.workflow.item_type,
-                              populating=self._populate.is_active(key),
-                              typical_seconds=timing.typical_run_seconds(
-                                  self.library.reading.rows, job),
-                              made_from=self._job_made_from(
-                                  job, lambda source_video: source_video.get("thumbnail_path")))
-        tile.set_selected(key == self._selected_reroll_key)
-        tile.cancel_requested.connect(lambda: self._cancel_reroll(key))
-        tile.control_triggered.connect(
-            lambda action: self.run_item_action(job.prompt_id, action))
-        tile.context_requested.connect(lambda pos: self.generation_menu([job.prompt_id], pos))
-        tile.selected.connect(lambda: self._select_reroll(key))
-        self._generating_tile = tile
-        return tile
 
     def _can_modify_batch(self, group) -> bool:
         return self._can_reroll(group) and bool(self._modify_batch_rows(group))
@@ -2084,8 +2052,7 @@ class GalleryView(QWidget):
         self._selected_reroll_key = key
         self._selected_row = None
         self._gallery_pane.clear_thumbnail_selection()
-        if self._generating_tile is not None:
-            self._generating_tile.set_selected(True)
+        self._gallery_pane.select_run(self._live_jobs[key].prompt_id)
 
     def _wait_note(self, key: str) -> str | None:
         job = self._live_jobs.get(key)
@@ -2102,13 +2069,13 @@ class GalleryView(QWidget):
     def _on_reroll_preview(self, key: str, prompt_id: str, data: bytes):
         for tab in self.generate_pane.watchers_of(key):
             tab.show_live_frame(data, prompt_id)
+        self._gallery_pane.show_live_frame(prompt_id, data)
         self.enhance.show_the_frame_of(prompt_id)
         self.slideshows.note_generating(prompt_id, data)
 
     def _clear_reroll_selection(self):
         self._selected_reroll_key = None
-        if self._generating_tile is not None:
-            self._generating_tile.set_selected(False)
+        self._gallery_pane.select_run(None)
 
     def reconnect_running_jobs(self):
         self.enhance.take_up_trainings()
@@ -2120,11 +2087,6 @@ class GalleryView(QWidget):
         self.combine.carry_out_the_presses_a_close_cut_off()
         self._voice.ask_again_what_a_close_cut_off()
         self._remakes.start()
-
-    def _cancel_reroll(self, key: str):
-        self._jobs.cancel(key)
-        self._populate.note_canceled(key)
-        self._after_a_job_ended_unfinished(key)
 
     def _cancel_job(self, prompt_id: str):
         key = self._job_folder_key(self._jobs.job_for_prompt(prompt_id))
@@ -2356,9 +2318,6 @@ class GalleryView(QWidget):
         elif action == corner_buttons.ENHANCE:
             self.enhance.enhance_items([prompt_id])
 
-    def _going_to_trash(self, prompt_id: str) -> bool:
-        return bool((self._db.get_generation(prompt_id) or {}).get("trash_requested_at"))
-
     def _ask_when_finished(self, prompt_id: str, action: str):
         wish = (TRASH_WHEN_FINISHED if action == corner_buttons.TRASH
                 else ENHANCE_WHEN_FINISHED)
@@ -2366,9 +2325,6 @@ class GalleryView(QWidget):
         if wish == TRASH_WHEN_FINISHED:
             self.refresh_off_the_window_thread()
             return
-        tile = self._generating_tile
-        if tile is not None and tile.prompt_id == prompt_id:
-            tile.set_enhance(icons.ENHANCE_QUEUED)
         self._gallery_pane.refresh_inflight()
 
     def carry_out_when_finished(self):
@@ -2387,8 +2343,6 @@ class GalleryView(QWidget):
             self._db.set_generation_favorite(pid, favorite)
         self._edits.tell_fun_time_of_favorites(prompt_ids, favorite)
         ids = set(prompt_ids)
-        if self._generating_tile is not None and self._generating_tile.prompt_id in ids:
-            self._generating_tile.set_favorite(favorite)
         for row in self.library.reading.rows:
             if row["prompt_id"] in ids:
                 row["favorite"] = 1 if favorite else 0

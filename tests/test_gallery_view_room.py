@@ -34,10 +34,10 @@ from tests.gallery_view_support import (
     FakeActions,
     _a_slideshow_standing_on_its_own,
     _aim_slideshow,
+    _click_the_running_tile,
     _comfyui_finishes,
     _double_click_slideshow,
     _FakeRadio,
-    _generating_tile,
     _image,
     _keys_are_the_gallerys,
     _on_screen,
@@ -417,7 +417,7 @@ def test_a_double_click_while_populate_runs_opens_on_the_shown_image_alone(
     view.refresh()
     key = _select_first_leaf(view)
     view._buttons.populate.click()
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
     job = view._live_jobs[key]
     landed = job.prompt_id
     _comfyui_finishes(client, job)

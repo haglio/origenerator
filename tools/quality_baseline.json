@@ -67,7 +67,6 @@
     "tests/test_gallery_view_voice.py": 2,
     "tests/test_generate_button.py": 1,
     "tests/test_generate_tab.py": 34,
-    "tests/test_generating_tile.py": 8,
     "tests/test_generation_job.py": 5,
     "tests/test_headset_window.py": 6,
     "tests/test_hosted_launch_contract.py": 2,

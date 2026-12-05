@@ -44,7 +44,7 @@ from origenerator.gallery_edits import GalleryEdits
 from origenerator.generation_state import GenerationSource
 from origenerator.gui.folder_tree import _action_rects
 from origenerator.gui.gallery_view import _GROUP_ROLE, GalleryView, Shared
-from origenerator.gui.generating_tile import GeneratingTile
+from origenerator.gui.inflight_tile import InFlightTile
 from origenerator.gui.new_tile import NewTile
 from origenerator.item_actions import ItemActions
 from origenerator.item_shape import UNMEASURABLE_SHAPE, base_of, shaped_key
@@ -467,9 +467,16 @@ def _new_tile(view):
     return tiles[0] if tiles else None
 
 
-def _generating_tile(view):
-    tiles = view._scroll.widget().findChildren(GeneratingTile)
+def _running_tile(view):
+    in_front = {job.prompt_id for job in view._live_jobs.values()}
+    tiles = [tile for tile in view._scroll.widget().findChildren(InFlightTile)
+             if tile.key in in_front]
     return tiles[0] if tiles else None
+
+
+def _click_the_running_tile(view):
+    tile = _running_tile(view)
+    tile.clicked.emit(tile.key)
 
 
 def _tile_kinds_in_order(view):

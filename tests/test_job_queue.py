@@ -2490,7 +2490,7 @@ def test_a_tiles_cancel_is_silent(qtbot, tmp_path):
     announced = []
     queue.changed.connect(lambda: announced.append(True))
 
-    queue.cancel("k1")
+    queue.cancel_job(queue.job_for("k1").prompt_id)
 
     assert not queue.has("k1")
     assert announced == [], "the tile's own Cancel draws what follows from it, so the queue stays silent"

@@ -28,7 +28,7 @@ from origenerator.gui import (
 )
 from origenerator.gui.gallery_view import _GROUP_ROLE, GalleryView
 from origenerator.gui.generate_button import GenerateButton
-from origenerator.gui.generating_tile import GeneratingTile
+from origenerator.gui.inflight_tile import InFlightTile
 from origenerator.gui.item_tile import ItemTile
 from origenerator.gui.modify_batch_tile import ModifyBatchTile
 from origenerator.gui.new_tile import NewTile
@@ -40,6 +40,7 @@ from origenerator.workflows import model_files
 from tests.gallery_view_support import (
     _REROLL_HISTORY,
     _SDXL,
+    _click_the_running_tile,
     _completed_image,
     _every_job_is_with_comfyui,
     _finish_reroll,
@@ -47,7 +48,6 @@ from tests.gallery_view_support import (
     _front_panel,
     _genau_view,
     _generate_in_current_tab,
-    _generating_tile,
     _image,
     _image_workflow,
     _new_tile,
@@ -57,6 +57,7 @@ from tests.gallery_view_support import (
     _reroll_client,
     _row,
     _running_reroll,
+    _running_tile,
     _search_for,
     _seeded_db,
     _select_first_leaf,
@@ -235,7 +236,7 @@ def test_starting_a_reroll_grays_the_plus_and_gives_the_run_a_tile_after_the_req
     assert not _new_tile(view).isEnabled()
     kinds = _tile_kinds_in_order(view)
     assert kinds.index(ModifyBatchTile) == kinds.index(NewTile) + 1
-    assert kinds.index(GeneratingTile) == kinds.index(ModifyBatchTile) + 1
+    assert kinds.index(InFlightTile) == kinds.index(ModifyBatchTile) + 1
 
 
 def test_a_change_of_the_job_queue_that_leaves_the_folders_jobs_as_they_were_draws_no_tile_again(
@@ -245,14 +246,14 @@ def test_a_change_of_the_job_queue_that_leaves_the_folders_jobs_as_they_were_dra
     view.refresh()
     _select_first_leaf(view)
     _new_tile(view).add_requested.emit()
-    drawn, generating = view._scroll.widget(), _generating_tile(view)
+    drawn, generating = view._scroll.widget(), _running_tile(view)
 
     view._jobs.changed.emit()
 
     assert view._scroll.widget() is drawn, (
         "the Job Queue says it changed twice for each job it takes in, and more often besides; "
         "the open folder's tiles are drawn again only when its own jobs change")
-    assert _generating_tile(view) is generating
+    assert _running_tile(view) is generating
 
 
 def test_a_job_of_the_open_folder_ending_draws_its_tiles_again(qtbot, tmp_path):
@@ -262,9 +263,9 @@ def test_a_job_of_the_open_folder_ending_draws_its_tiles_again(qtbot, tmp_path):
     key = _select_first_leaf(view)
     _new_tile(view).add_requested.emit()
 
-    view._cancel_reroll(key)
+    view._cancel_job(view._live_jobs[key].prompt_id)
 
-    assert _generating_tile(view) is None
+    assert _running_tile(view) is None
     assert _new_tile(view).isEnabled()
 
 
@@ -280,7 +281,7 @@ def test_a_second_press_where_the_runs_cancel_was_starts_no_new_run(qtbot, tmp_p
     _on_screen(qtbot, view, 1200, 800)
     key = _select_first_leaf(view)
     _new_tile(view).add_requested.emit()
-    cancel = _generating_tile(view)._bar
+    cancel = _running_tile(view)._bar
     spot = cancel.mapTo(view._scroll.widget(), cancel.rect().center())
 
     _press_at(qtbot, view, spot)
@@ -394,11 +395,11 @@ def test_opening_the_folders_prompt_lets_go_of_a_selected_run(qtbot, tmp_path):
     qtbot.addWidget(view)
     view.refresh()
     _running_reroll(view)
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
 
     _request_tile(view).clicked.emit()
 
-    assert (view._selected_reroll_key, _generating_tile(view)._selected) == (None, False), (
+    assert (view._selected_reroll_key, _running_tile(view)._selected) == (None, False), (
         "the tab the folder's prompt opens in is about the folder, not about a run in flight")
 
 
@@ -502,7 +503,7 @@ def test_the_folders_live_tile_stands_the_image_it_was_asked_of_behind_the_wait(
 
     _rewritten(view, key)
 
-    assert not _generating_tile(view)._image.pixmap().isNull()
+    assert not _running_tile(view)._image.pixmap().isNull()
 
 
 def test_the_whole_batch_shows_in_the_new_folder_at_once(qtbot, tmp_path):
@@ -514,9 +515,8 @@ def test_the_whole_batch_shows_in_the_new_folder_at_once(qtbot, tmp_path):
     _rewritten(view, key)
 
     queued = [job.prompt_id for job in view._jobs.all_jobs]
-    assert _generating_tile(view) is not None
-    in_front = view._jobs.queue_order[0]
-    assert set(view._gallery_pane._inflight_tiles) == set(queued) - {in_front}
+    assert _running_tile(view) is not None
+    assert set(view._gallery_pane._inflight_tiles) == set(queued)
     assert len(queued) == 3
 
 
@@ -644,7 +644,7 @@ def test_cancelling_a_reroll_keeps_populate_on_and_tries_another_seed(qtbot, tmp
     view._toggle_populate(True)
     canceled = view._live_jobs[key].prompt_id
 
-    view._cancel_reroll(key)
+    view._cancel_job(view._live_jobs[key].prompt_id)
 
     assert view._populate.is_active(key)
     assert view._buttons.populate.isChecked()
@@ -676,7 +676,7 @@ def test_a_tab_watching_populate_follows_it_onto_the_next_seed(qtbot, tmp_path):
     view.refresh()
     key = _select_first_leaf(view)
     view._toggle_populate(True)
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
     tab = view.generate_pane.current_generate_tab()
 
     tab._cancel_btn.click()
@@ -695,7 +695,7 @@ def test_only_the_populate_toggle_ends_populate_not_a_string_of_cancels(qtbot, t
     view._toggle_populate(True)
 
     for _ in range(3):
-        view._cancel_reroll(key)
+        view._cancel_job(view._live_jobs[key].prompt_id)
     assert view._populate.is_active(key)
     assert client.submit_job.call_count == 4
 
@@ -721,7 +721,7 @@ def test_populate_rewords_the_cancel_hover_in_all_three_panes(qtbot, tmp_path):
     view._toggle_populate(True)
 
     next_seed = "Throw away this seed and start the next"
-    assert _generating_tile(view)._bar.toolTip() == next_seed
+    assert _running_tile(view)._bar.toolTip() == next_seed
     assert [row._cancel.text() for row in view.job_queue.view.rows()] == ["Cancel"]
     assert [row._cancel.toolTip() for row in view.job_queue.view.rows()] == [next_seed]
     assert view.generate_pane.current_generate_tab()._cancel_btn.toolTip() == next_seed
@@ -741,7 +741,7 @@ def test_turning_populate_off_hovers_a_plain_cancel_again_with_the_run_still_in_
 
     assert key in view._live_jobs
     plain = "Cancel this generation"
-    assert _generating_tile(view)._bar.toolTip() == plain
+    assert _running_tile(view)._bar.toolTip() == plain
     assert [row._cancel.toolTip() for row in view.job_queue.view.rows()] == [plain]
     assert view.generate_pane.current_generate_tab()._cancel_btn.toolTip() == plain
 
@@ -837,7 +837,7 @@ def test_watching_populate_in_the_pane_carries_on_to_the_next_variation(qtbot, t
     view.refresh()
     key = _select_first_leaf(view)
     view._toggle_populate(True)
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
     tab = view.generate_pane.current_generate_tab()
     tab._viewport.show_frame = MagicMock()
 
@@ -856,11 +856,11 @@ def test_populate_ending_lets_the_pane_go(qtbot, tmp_path):
     view.refresh()
     key = _select_first_leaf(view)
     view._toggle_populate(True)
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
     client.job_completed.emit(view._live_jobs[key].prompt_id, _REROLL_HISTORY)
 
     view._toggle_populate(False)
-    view._cancel_reroll(key)
+    view._cancel_job(view._live_jobs[key].prompt_id)
 
     assert view._selected_reroll_key is None
 
@@ -2004,7 +2004,7 @@ def test_watching_populate_the_next_variation_is_the_selection_not_a_saved_item(
     view.refresh()
     key = _select_first_leaf(view)
     view._toggle_populate(True)
-    _generating_tile(view).selected.emit()
+    _click_the_running_tile(view)
 
     client.job_completed.emit(view._live_jobs[key].prompt_id, _REROLL_HISTORY)
 

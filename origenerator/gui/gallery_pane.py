@@ -240,7 +240,6 @@ def _between_headings(pane, rows, headings, draw) -> list[_Entry]:
 class LeadTiles:
     reroll: QWidget | None = None
     modify_batch: QWidget | None = None
-    generating: QWidget | None = None
 
 
 @dataclass(frozen=True)
@@ -317,6 +316,7 @@ class GalleryPane(QObject):
         self._inflight_tiles: dict[str, InFlightTile] = {}
         self._inflight_by_key: dict[str, InFlightItem] = {}
         self._inflight_signature: tuple = ()
+        self._selected_run: str | None = None
         self._model = LibrarySnapshot([])
         self._requests: list[dict] | None = None
         self._jobs_listed: KeptForTheSameRows[JobRows, list[InFlightItem]] | None = None
@@ -781,6 +781,18 @@ class GalleryPane(QObject):
             if tile is not None:
                 tile.update_item(item)
 
+    def select_run(self, prompt_id: str | None):
+        self._selected_run = prompt_id
+        for key, tile in self._inflight_tiles.items():
+            tile.set_selected(key == prompt_id)
+
+    def show_live_frame(self, prompt_id: str, frame: bytes):
+        item, tile = self._inflight_by_key.get(prompt_id), self._inflight_tiles.get(prompt_id)
+        if item is not None and tile is not None:
+            item = replace(item, reading=replace(item.reading, frame=frame))
+            self._inflight_by_key[prompt_id] = item
+            tile.update_item(item)
+
     def inflight_items(self, listed: JobRows | None = None, requests=None) -> list:
         if self._jobs_listed is None or listed is None:
             return self._queue_model.build(listed, requests)
@@ -982,7 +994,6 @@ class GalleryPane(QObject):
                 lead.reroll, None if modify_batch_above else lead.modify_batch)
               if tile is not None),
             *(partial(self._add_inflight_tile, pane, item) for item in tiles),
-            *(partial(pane.put_own, tile) for tile in (lead.generating,) if tile is not None),
         ]
 
         def draw_new_work():
@@ -994,15 +1005,15 @@ class GalleryPane(QObject):
             last=last, opens_now=opens_now, draw_new_work=draw_new_work))
 
     def _folder_inflight_items(self, group) -> list[InFlightItem]:
-        leading = self._jobs.job_for(group.key)
-        in_front = leading.prompt_id if leading is not None else None
-        waiting = {row["prompt_id"] for row in group.rows
-                   if not gallery.produced_output(row) and row["prompt_id"] != in_front}
+        waiting = ({row["prompt_id"] for row in group.rows if not gallery.produced_output(row)}
+                   | {job.prompt_id for job in self._jobs.jobs_by_folder.get(group.key, ())})
         if not waiting:
             return []
         listed = self._model.job_rows
-        if self._jobs_listed is None:
-            listed = listed.with_fresh(self._db.get_generations(waiting))
+        unread = waiting if self._jobs_listed is None else {
+            prompt_id for prompt_id in waiting if listed.row_for(prompt_id) is None}
+        if unread:
+            listed = listed.with_fresh(self._db.get_generations(unread))
         return _back_of_the_line_first(self._tile_items(listed, self._requests), waiting)
 
     def _add_inflight_tile(self, pane, item):
@@ -1015,6 +1026,7 @@ class GalleryPane(QObject):
 
         tile = pane.put(("in flight", item.key), InFlightTile.look_of(item), make)
         tile.update_item(item)
+        tile.set_selected(item.key == self._selected_run)
         self._inflight_tiles[item.key] = tile
         self._inflight_by_key[item.key] = item
 

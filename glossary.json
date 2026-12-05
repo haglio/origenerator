@@ -543,17 +543,6 @@
       ]
     },
     {
-      "id": "generating_tile",
-      "thing": "the tile in a leaf folder for the item being made now, with its progress",
-      "screen": null,
-      "his_word": "generating tile (2026-10-09)",
-      "code_today": [
-        "generating tile"
-      ],
-      "code_word": "generating tile",
-      "status": "agreed"
-    },
-    {
       "id": "new_tile",
       "thing": "the '+' leading a leaf folder: a fresh item from the folder's settings with a new seed",
       "screen": [
@@ -592,9 +581,9 @@
     },
     {
       "id": "in_flight_card",
-      "thing": "on Latest, the square for an image or video still being made: its live frame and status",
+      "thing": "on Latest and in its folder, the square for an image or video still being made: its live frame and status",
       "screen": null,
-      "his_word": "tile (2026-10-30); card (2026-08-19)",
+      "his_word": "tile (2026-10-30); card (2026-08-19); generating tile, for the one at the front of a folder (2026-10-09)",
       "code_today": [
         "in flight tile",
         "backdrop"
@@ -603,7 +592,8 @@
       "status": "ruled",
       "ruled": "2026-10-30, his words on the glossary's list",
       "retired": [
-        "in flight card"
+        "in flight card",
+        "generating tile"
       ]
     },
     {

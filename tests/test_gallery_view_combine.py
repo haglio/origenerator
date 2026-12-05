@@ -31,7 +31,6 @@ from origenerator.gui import (
 )
 from origenerator.gui import gallery_view as gallery_view_module
 from origenerator.gui import generate_tab as generate_tab_module
-from origenerator.gui import generating_tile as generating_tile_module
 from origenerator.gui.combine import CombineRequest
 from origenerator.gui.drags import under_way
 from origenerator.gui.gallery_view import _GROUP_ROLE, GalleryView
@@ -617,20 +616,6 @@ def test_the_clip_of_an_opened_combination_stands_in_parentheses_while_its_promp
 
     tab._param_form.set_values({key: as_made})
     assert parens.isHidden()
-
-
-def test_a_run_from_an_edited_combination_keeps_its_source_video_in_parentheses_while_it_waits(
-        qtbot, tmp_path, monkeypatch):
-    drawn = []
-    monkeypatch.setattr(generating_tile_module, "combination_pixmap",
-                        lambda made_from, size: drawn.append(made_from))
-    _view, tab = _opened_combination(qtbot, tmp_path)
-    tab._param_form.set_values({"positive_prompt": "dance in the rain"})
-
-    tab._on_generate()
-
-    assert drawn[-1].prompt_edited
-    assert tab._live_source().prompt_edited
 
 
 def test_a_genau_run_straight_from_the_combine_waits_with_its_source_video_in_parentheses(

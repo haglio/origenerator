@@ -167,6 +167,20 @@ def test_the_folders_live_tile_follows_the_folders_job_nearest_the_front(qtbot, 
     assert queue.has("k") is True
 
 
+def test_the_folders_making_jobs_line_up_the_queue_once_however_many_folders_there_are(
+        qtbot, tmp_path, monkeypatch):
+    queue = JobQueue(Database(tmp_path / "test.db"), _client())
+    made = [_launch_image(queue, f"k{n}", seed=n) for n in range(6)]
+    lined_up = []
+    line = JobQueue._line
+    monkeypatch.setattr(JobQueue, "_line", lambda self: lined_up.append(1) or line(self))
+
+    jobs = queue.jobs
+
+    assert (jobs, len(lined_up)) == ({f"k{n}": job for n, job in enumerate(made)}, 1), (
+        "every Generate tab asks which folders are making one at each redraw, and lining the "
+        "queue up again for each folder held the window's thread with forty jobs waiting")
+
 def test_an_experiment_never_stacks_onto_a_busy_folder(qtbot, tmp_path):
     client = _client()
     queue = JobQueue(Database(tmp_path / "test.db"), client)

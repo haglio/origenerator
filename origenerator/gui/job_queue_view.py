@@ -56,7 +56,7 @@ from origenerator.gui.queue_thumbs import QueueThumbs
 from origenerator.gui.style_property import set_style_property
 from origenerator.gui.stylesheet import CHOSEN
 from origenerator.gui.widget_size import QWIDGETSIZE_MAX
-from origenerator.workflows.derived_size import resolve_input_image_path
+from origenerator.workflows.derived_size import input_image_file
 
 _ROW_HEIGHT = 88
 _RULE_WIDTH = 1
@@ -66,8 +66,7 @@ QUEUE_ROW_MIME = "application/x-origenerator-queue-row"
 
 
 def _made_from(item) -> Combination:
-    frame = resolve_input_image_path(item.source_image)
-    return Combination(str(frame) if frame is not None else None, item.source_video_thumbnail,
+    return Combination(input_image_file(item.source_image), item.source_video_thumbnail,
                        item.prompt_edited)
 
 

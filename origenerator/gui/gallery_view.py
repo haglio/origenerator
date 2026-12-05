@@ -232,7 +232,7 @@ from origenerator.setting_advice import files_not_installed, made_with_files_not
 from origenerator.trash import Genau, KeptBesideItsTrash, Kino, Trash
 from origenerator.voice.app_commands import AppCommand
 from origenerator.workflows import WORKFLOW_REGISTRY, workflow_named
-from origenerator.workflows.derived_size import resolve_input_image_path
+from origenerator.workflows.derived_size import input_image_file
 
 logger = logging.getLogger(__name__)
 
@@ -1614,8 +1614,7 @@ class GalleryView(QWidget):
             if record else None
         if source is not None and source.get("thumbnail_path"):
             return source["thumbnail_path"]
-        frame = resolve_input_image_path(job.params.get("input_image"))
-        return str(frame) if frame is not None else None
+        return input_image_file(job.params.get("input_image"))
 
     def _job_made_from(self, job, source_video_media) -> Combination:
         row = self._db.get_generation(job.prompt_id) if job is not None else None

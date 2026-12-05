@@ -30,6 +30,7 @@ from origenerator.gui.hud_queue import (
     queue_section,
 )
 from origenerator.gui.inflight import InFlightItem, RunReading
+from origenerator.workflows import derived_size
 
 
 def _item(key="j1", caption="Alpha Workflow \u203a a paper kite", status="queued", **kw):
@@ -794,8 +795,7 @@ def test_the_bars_writing_stays_clear_of_the_substep_progress_bar():
 
 def test_a_long_queue_looks_for_the_source_images_of_the_rows_it_draws_alone(monkeypatch):
     looked_for = []
-    monkeypatch.setattr(hud_queue, "resolve_input_image_path",
-                        looked_for.append)
+    monkeypatch.setattr(derived_size, "resolve_input_image_path", looked_for.append)
     items = [_item(f"j{index}", source_image=f"frame_{index}.png [output]", typical_seconds=30)
              for index in range(40)]
 

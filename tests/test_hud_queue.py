@@ -56,6 +56,10 @@ def test_another_apps_backlog_alone_draws_its_head_and_no_empty_line_under_it():
         "he wants no \"(queued jobs show up here)\" on a HUD (2026-11-17)")
 
 
+def test_the_job_queues_thumbnail_stays_54_pixels_tall_whatever_size_the_nav_map_draws():
+    assert _FRAME == 54
+
+
 def test_the_job_queue_keeps_one_size_whatever_is_in_flight():
     sizes = {queue_section(items, foreign).size() for items, foreign in (
         ([], ()),

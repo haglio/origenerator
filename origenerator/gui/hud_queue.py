@@ -24,7 +24,6 @@ from funestra.satellite_hud import (
     BLOCK_GAP,
     CTRL_BTN,
     ELLIPSIS,
-    MAP_THUMB_LONG_SIDE,
     WORD_PAD,
     PaintedFoot,
     map_block_width,
@@ -117,7 +116,7 @@ _SUBSTEP_BAR_H = 4
 _CELL = CTRL_BTN
 _CELL_GAP = HAIRLINE
 _BLOCK_W = FOLDER_CELLS * _CELL + (FOLDER_CELLS - 1) * _CELL_GAP
-_FRAME = MAP_THUMB_LONG_SIDE
+_FRAME = 54
 _PLUS_W = 10
 _PAREN_W = 5
 _MARK_H = 8

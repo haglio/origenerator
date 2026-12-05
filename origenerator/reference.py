@@ -105,7 +105,7 @@ def _osr2() -> ReferenceSection:
             _row("set center", said=("min center", "max center", "center 0–100")),
             _row("previous waveform shape", said=_said(AppCommand.PREVIOUS_SHAPE)),
             _row("next waveform shape", ("I",), said=_said(AppCommand.NEXT_SHAPE)),
-            _row("enable / disable human-inspired motion", (";",),
+            _row("enable / disable human-inspired motion",
                  said=_said(AppCommand.LEARNED, AppCommand.LEARNED_ON, AppCommand.LEARNED_OFF)),
         )),
     ))
@@ -118,7 +118,7 @@ _SLIDESHOW_NOTE = ("Add “portrait” or “landscape” before a phrase to aim
 def _slideshow() -> ReferenceSection:
     return ReferenceSection("Slideshow", (
         ReferenceGroup("", (
-            _row("go to its item in Core", ("Enter",),
+            _row("go to its item in Core",
                  said=said_to_the_slideshow(SlideshowCommand.STOP)),
         )),
         ReferenceGroup("Navigation", (
@@ -167,7 +167,7 @@ def _slideshow() -> ReferenceSection:
                  said=_said(AppCommand.ENHANCED_ON, AppCommand.ENHANCED_OFF)),
             _row("Favorites off — show the favorites and the rest",
                  said=_said(AppCommand.FAVORITES_OFF)),
-            _row("Favorites on", said=_heard_as("favorites_on")),
+            _row("Favorites on / off", ("F",), said=_heard_as("favorites_on")),
             _row("filter to the action on screen", said=_heard_as("lock_action")),
             _row("drop the filter", said=_said(AppCommand.FILTER_OFF) + _heard_as("no_filter")),
         )),

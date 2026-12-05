@@ -275,9 +275,7 @@ class StandaloneSlideshow:
 
     def double_click(self, at: tuple[int, int]) -> None:
         self.click(at)
-        self.funestra.press_again(*at, viewport=self._size)
-        self.funestra.release()
-        self.tick_the_funestra()
+        self.click(at)
 
     def wheel(self, at: tuple[int, int], steps: int) -> None:
         self.funestra.wheel(*at, steps, viewport=self._size)

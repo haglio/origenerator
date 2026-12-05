@@ -191,7 +191,7 @@ from origenerator.gui.slideshow_director import (
     DirectorSurroundings,
     SlideshowDirector,
 )
-from origenerator.gui.slideshow_pace import SlideshowPace
+from origenerator.gui.slideshow_pace import ClipSeconds
 from origenerator.gui.slideshow_wiring import Listing
 from origenerator.gui.sort_by import SortBy
 from origenerator.gui.starting_rows import StartingRows
@@ -321,7 +321,7 @@ class GalleryView(QWidget):
         self.osr2 = Osr2Driving(
             self._surface_in_front, hosted=fun_time is not None, motion=shared.osr2_motion,
             waits_for_the_window=shared.device_waits_for_the_window, parent=self)
-        self._pace = SlideshowPace(parent=self)
+        self._clip_seconds = ClipSeconds(parent=self)
         self._build_the_queue_of_runs(db, client)
         self._item_names = ItemNames(db)
         self.library = LibraryReadings(db, self._item_names, shared.publish_names,
@@ -353,7 +353,7 @@ class GalleryView(QWidget):
                                             library=lambda: self.library.reading, listing=self.listing,
                                             chosen_sort=self.sort_by.chosen),
             DirectorSurroundings(
-                pace=self._pace, motion=self.osr2.motion, osr2=self.osr2,
+                clip_seconds=self._clip_seconds, motion=self.osr2.motion, osr2=self.osr2,
                 job_queue=self.job_queue, fun_time=self._fun_time,
                 radio=self._radio, turn_the_radio_on=lambda: self.set_radio_enabled(True),
                 enhancing_of=lambda: self.enhance,
@@ -570,7 +570,9 @@ class GalleryView(QWidget):
         self._voice.note_picks(self._gallery_pane.picks(), now=time.monotonic())
 
     def _motion_key(self, key) -> bool:
-        if not apply_motion_key(self.osr2.motion, key, on_drive_toggle=self.osr2.toggle):
+        if not apply_motion_key(self.osr2.motion, key, on_drive_toggle=self.osr2.toggle,
+                                robot_hand_drives=self.osr2.robot_hand_drives,
+                                playback_speed=self.slideshows.step_the_playback_speed):
             return False
         self._osr2_controls.refresh()
         return True

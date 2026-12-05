@@ -28,6 +28,7 @@ from origenerator.gui import (
 )
 from origenerator.gui.gallery_view import GalleryView, Shared
 from origenerator.gui.osr2_controls_state import osr2_controls_state
+from origenerator.voice.slideshow_commands import SlideshowCommand
 from tests import gestures
 from tests.comfyui_folders import SUITE_FOLDERS
 from tests.gallery_view_support import (
@@ -44,7 +45,6 @@ from tests.gallery_view_support import (
     _open_leaf,
     _png_bytes,
     _press_ctrl_f,
-    _press_enter,
     _press_escape,
     _reroll_client,
     _seeded_db,
@@ -61,7 +61,6 @@ from tests.own_funestra_support import VIEWPORT
 from tests.real_db import database_of, keep_on_disk, keep_rows_on_disk, kept_file
 from tests.slideshow_hud_support import (
     click,
-    double_click,
     engine_of,
     funestra_of,
     press_key_on,
@@ -611,19 +610,13 @@ def test_a_click_on_a_slideshow_pauses_the_device_the_sound_and_the_slides_with_
     slideshow.close()
 
 
-def _double_click_the_slide(slideshow):
-    double_click(slideshow, _CLEAR_OF_THE_HUD)
-
-
-@pytest.mark.parametrize("leave", [_double_click_the_slide, _press_enter],
-                         ids=["a double-click on the slide", "Enter"])
-def test_leaving_a_paused_slideshow_leaves_the_room_paused(qtbot, monkeypatch, leave):
+def test_stop_slideshow_on_a_paused_slideshow_leaves_the_room_paused(qtbot, monkeypatch):
     radio, motion = _FakeRadio(), _SignalMotion()
-    _view, slideshow = _a_slideshow_standing_on_its_own(qtbot, monkeypatch, radio=radio,
+    view, slideshow = _a_slideshow_standing_on_its_own(qtbot, monkeypatch, radio=radio,
                                                         osr2_motion=motion)
     _click_the_slide(slideshow)
 
-    leave(slideshow)
+    view.slideshows.run_slideshow_command(SlideshowCommand.STOP, None)
 
     assert (motion.frozen, radio.frozen, omnipause.frozen()) == (True, True, True)
     slideshow.close()
@@ -652,6 +645,7 @@ def test_esc_holds_a_running_motion_still(qtbot, monkeypatch):
 def test_the_motion_keys_work_in_core_too(qtbot, monkeypatch):
     view, _key = _populating_view(qtbot, monkeypatch, [_image("i1", "a cat", 50, 1)])
     _on_screen(qtbot, view, 1400, 900)
+    monkeypatch.setattr(view.osr2, "robot_hand_drives", lambda: True)
 
     gestures.press_key(view, Qt.Key.Key_L)
 

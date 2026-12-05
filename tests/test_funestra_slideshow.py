@@ -1174,6 +1174,19 @@ def test_a_new_pace_reaches_the_funestra(qtbot, tmp_path):
         "which is how a slide moves on at all")
 
 
+def test_a_slideshow_moved_to_the_other_orientation_plays_at_that_orientations_clip_seconds(
+        qtbot, tmp_path):
+    slideshow = _slideshow(qtbot, tmp_path)
+    left_behind, other = SlideshowPace(), SlideshowPace(seconds=9)
+    slideshow.wear_the_clip_seconds(left_behind)
+    _sent(slideshow)
+
+    slideshow.wear_the_clip_seconds(other)
+    left_behind.step(3)
+
+    assert (_sent(slideshow), slideshow.dwell_s) == (["SET_PACE 9"], 9)
+
+
 def test_a_new_pace_is_the_clip_seconds_the_satellites_hud_shows_at_once(qtbot, tmp_path):
     slideshow = _slideshow(qtbot, tmp_path)
 

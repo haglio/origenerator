@@ -212,18 +212,6 @@ def test_shift_left_in_genau_leaves_the_slideshow_alone(tmp_path):
     assert up.funestra.playback.current_video == before
 
 
-def test_enter_in_genau_shows_its_flicks_item_in_core(tmp_path):
-    shown_in_core: list[str] = []
-    up, library, _gallery = _shown(tmp_path, actions=SlideshowActions(
-        leave_for_core=lambda prompt_id: shown_in_core.append(prompt_id) or True))
-    up.shown.show_genau(library.file_of("two"))
-    _flick_on_screen(up)
-
-    up.key("return")
-
-    assert shown_in_core == ["two"]
-
-
 def test_the_kino_selector_on_a_slideshow_with_nothing_in_it_starts_one(tmp_path):
     started: list[str] = []
     up, _library, _gallery = _shown(tmp_path, items=(), actions=SlideshowActions(

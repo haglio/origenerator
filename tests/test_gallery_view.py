@@ -72,7 +72,6 @@ from origenerator.one_look import once_a_look
 from origenerator.output_places import OutputPlaces
 from origenerator.trash import Trash
 from origenerator.workflows.non_ai import non_ai_workflow
-from tests import gestures
 from tests.comfyui_folders import SUITE_FOLDERS
 from tests.gallery_view_support import (
     FakeActions,
@@ -121,6 +120,7 @@ from tests.gallery_view_support import (
     held_off_the_window_thread,
     land,
 )
+from tests.gestures import double_click
 from tests.qt_exec import faking_exec
 from tests.real_db import database_of, keep_rows_on_disk, put_rows
 from tests.test_folder_tree import _shown
@@ -1813,7 +1813,7 @@ def test_folders_start_collapsed(qtbot):
 def _double_click_the_name_of(qtbot, row):
     tree = row.treeWidget()
     tree.scrollToItem(row)
-    gestures.double_click(tree.viewport(), tree.visualItemRect(row).center())
+    double_click(tree.viewport(), tree.visualItemRect(row).center())
 
 
 def test_double_clicking_a_folder_of_folders_opens_it_and_expands_or_collapses_it(qtbot):

@@ -9,6 +9,7 @@ import pytest
 from app_support.funscript import read_actions
 from funestra.hud_placement import HudCorner
 from funestra.hud_title import LATEST_LABEL
+from funestra.satellite_hud import parse_hud
 from funestra.session_quit import SESSION_QUIT
 from funestra.volume import VolumeHud
 from PIL import Image
@@ -350,6 +351,20 @@ def test_right_and_left_navigate(qtbot, arrows):
     assert view.slideshow._set.playlist.current() == Slide("a.png", "image")
 
 
+@pytest.mark.parametrize("step", [
+    lambda view: _press(view, Qt.Key.Key_Right),
+    lambda view: view.shown.press("portrait_next", said_at=1.0),
+], ids=["the key", "the HUD's button"])
+def test_a_step_asked_for_on_a_slide_the_show_has_since_left_by_itself_is_already_done(
+        qtbot, step):
+    view = _view(qtbot)
+    view.slideshow.moved_on_by_itself_since = lambda said_at: True
+
+    step(view)
+
+    assert view.slideshow._set.playlist.current() == Slide("a.png", "image")
+
+
 def test_a_finished_video_advances_to_the_next(qtbot):
     view = _view(qtbot)
     _press(view, Qt.Key.Key_Right)
@@ -498,44 +513,23 @@ def test_up_deletes_the_current_item_and_advances(qtbot, arrows):
     assert view.slideshow._set.playlist.current()[2] == "id-b"
 
 
-def test_enter_leaves_for_the_shown_items_folder(qtbot):
-    items = [("a.png", "image", "id-a"), ("b.png", "image", "id-b")]
-    view = _standalone(items, shuffle=lambda order: None)
+def test_enter_on_the_slideshow_leaves_it_up_and_shows_nothing_in_core(qtbot):
+    view = _view(qtbot, [("a.png", "image", "id-a"), ("b.png", "image", "id-b")])
     opened = []
     view.slideshow.open_requested.connect(appending_to(opened))
-
-    _press(view, Qt.Key.Key_Return)
-
-    assert opened == ["id-a"]
-    assert not view.is_up()
-
-
-def test_a_slideshow_with_a_monitor_of_its_own_stays_up_and_hands_core_its_item(qtbot):
-    left_for = []
-    view = _view(qtbot, [("a.png", "image", "id-a"), ("b.png", "image", "id-b")],
-                 on_leave_for_core=lambda prompt_id: left_for.append(prompt_id) or True)
     _settle(view)
 
     _press(view, Qt.Key.Key_Return)
 
-    assert (left_for, view.is_up(), view.slideshow.is_showing()) == (["id-a"], True, True)
+    assert (opened, view.is_up(), view.slideshow.is_showing()) == ([], True, True)
 
 
 def test_shift_esc_does_nothing_in_a_slideshow(qtbot):
-    left_for = []
-    view = _view(qtbot, on_leave_for_core=lambda prompt_id: left_for.append(prompt_id) or True)
+    view = _view(qtbot)
 
     _press(view, Qt.Key.Key_Escape, Qt.KeyboardModifier.ShiftModifier)
 
-    assert (left_for, view.is_up(), view._paused) == ([], True, False)
-
-
-def test_a_slideshow_core_will_not_take_from_closes_as_it_always_did(qtbot):
-    view = _view(qtbot, on_leave_for_core=lambda prompt_id: False)
-
-    _press(view, Qt.Key.Key_Return)
-
-    assert not view.is_up()
+    assert (view.is_up(), view._paused) == (True, False)
 
 
 def _collection_view(qtbot):
@@ -547,8 +541,8 @@ def _collection_view(qtbot):
     return view, opened
 
 
-def _leave_by_double_clicking_the_slide(qtbot, view):
-    view.double_click(_on_the_slide_clear_of_the_hud(view))
+def _leave(qtbot, view):
+    view.close()
     qtbot.waitUntil(lambda: not view.is_up())
 
 
@@ -557,7 +551,7 @@ def test_ending_a_slideshow_on_a_locked_slide_hands_that_slide_over(qtbot):
     _press(view, Qt.Key.Key_Right)
     _press(view, Qt.Key.Key_Down)
 
-    _leave_by_double_clicking_the_slide(qtbot, view)
+    _leave(qtbot, view)
 
     assert opened == ["id-b"], (
         "however a slideshow is left, the item that was on screen is the one the user wants to "
@@ -568,18 +562,9 @@ def test_ending_a_slideshow_on_an_unlocked_slide_hands_that_slide_over(qtbot):
     view, opened = _collection_view(qtbot)
     on_screen = view.slideshow._set.playlist.current()[2]
 
-    _leave_by_double_clicking_the_slide(qtbot, view)
+    _leave(qtbot, view)
 
     assert opened == [on_screen]
-
-
-def test_enter_on_a_locked_slide_hands_it_over_once(qtbot):
-    view, opened = _collection_view(qtbot)
-    _press(view, Qt.Key.Key_Down)
-
-    _press(view, Qt.Key.Key_Return)
-
-    assert opened == ["id-a"]
 
 
 def test_closing_a_slideshow_twice_hands_over_once(qtbot):
@@ -1397,6 +1382,14 @@ def _on_screen_wearing_its_hud(qtbot, view):
     return view
 
 
+def test_the_dot_beside_its_title_is_white_since_every_spoken_word_reaches_it(qtbot):
+    view = _on_screen_wearing_its_hud(qtbot, _view(qtbot))
+
+    published = parse_hud(view.program.channel.hud_file.read_text(encoding="utf-8"))
+
+    assert published.active is True
+
+
 def test_a_move_of_its_volume_is_told_to_the_gallery(qtbot):
     moved = []
     view = _on_screen_wearing_its_hud(qtbot, _view(qtbot, on_volume_moved=moved.append))
@@ -1411,15 +1404,14 @@ def _on_the_slide_clear_of_the_hud(view) -> tuple[int, int]:
     return view.width() * 3 // 4, view.height() * 3 // 4
 
 
-def test_double_clicking_the_slide_leaves_the_slideshow(qtbot):
+def test_a_double_click_on_the_slide_is_two_clicks_and_nothing_more(qtbot):
     view = _on_screen_wearing_its_hud(qtbot, _view(qtbot))
     closes = []
     view.slideshow.closed.connect(lambda: closes.append(True))
 
     view.double_click(_on_the_slide_clear_of_the_hud(view))
 
-    qtbot.waitUntil(lambda: not view.is_up())
-    assert closes == [True], "the dismissal reaches the gallery, like Escape's"
+    assert (view.is_up(), view._paused, closes) == (True, False, [])
 
 
 def test_double_clicking_a_thumbnail_on_the_map_gives_it_the_lock_buttons_whole_lock(qtbot):

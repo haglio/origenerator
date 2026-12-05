@@ -1341,10 +1341,10 @@ class GalleryView(QWidget):
     def _showing_search(self) -> bool:
         return self._gallery_pane.showing_search()
 
-    @looking_once
     def _on_folder_selected(self, current, _previous):
-        with self._button_aims.filling():
+        with one_look(self._look_for_clicks) as look, self._button_aims.filling():
             self._show_the_selected_folder(current)
+        self._remember_what_a_click_listed(folders_listed_in(look))
 
     def _show_the_selected_folder(self, current):
         if self.toc.picked_together is not None:

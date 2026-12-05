@@ -46,6 +46,8 @@ FUNESTRA_MESSAGE_FILE = "message-file"
 
 HEADSET_FILES = ("frames-file", "input-file")
 
+GENAU_FILES = ("genau-status-file", "genau-cmd-file")
+
 HEADSET_PRESS = "press"
 HEADSET_RELEASE = "release"
 HEADSET_DRAG = "drag"
@@ -126,6 +128,10 @@ def headset_flags() -> tuple[str, ...]:
     return tuple(f"--{name}" for name in HEADSET_FILES)
 
 
+def genau_flags() -> tuple[str, ...]:
+    return tuple(f"--{name}" for name in GENAU_FILES)
+
+
 def command_lines() -> tuple[str, ...]:
     return (
         *SESSION_VERBS,
@@ -178,6 +184,7 @@ def declaration() -> dict:
         "message_flags": {orientation: list(message_flags(orientation)) for orientation in ORIENTATIONS},
         "headset_flags": list(headset_flags()),
         "loading_flags": list(loading_flags()),
+        "genau_flags": list(genau_flags()),
         "headset_words": list(HEADSET_WORDS),
         "command_case_blind": True,
         "command_lines": list(command_lines()),
@@ -256,6 +263,8 @@ class FunTimeSession:
     input_file: Path | None = None
     taskbar_identity: str | None = None
     loading_port: int | None = None
+    genau_status_file: Path | None = None
+    genau_cmd_file: Path | None = None
 
     @property
     def in_a_headset(self) -> bool:
@@ -288,7 +297,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_rect_arguments(parser, MAIN_RECT_PREFIX)
     for prefix in REGION_RECT_PREFIXES.values():
         _add_rect_arguments(parser, prefix)
-    for name in (*SESSION_FILES, *HEADSET_FILES):
+    for name in (*SESSION_FILES, *HEADSET_FILES, *GENAU_FILES):
         parser.add_argument(f"--{name}", type=Path, default=None)
     for orientation in ORIENTATIONS:
         for name in (*FUNESTRA_FILES, FUNESTRA_MESSAGE_FILE):
@@ -378,6 +387,8 @@ def _session_of(args: argparse.Namespace) -> FunTimeSession | None:
         input_file=args.input_file,
         taskbar_identity=args.taskbar_identity,
         loading_port=args.loading_port,
+        genau_status_file=args.genau_status_file,
+        genau_cmd_file=args.genau_cmd_file,
     )
 
 

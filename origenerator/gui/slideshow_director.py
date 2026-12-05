@@ -72,6 +72,7 @@ from origenerator.gui.funestra_slideshow import (
     Playing,
     Seat,
 )
+from origenerator.gui.genau_on_screen import GenauOnScreen
 from origenerator.gui.hud_nav_map import NavMapNeighbors, NavMapRow
 from origenerator.gui.on_its_own_funestra import HudWear, OnItsOwnFunestra, OwnWiring
 from origenerator.gui.region_openings import RegionOpening, RegionOpenings
@@ -254,6 +255,7 @@ class SlideshowDirector:
         self._osr2 = surroundings.osr2
         self._job_queue = surroundings.job_queue
         fun_time = self._fun_time = surroundings.fun_time
+        self._genau_of_the_session = self._genau_told_through(fun_time)
         self.two_screens = surroundings.two_screens or TwoScreens()
         self._own_funestras = surroundings.own_funestras or OwnFunestras(STATE_DIR / "funestras")
         application = QGuiApplication.instance()
@@ -303,6 +305,7 @@ class SlideshowDirector:
         if self._slideshow is not None:
             self._slideshow.close()
         self._fun_time = session
+        self._genau_of_the_session = self._genau_told_through(session)
         self._motion = None
         self._region_slideshows = dict.fromkeys(_ORIENTATIONS)
         self.make_the_openings_ready()
@@ -311,6 +314,7 @@ class SlideshowDirector:
         self._taken_into_the_session = {}
         self.close_the_slideshows()
         self._fun_time = None
+        self._genau_of_the_session = None
         self._motion = motion
         self._region_slideshows = {}
 
@@ -329,7 +333,22 @@ class SlideshowDirector:
         return surfaces
 
     def playing(self, prompt_id: str):
-        return next((surface for surface in self.surfaces() if surface.plays(prompt_id)), None)
+        surface = next((surface for surface in self.surfaces() if surface.plays(prompt_id)), None)
+        return surface if surface is not None else self._genau_playing(prompt_id)
+
+    def _genau_playing(self, prompt_id: str):
+        if self._fun_time is not None:
+            genau = self._genau_of_the_session
+            return genau if genau is not None and genau.plays(prompt_id) else None
+        up = self._window_up()
+        return None if up is None else up.shown.genau_playing(prompt_id)
+
+    def _genau_told_through(self, session) -> GenauOnScreen | None:
+        if session is None or session.genau_status_file is None or session.genau_cmd_file is None:
+            return None
+        return GenauOnScreen(session.genau_cmd_file,
+                             prompt_id_of=self._db.generation_of_file,
+                             status_file=session.genau_status_file)
 
     def where_its_windows_show(self) -> list[QRect]:
         up = self._window_up() if self._fun_time is None else None
@@ -732,7 +751,8 @@ class SlideshowDirector:
             library=self._library, is_favorite=self._is_favorite,
             unfavorite=partial(self._host.favorite_generation, favorite=False),
             trash=self._host.trash_generation, flip=self._flip_on_its_item,
-            name_of=self._names.of, motion=self._motion, starts_with=self._genau_left)
+            name_of=self._names.of, generation_of_file=self._db.generation_of_file,
+            motion=self._motion, starts_with=self._genau_left)
 
     def _where_genau_stands(self) -> GenauLeft:
         up = self._window_up() if self._fun_time is None else None

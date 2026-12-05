@@ -15,6 +15,7 @@ from origenerator.config import LIBRARY_STATE_DIR
 from origenerator.gui.core import Launch
 from origenerator.workflows import detail_parts
 from tests.children import run_python
+from tests.hosted_launch import hosted_launch
 from tests.test_core import _fun_time_session, _window
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -48,6 +49,7 @@ def test_the_parser_accepts_exactly_the_flags_the_document_names():
           for side in document[group] for flag in document[group][side]),
         *document["headset_flags"],
         *document["loading_flags"],
+        *document["genau_flags"],
         document["check_launch_flag"],
         document["hosted_rehearsal_flag"],
     }
@@ -128,6 +130,15 @@ def test_publishing_writes_the_document_where_a_host_would_look(tmp_path):
     assert written.read_bytes() == contract.published_text().encode("utf-8"), (
         "byte for byte what the tracked copy holds, line endings included, so publishing on "
         "Windows leaves the checkout clean")
+
+
+def test_a_hosted_launch_names_the_files_the_main_funestra_s_genau_tells_and_hears_through():
+    flags = dict(zip(contract.genau_flags(), ("genau_status.txt", "genau_cmd.txt"), strict=True))
+
+    session = contract.parse_app_args(hosted_launch(**flags)).fun_time
+
+    assert (session.genau_status_file, session.genau_cmd_file) == (
+        Path("genau_status.txt"), Path("genau_cmd.txt"))
 
 
 def test_a_region_rect_is_not_required_of_a_launch():

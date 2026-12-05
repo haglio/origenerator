@@ -47,6 +47,7 @@ def _shown(tmp_path, *, rows=("one", "two"), items=("a.mp4", "b.mp4", "c.mp4"), 
                                        unfavorite=lambda _id: None, trash=gallery.trash,
                                        flip=lambda _id, _flipped: None,
                                        name_of=lambda prompt_id: prompt_id,
+                                       generation_of_file=lambda _flick: None,
                                        motion=FakeMotion(),
                                        flick_words=lambda: ("twirl", "twirls")))
     up.shown.wear_the_hud(ORIENTATION)

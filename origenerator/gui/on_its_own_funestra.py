@@ -229,6 +229,11 @@ class OnItsOwnFunestra(QObject):
             return AS_GENAU_STARTS
         return self._genau.left(showing=self._mode is MainMode.GENAU)
 
+    def genau_playing(self, prompt_id: str):
+        if self._genau is None or self._mode is not MainMode.GENAU:
+            return None
+        return self._genau.on_screen if self._genau.on_screen.plays(prompt_id) else None
+
     @property
     def plays_the_slideshow(self) -> bool:
         return self._mode is MainMode.KINO

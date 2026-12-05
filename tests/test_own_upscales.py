@@ -98,7 +98,7 @@ def test_an_upscale_filed_for_a_video_another_site_made_marks_nothing(tmp_path, 
     assert db.get_generation("video_one") == before
 
 
-def test_a_video_of_ours_upscaled_after_a_newer_one_was_made_leads_latest(
+def test_a_video_of_ours_upscaled_after_a_newer_one_was_made_keeps_its_place_in_latest(
         tmp_path, monkeypatch):
     db = Database(tmp_path / "test.db")
     _video_of_ours(tmp_path, db, "video_one")
@@ -113,7 +113,7 @@ def test_a_video_of_ours_upscaled_after_a_newer_one_was_made_leads_latest(
     mark_own_upscales(db)
 
     latest = library_views.LibrarySnapshot(db.list_generations()).recent_rows
-    assert [row["prompt_id"] for row in latest] == ["video_one", "video_two"]
+    assert [row["prompt_id"] for row in latest] == ["video_two", "video_one"]
 
 
 def test_marking_many_videos_lists_their_folders_rather_than_asking_after_each_file(

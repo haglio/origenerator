@@ -642,7 +642,7 @@ class SlideshowDirector:
         self._slideshows_moved()
         if not already_live:
             slideshow.open_requested.connect(self._pick_where_it_played)
-            slideshow.closed.connect(lambda s=slideshow: self._on_closed(s))
+            slideshow.closed.connect(self._on_closed)
             slideshow.media_changed.connect(self._osr2.reconcile)
         return slideshow
 

@@ -37,7 +37,7 @@ from origenerator.slideshow import LIVE, Slide, SlideshowFilters, in_order
 from tests.funscript_files import back_and_forth_actions, write_funscript
 from tests.marked_words import words
 from tests.motion_doubles import FakeMotion
-from tests.own_funestra_support import VIEWPORT
+from tests.own_funestra_support import VIEWPORT, EachTime
 from tests.own_funestra_support import standalone as _standalone
 from tests.slideshow_hud_support import (
     button_on_screen,
@@ -813,9 +813,7 @@ def test_the_back_step_in_a_row_down_to_one_image_leaves_it_looping(qtbot):
 
 
 def _put_up(view) -> list:
-    shown = []
-    view.slideshow.media_changed.connect(lambda: shown.append(view.slideshow._set.playlist.current()[2]))
-    return shown
+    return EachTime(view.slideshow.media_changed, lambda: view.slideshow._set.playlist.current()[2])
 
 
 def _actions_of(prompt_ids):
@@ -2386,7 +2384,7 @@ def test_the_state_read_as_a_slideshow_closes_still_shows_its_lock(qtbot):
     view = _view(qtbot, _THREE)
     _press(view, Qt.Key.Key_Down)
     seen = []
-    view.slideshow.closed.connect(lambda: seen.append(view.slideshow.state()))
+    view.slideshow.closed.connect(lambda slideshow: seen.append(slideshow.state()))
 
     view.close()
 

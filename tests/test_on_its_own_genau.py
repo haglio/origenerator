@@ -11,7 +11,7 @@ from origenerator.gui.slideshow_wiring import SlideshowActions
 from origenerator.gui.standalone_genau import GenauSources
 from tests.genau_support import FlicksLibrary, looping_row
 from tests.motion_doubles import FakeMotion
-from tests.own_funestra_support import standalone
+from tests.own_funestra_support import EachTime, standalone
 
 SHAPE = "portrait"
 
@@ -75,8 +75,7 @@ def test_the_genau_selector_shows_genau_and_holds_the_slideshow_still(tmp_path):
 
 def test_while_genau_shows_the_osr2_is_told_no_video_of_the_slideshows_plays(tmp_path):
     up, _library, _gallery = _shown(tmp_path)
-    told = []
-    up.slideshow.media_changed.connect(lambda: told.append(up.slideshow.video_on_screen()))
+    told = EachTime(up.slideshow.media_changed, up.slideshow.video_on_screen)
     assert up.slideshow.video_on_screen() is not None
 
     up.shown.press("genau_activate")
@@ -87,8 +86,7 @@ def test_while_genau_shows_the_osr2_is_told_no_video_of_the_slideshows_plays(tmp
 def test_back_in_kino_the_osr2_is_told_the_slideshows_video_plays_again(tmp_path):
     up, _library, _gallery = _shown(tmp_path)
     up.shown.press("genau_activate")
-    told = []
-    up.slideshow.media_changed.connect(lambda: told.append(up.slideshow.video_on_screen()))
+    told = EachTime(up.slideshow.media_changed, up.slideshow.video_on_screen)
 
     up.shown.press("main_kino_activate")
 

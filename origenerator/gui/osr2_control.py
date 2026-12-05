@@ -4,7 +4,7 @@ import logging
 
 from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED
 from funestra.osr2_visualizer import DRIVEN_BY_FUNSCRIPT, DRIVEN_BY_ROBOT_HAND
-from funestra.robot_hand import FULL_INTENSITY
+from funestra.robot_hand import FULL_INTENSITY, within_full_intensity
 from PySide6.QtCore import QObject, Signal
 
 logger = logging.getLogger(__name__)
@@ -33,7 +33,7 @@ class Osr2Control(QObject):
         return self._max_intensity
 
     def set_max_intensity(self, level: int) -> None:
-        self._max_intensity = max(0, min(FULL_INTENSITY, level))
+        self._max_intensity = within_full_intensity(level)
         self._hold_the_drivers_to_the_max_intensity()
         self.changed.emit()
 

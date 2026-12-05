@@ -416,6 +416,10 @@ class OnItsOwnFunestra(QObject):
         else:
             self.room_paused(not self._paused)
 
+    def _relieve(self) -> None:
+        if self._actions.relief is not None:
+            self._actions.relief()
+
     def _leave(self) -> None:
         leave_for_core = self._actions.leave_for_core
         on_screen = (self._genau.prompt_id_on_screen() if self._mode is MainMode.GENAU
@@ -480,7 +484,13 @@ class OnItsOwnFunestra(QObject):
     def _key(self, key, *, shifted: bool, ctrl: bool, alt: bool = False,
              said_at: float | None = None) -> bool:
         key = _WASD_AS_ARROWS.get(key, key)
-        if alt:
+        if key == Qt.Key.Key_Escape:
+            self._relieve() if shifted else self._toggle_pause()
+        elif self._paused:
+            return not (ctrl and alt)
+        elif key == Qt.Key.Key_Space:
+            self._toggle_pause()
+        elif alt:
             direction = _ARROW_DIRECTIONS.get(key)
             if direction is None or self._mode is MainMode.GENAU:
                 return False
@@ -490,8 +500,6 @@ class OnItsOwnFunestra(QObject):
             if direction is None or self._actions.move_hud is None:
                 return False
             self._actions.move_hud(direction)
-        elif key == Qt.Key.Key_Escape and not shifted:
-            self._toggle_pause()
         elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self._leave()
         elif not (self._genaus_key(key, shifted=shifted) if self._mode is MainMode.GENAU
@@ -524,7 +532,7 @@ class OnItsOwnFunestra(QObject):
         return self._motions_key(key)
 
     def _motions_key(self, key) -> bool:
-        return apply_motion_key(self._motion, key, on_drive_toggle=self._actions.drive_toggle)
+        return apply_motion_key(self._motion, key)
 
     def _on_the_slide_it_was_pressed_over(self, answer_it, said_at: float | None) -> None:
         if said_at is not None:

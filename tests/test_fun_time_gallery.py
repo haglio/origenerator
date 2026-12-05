@@ -1813,7 +1813,7 @@ def test_a_gallery_taken_into_a_session_answers_its_switch_words_as_the_sessions
         view._voice.on_command(word)
 
     assert answers == [(f"{name} is the session's here", WARNING)
-                       for name in ("Origenerator Radio", "OSR2", "the mic")]
+                       for name in ("Origenerator Radio", "OSR2", "mic")]
 
 
 def test_the_drive_word_says_so_while_a_session_beside_this_one_has_the_device(

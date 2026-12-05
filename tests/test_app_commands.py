@@ -139,13 +139,6 @@ def test_a_switch_takes_a_flip_and_an_explicit_way():
     assert match_app_command("radio on") is AppCommand.RADIO_ON
 
 
-@pytest.mark.parametrize("said", [
-    "OSR2 off", "OSR 2 off", "O.S.R. 2 off", "OSR two off", "O S R two off",
-])
-def test_the_osr2_is_let_go_of_in_fun_times_words(said):
-    assert match_app_command(said) is AppCommand.DRIVE_OFF
-
-
 @pytest.mark.parametrize(("said", "command"), [
     ("OSR2 control off", AppCommand.DRIVE_OFF), ("OSR two control off", AppCommand.DRIVE_OFF),
     ("OSR2 control on", AppCommand.DRIVE_ON), ("O S R two control on", AppCommand.DRIVE_ON),
@@ -223,14 +216,14 @@ def test_the_recognizer_is_asked_to_hear_every_way_a_command_is_said_in_words():
     heard = spoken_phrases()
     for phrase in ("experiments", "go to experiments", "trash", "favorite it", "go to favorites",
                    "populate on",
-                   "mic off", "o s r two off", "clear filter", "robot hand slow down",
+                   "mic off", "o s r two control off", "clear filter", "robot hand slow down",
                    "human inspired off", "amp fifty", "center one hundred", "osr two max speed"):
         assert phrase in heard
 
 
 def test_taking_an_item_away_and_shutting_the_mic_are_heard_only_when_said_outright():
     assert phrases_heard_only_outright() == {
-        "mic off", "voice off", "trash", "delete", "delete it"}, (
+        "mic off", "voice off", "trash", "trash video", "delete", "delete it"}, (
         "a near miss is never repaired into these two: the switch with no spoken way back, and "
         "the word that takes an item away")
 

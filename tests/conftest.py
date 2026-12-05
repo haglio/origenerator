@@ -190,6 +190,7 @@ class FakeCommandAndRequestListener(QObject):
     error = Signal(str)
     heard = Signal(str)
     missed = Signal(str)
+    not_caught = Signal()
     request = Signal(object)
 
     def __init__(self, *, command_matcher=None, bare_matcher=None, dictation=None,

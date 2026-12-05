@@ -437,12 +437,39 @@ def test_culling_releases_the_lock(qtbot):
     assert _will_move_on(view)
 
 
-def test_space_drives_the_shared_motion_not_the_lock(qtbot):
+def test_space_asks_the_room_to_pause_as_fun_time_does(qtbot):
     motion = FakeMotion()
-    view = _standalone(_ITEMS, shuffle=lambda order: None, motion=motion)
+    asked = []
+    view = _view(qtbot, motion=motion, on_omnipause=lambda: asked.append(True))
+
     _press(view, Qt.Key.Key_Space)
-    assert ("toggle", True) in motion.calls
+
+    assert asked == [True]
+    assert ("toggle", True) not in motion.calls
     assert not view.slideshow.locked
+
+
+def test_shift_esc_asks_for_the_relief_omnipause_as_fun_time_does(qtbot):
+    relieved = []
+    view = _view(qtbot, on_relief=lambda: relieved.append(True))
+
+    _shift(view, Qt.Key.Key_Escape)
+
+    assert relieved == [True]
+
+
+def test_during_omnipause_only_esc_and_shift_esc_answer_as_in_fun_time(qtbot):
+    motion = FakeMotion()
+    paused = []
+    view = _view(qtbot, motion=motion, on_omnipause=lambda: paused.append(True))
+    view.slideshow.set_paused(True)
+    _press(view, Qt.Key.Key_Right)
+    _press(view, Qt.Key.Key_L)
+    _press(view, Qt.Key.Key_Down)
+
+    _press(view, Qt.Key.Key_Escape)
+
+    assert (paused, motion.calls, view.slideshow.locked) == ([True], [], False)
 
 
 def test_esc_leaves_the_slideshow_up(qtbot):
@@ -2136,17 +2163,6 @@ def test_stepping_re_aims_the_device(qtbot):
     changed = []
     view.slideshow.media_changed.connect(lambda: changed.append(True))
     _press(view, Qt.Key.Key_Right)
-    assert changed == [True]
-
-
-def test_stepping_a_paused_slideshow_still_re_aims_the_device(qtbot):
-    view = _view(qtbot)
-    view.slideshow.set_paused(True)
-    changed = []
-    view.slideshow.media_changed.connect(lambda: changed.append(True))
-
-    _press(view, Qt.Key.Key_Right)
-
     assert changed == [True]
 
 

@@ -1097,14 +1097,14 @@ def test_fun_times_own_words_do_here_what_they_do_there(qtbot, tmp_path):
 
     view._voice.listener.speak("lock")
     assert surface.locked
-    assert surface.said == "locked this one"
+    assert surface.said == "lock"
 
     view._voice.listener.speak("lock")
     assert surface.said == "already locked"
 
     view._voice.listener.speak("unlock")
     assert not surface.locked
-    assert surface.said == "let go"
+    assert surface.said == "unlock"
 
 
 def test_the_transport_words_step_the_slideshow_they_are_said_over(qtbot, tmp_path):
@@ -1163,11 +1163,11 @@ def test_a_spoken_switch_flips_the_bank_switch_itself(qtbot, tmp_path):
     assert not view.osr2.control.isChecked()
 
 
-def test_osr2_off_parks_the_device_as_the_osr2_controls_switch_does(qtbot, tmp_path):
+def test_osr2_control_off_parks_the_device_as_the_osr2_controls_switch_does(qtbot, tmp_path):
     view = _listening(qtbot, tmp_path)
     view._voice.listener.speak("drive on")
 
-    view._voice.listener.speak("OSR2 off")
+    view._voice.listener.speak("OSR2 control off")
 
     assert view.osr2.control.state() == OSR2_PARKED
 

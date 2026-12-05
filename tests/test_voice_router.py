@@ -56,6 +56,7 @@ class FakeListener:
         self.built_with = kwargs
         self.heard = FakeSignal()
         self.missed = FakeSignal()
+        self.not_caught = FakeSignal()
         self.error = FakeSignal()
         self.request = FakeSignal()
         self.commands_on = False
@@ -187,7 +188,7 @@ class FakeSlideshows:
     def clear_action_filter(self, shape):
         self.filters.append(("action filter off", shape))
 
-    def run_on_slide(self, command, said_at=None):
+    def run_on_slide(self, command, said_at=None, *, words=""):
         self.slide_words.append((command, said_at))
 
 
@@ -453,6 +454,14 @@ def test_a_heard_command_is_shown_in_the_spelling_the_help_gives_it(router, hear
     assert slideshows.said == [f"heard: “{shown}”"]
 
 
+def test_a_sound_with_no_words_says_it_was_not_caught_as_a_warning(router):
+    voice, _host, slideshows = router()
+
+    voice.listener.not_caught.emit()
+
+    assert (slideshows.said, slideshows.kinds) == (["couldn't catch what you said"], [WARNING])
+
+
 def test_a_transcription_with_no_letters_in_it_says_nothing(router):
     voice, _host, slideshows = router()
 
@@ -567,13 +576,81 @@ def test_the_osr2s_speed_is_set_only_while_the_robot_hand_drives_it(router, sour
     motion = FakeMotion()
     voice, _host, slideshows = router(motion=motion, buttons={"drive": FakeButton(source=source)})
 
-    voice.on_command(AppCommand.SPEED_UP)
-    voice.on_command(BarSetting("speed", 70))
-    voice.on_command(BarSetting("amp", 70))
+    for heard, command in (("faster", AppCommand.SPEED_UP), ("speed seventy", BarSetting("speed", 70)),
+                           ("amp seventy", BarSetting("amp", 70))):
+        voice.listener.heard.emit(heard)
+        voice.on_command(command)
 
+    refused = [(said, kind) for said, kind in zip(slideshows.said, slideshows.kinds, strict=True)
+               if said.startswith("ignored")]
     assert (motion.speed, motion.amplitude) == (40, 70)
-    assert slideshows.said[:2] == ["ignored while the Robot Hand isn't driving the OSR2"] * 2
-    assert slideshows.kinds[:2] == [WARNING] * 2
+    assert refused == [
+        ("ignored while the Robot Hand isn't driving the OSR2: faster", WARNING),
+        ("ignored while the Robot Hand isn't driving the OSR2: speed seventy", WARNING),
+    ]
+
+
+def test_a_command_said_during_omnipause_is_ignored_in_his_words(router):
+    voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=FakeSlideshow()))
+    voice.room_paused(True, at=5.0)
+
+    voice.listener.heard.emit("next")
+    voice.on_command(AppCommand.FORWARD, said_at=6.0)
+
+    assert (slideshows.said[-1], slideshows.kinds[-1]) == ("ignored during OmniPause: next", WARNING)
+    assert slideshows.slide_words == []
+
+
+@pytest.mark.parametrize("command", [AppCommand.PLAY, AppCommand.STOP, AppCommand.QUIT])
+def test_play_stop_and_quit_are_heard_during_omnipause(router, command):
+    quits = []
+    voice, _host, slideshows = router(buttons={"quit": lambda: quits.append(True)})
+    voice.room_paused(True, at=5.0)
+
+    voice.on_command(command, said_at=6.0)
+
+    assert not any(said.startswith("ignored") for said in slideshows.said)
+    assert (slideshows.room_asked, quits) == {
+        AppCommand.PLAY: ([False], []), AppCommand.STOP: ([True], []),
+        AppCommand.QUIT: ([], [True])}[command]
+
+
+def test_play_slideshow_is_heard_during_omnipause_as_play(router):
+    voice, _host, slideshows = router()
+    voice.room_paused(True, at=5.0)
+
+    voice.on_command(SlideshowControl(SlideshowCommand.START, None), said_at=6.0)
+
+    assert slideshows.slideshow_commands == [(SlideshowCommand.START, None)]
+
+
+def test_in_a_session_the_session_holds_the_voice_during_omnipause(router):
+    voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=FakeSlideshow()))
+    voice.room_paused(True, at=5.0)
+
+    voice.become_hosted()
+    voice.on_command(AppCommand.FORWARD, said_at=6.0)
+
+    assert slideshows.slide_words == [(AppCommand.FORWARD, 6.0)]
+
+
+def test_a_command_said_before_the_pause_is_answered_however_late(router):
+    slideshow = FakeSlideshow()
+    voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=slideshow))
+    voice.room_paused(True, at=5.0)
+
+    voice.on_command(AppCommand.FORWARD, said_at=4.0)
+
+    assert slideshows.slide_words == [(AppCommand.FORWARD, 4.0)]
+
+
+def test_mic_off_turns_the_mic_off_and_says_mic_off_as_fun_time_does(router):
+    mic = FakeButton(checked=True)
+    voice, _host, slideshows = router(buttons={"mic": mic})
+
+    voice.on_command(AppCommand.MIC_OFF)
+
+    assert (mic.isChecked(), slideshows.said) == (False, ["mic off"])
 
 
 def test_a_spoken_number_puts_a_bar_where_it_says(router):
@@ -1139,7 +1216,8 @@ def test_what_the_listener_answers_with_is_left_to_the_listener_to_log(router, c
     voice, _host, _slideshows = router()
 
     with caplog.at_level(logging.DEBUG):
-        voice.listener.error.emit("Didn't catch that.")
+        voice.listener.error.emit("mic unavailable")
+        voice.listener.not_caught.emit()
 
     assert caplog.messages == []
 
@@ -1228,6 +1306,15 @@ def test_help_opens_and_closes_the_reference_the_question_mark_button_opens(rout
     voice.on_command(command)
 
     assert reference.set_to == [shown]
+
+
+def test_help_said_while_the_reference_is_open_shuts_it_as_fun_time_does(router):
+    reference = FakeButton(tip="Hotkeys & voice commands", checked=True)
+    voice, _host, _slideshows = router(buttons={"reference": reference})
+
+    voice.on_command(AppCommand.REFERENCE)
+
+    assert reference.set_to == [False]
 
 
 def test_quit_closes_origenerator_as_ctrl_alt_q_does(router):

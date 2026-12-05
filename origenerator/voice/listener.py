@@ -21,6 +21,7 @@ class CommandAndRequestListener(QObject):
     error = Signal(str)
     heard = Signal(str)
     missed = Signal(str)
+    not_caught = Signal()
     request = Signal(object)
 
     def __init__(self, *, hearing=None, command_matcher=None, bare_matcher=None,
@@ -75,7 +76,7 @@ class CommandAndRequestListener(QObject):
         self.heard.emit(text)
         if not any(char.isalpha() for char in text):
             logger.info("Voice: a sound with no words in it")
-            self.error.emit("Didn't catch that.")
+            self.not_caught.emit()
             return
         meaning = self._meaning(text, spoken_at)
         length = len(text.split())

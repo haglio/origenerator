@@ -65,13 +65,14 @@ def test_words_that_are_no_command_and_no_request_do_nothing(qtbot):
 def test_a_sound_with_no_words_in_it_is_answered_as_not_caught(qtbot, noise):
     # Whisper writes '. . . .' for noise.
     listener, hearing = _listener(says=noise)
-    ran, errors = [], []
+    ran, errors, not_caught = [], [], []
     listener.error.connect(appending_to(errors))
+    listener.not_caught.connect(lambda: not_caught.append(True))
     listener.start_commands(_into(ran))
 
     hearing.hear()
 
-    assert (ran, errors) == ([], ["Didn't catch that."])
+    assert (ran, errors, not_caught) == ([], [], [True])
 
 
 def test_a_sound_with_no_words_in_it_is_logged_as_information_not_a_warning(qtbot, caplog):

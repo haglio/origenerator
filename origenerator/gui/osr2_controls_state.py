@@ -28,7 +28,13 @@ from funestra.osr2_visualizer import (
     DriveHud,
     driven_by_the_robot_hand,
 )
-from funestra.robot_hand import POSITION_MAX, control_limits
+from funestra.robot_hand import (
+    AMPLITUDE_STEP,
+    CENTER_STEP,
+    POSITION_MAX,
+    SPEED_STEP,
+    control_limits,
+)
 
 from origenerator import motion_engine, osr2
 from origenerator.osr2_controls_commands import level_asked_for, max_intensity_asked_for
@@ -139,12 +145,12 @@ def post_device_action(action: str, *, motion, control=None) -> bool:
          drive_layout.SPEED: motion.set_speed}[level.axis](level.value)
         return True
     step = {
-        "robot_hand_speed_up": (motion.adjust_speed, 5),
-        "robot_hand_speed_down": (motion.adjust_speed, -5),
-        "robot_hand_amplitude_up": (motion.adjust_amplitude, 10),
-        "robot_hand_amplitude_down": (motion.adjust_amplitude, -10),
-        "robot_hand_center_up": (motion.adjust_center, 5),
-        "robot_hand_center_down": (motion.adjust_center, -5),
+        "robot_hand_speed_up": (motion.adjust_speed, SPEED_STEP),
+        "robot_hand_speed_down": (motion.adjust_speed, -SPEED_STEP),
+        "robot_hand_amplitude_up": (motion.adjust_amplitude, AMPLITUDE_STEP),
+        "robot_hand_amplitude_down": (motion.adjust_amplitude, -AMPLITUDE_STEP),
+        "robot_hand_center_up": (motion.adjust_center, CENTER_STEP),
+        "robot_hand_center_down": (motion.adjust_center, -CENTER_STEP),
     }.get(action)
     if step is not None:
         step[0](step[1])

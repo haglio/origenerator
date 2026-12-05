@@ -28,6 +28,11 @@ def resolve_input_image_path(input_image: str | None) -> Path | None:
                           input_dir=COMFYUI_INPUT_DIR, temp_dir=COMFYUI_TEMP_DIR)
 
 
+def input_image_file(input_image: str | None) -> str | None:
+    path = resolve_input_image_path(input_image)
+    return str(path) if path is not None else None
+
+
 SIZE_KEYS = ("width", "height")
 
 

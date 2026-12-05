@@ -83,7 +83,7 @@ from origenerator.gui.inflight import (
     starting_row_text,
 )
 from origenerator.gui.queue_row_menu import picks_cancel_below
-from origenerator.workflows.derived_size import resolve_input_image_path
+from origenerator.workflows.derived_size import input_image_file
 
 UP = "queue_up"
 DOWN = "queue_down"
@@ -454,8 +454,7 @@ def _paint_thumbnails(canvas, x, y, line: JobLine) -> None:
 
 
 def _source_of(source_image: str | None, source_video: str | None) -> tuple[str | None, str | None]:
-    frame = resolve_input_image_path(source_image)
-    return str(frame) if frame is not None else None, source_video
+    return input_image_file(source_image), source_video
 
 
 def _line(item) -> JobLine:

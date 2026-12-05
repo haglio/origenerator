@@ -156,9 +156,10 @@ class StructureShape(NamedTuple):
     @property
     def said(self) -> str:
         wider = self.structure[0] / self.structure[1] > self.size[0] / self.size[1]
+        matched = "" if self.fit == self.structure else "shape, at "
         return (f"The Structure image is {'wider' if wider else 'taller'} than the image you are "
-                f"making, so the pose will only fill part of it. Click to make the image "
-                f"{_size_shown(self.fit)}.")
+                f"making, so the pose will only fill part of it. Click to make the image match "
+                f"the Structure image's {matched}{_size_shown(self.fit)}.")
 
     def fixed(self, _held) -> int:
         return self.fit[0]

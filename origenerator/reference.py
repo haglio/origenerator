@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from funestra.as_he_reads_it import as_he_reads_it
 from funestra.hud_placement import HudCorner
-from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA
-from funestra.spoken_tens import SPOKEN_TENS
+from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA, SPEEDS_SET
 from shared_ui.reference import CommandRef, ReferenceGroup, ReferenceSection
 
 from origenerator.gallery.collection import spoken_collections
@@ -31,10 +30,6 @@ def _said(*commands: AppCommand | GoToCollection) -> tuple[str, ...]:
 def _heard_as(*verbs: str) -> tuple[str, ...]:
     return tuple(as_he_reads_it(phrase) for phrase, verb in SAID_TO_A_FUNESTRA.items()
                  if verb in verbs and isinstance(match_voice_command(phrase), ToTheSlideshow))
-
-
-_SPEEDS = ("speed_min", "speed_max", *(
-    f"speed_{percent}" for percent in sorted({*SPOKEN_TENS.values(), 25, 75, 125, 150, 175, 200})))
 
 
 def _core() -> ReferenceSection:
@@ -189,7 +184,7 @@ def _slideshow() -> ReferenceSection:
         ReferenceGroup("Playback speed", (
             _row("playback speed up / down", said=_heard_as("speed_up", "speed_down")),
             _row("set playback speed — 0.25× to 2×; speed 0–100 is that percent of normal",
-                 said=_heard_as(*_SPEEDS)),
+                 said=_heard_as(*SPEEDS_SET)),
         )),
         ReferenceGroup("HUD", (
             *(_row(f"HUD {direction}", (f"Ctrl+{arrow}", f"Ctrl+{letter}"))

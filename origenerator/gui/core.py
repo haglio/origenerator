@@ -18,7 +18,7 @@ from shared_ui.foreground import bring_to_front
 from shared_ui.hard_to_miss import sure
 from shared_ui.preview import Preview, window_title
 
-from origenerator import downtime, osr2, places_backfill, ui_scale
+from origenerator import audio_for_videos, downtime, osr2, places_backfill, ui_scale
 from origenerator.app_state import AppState
 from origenerator.base_backfill import cancel_base_renders, fold_completed_base_renders
 from origenerator.branch_session import is_branch_session
@@ -270,6 +270,7 @@ class Core(QMainWindow):
         if not is_branch_session():
             cancel_experiments(db, client)
             drop_finales_in_flight(db, client)
+            audio_for_videos.drop_what_the_app_left_running(db, client, audio_for_videos.the_places())
         fold_completed_base_renders(db)
         cancel_base_renders(db, client)
         places_backfill.fold_found_places(db, client, places_backfill.RECORD)

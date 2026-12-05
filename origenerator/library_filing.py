@@ -3,9 +3,11 @@ from __future__ import annotations
 import contextlib
 import os
 import threading
-from collections.abc import Callable, Iterator
+from collections import defaultdict
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
+from app_support import flick_folder, library_layout
 from app_support.video_names import stem_as_made
 
 from origenerator.file_numbers import NUMBERED, next_number, numbered
@@ -115,7 +117,7 @@ def _held_in_trash(places: OutputPlaces) -> set[str]:
 
 
 def _names_down_the_lanes(places: OutputPlaces) -> set[str]:
-    return {made_as for lane in _where_a_filed_name_may_be_worn(places) for made_as, _path in made_as_down(lane)}
+    return {made_as for lane in where_a_filed_name_may_be_worn(places) for made_as, _path in made_as_down(lane)}
 
 
 def made_as_down(lane: Path) -> Iterator[tuple[str, Path]]:
@@ -123,7 +125,31 @@ def made_as_down(lane: Path) -> Iterator[tuple[str, Path]]:
         yield stem_as_made(path) + path.suffix, path
 
 
-def _where_a_filed_name_may_be_worn(places: OutputPlaces) -> tuple[Path, ...]:
+CopiesDownTheLanes = dict[str, list[tuple[Path, Path]]]
+
+
+def copies_by_the_name_each_was_made_under(lanes: Iterable[Path]) -> CopiesDownTheLanes:
+    copies = defaultdict(list)
+    for lane in lanes:
+        for made_as, copy in made_as_down(lane):
+            if copy.is_file():
+                copies[made_as].append((copy, Path(lane)))
+    return {made_as: sorted(worn) for made_as, worn in copies.items()}
+
+
+def copies_in_use_of(name: str, places: OutputPlaces) -> list[Path]:
+    worn = copies_by_the_name_each_was_made_under(where_a_filed_name_may_be_worn(places)).get(name, ())
+    return [copy for copy, lane in worn if not _held_in_a_trash(copy, lane)]
+
+
+def _held_in_a_trash(copy: Path, lane: Path) -> bool:
+    filed = library_layout.place_filed_at(copy)
+    if filed is not None:
+        return filed.stage == library_layout.TRASH
+    return copy.is_relative_to(flick_folder.trash_folder_in(lane))
+
+
+def where_a_filed_name_may_be_worn(places: OutputPlaces) -> tuple[Path, ...]:
     if places.reorganized_library is not None:
         return (places.reorganized_library / ITEMS_OF_THE_REORGANIZED_LIBRARY,)
     return places.down_the_lanes

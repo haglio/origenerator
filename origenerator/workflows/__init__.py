@@ -3,6 +3,7 @@ from __future__ import annotations
 from functools import cache
 
 from origenerator.media import ItemType, MediaType
+from origenerator.workflows.audio_for_video import AUDIO_FOR_VIDEO
 from origenerator.workflows.base import WorkflowTemplate
 from origenerator.workflows.flux_t2i_upscaled import FluxT2iUpscaledWorkflow
 from origenerator.workflows.image_enhance import ImageEnhanceWorkflow
@@ -55,6 +56,8 @@ RETIRED_WORKFLOW_NAMES: dict[str, str] = {
 def workflow_named(name: str | None) -> WorkflowTemplate | None:
     if name in WORKFLOW_REGISTRY:
         return WORKFLOW_REGISTRY[name]
+    if name == AUDIO_FOR_VIDEO.name:
+        return AUDIO_FOR_VIDEO
     parts = outside_parts(name)
     if parts is not None:
         return _outside(*parts)

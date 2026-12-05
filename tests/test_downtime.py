@@ -28,13 +28,19 @@ class _Machine:
     comfyui_busy: bool = False
     batches_due: bool = False
     queued: int = 0
+    audio_owed: bool = False
+    audio_asked: int = 0
 
     def turn(self) -> downtime.Turn:
         return downtime.take_a_turn(downtime.Machine(
             app_open=lambda: self.app_open, training_running=lambda: self.training,
             comfyui_busy=lambda: self.comfyui_busy, batches_due=lambda: self.batches_due,
             queue_batches=self._queue, notes_due=lambda: self.notes_due,
-            take_notes=self._take_notes))
+            take_notes=self._take_notes, make_audio=self._make_audio))
+
+    def _make_audio(self) -> bool:
+        self.audio_asked += self.audio_owed
+        return self.audio_owed
 
     def _take_notes(self) -> None:
         self.noted += 1
@@ -69,6 +75,16 @@ def test_the_work_origenerator_left_as_it_closed_is_handed_over_before_any_notes
     machine.turn()
 
     assert (machine.queued, machine.noted) == (1, 0)
+
+
+def test_a_video_owed_audio_is_handed_over_once_nothing_else_is_due():
+    busy_with_notes = _Machine(notes_due=True, audio_owed=True)
+    free = _Machine(audio_owed=True)
+
+    assert busy_with_notes.turn().did == "took notes on the collection"
+    assert free.turn().did == "handed ComfyUI a video to make audio for"
+    assert (busy_with_notes.audio_asked, free.audio_asked) == (0, 1)
+    assert _Machine().turn().did == "nothing to do"
 
 
 def test_nothing_new_starts_while_a_training_or_comfyui_still_has_the_graphics_card():

@@ -10,6 +10,7 @@ from pathlib import Path
 from app_support.logging_utils import configure_logging, install_exception_logging
 
 from origenerator import (
+    audio_for_videos,
     collection_notes,
     comfyui_folders,
     config,
@@ -46,6 +47,7 @@ class Machine:
     queue_batches: Callable[[], None]
     notes_due: Callable[[], bool]
     take_notes: Callable[[], None]
+    make_audio: Callable[[], bool]
 
 
 def _nothing_while_it_is_in_use(machine: Machine) -> Turn | None:
@@ -67,6 +69,8 @@ def take_a_turn(machine: Machine) -> Turn:
     if machine.notes_due():
         machine.take_notes()
         return Turn("took notes on the collection", machine.training_running())
+    if machine.make_audio():
+        return Turn("handed ComfyUI a video to make audio for", machine.training_running())
     return Turn("nothing to do", machine.training_running())
 
 
@@ -156,7 +160,9 @@ def main() -> int:
         comfyui_busy=lambda: _comfyui_busy(client), batches_due=work_left,
         queue_batches=lambda: hand_comfyui_the_work_left(db, client, ui),
         notes_due=lambda: collection_notes.are_due(db, config.COLLECTION_NOTES_PATH),
-        take_notes=lambda: collection_notes.take_a_sitting(db, client, config.COLLECTION_NOTES_PATH)))
+        take_notes=lambda: collection_notes.take_a_sitting(db, client, config.COLLECTION_NOTES_PATH),
+        make_audio=lambda: audio_for_videos.make_one_while_closed(
+            db, client, audio_for_videos.the_places(), _handed_over)))
     print(json.dumps({"did": turn.did, "holds_the_graphics_card": turn.holds_the_graphics_card}))
     return 0
 

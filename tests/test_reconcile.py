@@ -52,6 +52,21 @@ def _insert_in_flight(db, prompt_id, *, workflow="sdxl_t2i", status="running"):
     db.update_generation(prompt_id, status=status)
 
 
+def test_an_audio_run_is_left_for_the_code_that_puts_audio_on_videos(tmp_path):
+    db = Database(tmp_path / "t.db")
+    db.insert_generation(NewGeneration(
+        prompt_id="audio run", workflow_name="audio_for_video", workflow_version="v001",
+        params_json="{}", workflow_json="{}", source="audio"))
+    db.update_generation("audio run", status="running")
+
+    summary = reconcile_in_flight(db, FakeComfy(), OutputFolders(
+        OutputPlaces.in_one_folder(tmp_path / "out"), tmp_path / "thumbs"))
+
+    assert db.get_generation("audio run") is not None
+    assert summary == {"finalized": 0, "running": 0, "cleared": 0}
+    assert in_flight_at(db) == frozenset()
+
+
 def test_finished_row_is_finalized_from_history(tmp_path):
     db = Database(tmp_path / "t.db")
     _insert_in_flight(db, "p1")

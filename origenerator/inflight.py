@@ -5,7 +5,7 @@ import logging
 from origenerator.completion import extract_completion, mark_generation_completed
 from origenerator.gallery.output import is_in_progress
 from origenerator.gallery.signatures import parse_params
-from origenerator.generation_state import GenerationStatus
+from origenerator.generation_state import GenerationSource, GenerationStatus
 from origenerator.library_filing import saved_in_its_run_folder
 from origenerator.output_places import OutputFolders
 from origenerator.workflows import WORKFLOW_REGISTRY
@@ -49,7 +49,8 @@ def reconcile_in_flight(db, client, folders: OutputFolders, *,
 
 
 def _running(db) -> list[dict]:
-    return [row for row in db.list_generations() if row.get("status") == GenerationStatus.RUNNING]
+    return [row for row in db.list_generations() if row.get("status") == GenerationStatus.RUNNING
+            and row.get("source") != GenerationSource.AUDIO]
 
 
 def _reconcile(db, client, rows: list[dict], folders: OutputFolders, what: str) -> dict:

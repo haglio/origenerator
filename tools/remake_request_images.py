@@ -2,10 +2,8 @@ from __future__ import annotations
 
 import argparse
 import gc
-import sqlite3
 import sys
 import tempfile
-from contextlib import closing
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -15,6 +13,7 @@ from origenerator.config import DB_PATH
 from origenerator.db import Database
 from origenerator.gallery.source_image import source_image_of
 from origenerator.media import MediaType
+from origenerator.records_copy import copy_a_database_in_use
 from origenerator.request_seed_remake import wrong_seed_request_images
 
 
@@ -30,9 +29,7 @@ def main(argv=None, *, db_path: Path = DB_PATH) -> int:
                     "Origenerator makes again by itself at launch").parse_args(argv)
     with tempfile.TemporaryDirectory() as folder:
         copy = Path(folder) / db_path.name
-        with closing(sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True)) as source, \
-                closing(sqlite3.connect(copy)) as into:
-            source.backup(into)
+        copy_a_database_in_use(db_path, copy)
         rows, wrong = _read(copy)
         gc.collect()
     ids = {item["prompt_id"] for item in wrong}

@@ -5,7 +5,14 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from app_support import flick_folder, haglio_settings, kino_folder, library_layout, siblings
+from app_support import (
+    flick_folder,
+    haglio_settings,
+    kino_folder,
+    library_folder_setting,
+    library_layout,
+    siblings,
+)
 
 from origenerator.branch_session import (
     THIS_CHECKOUT,
@@ -30,23 +37,12 @@ LIBRARY_ROOT = Path(haglio_settings.value("library_root"))
 PROJECT_ROOTS = haglio_settings.project_roots()
 
 
-_RADIO_KEY = "ambient_audio_dir"
+def radio_folders(settings: dict[str, Any] | None = None) -> tuple[Path, ...]:
+    return library_folder_setting.folders(haglio_settings.load() if settings is None else settings,
+                                          haglio_settings.RADIO_VIDEOS)
 
 
-def _folder_the_settings_may_name(key: str, settings: dict[str, Any] | None = None) -> Path | None:
-    settings = haglio_settings.load() if settings is None else settings
-    raw = settings.get(key)
-    if not raw:
-        return None
-    path = Path(raw)
-    return path if path.is_absolute() else Path(settings["library_root"]) / path
-
-
-def radio_dir(settings: dict[str, Any] | None = None) -> Path | None:
-    return _folder_the_settings_may_name(_RADIO_KEY, settings)
-
-
-RADIO_DIR = radio_dir()
+RADIO_FOLDERS = radio_folders()
 
 
 # Qwen3-TTS pins a torch and a transformers that neither this app's environment nor ComfyUI's can take.
@@ -116,7 +112,7 @@ _GENAU_FLICKS = flick_folder.flicks_folder_in(GENAU_DIR)
 _GENAU_VR_FLICKS = None if _GENAU_FLICKS is None else flick_folder.vr_flicks_in(_GENAU_FLICKS)
 GENAU_FLICKS_NO_MODEL_MADE = () if _GENAU_FLICKS is None else (
     flick_folder.non_ai_flicks_in(_GENAU_FLICKS), _GENAU_VR_FLICKS)
-VR_DIR = _folder_the_settings_may_name("vr_videos_dir")
+VR_DIR = library_folder_setting.folder(haglio_settings.load(), "vr_videos_dir")
 VR_FOLDERS = tuple(folder for folder in (VR_DIR, _GENAU_VR_FLICKS) if folder is not None)
 
 OUTPUT_PLACES = replace(

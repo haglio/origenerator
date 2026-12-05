@@ -4,6 +4,7 @@ import base64
 import json
 import sys
 import threading
+import weakref
 import winsound
 from contextlib import contextmanager
 from dataclasses import replace
@@ -95,15 +96,15 @@ def _window(qtbot, tmp_path, app_state=None, *, fun_time=None, launch=None,
         satellites_first=satellites_first,
     )
     qtbot.addWidget(win)
-    _ONE_AT_A_TIME.append(win)
+    _ONE_AT_A_TIME.append(weakref.ref(win))
     return win
 
 
 def _the_window_before_goes():
     """A restart is a new process, so the window closed before it is gone by then; under Qt for Python two Cores alive at once crash the run a few hundred tests later."""
     while _ONE_AT_A_TIME:
-        before = _ONE_AT_A_TIME.pop()
-        if shiboken6.isValid(before):
+        before = _ONE_AT_A_TIME.pop()()
+        if before is not None and shiboken6.isValid(before):
             before.close()
             shiboken6.delete(before)
 

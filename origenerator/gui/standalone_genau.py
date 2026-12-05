@@ -30,6 +30,7 @@ from origenerator.genau_flicks import (
     GenauLeft,
     flicks_of,
 )
+from origenerator.gui.genau_on_screen import GenauOnScreen
 from origenerator.gui.osr2_controls_state import post_device_action
 
 GENAU_RESET = "genau_reset"
@@ -49,6 +50,7 @@ class GenauSources:
     trash: Callable[[str], None]
     flip: Callable[[str, bool], None]
     name_of: Callable[[str], str]
+    generation_of_file: Callable[[str], str | None]
     motion: object = None
     starts_with: GenauLeft = AS_GENAU_STARTS
     flick_words: Callable[[], tuple[str, str]] = genau_flick_words
@@ -67,6 +69,7 @@ class StandaloneGenau:
         self.filters = sources.starts_with.filters
         self.latest = sources.starts_with.latest
         self.heard = GenauStatus()
+        self.on_screen = GenauOnScreen(program.genau.command, prompt_id_of=self._prompt_id_of)
         self._flicks: dict[Path, Flick] = {}
         self._flipped_here: dict[str, bool] = {}
         self._gone: set[str] = set()
@@ -135,13 +138,18 @@ class StandaloneGenau:
             return {}
 
     def heard_from(self, values: dict[str, str]) -> bool:
+        if values:
+            self.on_screen.heard(values)
         heard = genau_status_from(values) if values else self.heard
         changed, self.heard = heard != self.heard, heard
         return changed
 
     def prompt_id_on_screen(self) -> str | None:
-        flick = self._flick_on_screen()
-        return None if flick is None else flick.prompt_id
+        return self._prompt_id_of(self.heard.flick) if self.heard.flick else None
+
+    def _prompt_id_of(self, flick: str) -> str | None:
+        listed = self._flicks.get(Path(flick))
+        return self._sources.generation_of_file(flick) if listed is None else listed.prompt_id
 
     def hud_model(self, orientation: str, foot) -> HudModel:
         one, many = self._sources.flick_words()

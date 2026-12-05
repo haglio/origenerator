@@ -7,6 +7,7 @@ from origenerator.fun_time_mode import (
     ORIENTATIONS,
     FunTimeSession,
     funestra_flags,
+    genau_flags,
     headset_flags,
     parse_app_args,
     required_flags,
@@ -29,6 +30,9 @@ def hosted_launch(
     if headset:
         for flag in headset_flags():
             argv += [flag, named.get(flag, _ANYTHING)]
+    for flag in genau_flags():
+        if flag in named:
+            argv += [flag, named[flag]]
     return argv
 
 

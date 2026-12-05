@@ -59,6 +59,10 @@
   "loading_flags": [
     "--loading-port"
   ],
+  "genau_flags": [
+    "--genau-status-file",
+    "--genau-cmd-file"
+  ],
   "headset_words": [
     "press",
     "release",

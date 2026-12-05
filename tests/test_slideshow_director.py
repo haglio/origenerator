@@ -329,6 +329,8 @@ class FakeRect:
 
 class FakeSession:
     dashboard_cmd_file = None
+    genau_status_file = None
+    genau_cmd_file = None
 
     def __init__(self, funestras=None):
         self.funestras = (funestras if funestras is not None
@@ -3984,6 +3986,42 @@ def test_a_spoken_pause_pauses_the_room_once_and_play_plays_it_again(slideshows)
 
     assert host.room_paused == [True, False]
     assert made[0].paused is False
+
+
+def _genau_tells(status_file: Path, flick: str) -> None:
+    status_file.write_text(f"flick={flick}\nposition_ms=500\nspeed=1.0\nread_at=1.0\n",
+                           encoding="utf-8")
+
+
+def test_genau_on_the_slideshow_s_funestra_is_found_playing_the_item_of_its_flick(
+        slideshows, monkeypatch):
+    director, _host, made = slideshows(FakeHost(rows=[_looping("v1")]))
+    monkeypatch.setattr(director._db, "generation_of_file", {"C:/flicks/one.mp4": "v1"}.get)
+    director.open_on_tile("v1")
+    (slideshow,) = made
+    slideshow.plays = lambda _prompt_id: False
+    _genau_tells(program_of(slideshow).genau.status, "C:/flicks/one.mp4")
+
+    slideshow.shown.channel.status()
+
+    assert director.playing("v1") is slideshow.shown._genau.on_screen
+    assert director.playing("v2") is None
+
+
+def test_genau_on_the_sessions_main_funestra_is_found_playing_the_item_of_its_flick(
+        slideshows, tmp_path, monkeypatch):
+    session = FakeSession()
+    session.genau_status_file = tmp_path / "genau_status.txt"
+    session.genau_cmd_file = tmp_path / "genau_cmd.txt"
+    db = _db_of()
+    monkeypatch.setattr(db, "generation_of_file", {"C:/flicks/one.mp4": "g1"}.get)
+    director, _host, _made = slideshows(fun_time=session, db=db)
+    _genau_tells(session.genau_status_file, "C:/flicks/one.mp4")
+
+    found = director.playing("g1")
+
+    assert found is not None
+    assert found.playhead.shown_by_seeking
 
 
 def test_the_slideshow_playing_an_item_is_found_among_the_ones_open(slideshows):

@@ -71,7 +71,8 @@ class Genau:
             library=lambda: self.library, is_favorite=self.gallery.favorites.__contains__,
             unfavorite=self.gallery.unfavorite, trash=self.gallery.trash,
             flip=lambda prompt_id, flipped: self.gallery.flipped.append((prompt_id, flipped)),
-            name_of=lambda prompt_id: f"name of {prompt_id}", motion=motion, starts_with=left,
+            name_of=lambda prompt_id: f"name of {prompt_id}",
+            generation_of_file=lambda _flick: None, motion=motion, starts_with=left,
             flick_words=lambda: ("twirl", "twirls")), beat=self.beat)
 
     @property

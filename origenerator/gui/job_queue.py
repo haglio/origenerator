@@ -192,7 +192,8 @@ class JobQueue(QObject):
 
     @property
     def jobs(self) -> dict:
-        return {key: self._leading(jobs) for key, jobs in self._jobs.items() if jobs}
+        place = self._places_in_line()
+        return {key: self._leading(jobs, place) for key, jobs in self._jobs.items() if jobs}
 
     @property
     def all_jobs(self) -> list:
@@ -204,10 +205,12 @@ class JobQueue(QObject):
 
     def job_for(self, key: str):
         jobs = self._jobs.get(key)
-        return self._leading(jobs) if jobs else None
+        return self._leading(jobs, self._places_in_line()) if jobs else None
 
-    def _leading(self, jobs: list) -> GenerationJob:
-        place = {pid: index for index, pid in enumerate(self.queue_order)}
+    def _places_in_line(self) -> dict[str, int]:
+        return {pid: index for index, pid in enumerate(self.queue_order)}
+
+    def _leading(self, jobs: list, place: dict[str, int]) -> GenerationJob:
         return min(jobs, key=lambda job: (-1 if job is self._in_flight
                                           else place.get(job.prompt_id, len(place))))
 

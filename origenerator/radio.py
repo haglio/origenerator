@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import logging
 import random
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 
 from funestra.radio import Radio, Tuner, radio_file_for, write_radio
 
-from origenerator.config import RADIO_DIR, RADIO_STATIONS
+from origenerator.config import RADIO_FOLDERS, RADIO_STATIONS
 from origenerator.media import VIDEO_EXTS
 
 logger = logging.getLogger(__name__)
@@ -15,14 +15,9 @@ logger = logging.getLogger(__name__)
 FULL_LEVEL = 100
 
 
-def find_videos(folder) -> list[Path]:
-    if folder is None:
-        return []
-    folder = Path(folder)
-    if not folder.is_dir():
-        return []
+def find_videos(folders: Iterable[Path]) -> list[Path]:
     return sorted(
-        path for path in folder.rglob("*")
+        path for folder in folders if folder.is_dir() for path in folder.rglob("*")
         if path.suffix.lower() in VIDEO_EXTS and path.is_file()
     )
 
@@ -49,10 +44,10 @@ def _open_a_station(videos: Sequence[Path]):
 
 
 class OrigeneratorRadio:
-    def __init__(self, *, videos_dir=RADIO_DIR, stations: int = RADIO_STATIONS,
+    def __init__(self, *, folders: Iterable[Path] = RADIO_FOLDERS, stations: int = RADIO_STATIONS,
                  open_station: Callable[[Sequence[Path]], object] = _open_a_station,
                  shuffle: Callable[[list], None] = random.shuffle) -> None:
-        self._videos_dir = videos_dir
+        self._folders = tuple(folders)
         self._count = stations
         self._shuffle = shuffle
         self._stations = Radio(open_station, together=True)
@@ -63,9 +58,9 @@ class OrigeneratorRadio:
     def start(self) -> None:
         if self._on:
             return
-        videos = find_videos(self._videos_dir)
+        videos = find_videos(self._folders)
         if not videos:
-            logger.info("Origenerator Radio: no videos under %s, staying silent", self._videos_dir)
+            logger.info("Origenerator Radio: no videos in its %d folders, staying silent", len(self._folders))
             return
         self._on = True
         dealt = deal_stations(videos, self._count, shuffle=self._shuffle)
@@ -111,12 +106,12 @@ class _HeldByASlideshow:
         self._radio._let_go_by(self)
 
 
-def deal_to_the_funestras(playlists: Mapping[str, Path], *, videos_dir=RADIO_DIR,
+def deal_to_the_funestras(playlists: Mapping[str, Path], *, folders: Iterable[Path] = RADIO_FOLDERS,
                           stations: int = RADIO_STATIONS,
                           shuffle: Callable[[list], None] = random.shuffle) -> list[Path]:
     if not playlists:
         return []
-    dealt = deal_stations(find_videos(videos_dir), stations * len(playlists), shuffle=shuffle)
+    dealt = deal_stations(find_videos(folders), stations * len(playlists), shuffle=shuffle)
     written = []
     for index, playlist in enumerate(playlists.values()):
         path = radio_file_for(playlist)

@@ -15,7 +15,7 @@ from funestra.file_channel import (
 from PySide6.QtCore import QCoreApplication, QObject, QTimer, Signal
 from shared_ui.message_shape import answering_what_he_said
 
-from origenerator.config import RADIO_DIR
+from origenerator.config import RADIO_FOLDERS
 from origenerator.fun_time_mode import (
     CLOSE_SLIDESHOWS,
     CORE_READY,
@@ -114,11 +114,11 @@ class FunTimeBridge(QObject):
     hand_over_asked = Signal(Path, Path)
     take_back_asked = Signal()
 
-    def __init__(self, session: FunTimeSession, gallery, parent=None, *, radio_dir=RADIO_DIR,
+    def __init__(self, session: FunTimeSession, gallery, parent=None, *, radio_folders=RADIO_FOLDERS,
                  core_ready: bool = True, core_built: bool = True):
         super().__init__(parent)
         self._session = session
-        self._radio_dir = radio_dir
+        self._radio_folders = radio_folders
         self._radio: list[Path] | None = None
         self._gallery = gallery
         self._paused = False
@@ -159,7 +159,7 @@ class FunTimeBridge(QObject):
             return
         playlists = {shape: channel.playlist for shape in SHAPES
                      if (channel := self._session.funestra(shape)) is not None}
-        self._radio = deal_to_the_funestras(playlists, videos_dir=self._radio_dir)
+        self._radio = deal_to_the_funestras(playlists, folders=self._radio_folders)
 
     def take_the_radio_back(self) -> None:
         for path in self._radio or ():

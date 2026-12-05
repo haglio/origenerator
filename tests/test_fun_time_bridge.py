@@ -1160,7 +1160,7 @@ def _radio_videos(tmp_path, count=6):
 def _view_with_funestras_and_bridge(qtbot, tmp_path):
     view = GalleryView(database_of([]), fun_time=_funestras_session(tmp_path))
     qtbot.addWidget(view)
-    bridge = FunTimeBridge(view._fun_time, view, parent=view, radio_dir=_radio_videos(tmp_path))
+    bridge = FunTimeBridge(view._fun_time, view, parent=view, radio_folders=(_radio_videos(tmp_path),))
     return view, bridge
 
 

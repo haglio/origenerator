@@ -48,9 +48,11 @@
         "toc",
         "tree",
         "folder tree",
-        "folder list",
         "gallery tree",
         "split folder tree"
+      ],
+      "retired": [
+        "folder list"
       ],
       "code_word": "toc",
       "status": "ruled",

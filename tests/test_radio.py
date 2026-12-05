@@ -3,12 +3,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from app_support import haglio_settings
 from funestra.radio import radio_file_for, read_radio
 from funestra.testing import station_opened
 
 from origenerator import funestras_engine
 from origenerator import radio as radio_module
-from origenerator.config import radio_dir
+from origenerator.config import radio_folders
 from origenerator.radio import OrigeneratorRadio, deal_stations, deal_to_the_funestras, find_videos
 
 
@@ -29,7 +30,7 @@ def test_find_clips_reads_videos_at_any_depth_in_a_stable_order(tmp_path):
     (tmp_path / "a.mp4").touch()
     (tmp_path / "nested" / "c.webm").touch()
 
-    assert [p.name for p in find_videos(tmp_path)] == ["a.mp4", "b.mp4", "c.webm"]
+    assert [p.name for p in find_videos((tmp_path,))] == ["a.mp4", "b.mp4", "c.webm"]
 
 
 def test_find_clips_ignores_files_that_are_not_videos(tmp_path):
@@ -37,27 +38,24 @@ def test_find_clips_ignores_files_that_are_not_videos(tmp_path):
     (tmp_path / "cover.png").touch()
     (tmp_path / "notes.txt").touch()
 
-    assert [p.name for p in find_videos(tmp_path)] == ["clip.mp4"]
+    assert [p.name for p in find_videos((tmp_path,))] == ["clip.mp4"]
 
 
-@pytest.mark.parametrize("folder", [None, "does/not/exist"])
-def test_find_clips_answers_a_missing_folder_with_silence(tmp_path, folder):
-    target = None if folder is None else tmp_path / folder
-    assert find_videos(target) == []
+@pytest.mark.parametrize("folders", [(), ("does/not/exist",)])
+def test_find_clips_answers_a_missing_folder_with_silence(tmp_path, folders):
+    assert find_videos(tmp_path / folder for folder in folders) == []
 
 
-def test_a_relative_radio_folder_hangs_off_the_library_root():
-    resolved = radio_dir({"library_root": "C:/root", "ambient_audio_dir": "videos/clips"})
-    assert resolved == Path("C:/root") / "videos/clips"
+def test_in_a_reorganized_library_the_radio_plays_the_originals_and_the_enhanced_of_the_place_the_setting_names(
+        tmp_path):
+    place = "videos/2D/landscape/non_AI/clips/a made-up source"
+    for stage, name in (("originals", "video one.mp4"), ("enhanced", "video one_up.mp4"), ("enhanced", "video two_up.mp4")):
+        (tmp_path / "items" / stage / place).mkdir(parents=True, exist_ok=True)
+        (tmp_path / "items" / stage / place / name).touch()
+    settings = {"library_root": str(tmp_path), haglio_settings.RADIO_VIDEOS: f"items/originals/{place}"}
 
-
-def test_an_absolute_radio_folder_is_taken_as_given():
-    resolved = radio_dir({"library_root": "C:/root", "ambient_audio_dir": "D:/elsewhere/clips"})
-    assert resolved == Path("D:/elsewhere/clips")
-
-
-def test_settings_naming_no_radio_folder_give_none():
-    assert radio_dir({"library_root": "C:/root"}) is None
+    assert [p.name for p in find_videos(radio_folders(settings))] == ["video one_up.mp4", "video two_up.mp4",
+                                                                      "video one.mp4"]
 
 
 def test_each_station_is_dealt_its_own_share_of_the_videos():
@@ -111,7 +109,7 @@ def _radio(tmp_path, video_names=("a.mp4", "b.mp4", "c.mp4", "d.mp4"), stations=
         opened.append(FakeStation(videos))
         return opened[-1]
 
-    return OrigeneratorRadio(videos_dir=tmp_path, stations=stations,
+    return OrigeneratorRadio(folders=(tmp_path,), stations=stations,
                              open_station=open_station), opened
 
 
@@ -175,7 +173,7 @@ def test_a_station_that_will_not_open_leaves_the_radio_silent_and_says_why(tmp_p
         opened.append(FakeStation(videos))
         return opened[-1]
 
-    radio = OrigeneratorRadio(videos_dir=tmp_path, stations=2, open_station=open_station)
+    radio = OrigeneratorRadio(folders=(tmp_path,), stations=2, open_station=open_station)
 
     radio.start()
 
@@ -256,7 +254,7 @@ def test_each_funestra_is_dealt_stations_of_its_own_beside_its_playlist(tmp_path
     playlists = {"portrait": tmp_path / "portrait_playlist.tsv",
                  "landscape": tmp_path / "landscape_playlist.tsv"}
 
-    written = deal_to_the_funestras(playlists, videos_dir=videos, stations=3,
+    written = deal_to_the_funestras(playlists, folders=(videos,), stations=3,
                                     shuffle=_kept_in_order)
 
     assert written == [radio_file_for(playlist) for playlist in playlists.values()]
@@ -272,7 +270,7 @@ def test_a_folder_with_no_clips_deals_each_funestra_a_radio_with_no_stations(tmp
     playlists = {"portrait": tmp_path / "portrait_playlist.tsv"}
     radio_file_for(playlists["portrait"]).write_text("0\tstale.mp4\n", encoding="utf-8")
 
-    written = deal_to_the_funestras(playlists, videos_dir=tmp_path / "nowhere", stations=3)
+    written = deal_to_the_funestras(playlists, folders=(tmp_path / "nowhere",), stations=3)
 
     assert read_radio(written[0]) == []
 
@@ -283,5 +281,5 @@ def test_the_videos_come_back_in_one_order_however_the_folder_lists_them(tmp_pat
     monkeypatch.setattr(Path, "rglob",
                         lambda self, pattern: iter([tmp_path / "b.mp4", tmp_path / "a.mp4"]))
 
-    assert [p.name for p in find_videos(tmp_path)] == ["a.mp4", "b.mp4"], (
+    assert [p.name for p in find_videos((tmp_path,))] == ["a.mp4", "b.mp4"], (
         "one set always shuffles out of the same starting list, so a test can name what it expects")

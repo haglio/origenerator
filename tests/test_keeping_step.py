@@ -136,3 +136,16 @@ def test_a_video_already_in_step_is_not_told_its_speed_again():
     step.keep(_playhead(2_002))
 
     assert told == []
+
+
+def test_a_video_shown_by_seeking_is_sent_to_each_frame_the_playhead_moves_to_backward_too():
+    clock, player = _Clock(), _Player(position=3_000)
+    playhead = FunestraPlayhead(clock, shown_by_seeking=True)
+    playhead.heard({"position_ms": "3000", "read_at": str(clock.now), "speed": "-1.0"})
+    step = KeepingStep(player)
+
+    step.keep(playhead)
+    clock.now += 0.1
+    step.keep(playhead)
+
+    assert (player.sought, player.rate, playhead.paused) == ([2_900], 1.0, True)

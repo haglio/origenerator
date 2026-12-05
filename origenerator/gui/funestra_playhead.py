@@ -9,8 +9,9 @@ _A_SCRUB_REACHES_THE_FUNESTRA_WITHIN_S = 0.5
 
 
 class FunestraPlayhead:
-    def __init__(self, clock: Callable[[], float]) -> None:
+    def __init__(self, clock: Callable[[], float], *, shown_by_seeking: bool = False) -> None:
         self._clock = clock
+        self.shown_by_seeking = shown_by_seeking
         self._said = FunestraStatus(paused=True)
         self._said_at = 0.0
         self._paused_before_the_scrub: bool | None = None
@@ -39,12 +40,12 @@ class FunestraPlayhead:
 
     @property
     def paused(self) -> bool:
-        return self._said.paused
+        return self.shown_by_seeking or self._said.paused
 
     @property
     def speed(self) -> float:
         return self._said.speed
 
     def position(self) -> int:
-        rate = 0.0 if self.paused else self.speed
+        rate = 0.0 if self._said.paused else self.speed
         return round(self._said.position_ms + (self._clock() - self._said_at) * 1000 * rate)

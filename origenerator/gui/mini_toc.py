@@ -23,12 +23,21 @@ class MiniToc(QWidget):
         super().__init__(parent)
         self._scroll = scroll
         self._peers: tuple[MiniToc, ...] = (self,)
+        self._room_for_mark = 0
         self._column = QVBoxLayout(self)
         self._column.setContentsMargins(MARGIN_STANDARD, MARGIN_STANDARD, 0, 0)
         self._column.setSpacing(GAP_SMALL)
         self._heading = QLabel(heading)
         self._heading.setObjectName("miniTocHeading")
-        self._column.addWidget(self._heading)
+        self._heading_row = QHBoxLayout()
+        self._heading_row.setContentsMargins(0, 0, 0, 0)
+        self._heading_row.setSpacing(GAP_SMALL)
+        self._heading_row.addWidget(self._heading)
+        self._mark_place = QHBoxLayout()
+        self._mark_place.setContentsMargins(0, 0, 0, 0)
+        self._heading_row.addLayout(self._mark_place)
+        self._heading_row.addStretch(1)
+        self._column.addLayout(self._heading_row)
         self._entries: list[ElidingButton] = []
         self._listed: list[CollapsibleSection] = []
         self._column.addStretch(1)
@@ -40,13 +49,21 @@ class MiniToc(QWidget):
     def heading(self) -> str:
         return self._heading.text()
 
+    def keep_room_for(self, mark: QWidget) -> None:
+        self._room_for_mark = mark.sizeHint().width() + GAP_SMALL
+        self.updateGeometry()
+
+    def carry(self, mark: QWidget) -> None:
+        self._mark_place.addWidget(mark)
+
     def sizeHint(self):
         hint = super().sizeHint()
         hint.setWidth(max(peer.natural_width() for peer in self._peers))
         return hint
 
     def natural_width(self) -> int:
-        return QWidget.sizeHint(self).width()
+        carried = self._mark_place.count() > 0
+        return QWidget.sizeHint(self).width() + (0 if carried else self._room_for_mark)
 
     def has_room(self) -> bool:
         pane = self.parentWidget()
@@ -115,36 +132,60 @@ def line_up(tocs: tuple[MiniToc, ...]) -> None:
 
 
 class _PaneWithMiniToc(QWidget):
-    def __init__(self, heading: str, scroll: QScrollArea, above: QWidget | None):
+    def __init__(self, heading: str, scroll: QScrollArea, mark: QWidget | None):
         super().__init__()
+        self._mark = mark
         self._toc = MiniToc(heading, scroll)
+        self._name_row, self._beside_name = _name_row(heading)
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
         row.addWidget(self._toc)
-        row.addLayout(_scroll_under(above, scroll), 1)
+        column = QVBoxLayout()
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        column.addWidget(self._name_row)
+        column.addWidget(scroll, 1)
+        row.addLayout(column, 1)
+        if mark is not None:
+            self._toc.keep_room_for(mark)
+        self._toc.installEventFilter(self)
+        self._place_the_name()
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() in (QEvent.Type.ShowToParent, QEvent.Type.HideToParent):
+            self._place_the_name()
+        return False
+
+    def _place_the_name(self) -> None:
+        listed = not self._toc.isHidden()
+        if self._mark is not None:
+            if listed:
+                self._toc.carry(self._mark)
+            else:
+                self._beside_name.insertWidget(0, self._mark)
+        self._name_row.setVisible(not listed)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self._toc.show_if_there_is_room()
 
 
-def _scroll_under(above: QWidget | None, scroll: QScrollArea) -> QVBoxLayout:
-    column = QVBoxLayout()
-    column.setContentsMargins(0, 0, 0, 0)
-    column.setSpacing(0)
-    if above is not None:
-        holder = QHBoxLayout()
-        holder.setContentsMargins(MARGIN_STANDARD, MARGIN_STANDARD, MARGIN_STANDARD, 0)
-        holder.addWidget(above, 0, Qt.AlignmentFlag.AlignLeft)
-        column.addLayout(holder)
-    column.addWidget(scroll, 1)
-    return column
+def _name_row(heading: str) -> tuple[QWidget, QHBoxLayout]:
+    row = QWidget()
+    line = QHBoxLayout(row)
+    line.setContentsMargins(MARGIN_STANDARD, MARGIN_STANDARD, MARGIN_STANDARD, 0)
+    line.setSpacing(GAP_SMALL)
+    name = QLabel(heading)
+    name.setObjectName("miniTocHeading")
+    line.addWidget(name)
+    line.addStretch(1)
+    return row, line
 
 
 def beside_its_mini_toc(heading: str, scroll: QScrollArea,
-                        above: QWidget | None = None) -> QWidget:
-    return _PaneWithMiniToc(heading, scroll, above)
+                        mark: QWidget | None = None) -> QWidget:
+    return _PaneWithMiniToc(heading, scroll, mark)
 
 
 def scroll_floor(scroll: QScrollArea) -> int:

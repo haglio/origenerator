@@ -133,3 +133,59 @@ def test_mini_tocs_lined_up_hide_together(qtbot):
     narrow_pane.resize(_room_for_both(wide, wide_scroll) - 1, 400)
 
     _wait(lambda: wide.isHidden() and narrow.isHidden())
+
+
+def _shown_pane(qtbot, heading: str, mark: QWidget | None, wide: bool):
+    scroll, _sections = _scroll_holding(qtbot, "Workflow, models & LoRAs")
+    pane = beside_its_mini_toc(heading, scroll, mark=mark)
+    qtbot.addWidget(pane)
+    pane.show()
+    toc = pane.findChild(MiniToc)
+    room = _room_for_both(toc, scroll)
+    pane.resize(room + 20 if wide else room - 1, 400)
+    _wait(lambda: toc.isHidden() != wide)
+    pane.layout().activate()
+    return pane, toc, scroll
+
+
+def _at(pane: QWidget, widget: QWidget):
+    return widget.mapTo(pane, widget.rect().topLeft())
+
+
+def _names_above_the_settings(pane: QWidget, scroll: QScrollArea) -> list[str]:
+    return [label.text() for label in pane.findChildren(QLabel)
+            if label.isVisibleTo(pane) and not scroll.isAncestorOf(label)
+            and _at(pane, label).y() < _at(pane, scroll).y()]
+
+
+def test_the_mark_sits_right_of_the_mini_tocs_heading_while_the_mini_toc_shows(qtbot):
+    mark = QLabel("!")
+    pane, toc, scroll = _shown_pane(qtbot, "Generation settings", mark, wide=True)
+
+    heading = toc.findChild(QLabel, "miniTocHeading")
+    assert toc.isAncestorOf(mark)
+    assert _at(pane, mark).x() > _at(pane, heading).x() + heading.width() - 1
+    assert _names_above_the_settings(pane, scroll) == []
+
+
+def test_while_the_mini_toc_hides_the_panes_name_sits_right_of_the_mark_above_the_settings(
+        qtbot):
+    mark = QLabel("!")
+    pane, toc, scroll = _shown_pane(qtbot, "Generation settings", mark, wide=False)
+
+    name = next(label for label in pane.findChildren(QLabel)
+                if label.text() == "Generation settings" and label.isVisibleTo(pane))
+    assert not toc.isAncestorOf(mark)
+    assert mark.isVisibleTo(pane)
+    assert _at(pane, mark).y() + mark.height() <= _at(pane, scroll).y()
+    assert _at(pane, name).x() >= _at(pane, mark).x() + mark.width()
+    assert _at(pane, name).y() + name.height() <= _at(pane, scroll).y()
+
+
+def test_a_pane_with_no_mark_shows_its_name_above_the_settings_only_while_the_mini_toc_hides(
+        qtbot):
+    narrow, _toc, narrow_scroll = _shown_pane(qtbot, "Item info", None, wide=False)
+    wide, _toc, wide_scroll = _shown_pane(qtbot, "Item info", None, wide=True)
+
+    assert _names_above_the_settings(narrow, narrow_scroll) == ["Item info"]
+    assert _names_above_the_settings(wide, wide_scroll) == []

@@ -77,6 +77,7 @@ from origenerator.gui.action_row import ActionRow
 from origenerator.gui.collapsible_section import line_up_the_labels
 from origenerator.gui.combination import Combination
 from origenerator.gui.corner_buttons import enhance_state
+from origenerator.gui.deferred import defer
 from origenerator.gui.drawn_images import as_qimage
 from origenerator.gui.drop_zone import DropZone, DropZones
 from origenerator.gui.eliding import ElidingLabel
@@ -521,7 +522,7 @@ class GenerateTab(DropZones):
         self._forms_ahead.came_into_sight()
         if not self._media_shared:
             self._media_shared = True
-            QTimer.singleShot(0, self, self._give_the_preview_five_eighths)
+            defer(self, self._give_the_preview_five_eighths)
 
     def _give_the_preview_five_eighths(self) -> None:
         split = self._media_split

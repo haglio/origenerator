@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import zlib
 
-from PySide6.QtCore import QObject, QSize, Qt, QTimer
+from PySide6.QtCore import QObject, QSize, Qt
 from PySide6.QtGui import QImageReader, QMovie
 
 from origenerator.gui import omnipause
+from origenerator.gui.deferred import defer
 from origenerator.gui.grayscale import play_grayscale
 from origenerator.thumbnail import LONG_VIDEO_S, frame_ms_for
 
@@ -66,7 +67,7 @@ class _Gate(QObject):
         self._movie, self._frozen, self._in_sight = movie, False, True
         if starts_in_ms:
             movie.jumpToFrame(0)
-            QTimer.singleShot(starts_in_ms, self, self._start)
+            defer(self, self._start, after_ms=starts_in_ms)
         else:
             self._start()
 

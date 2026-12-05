@@ -415,3 +415,40 @@ def test_the_settings_of_the_images_asked_of_one_reading_are_ready_in_the_next_w
     assert (worked_out, sorted(index)) == ([], ["a.png", "b.png"]), (
         "every Generate tab asks it of each redraw, and working it out over the whole library "
         "held the window's thread for a tenth of a second at each job that started or finished")
+
+
+def test_the_slides_asked_of_one_reading_are_ready_in_the_next_where_a_slideshow_reads_them(
+        tmp_path, monkeypatch):
+    readings, db, _published = _readings(tmp_path, _image("a"))
+    readings.take(*readings.read(), _SHAPES)
+    readings.reading.slides_of(readings.reading.rows)
+    put_rows(db, [_image("b")])
+    read = readings.read_and_prepare(None, _SHAPES)
+    library = readings.take(read.rows, read.meta, _SHAPES, read.prepared)
+    resolved = []
+    monkeypatch.setattr(gallery, "resolve_preview", lambda row, _places: resolved.append(row))
+
+    library.slides_of([library.row_for("a")])
+
+    assert resolved == [], (
+        "a slideshow asks for the slides of all its items at every change of its order, and "
+        "finding each one's file again held the window's thread for most of a second")
+
+
+def test_the_versions_asked_of_one_reading_are_ready_in_the_next_where_a_slideshow_reads_them(
+        tmp_path, monkeypatch):
+    readings, db, _published = _readings(tmp_path, _image("a"))
+    readings.take(*readings.read(), _SHAPES)
+    readings.reading.versions_of(readings.reading.rows)
+    put_rows(db, [_image("b")])
+    read = readings.read_and_prepare(None, _SHAPES)
+    library = readings.take(read.rows, read.meta, _SHAPES, read.prepared)
+    worked_out = []
+    monkeypatch.setattr(gallery, "displayed_versions",
+                        lambda row, _upscale: worked_out.append(row) or [])
+
+    library.versions_of([library.row_for("a")])
+
+    assert worked_out == [], (
+        "a slideshow asks for the versions of all its items at every change of its order, and "
+        "looking for each one's enhanced copies again held the window's thread")

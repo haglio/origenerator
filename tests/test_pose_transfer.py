@@ -174,7 +174,18 @@ def test_a_structure_image_of_another_shape_warns_and_its_click_takes_the_images
     assert (found.follow_up.writes, width % 64, height % 64) == ("height", 0, 0)
     assert abs(width / height - 1080 / 1920) < 0.05, "the click gives Width and Height the image's shape"
     assert 0.85 < width * height / (1280 * 720) < 1.15, "at about the same size"
-    assert f"{width} × {height}" in found.said
+    assert found.said.endswith(
+        f"Click to make the image match the Structure image's shape, at {width} × {height}.")
+
+
+def test_a_click_that_makes_the_structure_images_own_size_says_it_matches_that_size(
+        tmp_path, monkeypatch):
+    image = _structure_image_of(tmp_path, monkeypatch, (768, 1344))
+    params = {"pose_transfer": True, "structure_image": image, "width": 1344, "height": 768}
+
+    found = _shape_advice(params)["structure_image"]
+
+    assert found.said.endswith("Click to make the image match the Structure image's 768 × 1344.")
 
 
 def test_a_structure_image_of_about_the_same_shape_raises_no_warning(tmp_path, monkeypatch):

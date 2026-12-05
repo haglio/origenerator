@@ -335,10 +335,14 @@ class GenerateTab(DropZones):
     def _building_ui(self) -> Iterator[None]:
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, MARGIN_STANDARD, 0, MARGIN_STANDARD)
+        not_yet_placed = _parts_that_go_with_the_tab(self)
         self._build_viewport()
+        self._media_split.setParent(not_yet_placed)
         yield
         self._item_scroll, item_body = _scrolling_column()
         self._settings_scroll, settings_body = _scrolling_column()
+        self._item_scroll.setParent(not_yet_placed)
+        self._settings_scroll.setParent(not_yet_placed)
         self._build_saved_generation_block(item_body)
         yield
         self._build_related_media(item_body)
@@ -347,6 +351,7 @@ class GenerateTab(DropZones):
         settings_body.addStretch(1)
         yield
         self._settings_pane = self._build_settings_pane()
+        self._settings_pane.setParent(not_yet_placed)
         yield
         ItemArea(self._item_pane,
                  (self._metadata_section, self._related, self._enhancements),
@@ -355,6 +360,7 @@ class GenerateTab(DropZones):
         self._media_split.addWidget(self._settings_pane)
         self._media_split.hold_still(self._fun_time is not None)
         layout.addWidget(self._media_split, 1)
+        not_yet_placed.deleteLater()
         self._media_side_by_side = False
         self._media_shared = False
         self._media_border: list[int] | None = None
@@ -1897,6 +1903,12 @@ class GenerateTab(DropZones):
     def video_on_screen(self) -> str | None:
         return self._viewport.video_on_screen()
 
+
+
+def _parts_that_go_with_the_tab(tab: QWidget) -> QWidget:
+    holder = QWidget(tab)
+    holder.hide()
+    return holder
 
 
 def _scrolling_column() -> tuple[QScrollArea, QVBoxLayout]:

@@ -19,8 +19,7 @@ def _press(view, key, modifier=Qt.KeyboardModifier.NoModifier):
 @pytest.fixture
 def wired(qtbot):
     calls: dict[str, list] = {name: [] for name in
-                              ("delete", "enhance", "favorite", "lock", "reset",
-                               "drive_toggle")}
+                              ("delete", "enhance", "favorite", "lock", "reset")}
 
     def record(name, result=None):
         def _act(*args):
@@ -34,7 +33,6 @@ def wired(qtbot):
         favorite=record("favorite"),
         lock=record("lock"),
         reset=record("reset"),
-        drive_toggle=record("drive_toggle"),
     )
     view = standalone(_ITEMS, shuffle=lambda order: None,
                          actions=actions)

@@ -4,9 +4,12 @@ import logging
 from typing import Protocol
 
 from funestra.as_he_reads_it import as_he_reads_it
+from funestra.missed_words import DID_NOT_CATCH_IT
+from funestra.omnipause import DURING_OMNIPAUSE, VoiceHolds, ignored
 from funestra.on_screen_history import OnScreenHistory
 from funestra.osr2_visualizer import DRIVEN_BY_ROBOT_HAND
 from funestra.said_to_a_funestra import missed
+from funestra.said_to_the_osr2 import WHILE_THE_ROBOT_HAND_IS_NOT_DRIVING
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
 from shared_ui.message_shape import (
@@ -51,6 +54,7 @@ from origenerator.voice.app_commands import (
     AppCommand,
     BarSetting,
     GoToCollection,
+    answered_during,
     app_command_spelling,
     phrases_heard_only_outright,
     sets_the_osr2s_speed,
@@ -75,6 +79,7 @@ from origenerator.voice.dictation import (
 )
 from origenerator.voice.listener import CommandAndRequestListener, Phrases
 from origenerator.voice.said_to_a_funestra import ToTheSlideshow
+from origenerator.voice.slideshow_commands import SlideshowCommand
 from origenerator.workflows import WORKFLOW_REGISTRY
 
 REQUEST_KIND = "request"
@@ -84,7 +89,6 @@ logger = logging.getLogger(__name__)
 
 _ENHANCED_SAID = {AppCommand.ENHANCED_ON: True, AppCommand.ENHANCED_OFF: False}
 
-WHILE_THE_ROBOT_HAND_IS_NOT_DRIVING = "ignored while the Robot Hand isn't driving the OSR2"
 
 _BARS = {
     "speed": "set_speed",
@@ -120,6 +124,12 @@ def _named(picks: Picks) -> str:
     return "|".join(sorted(map(str, picks.picked))) + f"#{picks.anchor}"
 
 
+def _command_in(matched):
+    if isinstance(matched, SlideshowControl) and matched.command is SlideshowCommand.START:
+        return AppCommand.PLAY
+    return matched.command if isinstance(matched, SurfaceCommand) else matched
+
+
 class VoiceRouter(QObject):
     def __init__(self, host: VoiceHost, sources: VoiceSources, *, parent: QObject, motion):
         super().__init__(parent)
@@ -143,6 +153,7 @@ class VoiceRouter(QObject):
         self.listener.heard.connect(self._on_heard)
         self.listener.missed.connect(self._on_missed)
         self.listener.error.connect(self._on_error)
+        self.listener.not_caught.connect(self._on_not_caught)
         self.listener.request.connect(self.on_spoken_request)
         self.requests = sources.requests or RequestAnswerer(
             sources.db, sources.jobs, sources.client, parent=self)
@@ -154,6 +165,8 @@ class VoiceRouter(QObject):
         self._picks_over_time = OnScreenHistory()
         self._picks_named: dict[str, Picks] = {}
         self._enhance = None
+        self._holds = VoiceHolds()
+        self._words = ""
         self._hold_the_motion(motion)
 
     def _hold_the_motion(self, motion) -> None:
@@ -170,6 +183,7 @@ class VoiceRouter(QObject):
     def become_hosted(self) -> None:
         self._hold_the_motion(None)
         self._switches.update(dict.fromkeys(SWITCHES_A_HOST_HOLDS))
+        self._holds = VoiceHolds()
 
     def become_standalone(self, motion, *, radio, drive, mic) -> None:
         self._hold_the_motion(motion)
@@ -206,10 +220,17 @@ class VoiceRouter(QObject):
     def _on_heard(self, text: str) -> None:
         if any(char.isalpha() for char in text):
             spelled = gallery.recognized_spelling(text) or app_command_spelling(text) or text
-            self._slideshows.show_his_words(as_he_reads_it(spelled))
+            self._words = as_he_reads_it(spelled)
+            self._slideshows.show_his_words(self._words)
+
+    def room_paused(self, paused: bool, *, at: float) -> None:
+        self._holds.change(DURING_OMNIPAUSE if paused else None, at=at)
 
     def _on_missed(self, text: str) -> None:
         self._slideshows.note_voice_command(missed(text), kind=WARNING)
+
+    def _on_not_caught(self) -> None:
+        self._slideshows.note_voice_command(DID_NOT_CATCH_IT, kind=WARNING)
 
     def _on_error(self, message: str) -> None:
         self._slideshows.note_voice_command(message, kind=ERROR)
@@ -218,6 +239,7 @@ class VoiceRouter(QObject):
         return ForTheSetter(text) if self._setters.knows(text) else shaped_app_command(text)
 
     def run_spoken_command(self, text: str, said_at: float | None = None) -> bool:
+        self._words = as_he_reads_it(app_command_spelling(text) or text)
         with answering_what_he_said():
             return self._run_what_he_said(text, said_at)
 
@@ -246,7 +268,10 @@ class VoiceRouter(QObject):
             self._answer(matched, said_at)
 
     def _answer(self, matched, said_at: float | None) -> None:
-        if isinstance(matched, ForTheSetter):
+        hold = self._holds.now if said_at is None else self._holds.when(said_at)
+        if hold is not None and _command_in(matched) not in answered_during(hold):
+            self._slideshows.note_voice_command(hold.ignored(self._words), kind=WARNING)
+        elif isinstance(matched, ForTheSetter):
             self._setters.hear(matched.text)
         elif isinstance(matched, CollectionCommand):
             self._slideshows.play_collection(matched)
@@ -283,7 +308,7 @@ class VoiceRouter(QObject):
         elif command in _MOTION:
             self._move_the_motion(command)
         elif self._slideshows.showing is not None and command in _ABOUT_THE_SLIDE:
-            self._slideshows.run_on_slide(command, said_at)
+            self._slideshows.run_on_slide(command, said_at, words=self._words)
         else:
             self._run_in_gallery(command, said_at)
 
@@ -294,7 +319,8 @@ class VoiceRouter(QObject):
             AppCommand.PLAY: lambda: self._slideshows.set_the_room_paused(False),
             AppCommand.STOP: self._stop_everything,
             AppCommand.QUIT: self._quit,
-            AppCommand.REFERENCE: lambda: self._reference.setChecked(True),
+            AppCommand.REFERENCE: lambda: self._reference.setChecked(
+                not self._reference.isChecked()),
             AppCommand.REFERENCE_CLOSE: lambda: self._reference.setChecked(False),
         }.get(command)
 
@@ -340,8 +366,8 @@ class VoiceRouter(QObject):
             self._say_the_motion_is_the_sessions()
             return False
         if sets_the_osr2s_speed(command) and not self._the_robot_hand_drives():
-            self._slideshows.note_voice_command(WHILE_THE_ROBOT_HAND_IS_NOT_DRIVING,
-                                                kind=WARNING)
+            self._slideshows.note_voice_command(
+                ignored(WHILE_THE_ROBOT_HAND_IS_NOT_DRIVING, self._words), kind=WARNING)
             return False
         return True
 

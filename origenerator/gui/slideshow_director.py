@@ -155,6 +155,8 @@ class SlideshowHost(Protocol):
 
     def set_room_paused(self, paused: bool) -> None: ...
 
+    def relieve(self) -> None: ...
+
 
 class _PlayedFrom(NamedTuple):
     location: object
@@ -699,8 +701,8 @@ class SlideshowDirector:
             cancel_below=self._job_queue.cancel_below,
             core_window=self._host.window,
             leave_for_core=self._leave_for_core,
-            drive_toggle=self._osr2.toggle,
             omnipause=self._ask_the_room_to_pause(),
+            relief=self._host.relieve if self._fun_time is None else None,
             neighbors=partial(self.neighbors_of, shape=shape),
             widen=partial(self.beyond_the_row_of, shape=shape),
             actions_of=partial(self.actions_of, shape=shape),
@@ -1468,7 +1470,8 @@ class SlideshowDirector:
             slideshow.note_voice_command("nothing here is enhanced", kind=WARNING)
 
 
-    def run_on_slide(self, command: AppCommand, said_at: float | None = None) -> None:
+    def run_on_slide(self, command: AppCommand, said_at: float | None = None, *,
+                     words: str = "") -> None:
         slideshow = self._slideshow
         if command in _ABOUT_THE_SLIDE_SAID_OVER:
             slideshow.back_to_what_was_said_over(said_at)
@@ -1484,15 +1487,15 @@ class SlideshowDirector:
             said = "next"
         elif command is AppCommand.CULL:
             slideshow.cull()
-            said = "gone"
+            said = words or "trash"
         elif command is AppCommand.FAVORITE:
             said, kind = (("favorited", FAVORITE) if slideshow.favorite()
                           else ("nothing here to favorite", WARNING))
         elif command is AppCommand.LOCK:
-            said, kind = (("locked this one", INFO) if slideshow.set_locked(True)
+            said, kind = ((words or "lock", INFO) if slideshow.set_locked(True)
                           else ("already locked", WARNING))
         else:
-            said, kind = (("let go", INFO) if slideshow.set_locked(False)
+            said, kind = ((words or "unlock", INFO) if slideshow.set_locked(False)
                           else ("nothing was locked", WARNING))
         self.note_voice_command(said, kind=kind)
 

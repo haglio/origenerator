@@ -37,10 +37,11 @@ def _core() -> ReferenceSection:
         ReferenceGroup("", (
             _row("quit", ("Ctrl+Alt+Q",), said=_said(AppCommand.QUIT)),
             _row("pause / play everything — stops and starts the audio and the animations; "
-                 "the play/pause button does the same", ("Esc",),
+                 "the play/pause button does the same; Space only pauses", ("Esc", "Space"),
                  said=_said(AppCommand.PAUSE, AppCommand.PLAY)
                  + said_to_the_slideshow(SlideshowCommand.PAUSE)),
-            _row("pause everything and turn the OSR2 control off", said=_said(AppCommand.STOP)),
+            _row("pause everything and turn the OSR2 control off", ("Shift+Esc",),
+                 said=_said(AppCommand.STOP)),
             _row("open / close this reference — the question-mark button does the same",
                  said=_said(AppCommand.REFERENCE, AppCommand.REFERENCE_CLOSE)),
             _row("open the slideshow", said=said_to_the_slideshow(SlideshowCommand.START)),
@@ -88,7 +89,7 @@ def _the_image() -> ReferenceSection:
 def _osr2() -> ReferenceSection:
     return ReferenceSection("OSR2", (
         ReferenceGroup("", (
-            _row("control on / off", ("Space",),
+            _row("control on / off",
                  said=_said(AppCommand.DRIVE, AppCommand.DRIVE_ON, AppCommand.DRIVE_OFF)),
         )),
         ReferenceGroup("Robot Hand", (

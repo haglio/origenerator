@@ -32,8 +32,8 @@ class SlideshowActions:
     cancel_below: Callable[[str, object], None] | None = None
     core_window: Callable[[], object] | None = None
     leave_for_core: Callable[[str | None], bool] | None = None
-    drive_toggle: Callable[[], None] | None = None
     omnipause: Callable[[], None] | None = None
+    relief: Callable[[], None] | None = None
     move_hud: Callable[[str], None] | None = None
     neighbors: Callable[[str], object] | None = None
     widen: Callable[[str], tuple] | None = None

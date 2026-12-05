@@ -5,9 +5,9 @@ from types import MappingProxyType
 from typing import NamedTuple
 
 from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA, aimed_at
+from voice_core.spelling import run_together
 
 from origenerator.gallery.shapes import SHAPES
-from origenerator.voice.spoken_spelling import run_together
 
 
 class ToTheSlideshow(NamedTuple):

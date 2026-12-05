@@ -3,10 +3,8 @@ from __future__ import annotations
 import re
 
 
-def words(text: str | None, *, keep_apostrophes: bool = False,
-          keep_digits: bool = False) -> list[str]:
-    word = "[a-z']+" if keep_apostrophes else "[a-z]+"
-    return re.findall(rf"{word}|\d+" if keep_digits else word, (text or "").lower())
+def words(text: str | None, *, keep_apostrophes: bool = False) -> list[str]:
+    return re.findall("[a-z']+" if keep_apostrophes else "[a-z]+", (text or "").lower())
 
 
 def sounds_like(word: str, targets: tuple) -> bool:

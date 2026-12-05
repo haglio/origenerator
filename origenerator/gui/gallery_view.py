@@ -2345,7 +2345,9 @@ class GalleryView(QWidget):
         row = self._db.get_generation(prompt_id)
         if row is None:
             return
-        if gallery.is_in_progress(row) and action != corner_buttons.STAR:
+        if action == corner_buttons.CANCEL_ENHANCE:
+            self.enhance.cancel_for([row])
+        elif gallery.is_in_progress(row) and action != corner_buttons.STAR:
             self._ask_when_finished(prompt_id, action)
         elif action == corner_buttons.STAR:
             self.set_items_favorite([prompt_id], not row.get("favorite"))

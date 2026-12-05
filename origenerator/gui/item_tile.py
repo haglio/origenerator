@@ -9,7 +9,10 @@ from PySide6.QtGui import QCursor, QIcon, QMovie, QPixmap
 from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 from origenerator.gui import icons, tile_shape
+from origenerator.gui.cancel_bar import CancelBar
 from origenerator.gui.corner_buttons import (
+    CANCEL_ENHANCE,
+    CANCEL_ENHANCEMENT_TIP,
     CornerButtons,
     RestoreOffer,
     bar_between_the_bottom_corners,
@@ -25,7 +28,6 @@ from origenerator.gui.item_type_icon import ItemTypeIcon, VideoLength
 from origenerator.gui.live_frames import pixmap_of
 from origenerator.gui.looping_preview import play_in, what_plays_in
 from origenerator.gui.looping_preview import set_in_sight as video_in_sight
-from origenerator.gui.progress_bar import ProgressBar
 from origenerator.gui.style_property import set_style_property
 from origenerator.gui.tile_rules import CAPTION, ITEM_TILE, SEED_BUTTON, SELECTED, THUMBNAIL
 from origenerator.gui.tile_status_scrim import TileStatusScrim
@@ -171,9 +173,9 @@ class ItemTile(QWidget):
 
     def _build_the_enhancing_bar(self) -> None:
         self._status_scrim = TileStatusScrim(self)
-        self._enhancing_bar = ProgressBar(self)
-        self._enhancing_bar.setAttribute(
-            Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self._enhancing_bar = CancelBar(CANCEL_ENHANCEMENT_TIP, self)
+        self._enhancing_bar.clicked.connect(
+            lambda: self.control_triggered.emit(self.prompt_id, CANCEL_ENHANCE))
         self._enhancing_bar.hide()
         self._enhancing_tick = QTimer(self)
         self._enhancing_tick.setInterval(TICK_MS)

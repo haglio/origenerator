@@ -16,6 +16,8 @@ STAR = "star"
 TRASH = "trash"
 ENHANCE = "enhance"
 RESTORE = "restore"
+CANCEL_ENHANCE = "cancel enhance"
+CANCEL_ENHANCEMENT_TIP = "Cancel this enhancement"
 
 _AROUND_THE_GLYPH = 8
 

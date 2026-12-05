@@ -139,7 +139,7 @@ class Krea2T2iWorkflow(WorkflowTemplate):
         if is_on(params):
             posed = {
                 f"{prefix}pose_patch": {"class_type": "Krea2OstrisEditModelPatch",
-                                        "inputs": {"model": model_ref, "kv_cache": False}},
+                                        "inputs": {"model": model_ref, "kv_cache": True}},
                 f"{prefix}pose_lora": {"class_type": "LoraLoaderModelOnly", "inputs": {
                     "model": [f"{prefix}pose_patch", 0], "lora_name": params["controlnet"],
                     "strength_model": params["controlnet_strength"]}},

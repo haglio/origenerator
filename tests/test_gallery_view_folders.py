@@ -926,7 +926,8 @@ def test_expand_all_opens_the_folder_and_every_folder_inside_it(qtbot, monkeypat
         True, True, True]
 
 
-def test_collapse_all_shuts_the_folder_and_every_folder_inside_it(qtbot, monkeypatch):
+def test_collapse_all_shuts_every_folder_inside_the_folder_and_leaves_it_open(
+        qtbot, monkeypatch):
     view, _cat, _dog = _two_leaf_view(qtbot)
     model = _at(_image_workflow(view._tree), 0)
     for row in (_image_workflow(view._tree), model, _at(model, 0)):
@@ -938,7 +939,7 @@ def test_collapse_all_shuts_the_folder_and_every_folder_inside_it(qtbot, monkeyp
     workflow = _image_workflow(view._tree)
     model = _at(workflow, 0)
     assert [workflow.isExpanded(), model.isExpanded(), _at(model, 0).isExpanded()] == [
-        False, False, False]
+        True, False, False]
 
 
 def test_collapse_all_and_expand_all_come_last_on_a_folders_menu(qtbot, monkeypatch):

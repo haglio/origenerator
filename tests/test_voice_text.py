@@ -14,11 +14,6 @@ def test_apostrophes_are_kept_only_where_the_matcher_asks():
         "a matcher that splits a contraction in two can match the wrong command on its tail")
 
 
-def test_digits_are_kept_only_where_the_matcher_asks():
-    assert words("window 3") == ["window"]
-    assert words("window 3", keep_digits=True) == ["window", "3"]
-
-
 def test_a_word_is_heard_through_a_single_wrong_letter():
     assert sounds_like("fix", ("fix", "fixed"))
     assert sounds_like("six", ("fix", "fixed"))

@@ -6,9 +6,9 @@ from enum import Enum
 from funestra.said_to_the_osr2 import SAID_TO_THE_OSR2
 from funestra.speeds_said import ASKED_FASTER, ASKED_SLOWER, speed_percent
 from funestra.spoken_tens import SPOKEN_TENS
+from voice_core.spelling import run_together
 
 from origenerator.gallery.collection import collection, spoken_collections
-from origenerator.voice.spoken_spelling import run_together
 
 
 class AppCommand(Enum):

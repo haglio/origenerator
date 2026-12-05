@@ -456,7 +456,7 @@ class GenerateTab(DropZones):
         self._viewport_column.addLayout(buttons)
         self._settings_split = PaneSplitter(Qt.Orientation.Vertical)
         settings_side = beside_its_mini_toc(GENERATION_SETTINGS, self._settings_scroll,
-                                            above=self._workflow_warning)
+                                            mark=self._workflow_warning)
         self._item_pane = beside_its_mini_toc(ITEM_INFO, self._item_scroll)
         line_up((settings_side.findChild(MiniToc), self._item_pane.findChild(MiniToc)))
         self._settings_split.addWidget(settings_side)

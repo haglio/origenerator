@@ -4974,23 +4974,54 @@ def test_a_shown_image_whose_prompt_left_off_its_loras_trigger_word_wears_the_wa
     assert tab._param_form._warning_marks["positive_prompt"].toolTip() == _STYLE_SAID
 
 
-def test_the_warning_for_every_setting_sits_above_the_top_section_in_its_headings_column(
-        qtbot, blank_panel):
+def _warned_tab(qtbot, blank_panel, width: int):
     blank_panel._workflow_dropdown.setCurrentIndex(_dropdown_index(blank_panel, "sdxl_t2i"))
     tab = _on_screen(qtbot, blank_panel)
+    tab.resize(width, 1400)
     tab._param_form.set_values({"cfg": 0.5})
+    QApplication.processEvents()
+    tab.layout().activate()
+    assert tab._workflow_warning.isVisibleTo(tab)
+    return tab
+
+
+def _settings_toc(tab) -> MiniToc:
+    return next(toc for toc in tab.findChildren(MiniToc) if toc.heading() == "Generation settings")
+
+
+def _at(tab, widget):
+    return widget.mapTo(tab, QPoint(0, 0))
+
+
+def test_the_warning_for_every_setting_sits_right_of_generation_settings_while_the_list_shows(
+        qtbot, blank_panel):
+    tab = _warned_tab(qtbot, blank_panel, 700)
+    toc = _settings_toc(tab)
+    assert not toc.isHidden()
+
+    heading = toc.findChild(QLabel, "miniTocHeading")
     warning = tab._workflow_warning
-    assert warning.isVisibleTo(tab)
+    assert toc.isAncestorOf(warning)
+    assert _at(tab, warning).x() >= _at(tab, heading).x() + heading.width()
 
-    def at(widget):
-        return widget.mapTo(tab, QPoint(0, 0))
 
+def test_the_warning_for_every_setting_sits_above_the_top_section_while_the_list_hides(
+        qtbot, blank_panel):
+    tab = _warned_tab(qtbot, blank_panel, 360)
+    toc = _settings_toc(tab)
+    wait_until(toc.isHidden, pump=QApplication.processEvents)
+    tab.layout().activate()
+
+    warning = tab._workflow_warning
     sections = [section for section in tab.findChildren(CollapsibleSection)
                 if section.isVisibleTo(tab) and tab._settings_scroll.isAncestorOf(section)]
-    top = min(sections, key=lambda section: at(section).y())
-    assert at(warning).y() + warning.height() <= at(top).y()
-    assert at(warning).x() == at(top.warning).x()
+    top = min(sections, key=lambda section: _at(tab, section).y())
+    name = next(label for label in tab.findChildren(QLabel)
+                if label.text() == "Generation settings" and label.isVisibleTo(tab))
+    assert _at(tab, warning).y() + warning.height() <= _at(tab, top).y()
+    assert _at(tab, warning).x() == _at(tab, top.warning).x()
     assert not tab._settings_scroll.isAncestorOf(warning)
+    assert _at(tab, name).x() >= _at(tab, warning).x() + warning.width()
 
 
 def test_a_fresh_images_dropdowns_mark_what_its_models_page_recommends(blank_panel, recommended):

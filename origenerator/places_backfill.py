@@ -17,7 +17,7 @@ from origenerator.workflows.fix_finding import finding_nodes, parts_found_by
 logger = logging.getLogger(__name__)
 
 RUNS_PER_ABSENCE = 600
-RECORD = LIBRARY_STATE_DIR / "pictures_being_looked_over.json"
+RECORD = LIBRARY_STATE_DIR / "images_being_looked_over.json"
 _IMAGE = "image"
 
 

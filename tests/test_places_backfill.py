@@ -330,4 +330,4 @@ def test_an_image_whose_enhancement_fixed_no_part_has_nothing_to_look_for(tmp_pa
 
 
 def test_the_note_of_a_hand_over_keeps_the_name_an_older_copy_wrote_it_under():
-    assert places_backfill.RECORD.name == "pictures_being_looked_over.json"
+    assert places_backfill.RECORD.name == "images_being_looked_over.json"

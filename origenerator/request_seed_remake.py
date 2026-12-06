@@ -216,7 +216,7 @@ def _renamed(remade_name: str, old_name: str):
 _NOT_THE_OLD_VERSIONS = dict.fromkeys(
     ("remade_at", "backfill_of", "genau_requested_at", "evolver_exported_at", "evolver_unsent_at",
      "genau_exported_at", "genau_unsent_at", "image_actions", "image_checked", "video_actions",
-     "video_checked", "combined_labels", "picture_state", "recipe_category", "recipe_video_id"))
+     "video_checked", "combined_labels", "image_state", "recipe_category", "recipe_video_id"))
 
 
 def _send_the_old_version_to_the_trash(db, item: dict, trash) -> None:

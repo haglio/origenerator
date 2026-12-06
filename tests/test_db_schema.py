@@ -91,7 +91,7 @@ SCHEMA = {
         ("enhance_of", "TEXT", 0, None, 0),
         ("trimmed_from", "TEXT", 0, None, 0),
         ("provenance", "TEXT", 0, None, 0),
-        ("picture_state", "TEXT", 0, None, 0),
+        ("image_state", "TEXT", 0, None, 0),
         ("shielded", "INTEGER", 1, "0", 0),
         ("backfill_of", "TEXT", 0, None, 0),
         ("fun_time_favorite_owed", "INTEGER", 1, "0", 0),
@@ -214,7 +214,7 @@ def test_a_tables_columns_are_what_they_have_always_been(opened, table):
     assert _columns(opened, table) == SCHEMA[table], (
         "an added column fails here on purpose: Evolver reads this file and every library's "
         "database is migrated in place, so a column is written down twice, there and here; "
-        "older copies of the app open it too, so no stored name changes")
+        "older copies of the app open it too, so a stored name changes only with a step that moves what is saved")
 
 
 def test_the_declared_indexes_are_all_still_declared(opened):
@@ -561,3 +561,65 @@ def test_a_day_another_site_gave_comes_back_a_day_and_a_midnight_made_here_stays
         assert dict(conn.execute("SELECT prompt_id, created_at FROM generations")) == {
             "from-a-site": "2025-03-02", "its-frame": "2025-03-01",
             "made-here": "2025-03-03 00:00:00"}
+
+
+def _a_library_from_before_images_were_images(path: Path) -> None:
+    Database(path)
+    with sqlite3.connect(path) as conn:
+        conn.execute(f"ALTER TABLE generations RENAME COLUMN image_state TO {db_schema.IMAGE_STATE_BEFORE_ITS_RENAME}")
+        conn.execute(
+            "INSERT INTO generations (prompt_id, source, workflow_name, workflow_version, status,"
+            f" params_json, workflow_json, {db_schema.IMAGE_STATE_BEFORE_ITS_RENAME})"
+            " VALUES ('drawn', 'imported', 'sdxl_t2i', 'v1', 'completed', '{}', '{}', 'state one')")
+        conn.execute(
+            "INSERT INTO generations (prompt_id, source, workflow_name, workflow_version, status,"
+            " params_json, workflow_json) VALUES ('theirs', 'outside', ?, 'outside', 'completed', '{}', '{}')",
+            (db_schema.OUTSIDE_IMAGE_BEFORE_ITS_RENAME + "a-site",))
+        conn.execute("INSERT INTO deletions (prompt_id, row_json, batch_json) VALUES (?, ?, '{}')",
+                     ("gone", json.dumps({"prompt_id": "gone",
+                                          db_schema.IMAGE_STATE_BEFORE_ITS_RENAME: "state two",
+                                          "workflow_name": db_schema.OUTSIDE_IMAGE_BEFORE_ITS_RENAME
+                                          + "a-site"})))
+        conn.execute("INSERT INTO folder_meta (folder_key, favorite) VALUES (?, 1)",
+                     ("image/" + db_schema.OUTSIDE_IMAGE_BEFORE_ITS_RENAME + "a-site",))
+
+
+def test_a_library_that_kept_image_states_under_the_old_name_keeps_every_one(tmp_path):
+    path = tmp_path / "origenerator.db"
+    _a_library_from_before_images_were_images(path)
+
+    db = Database(path)
+
+    assert db.get_generation("drawn")["image_state"] == "state one"
+    with closing(sqlite3.connect(path)) as conn:
+        assert _names(conn, "generations") == [name for name, *_ in SCHEMA["generations"]]
+
+
+def test_an_image_another_site_made_is_filed_under_the_new_workflow_name(tmp_path):
+    path = tmp_path / "origenerator.db"
+    _a_library_from_before_images_were_images(path)
+
+    db = Database(path)
+
+    assert db.get_generation("theirs")["workflow_name"] == "outside image:a-site"
+
+
+def test_an_item_in_the_trash_from_before_images_were_images_comes_back_with_its_state(tmp_path):
+    path = tmp_path / "origenerator.db"
+    _a_library_from_before_images_were_images(path)
+
+    Database(path)
+
+    with closing(sqlite3.connect(path)) as conn:
+        held = json.loads(conn.execute("SELECT row_json FROM deletions").fetchone()[0])
+    assert held == {"prompt_id": "gone", "image_state": "state two",
+                    "workflow_name": "outside image:a-site"}
+
+
+def test_a_folder_of_another_sites_images_keeps_its_star_under_the_new_workflow_name(tmp_path):
+    path = tmp_path / "origenerator.db"
+    _a_library_from_before_images_were_images(path)
+
+    db = Database(path)
+
+    assert db.folder_meta_map()["image/outside image:a-site"]["favorite"]

@@ -21,7 +21,7 @@ _PREFIXES = {
     (MediaType.VIDEO, None): "outside:",
     (MediaType.VIDEO, VideoKind.IMAGE_TO_VIDEO): "outside image-to-video:",
     (MediaType.VIDEO, VideoKind.TEXT_TO_VIDEO): "outside text-to-video:",
-    (MediaType.IMAGE, None): "outside picture:",
+    (MediaType.IMAGE, None): "outside image:",
 }
 
 

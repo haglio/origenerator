@@ -696,7 +696,7 @@ def test_a_look_files_an_image_brought_in_under_its_videos_workflow_under_its_ow
 
 
 def test_an_outside_image_keeps_the_workflow_name_its_row_and_folder_keys_were_saved_under():
-    assert outside_workflow("a-site", MediaType.IMAGE) == "outside picture:a-site"
+    assert outside_workflow("a-site", MediaType.IMAGE) == "outside image:a-site"
 
 
 def test_a_look_rewrites_no_row_whose_record_is_unchanged(tmp_path):

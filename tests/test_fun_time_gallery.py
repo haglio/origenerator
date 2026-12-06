@@ -1197,7 +1197,7 @@ def _mine_and_another_sites(tmp_path) -> list[dict]:
     return [
         _row("mine", "sdxl_t2i", {"positive_prompt": "a", "seed": 1, **size},
              "sdxl_t2i_mine.png", thumbnail_path=str(tall)),
-        _row("theirs", "outside picture:a-site", {"positive_prompt": "b", "seed": 2, **size},
+        _row("theirs", "outside image:a-site", {"positive_prompt": "b", "seed": 2, **size},
              "theirs.png", thumbnail_path=str(tall), source=GenerationSource.OUTSIDE,
              workflow_version="outside"),
     ]

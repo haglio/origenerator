@@ -108,8 +108,8 @@ CREATE TABLE IF NOT EXISTS generations (
     -- image_states, by name. The user's own reading of the finished image
     -- rather than anything its prompt asked for, which is why it is a column and
     -- not a param: NULL until someone has looked, and free to differ between two
-    -- images of one settings folder. Never set on a video. Read as ``image_state``.
-    picture_state TEXT,
+    -- images of one settings folder. Never set on a video.
+    image_state TEXT,
     -- The shield on a queue row: while set, nothing the queue does for later
     -- work stops this run partway. On the row so a restart keeps it.
     shielded        INTEGER NOT NULL DEFAULT 0,
@@ -315,7 +315,7 @@ ADDED_COLUMNS = {
         "trimmed_from": "TEXT",
         "provenance": "TEXT",
         "why_it_cannot_be_made_again": "TEXT",
-        "picture_state": "TEXT",
+        "image_state": "TEXT",
         "shielded": "INTEGER NOT NULL DEFAULT 0",
         "backfill_of": "TEXT",
         "fun_time_favorite_owed": "INTEGER NOT NULL DEFAULT 0",
@@ -370,6 +370,9 @@ RENAMED_TABLES = {"custom_collection_members": "custom_folder_items"}
 FAVORITE_BEFORE_ITS_RENAME = "starred"
 RENAMED_COLUMNS = ((FAVORITE_BEFORE_ITS_RENAME, FAVORITE),)
 TABLES_WITH_RENAMED_COLUMNS = ("generations", "folder_meta")
+IMAGE_STATE_BEFORE_ITS_RENAME = "picture_state"
+OUTSIDE_IMAGE_BEFORE_ITS_RENAME = "outside picture:"
+OUTSIDE_IMAGE = "outside image:"
 
 WAITS_FOR_ITS_FINISH = "trash_requested_at IS NOT NULL OR enhance_requested_at IS NOT NULL"
 _INDEX_WHAT_WAITS_FOR_ITS_FINISH = (
@@ -392,7 +395,7 @@ GENERATION_COLUMNS = (
     "duration_seconds", "created_at", "completed_at", "evolver_exported_at",
     "evolver_unsent_at", "genau_exported_at", "genau_unsent_at",
     "genau_requested_at", "recipe_category", "recipe_video_id",
-    "enhance_of", "trimmed_from", "provenance", "picture_state", "shielded",
+    "enhance_of", "trimmed_from", "provenance", "image_state", "shielded",
     "backfill_of", "fun_time_favorite_owed", "remade_at", "old_version_of", "shape",
     "image_actions", "image_checked", "video_actions", "video_checked", "combined_labels",
     "why_it_cannot_be_made_again", "evolver_upscale", "evolver_upscaled_at", "finale_id",
@@ -403,8 +406,7 @@ GENERATION_COLUMNS = (
 )
 
 
-STORED_NAMES = {"action": "recipe_category", "source_video": "recipe_video_id",
-                "image_state": "picture_state"}
+STORED_NAMES = {"action": "recipe_category", "source_video": "recipe_video_id"}
 
 
 def as_read(row) -> dict:
@@ -459,8 +461,33 @@ def call_the_favorite_column_favorite(conn) -> None:
         f" json_extract(row_json, '$.{old}'))) WHERE json_type(row_json, '$.{old}') IS NOT NULL")
 
 
+def call_images_images(conn) -> None:
+    old, new = IMAGE_STATE_BEFORE_ITS_RENAME, "image_state"
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(generations)")}
+    if old in existing and new in existing:
+        conn.execute(f"UPDATE generations SET {new} = coalesce({new}, {old})")
+        conn.execute(f"ALTER TABLE generations DROP COLUMN {old}")
+    elif old in existing:
+        conn.execute(f"ALTER TABLE generations RENAME COLUMN {old} TO {new}")
+    conn.execute(
+        f"UPDATE deletions SET row_json = json_set(json_remove(row_json, '$.{old}'), '$.{new}',"
+        f" json_extract(row_json, '$.{old}')) WHERE json_type(row_json, '$.{old}') IS NOT NULL")
+    was, now = OUTSIDE_IMAGE_BEFORE_ITS_RENAME, OUTSIDE_IMAGE
+    conn.execute("UPDATE generations SET workflow_name = ? || substr(workflow_name, ?)"
+                 " WHERE substr(workflow_name, 1, ?) = ?", (now, len(was) + 1, len(was), was))
+    conn.execute("UPDATE deletions SET row_json = json_set(row_json, '$.workflow_name', ? ||"
+                 " substr(json_extract(row_json, '$.workflow_name'), ?)) WHERE"
+                 " substr(json_extract(row_json, '$.workflow_name'), 1, ?) = ?",
+                 (now, len(was) + 1, len(was), was))
+    for table in ("folder_meta", "custom_folder_items", "item_numbers"):
+        conn.execute(f"UPDATE OR IGNORE {table} SET folder_key = replace(folder_key, ?, ?)"
+                     " WHERE instr(folder_key, ?) > 0", (f"/{was}", f"/{now}", f"/{was}"))
+        conn.execute(f"DELETE FROM {table} WHERE instr(folder_key, ?) > 0", (f"/{was}",))
+
+
 def migrate(conn) -> None:
     call_the_favorite_column_favorite(conn)
+    call_images_images(conn)
     for table, columns in ADDED_COLUMNS.items():
         existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
         for column, declaration in columns.items():

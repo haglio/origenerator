@@ -210,7 +210,7 @@ class GenerationStore(Store):
         self._set(prompt_id, "why_it_cannot_be_made_again", reason)
 
     def set_image_state(self, prompt_id: str, state: str | None):
-        self._set(prompt_id, "picture_state", state or None)
+        self._set(prompt_id, "image_state", state or None)
 
     def set_action(self, prompt_id: str, action: str | None):
         self._set(prompt_id, "recipe_category", action or None)

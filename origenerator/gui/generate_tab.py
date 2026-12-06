@@ -1221,7 +1221,7 @@ class GenerateTab(DropZones):
             self._metadata_section.set_folded(saved["details_folded"])
         if isinstance(saved.get("related_folds"), dict):
             self._related.set_folds(saved["related_folds"])
-        self._media_border = saved.get("media_border", saved.get("picture_border"))
+        self._media_border = saved.get("media_border")
         self._settings_border_sizes = saved.get("settings_border")
         if self._fun_time is None:
             self._media_split.take_dragged_sizes(self._media_border)

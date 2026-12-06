@@ -1489,23 +1489,6 @@ def test_a_tabs_border_under_its_preview_is_where_it_was_left_after_a_restart(qt
     assert reopened._gallery_view.generate_pane.currentWidget()._media_split.sizes() == dragged
 
 
-def test_a_tabs_border_saved_under_its_old_name_is_where_it_was_left_after_a_restart(
-        qtbot, tmp_path):
-    path = tmp_path / "ui.json"
-    first = _shown_at_the_same_size(qtbot, _window(qtbot, tmp_path, AppState(path)))
-    first._gallery_view.generate_pane.currentWidget().prefill("sdxl_t2i", {})
-    dragged = _drag_the_first_open_handle(
-        first._gallery_view.generate_pane.currentWidget()._media_split)
-    first.close()
-    saved = path.read_text(encoding="utf-8")
-    path.write_text(saved.replace('"media_border"', '"picture_border"'), encoding="utf-8")
-
-    reopened = _shown_at_the_same_size(qtbot, _window(qtbot, tmp_path, AppState(path)))
-
-    assert '"media_border"' in saved
-    assert reopened._gallery_view.generate_pane.currentWidget()._media_split.sizes() == dragged
-
-
 def test_the_toc_reopens_together_when_it_was_closed_together(qtbot, tmp_path):
     path = tmp_path / "ui.json"
     first = _window(qtbot, tmp_path, AppState(path))

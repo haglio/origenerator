@@ -1126,10 +1126,10 @@ def test_ctrl_shift_z_redoes_where_ctrl_z_undoes(qtbot, monkeypatch):
     view._delete_selection()
 
     ctrl = Qt.KeyboardModifier.ControlModifier
-    view.keys.eventFilter(view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Z, ctrl))
+    view.keys.pressed(view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Z, ctrl))
     assert (actions.undo_count, actions.redo_count) == (1, 0)
 
-    view.keys.eventFilter(view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Z,
+    view.keys.pressed(view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Z,
                                      ctrl | Qt.KeyboardModifier.ShiftModifier))
     assert (actions.undo_count, actions.redo_count) == (1, 1)
 

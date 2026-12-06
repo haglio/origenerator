@@ -304,7 +304,7 @@ def _collection_row(folder, label):
 
 def _press_ctrl_f(view, monkeypatch):
     monkeypatch.setattr(view.keys, "other_window_owns_keys", lambda: False)
-    return view.keys.eventFilter(
+    return view.keys.pressed(
         view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_F, _CTRL))
 
 
@@ -890,7 +890,7 @@ def _press_enter(slideshow):
 
 
 def _press_escape(view):
-    return view.keys.eventFilter(
+    return view.keys.pressed(
         view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier)
     )
 

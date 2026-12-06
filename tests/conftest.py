@@ -20,6 +20,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 from pytestqt.qtbot import QtBot
 from shared_ui import alert as shared_alert
+from shared_ui.app_wide_events import kept_as_they_were
 from shared_ui.gui_thread_collection import collect_cycles_on_the_gui_thread
 from shared_ui.testing import alert_shown
 
@@ -60,7 +61,6 @@ from origenerator.gui.off_the_machine import (
     refuse_the_dialogs_nobody_can_answer,
     start_no_comfyui_on_this_machine,
 )
-from origenerator.gui.taskbar_identity import TaskbarIdentity
 from origenerator.workflows import detail_parts
 from tests import real_db
 from tests.alert_windows import alerts_kept
@@ -415,14 +415,9 @@ def _never_bring_a_real_record_into_a_tests_gallery(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _no_taskbar_identity_outlives_its_test():
-    yield
-    application = QApplication.instance()
-    if application is None:
-        return
-    for left in application.findChildren(TaskbarIdentity):
-        application.removeEventFilter(left)
-        left.setParent(None)
+def _no_app_wide_handler_outlives_its_test():
+    with kept_as_they_were():
+        yield
 
 
 @pytest.fixture(autouse=True)

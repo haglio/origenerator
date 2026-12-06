@@ -4,23 +4,20 @@ import logging
 from collections.abc import Callable
 
 from app_support.win32 import TaskbarApp
-from PySide6.QtCore import QEvent, QObject
 from PySide6.QtWidgets import QApplication, QWidget
+from shared_ui.app_wide_events import when_a_window_shows
 
 logger = logging.getLogger(__name__)
 
 
-class TaskbarIdentity(QObject):
-    """Qt sends the Show event before mapping the window, so before Windows makes its taskbar button from what the window wears."""
-
+class TaskbarIdentity:
     def __init__(self, app: QApplication, own: str, own_app: TaskbarApp | None, *,
                  dress: Callable[[int, str, TaskbarApp | None], None],
                  described: Callable[[str], TaskbarApp | None]) -> None:
-        super().__init__(app)
         self._own = self._wearing = (own, own_app)
         self._dress = dress
         self._described = described
-        app.installEventFilter(self)
+        when_a_window_shows(self._dress_the_window, app)
 
     @property
     def wearing(self) -> tuple[str, TaskbarApp | None]:
@@ -36,12 +33,8 @@ class TaskbarIdentity(QObject):
     def leave(self) -> None:
         self._wearing = self._own
 
-    def eventFilter(self, watched, event):  # noqa: N802 -- Qt's name
-        if (event.type() == QEvent.Type.Show and isinstance(watched, QWidget)
-                and watched.isWindow()):
-            try:
-                self._dress(int(watched.winId()), *self._wearing)
-            except OSError as refusal:
-                logger.info("The taskbar keeps its own idea of %r: %s",
-                            watched.windowTitle(), refusal)
-        return False
+    def _dress_the_window(self, window: QWidget) -> None:
+        try:
+            self._dress(int(window.winId()), *self._wearing)
+        except OSError as refusal:
+            logger.info("The taskbar keeps its own idea of %r: %s", window.windowTitle(), refusal)

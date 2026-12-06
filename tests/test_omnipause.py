@@ -49,7 +49,7 @@ def test_the_freeze_lets_go_of_what_has_gone(qtbot):
     omnipause.freeze(True)
 
 
-def test_a_looping_picture_held_by_the_room_is_paused_with_it(tmp_path):
+def test_a_looping_image_held_by_the_room_is_paused_with_it(tmp_path):
     two_frames = tmp_path / "loop.gif"
     first, second = Image.new("RGB", (4, 4), "red"), Image.new("RGB", (4, 4), "blue")
     first.save(two_frames, save_all=True, append_images=[second], duration=50, loop=0)

@@ -2680,7 +2680,7 @@ def test_what_another_site_made_stays_off_the_map(slideshows, tmp_path):
     assert {slide.prompt_id for slide in mapped} == {"g3", "v1"}
 
 
-def test_a_sites_pictures_in_one_folder_are_each_others_seeds_and_nothing_made_here_joins_them(
+def test_a_sites_images_in_one_folder_are_each_others_seeds_and_nothing_made_here_joins_them(
         slideshows):
     rows = [_a_sites(_fox("o1", seed=1)), _a_sites(_fox("o2", seed=2)),
             _a_sites(_fox("o3", seed=3)), _fox("g1", seed=4)]
@@ -2691,7 +2691,7 @@ def test_a_sites_pictures_in_one_folder_are_each_others_seeds_and_nothing_made_h
     assert [slide.prompt_id for slide in around.seeds] == ["o2", "o3"]
 
 
-def test_videos_made_from_a_sites_picture_stay_together_on_the_map(slideshows, tmp_path):
+def test_videos_made_from_a_sites_image_stay_together_on_the_map(slideshows, tmp_path):
     rows = [_a_sites(_fox("g1", seed=1)),
             _animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path),
             _animation("v2", frame="g1.png", action="beta", tmp_path=tmp_path)]
@@ -3635,7 +3635,7 @@ def test_a_regions_slideshow_leaves_out_what_a_looping_workflow_made(slideshows)
     assert [item[2] for item in director.region_slideshow(PORTRAIT).items] == ["g4"]
 
 
-def test_the_map_around_a_picture_leaves_out_what_a_looping_workflow_made_from_it(
+def test_the_map_around_an_image_leaves_out_what_a_looping_workflow_made_from_it(
         slideshows, tmp_path):
     looping = {**_animation("v2", frame="g1.png", action="beta", tmp_path=tmp_path),
                "workflow_name": "wan22_flf2v_loop"}

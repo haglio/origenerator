@@ -3075,7 +3075,7 @@ def test_a_slideshow_of_one_item_whose_next_seed_arrives_shows_that_row_looping(
     slideshow.note_added(_A_SEED_ROW[1])
 
     assert slideshow.hud_map().loop == "seed", (
-        "a Satellite left on a folder of one picture went on to play that picture's seeds "
+        "a Satellite left on a folder of one image went on to play that image's seeds "
         "round and round as they were made, with no rectangle on the map and no loop in the title")
     assert [entry.path.name for entry in read_playlist(slideshow.channel.playlist)] == [
         "one.png", "one-b.png"]

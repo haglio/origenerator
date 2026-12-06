@@ -101,13 +101,13 @@ def test_a_folder_square_wears_the_picked_frame_when_it_is_marked(qtbot):
     assert tile_shape.idle_css("folderTile") in tile.styleSheet()
 
 
-def test_a_folder_drawn_again_decodes_none_of_its_pictures_again(qtbot, tmp_path, monkeypatch):
+def test_a_folder_drawn_again_decodes_none_of_its_thumbnails_again(qtbot, tmp_path, monkeypatch):
     previews = []
     for n in range(4):
-        picture = QPixmap(8, 8)
-        picture.fill()
+        image = QPixmap(8, 8)
+        image.fill()
         path = tmp_path / f"thumb {n}.png"
-        picture.save(str(path))
+        image.save(str(path))
         long_ago = path.stat().st_mtime_ns - 3_600_000_000_000
         os.utime(path, ns=(long_ago, long_ago))
         previews.append(str(path))

@@ -705,7 +705,7 @@ def test_a_thumbnail_that_cannot_be_redrawn_stays_as_it_was(tmp_path):
     thumb_dir = tmp_path / "thumbs"
     actions, db, output_dir = _actions(tmp_path, thumb_dir=thumb_dir)
     _completed_row(db, output_dir, "p1", "image/base.png", thumb_dir=thumb_dir)
-    (output_dir / "image" / "enhanced.png").write_bytes(b"not a picture")
+    (output_dir / "image" / "enhanced.png").write_bytes(b"not an image")
     db.update_generation(
         "p1",
         output_files=json.dumps([{"filename": "enhanced.png", "subfolder": "image"},

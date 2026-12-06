@@ -14,7 +14,7 @@ def _capture_run(monkeypatch):
 
 def test_show_in_explorer_selects_the_file(monkeypatch):
     calls = _capture_run(monkeypatch)
-    target = Path("C:/Users/Example/Pictures/cat.png")
+    target = Path("C:/Users/Example/Downloads/cat.png")
 
     reveal.show_in_explorer(target)
 
@@ -46,7 +46,7 @@ def test_a_file_reached_through_a_folder_link_is_shown_where_it_really_is(monkey
 
 def test_a_folder_is_opened_itself_with_no_console_window(monkeypatch):
     calls = _capture_run(monkeypatch)
-    folder = Path("C:/Users/Example/Pictures")
+    folder = Path("C:/Users/Example/Downloads")
 
     reveal.open_in_explorer(folder)
 

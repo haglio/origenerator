@@ -81,7 +81,7 @@ def test_a_time_that_cannot_be_read_never_strands_a_finished_run(tmp_path, monke
 def test_a_thumbnail_that_cannot_be_drawn_never_strands_a_finished_run(tmp_path):
     out = tmp_path / "out"
     out.mkdir()
-    (out / "a.png").write_bytes(b"this is not a picture")
+    (out / "a.png").write_bytes(b"this is not an image")
 
     files, thumb, duration = completion.extract_completion(
         SDXL, _history_with_duration(3.0), OutputFolders(OutputPlaces.in_one_folder(out), tmp_path / "thumbs"), "n1"

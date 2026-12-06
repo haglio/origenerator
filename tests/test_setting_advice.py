@@ -258,9 +258,9 @@ def test_an_advice_says_the_value_it_advises_against_the_way_it_says_its_fix():
 
 _PICKERS = [
     ParamDef("checkpoint", "Model", ParamType.DROPDOWN, "installed_a.safetensors",
-             options=["installed_a.safetensors", "installed_b.safetensors"]),
+             options=["installed_a.safetensors", "installed_b.safetensors"], folder="checkpoints"),
     ParamDef("lora_high", "LoRA", ParamType.DROPDOWN, "None",
-             options=["None", "installed_lora.safetensors"]),
+             options=["None", "installed_lora.safetensors"], folder="loras"),
     ParamDef("vae", "VAE", ParamType.STR, ""),
 ]
 _FILE_KEYS = ("checkpoint", "lora_high", "vae")

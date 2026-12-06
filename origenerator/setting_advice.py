@@ -377,7 +377,7 @@ def _not_offered_beside_their_models(params: dict, definitions, keys,
 
 def _files_left_unoffered(params: dict, definitions, keys) -> list[ParamDef]:
     return [pd for pd in definitions
-            if pd.key in keys and pd.options and params.get(pd.key)
+            if pd.key in keys and pd.folder and pd.options and params.get(pd.key)
             and not is_no_lora(params[pd.key]) and params[pd.key] not in pd.options]
 
 

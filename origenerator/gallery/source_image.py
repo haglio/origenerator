@@ -10,6 +10,7 @@ from origenerator.gallery.output import (
     frame_names_of,
     input_image_reference,
     media_type_of_row,
+    workflow_name_of,
 )
 from origenerator.gallery.signatures import (
     _registered,
@@ -120,7 +121,7 @@ def image_config_index_of(rows: list[dict]) -> dict:
 def build_image_config_index(image_rows: list[dict]) -> dict[str, _ImageConfig]:
     index: dict[str, _ImageConfig] = {}
     for image in image_rows:
-        workflow_name = image.get("workflow_name") or "unknown"
+        workflow_name = workflow_name_of(image)
         signature = settings_signature(workflow_name, image.get("params_json"),
                                        workflow_version=image.get("workflow_version"))
         config = _ImageConfig(prompt_id=image.get("prompt_id") or "", signature=signature,

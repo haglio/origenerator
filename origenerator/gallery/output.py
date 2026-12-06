@@ -52,6 +52,10 @@ def is_in_progress(row: dict) -> bool:
     return row.get("status") in (GenerationStatus.RUNNING, GenerationStatus.PENDING)
 
 
+def workflow_name_of(row: dict) -> str:
+    return row.get("workflow_name") or "unknown"
+
+
 def media_type_of_row(row: dict) -> MediaType:
     return _media_type_of(row.get("output_files"), row.get("workflow_name"))
 

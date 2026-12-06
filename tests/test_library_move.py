@@ -59,14 +59,15 @@ def test_a_video_made_here_is_planned_among_the_videos_and_a_file_with_a_place_o
         ("items", "originals", "videos", "2D", "landscape", "AI", "origenerator", "I2V_WAN_2.2")]
 
 
-def test_a_file_of_a_workflow_no_longer_known_is_planned_with_no_home(tmp_path):
+def test_a_file_of_a_workflow_no_longer_known_is_planned_into_the_trash_under_that_workflows_name(tmp_path):
     places = OutputPlaces.in_one_folder(tmp_path / "output")
 
     moves = library_move.moves_of_what_was_made_here(
-        [_row("a workflow taken out long ago", ("image", "old.png"))], places, tmp_path / "library",
+        [_row("a_retired_workflow", ("image", "old.png"))], places, tmp_path / "library",
         thumb_dir=tmp_path / "records" / "thumbnails")
 
-    assert moves == [(tmp_path / "output" / "image" / "old.png", None)]
+    assert moves == [(tmp_path / "output" / "image" / "old.png", tmp_path / "library/items/trash/images/2D/landscape"
+                      / "AI/origenerator/a_retired_workflow/old.png")]
 
 
 def test_an_enhanced_version_is_planned_among_the_enhanced_filed_as_its_image_is(tmp_path):
@@ -213,15 +214,30 @@ def test_evolvers_copies_of_a_video_made_here_are_planned_with_it_each_by_what_i
                      (sent, library / "items/originals" / filed / "one.mp4")]
 
 
-def test_evolvers_copy_of_a_video_whose_workflow_is_no_longer_known_is_planned_with_no_home_too(tmp_path):
-    places = OutputPlaces.in_one_folder(tmp_path / "output", down_the_lanes=(tmp_path / "lanes/sorted",))
-    sent = _kept(tmp_path / "lanes/sorted/origenerator/landscape/old.mp4")
+def test_a_workflow_no_longer_known_is_filed_under_its_name_without_being_written_among_the_workflows_folders(
+        tmp_path):
+    places = OutputPlaces.in_one_folder(tmp_path / "output")
 
-    moves = library_move.moves_of_what_was_made_here(
-        [_row("a workflow taken out long ago", ("video", "old.mp4"))], places, tmp_path / "library",
+    (_was, home), = library_move.moves_of_what_was_made_here(
+        [_row("a retired workflow", ("image", "old.png"))], places, tmp_path / "library",
         thumb_dir=tmp_path / "records" / "thumbnails")
 
-    assert moves == [(tmp_path / "output/video/old.mp4", None), (sent, None)]
+    assert (home.parent.name, (tmp_path / "records").exists()) == ("a_retired_workflow", False)
+
+
+def test_evolvers_copies_of_a_video_whose_workflow_is_no_longer_known_follow_it_into_the_trash(tmp_path):
+    lanes = tmp_path / "lanes"
+    places = OutputPlaces.in_one_folder(tmp_path / "output", down_the_lanes=(lanes / "sorted", lanes / "kino"))
+    sent = _kept(lanes / "sorted/origenerator/landscape/old.mp4")
+    enhanced = _kept(lanes / f"kino/landscape/origenerator/old{UPSCALE_SUFFIX}.mp4")
+
+    moves = library_move.moves_of_what_was_made_here(
+        [_row("a_retired_workflow", ("video", "old.mp4"))], places, tmp_path / "library",
+        thumb_dir=tmp_path / "records" / "thumbnails")
+
+    trash = tmp_path / "library/items/trash/videos/2D/landscape/AI/origenerator/a_retired_workflow"
+    assert moves == [(tmp_path / "output/video/old.mp4", trash / "old.mp4"), (enhanced, trash / enhanced.name),
+                     (sent, trash / "old.mp4")]
 
 
 def test_a_run_started_from_a_file_that_moved_names_that_files_home_wherever_its_settings_or_graph_name_it(

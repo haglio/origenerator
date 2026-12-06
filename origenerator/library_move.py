@@ -17,7 +17,7 @@ from origenerator.funscript import funscript_kept_here_for
 from origenerator.gallery.output import (
     output_file_reference,
 )
-from origenerator.homes_of_a_row import follows, homes_of_a_rows_files
+from origenerator.homes_of_a_row import among_the_enhanced, follows, homes_of_a_rows_files
 from origenerator.library_filing import made_as_down
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.output_places import OutputFolders, OutputPlaces
@@ -51,12 +51,13 @@ def _home_of_evolvers_copy(copy: Path, lane: Path, made_as: str, home: Path | No
         return library_layout.filed_again(home, stage=library_layout.TRASH).with_name(copy.name)
     if copy.name == made_as:
         return home
-    return library_layout.filed_again(home, stage=library_layout.ENHANCED).with_name(copy.name)
+    return among_the_enhanced(home).with_name(copy.name)
 
 
 def _moves_of_a_rows_files(row: dict, places: OutputPlaces, reorganized: OutputFolders,
                            copies: _CopiesDownTheLanes) -> Iterator[tuple[Path, Path | None]]:
-    for record, saved, home in homes_of_a_rows_files(row, places, reorganized):
+    for record, saved, home in homes_of_a_rows_files(row, places, reorganized,
+                                                     stage_of_an_unknown_workflows=library_layout.TRASH):
         _kept_in, name = file_key(record)
         yield saved, home
         funscript = funscript_kept_here_for(saved, places=places)

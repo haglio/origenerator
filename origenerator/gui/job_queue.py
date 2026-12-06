@@ -85,6 +85,11 @@ def save_off_the_window_thread(work, done, *, owner) -> None:
     run_off_thread(work, done, owner=owner)
 
 
+def _images_named_in(rows: list[dict]) -> Callable[[str | None], dict | None]:
+    return gallery.images_named_among(
+        [row for row in rows if gallery.media_type_of_row(row) == MediaType.IMAGE])
+
+
 def _the_users_own(source: str) -> bool:
     return source == GenerationSource.GENERATED
 
@@ -343,14 +348,12 @@ class JobQueue(QObject):
         self._enhance = enhance
 
     def _enhanced_start_image_of(self, job: GenerationJob,
-                                 rows: list[dict] | None = None) -> str | None:
+                                 image_named: Callable[[str | None], dict | None] | None = None,
+                                 ) -> str | None:
         if self._enhance is None or not queue_line.is_video(job) or not job.start_image:
             return None
         start_image = job.params.get("input_image")
-        images = [row for row in (self._db.list_generations() if rows is None else rows)
-                  if gallery.media_type_of_row(row) == MediaType.IMAGE]
-        image_id = gallery.source_image_id_for(start_image, images)
-        image = next((row for row in images if row["prompt_id"] == image_id), None)
+        image = (image_named or _images_named_in(self._db.list_generations()))(start_image)
         if image is None:
             return None
         if gallery.is_enhanced_row(image):
@@ -657,8 +660,9 @@ class JobQueue(QObject):
                     logger.info("Took %s back from ComfyUI's queue into the line", job.prompt_id)
             elif row.get("status") == GenerationStatus.PENDING:
                 readopted.append(self._readopt(row, folder_key_of))
+        image_named = _images_named_in(rows)
         for job in filter(None, readopted):
-            if start_image := self._enhanced_start_image_of(job, rows):
+            if start_image := self._enhanced_start_image_of(job, image_named):
                 self._start_from(job, start_image)
         self._pump()
         self.changed.emit()

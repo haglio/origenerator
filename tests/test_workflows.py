@@ -233,7 +233,8 @@ def test_only_the_video_workflows_go_on_drawing_seeds_once_one_is_reused():
     pinning = {name for name, wf in WORKFLOW_REGISTRY.items() if wf.pins_reused_seed()}
     drawing = set(WORKFLOW_REGISTRY) - pinning
     assert drawing == {"wan22_i2v", "wan22_t2v", "wan22_flf2v_loop", "wan22_animate",
-                       "minimax_h3_i2v", "minimax_h3_t2v", "ltx25_i2v", "ltx25_t2v"}, (
+                       "minimax_h3_i2v", "minimax_h3_loop", "minimax_h3_t2v",
+                       "ltx25_i2v", "ltx25_t2v"}, (
         "a video's seed is only one sample of its motion, and pinned it would ride every prompt "
         "edit out of that line of videos, so reusing its settings draws another")
     assert {"sdxl_t2i", "wan22_t2i", "flux_t2i_upscaled"} <= pinning, (
@@ -1736,6 +1737,7 @@ READS_AS = {
     "minimax_h3_t2v": "minimax_h3_t2v",
     "ltx25_i2v": "ltx25_i2v",
     "ltx25_t2v": "ltx25_t2v",
+    "minimax_h3_loop": "minimax_h3_i2v",
     "wan22_t2v": "wan22_t2v",
 }
 

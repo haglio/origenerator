@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from app_support import haglio_settings
 from app_support.site_pages import fill_script
@@ -23,11 +24,14 @@ from origenerator.site_generation import (
     Site,
     SiteRefused,
 )
+from origenerator.workflows.outside import outside_workflow
 
 logger = logging.getLogger(__name__)
 
 NOT_DOWNLOADED = "not downloaded"
 NOT_SET_UP = "not set up"
+NO_START_IMAGE = "no start image"
+START_IMAGE_NOT_NAMED = "start image not named"
 
 _WHY = {
     NEVER_ANSWERED: "the site never answered",
@@ -36,10 +40,12 @@ _WHY = {
     NOT_DOWNLOADED: "the {item} it made could not be downloaded",
     NOT_SET_UP: "Chrome or Fun Time's script for the site's page is missing on this computer",
     TOO_FEW_TOKENS: "{site} has too few tokens for that Quality",
+    NO_START_IMAGE: "the image this video starts from was not made on {site}",
+    START_IMAGE_NOT_NAMED: "the image {site} made to start it from could not be opened on its video page",
 }
 
 
-_ON_THIS_COMPUTERS_SIDE = {CHROME_FAILED, NOT_DOWNLOADED, NOT_SET_UP}
+_ON_THIS_COMPUTERS_SIDE = {CHROME_FAILED, NOT_DOWNLOADED, NOT_SET_UP, START_IMAGE_NOT_NAMED}
 
 
 def a_session_can_work_on(reason: str) -> bool:
@@ -53,8 +59,26 @@ def why_in_words(site: str, made: MediaType, reason: str) -> str:
     return f"{name} did not make the {made}. {name} said: {reason}"
 
 
+@dataclass(frozen=True)
+class _Asked:
+    key: str
+    prompt_id: str
+    site: str
+    made: MediaType
+    params: dict
+    starts_from_an_image: bool = False
+    start_image: dict | None = None
+
+
+@dataclass(frozen=True)
+class _Ended:
+    made: tuple[Made, bytes] | None = None
+    start_image: tuple[Made, bytes] | None = None
+    refused: SiteRefused | None = None
+
+
 class _NothingToMakeItWith:
-    def make(self, _address: str) -> Made:
+    def make(self, _address: str, *, asked: str = "") -> Made:
         raise SiteRefused(NOT_SET_UP)
 
     def close(self) -> None:
@@ -85,19 +109,23 @@ class SiteGenerations(QObject):
         self._db, self._folders = db, folders
         self._site_here, self._download, self._run_off = site, download, run_off
         self._site = None
-        self._waiting: list[tuple[str, str, tuple[str, MediaType], dict]] = []
+        self._waiting: list[_Asked] = []
         self._making: str | None = None
 
     def start_batch(self, key: str, workflow, batch: list[dict]) -> list[str]:
+        from_an_image = workflow.starts_from_an_image()
         started = [site_items.begin(self._db, workflow.name, params) for params in batch]
-        self._waiting.extend((key, prompt_id, (workflow.source, workflow.output_type), params)
-                             for prompt_id, params in zip(started, batch, strict=True))
+        self._waiting.extend(
+            _Asked(key, prompt_id, workflow.source, workflow.output_type, params, from_an_image,
+                   site_items.settings_of_its_start_image(self._db, workflow.source, params)
+                   if from_an_image else None)
+            for prompt_id, params in zip(started, batch, strict=True))
         self._make_the_next()
         return started
 
     def making(self) -> set[str]:
-        waiting = {prompt_id for _key, prompt_id, _asked_of, _params in self._waiting}
-        return waiting | ({self._making} if self._making else set())
+        return {asked.prompt_id for asked in self._waiting} | (
+            {self._making} if self._making else set())
 
     def close(self) -> None:
         self._waiting.clear()
@@ -107,35 +135,60 @@ class SiteGenerations(QObject):
     def _make_the_next(self) -> None:
         if self._making or not self._waiting:
             return
-        key, prompt_id, asked_of, params = self._waiting.pop(0)
-        self._making = prompt_id
+        asked = self._waiting.pop(0)
+        self._making = asked.prompt_id
         if self._site is None:
             self._site = self._site_here()
-        self._run_off(lambda: self._made_by(asked_of, params),
-                      lambda made: self._ended(key, prompt_id, asked_of, made), owner=self)
+        self._run_off(lambda: self._made_for(asked), lambda ended: self._ended(asked, ended),
+                      owner=self)
 
-    def _made_by(self, asked_of: tuple[str, MediaType], params: dict):
-        site, item = asked_of
+    def _made_for(self, asked: _Asked) -> _Ended:
+        start_image = None
         try:
-            made = self._site.make(sites.address_asking_for(site, item, params))
-            sent = self._download(made.address)
-            site_items.kind_of(sent)
-            return made, sent
+            if not asked.starts_from_an_image:
+                return _Ended(self._made_at(sites.address_asking_for(
+                    asked.site, asked.made, asked.params)))
+            if asked.start_image is None:
+                raise SiteRefused(NO_START_IMAGE)
+            start_image = self._made_at(sites.address_asking_for(
+                asked.site, MediaType.IMAGE, asked.start_image))
+            where = sites.asking_for_a_video_from(asked.site, start_image[0].address, asked.params)
+            if where is None:
+                raise SiteRefused(START_IMAGE_NOT_NAMED)
+            address, asked_of_the_page = where
+            return _Ended(self._made_at(address, asked=asked_of_the_page), start_image)
         except SiteRefused as refused:
-            return refused
+            return _Ended(start_image=start_image, refused=refused)
         except OSError as failed:
             logger.warning("What a site made could not be downloaded or read: %r", failed)
-            return SiteRefused(NOT_DOWNLOADED)
+            return _Ended(start_image=start_image, refused=SiteRefused(NOT_DOWNLOADED))
         finally:
             if not self._waiting:
                 self._site.close()
 
-    def _ended(self, key: str, prompt_id: str, asked_of: tuple[str, MediaType], made) -> None:
+    def _made_at(self, address: str, *, asked: str = "") -> tuple[Made, bytes]:
+        made = self._site.make(address, asked=asked)
+        sent = self._download(made.address)
+        site_items.kind_of(sent)
+        return made, sent
+
+    def _ended(self, asked: _Asked, ended: _Ended) -> None:
         self._making = None
-        if isinstance(made, SiteRefused):
-            site_items.give_up(self._db, prompt_id, made.reason)
-            self.failed.emit(key, why_in_words(*asked_of, made.reason),
-                             a_session_can_work_on(made.reason))
-        elif site_items.take_in(self._db, prompt_id, *made, self._folders):
-            self.finished.emit(key, prompt_id, prompt_id)
+        if ended.start_image is not None:
+            self._file_the_start_image(asked, ended.start_image)
+        if ended.refused is not None:
+            reason = ended.refused.reason
+            logger.info("%s made no %s: %s", asked.site, asked.made,
+                        reason if reason in _WHY else "it said why in its own words")
+            site_items.give_up(self._db, asked.prompt_id, reason)
+            self.failed.emit(asked.key, why_in_words(asked.site, asked.made, reason),
+                             a_session_can_work_on(reason))
+        elif site_items.take_in(self._db, asked.prompt_id, *ended.made, self._folders):
+            self.finished.emit(asked.key, asked.prompt_id, asked.prompt_id)
         self._make_the_next()
+
+    def _file_the_start_image(self, asked: _Asked, start_image: tuple[Made, bytes]) -> None:
+        image_id = site_items.begin(
+            self._db, outside_workflow(asked.site, MediaType.IMAGE), asked.start_image)
+        if site_items.take_in(self._db, image_id, *start_image, self._folders):
+            site_items.start_from(self._db, asked.prompt_id, image_id)

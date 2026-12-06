@@ -7,7 +7,11 @@ from origenerator.media import MediaType
 from origenerator.setting_advice import files_not_installed
 from origenerator.sites import DURATION
 from origenerator.workflows.outside import OutsideWorkflow, VideoKind
-from tests.site_support import write_a_site, write_a_site_that_makes_videos
+from tests.site_support import (
+    write_a_site,
+    write_a_site_that_makes_videos,
+    write_a_site_that_makes_videos_from_images,
+)
 
 FROM_TEXT = OutsideWorkflow("a-site", MediaType.VIDEO, VideoKind.TEXT_TO_VIDEO)
 FROM_AN_IMAGE = OutsideWorkflow("a-site", MediaType.VIDEO, VideoKind.IMAGE_TO_VIDEO)
@@ -24,9 +28,14 @@ def test_a_video_from_text_is_made_on_its_site():
     assert FROM_TEXT.makes_on_its_site
 
 
-def test_a_video_from_an_image_is_not_made_on_its_site_yet():
+def test_a_video_from_an_image_is_made_on_a_site_whose_settings_say_how(monkeypatch, tmp_path):
     assert not FROM_AN_IMAGE.makes_on_its_site
-    assert FROM_AN_IMAGE.site_options is not None
+    assert FROM_AN_IMAGE.site_options is None
+
+    write_a_site_that_makes_videos_from_images(monkeypatch, tmp_path)
+
+    assert FROM_AN_IMAGE.makes_on_its_site
+    assert FROM_AN_IMAGE.site_options.qualities_under("Swift") == ("Rough", "Fine")
 
 
 def test_no_video_is_made_on_a_site_that_names_no_video_page(monkeypatch, tmp_path):

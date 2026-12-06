@@ -33,6 +33,22 @@ VIDEO_OPTIONS = {
     "durations": {"Swift": ["5 seconds"], "Grand": ["5 seconds", "10 seconds"]},
 }
 
+VIDEO_FROM_AN_IMAGE_PAGE = "https://example.com/video?from={image}"
+VIDEO_FROM_AN_IMAGE_OPTIONS = {
+    "models": {"Swift": {"sizes": "swift"}, "Grand": {"sizes": "grand"}},
+    "quality": ["Rough", "Fine", "Mid", "Big"],
+    "renamed_models": {"First Video": "Swift"},
+    "sizes": {"swift": {"Rough": {}, "Fine": {}}, "grand": {"Mid": {}, "Big": {}}},
+    "durations": {"Swift": ["5 seconds", "10 seconds"], "Grand": ["5 seconds", "10 seconds"]},
+}
+
+
+def write_a_site_that_makes_videos_from_images(monkeypatch, tmp_path, site: str = "a-site") -> None:
+    write_a_site(monkeypatch, tmp_path, site, video=VIDEO_PAGE, **{
+        sites.options_setting(MediaType.VIDEO): VIDEO_OPTIONS,
+        sites.VIDEO_FROM_AN_IMAGE: VIDEO_FROM_AN_IMAGE_PAGE,
+        sites.options_setting(MediaType.VIDEO, from_an_image=True): VIDEO_FROM_AN_IMAGE_OPTIONS})
+
 
 def write_a_site_that_makes_videos(monkeypatch, tmp_path, site: str = "a-site") -> None:
     write_a_site(monkeypatch, tmp_path, site, video=VIDEO_PAGE,

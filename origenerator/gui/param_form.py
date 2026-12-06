@@ -658,7 +658,7 @@ class ParamForm(QWidget):
 
     def _build_swap_button(self):
         if not all(self._has_param(key) for key in self._dimension_rows()) or (
-                self._site_options is not None and self._site_options.one_size_each_way):
+                self._site_options is not None and not self._site_options.shows_width_and_height):
             return
         content = self._sections["Size"].content()
         btn = QPushButton(content)

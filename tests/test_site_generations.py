@@ -5,12 +5,15 @@ import json
 import pytest
 from app_support import haglio_settings
 
-from origenerator import sites
+from origenerator import site_items, sites
 from origenerator.db import Database
+from origenerator.gallery.output import input_image_reference
 from origenerator.generation_state import GenerationStatus
 from origenerator.gui.site_generations import (
+    NO_START_IMAGE,
     NOT_DOWNLOADED,
     NOT_SET_UP,
+    START_IMAGE_NOT_NAMED,
     SiteGenerations,
     a_session_can_work_on,
     why_in_words,
@@ -29,6 +32,7 @@ from origenerator.workflows import workflow_named
 from origenerator.workflows.outside import VideoKind, outside_workflow
 from tests.media_files import write_mp4
 from tests.places_support import places_in
+from tests.site_support import write_a_site_that_makes_videos_from_images
 from tests.test_site_items import _webp
 
 KEY = "made-up folder"
@@ -39,10 +43,12 @@ class FakeSite:
     def __init__(self, *answers):
         self._answers = list(answers)
         self.asked: list[str] = []
+        self.asked_of_the_page: list[str] = []
         self.closed = 0
 
-    def make(self, address: str) -> Made:
+    def make(self, address: str, *, asked: str = "") -> Made:
         self.asked.append(address)
+        self.asked_of_the_page.append(asked)
         answer = self._answers.pop(0)
         if isinstance(answer, Exception):
             raise answer
@@ -194,6 +200,8 @@ def test_only_a_failure_on_this_computers_side_is_one_a_session_can_work_on():
     assert [reason for reason in (NEVER_ANSWERED, WINDOW_CLOSED, CHROME_FAILED, NOT_DOWNLOADED,
                                   NOT_SET_UP, "Please revise what you asked for.")
             if a_session_can_work_on(reason)] == [CHROME_FAILED, NOT_DOWNLOADED, NOT_SET_UP]
+    assert a_session_can_work_on(START_IMAGE_NOT_NAMED)
+    assert not a_session_can_work_on(NO_START_IMAGE)
 
 
 def test_what_a_site_said_is_never_written_to_the_log(making, caplog):
@@ -231,3 +239,97 @@ def test_a_video_asked_of_a_site_is_asked_on_its_video_page_and_filed_as_a_video
 def test_a_video_a_site_did_not_make_is_called_a_video():
     assert why_in_words("madeup", MediaType.VIDEO, NEVER_ANSWERED) == (
         "madeup did not make the video: the site never answered.")
+
+
+MADE_IMAGE_AT = "https://cdn.example.com/made/0a1b2c3d-1111-2222-3333-444455556666.webp"
+THE_START_IMAGE = {"positive_prompt": "a green pear", "model": "Gamma", "quality": "Low", "seed": "11"}
+
+
+def _videos_from_images():
+    return workflow_named(outside_workflow("madeup", MediaType.VIDEO, VideoKind.IMAGE_TO_VIDEO))
+
+
+def _images_of(db) -> list[dict]:
+    return [row for row in db.list_generations()
+            if row["workflow_name"] == outside_workflow("madeup", MediaType.IMAGE)]
+
+
+@pytest.fixture
+def making_from_an_image(making, monkeypatch, tmp_path):
+    def build(site):
+        sent = write_mp4(tmp_path / "sent.mp4").read_bytes()
+        generations, db, later, heard = making(
+            site, lambda address: sent if address.endswith(".mp4") else _webp())
+        write_a_site_that_makes_videos_from_images(monkeypatch, tmp_path, "madeup")
+        folders = OutputFolders(places_in(tmp_path / "out"), tmp_path / "thumbs")
+        first = site_items.begin(db, outside_workflow("madeup", MediaType.IMAGE), THE_START_IMAGE)
+        site_items.take_in(db, first, Made("https://example.com/first.webp"), _webp(), folders)
+        asked = {"positive_prompt": "the pear rolls off the counter", "model": "Swift",
+                 "quality": "Fine", "input_image": input_image_reference(db.get_generation(first))}
+        return generations, db, later, heard, asked
+
+    return build
+
+
+def test_a_video_from_an_image_has_its_image_made_again_and_is_made_from_that(making_from_an_image):
+    site = FakeSite(Made(MADE_IMAGE_AT, seed="11"), Made("https://example.com/a.mp4"))
+    generations, db, later, heard, asked = making_from_an_image(site)
+
+    (prompt_id,) = generations.start_batch(KEY, _videos_from_images(), [asked])
+    later.run_one()
+
+    assert site.asked[0].startswith("https://example.com/create#ft=")
+    assert site.asked[1] == "https://example.com/video?from=0a1b2c3d-1111-2222-3333-444455556666"
+    assert (site.asked_of_the_page[0], site.asked_of_the_page[1][:3]) == ("", "ft=")
+    assert heard == {"finished": [(KEY, prompt_id, prompt_id)], "failed": []}
+    first, again = sorted(_images_of(db), key=lambda row: row["completed_at"])
+    assert json.loads(again["params_json"]) == THE_START_IMAGE
+    video = db.get_generation(prompt_id)
+    assert video["output_files"].count(".mp4") == 1
+    assert json.loads(video["params_json"])["input_image"] == input_image_reference(again)
+    assert input_image_reference(again) != input_image_reference(first)
+
+
+def test_a_video_whose_start_image_no_site_made_is_not_asked_for(making_from_an_image):
+    site = FakeSite()
+    generations, _db, later, heard, asked = making_from_an_image(site)
+
+    generations.start_batch(KEY, _videos_from_images(), [{**asked, "input_image": "a frame.png"}])
+    later.run_one()
+
+    assert site.asked == []
+    assert heard["failed"] == [(KEY, why_in_words("madeup", MediaType.VIDEO, NO_START_IMAGE), False)]
+
+
+def test_the_image_made_again_is_kept_when_the_site_then_refuses_the_video(making_from_an_image):
+    site = FakeSite(Made(MADE_IMAGE_AT), SiteRefused(TOO_FEW_TOKENS))
+    generations, db, later, heard, asked = making_from_an_image(site)
+
+    (prompt_id,) = generations.start_batch(KEY, _videos_from_images(), [asked])
+    later.run_one()
+
+    assert len(_images_of(db)) == 2
+    assert db.get_generation(prompt_id)["status"] == GenerationStatus.ERROR
+    assert heard["failed"] == [(KEY, why_in_words("madeup", MediaType.VIDEO, TOO_FEW_TOKENS), False)]
+
+
+def test_an_image_whose_address_does_not_name_it_cannot_start_the_video(making_from_an_image):
+    site = FakeSite(Made("https://example.com/unnamed.webp"))
+    generations, _db, later, heard, asked = making_from_an_image(site)
+
+    generations.start_batch(KEY, _videos_from_images(), [asked])
+    later.run_one()
+
+    assert len(site.asked) == 1
+    assert heard["failed"] == [
+        (KEY, why_in_words("madeup", MediaType.VIDEO, START_IMAGE_NOT_NAMED), True)]
+
+
+def test_how_a_sites_item_ended_is_logged_without_the_sites_own_words(making, caplog):
+    generations, _db, later, _heard = making(FakeSite(SiteRefused(NEVER_ANSWERED)))
+    caplog.set_level("INFO")
+
+    generations.start_batch(KEY, _its_images(), [ASKED])
+    later.run_one()
+
+    assert "madeup made no image: never answered" in caplog.text

@@ -86,9 +86,10 @@ class SiteDropdowns:
         self._quality.activated.connect(lambda _row: self._follow_the_model_and_quality())
         self._width.activated.connect(self._height.setCurrentIndex)
         self._height.activated.connect(self._width.setCurrentIndex)
-        if shape is not None:
+        if not options.shows_width_and_height:
             show_row(WIDTH_ROW, False)
             show_row(HEIGHT_ROW, False)
+        if shape is not None:
             shape.picked.connect(self._on_shape_picked)
         self.offer_what_the_site_allows()
 

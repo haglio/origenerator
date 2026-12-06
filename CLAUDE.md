@@ -110,8 +110,7 @@ for one thing cost four. So:
   (`action_drawings`), `images_being_looked_over.json` and the `outside image:`
   workflow names were each moved by a step that ran once production had
   opened under it and then went, and a trainable look's folder is the
-  overlay's `images` key, read under its old name by `look_training` only
-  until his overlay says `images`.
+  overlay's `images` key.
 - **An item made better is enhanced on the screen, whoever did it.** An image
   this app re-samples and a video Evolver ran through Topaz are both enhanced
   items to the user: the Enhanced folder, the slideshow's Enhanced filter, a

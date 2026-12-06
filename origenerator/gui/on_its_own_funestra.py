@@ -26,7 +26,8 @@ from shared_ui.message_window import MessageWindow
 from origenerator.fun_time_mode import Rect
 from origenerator.genau_flicks import AS_GENAU_STARTS, GenauLeft
 from origenerator.gui.hud_queue import QueueFoot
-from origenerator.gui.motion_hud import apply_motion_key
+from origenerator.gui.key_meaning import KEYS_BY_THE_NAME_A_FUNESTRA_GIVES, meaning_of
+from origenerator.gui.motion_hud import apply_motion
 from origenerator.gui.on_a_sessions_funestra import HudOnFile
 from origenerator.gui.request_promise import RequestPromise
 from origenerator.gui.slideshow_hud import (
@@ -41,35 +42,9 @@ from origenerator.slideshow_buttons import PRESSES_ON_THE_QUEUE, answer, answer_
 logger = logging.getLogger(__name__)
 
 _CORNERS = {f"hud_{corner}": corner for corner in HudCorner}
-_ARROW_DIRECTIONS = {
-    Qt.Key.Key_Left: "left",
-    Qt.Key.Key_Right: "right",
-    Qt.Key.Key_Up: "up",
-    Qt.Key.Key_Down: "down",
-}
-_WASD_AS_ARROWS = {
-    Qt.Key.Key_W: Qt.Key.Key_Up,
-    Qt.Key.Key_A: Qt.Key.Key_Left,
-    Qt.Key.Key_S: Qt.Key.Key_Down,
-    Qt.Key.Key_D: Qt.Key.Key_Right,
-}
 _MODES_PICKED = {command: mode for command, _label, mode in MODE_BUTTONS}
-_SHIFTED_STEPS = {Qt.Key.Key_Left: "prev_fix", Qt.Key.Key_Right: "next_fix",
-                  Qt.Key.Key_Up: "cycle_version", Qt.Key.Key_Down: "cycle_version_back"}
-_GENAUS_KEYS = {
-    Qt.Key.Key_Left: PREV_FLICK,
-    Qt.Key.Key_Right: NEXT_FLICK,
-    Qt.Key.Key_Up: TRASH_FLICK,
-    Qt.Key.Key_Down: "lock",
-}
-_KEYS_BY_THE_NAME_A_FUNESTRA_GIVES = {
-    "left": Qt.Key.Key_Left, "right": Qt.Key.Key_Right, "up": Qt.Key.Key_Up,
-    "down": Qt.Key.Key_Down, "escape": Qt.Key.Key_Escape, "return": Qt.Key.Key_Return,
-    "enter": Qt.Key.Key_Enter, "home": Qt.Key.Key_Home, "space": Qt.Key.Key_Space,
-    ";": Qt.Key.Key_Semicolon,
-    **{letter: Qt.Key(ord(letter.upper())) for letter in "abcdefghijklmnopqrstuvwxyz"},
-    **{digit: Qt.Key(ord(digit)) for digit in "0123456789"},
-}
+_GENAUS_STEPS = {"prev": PREV_FLICK, "next": NEXT_FLICK, "trash": TRASH_FLICK, "lock": "lock"}
+_ANSWERED_AS_SAID = frozenset({"prev_fix", "next_fix", "cycle_version", "cycle_version_back"})
 
 
 @dataclass(frozen=True)
@@ -448,7 +423,7 @@ class OnItsOwnFunestra(QObject):
                   alt=bool(event.modifiers() & Qt.KeyboardModifier.AltModifier))
 
     def _key_by_name(self, name: str, held: list[str], at: float) -> None:
-        key = _KEYS_BY_THE_NAME_A_FUNESTRA_GIVES.get(name)
+        key = KEYS_BY_THE_NAME_A_FUNESTRA_GIVES.get(name)
         if key is None or not self._key(key, shifted="shift" in held, ctrl="ctrl" in held,
                                         alt="alt" in held, said_at=at):
             self._press_the_apps_own_shortcut(name, held)
@@ -466,61 +441,67 @@ class OnItsOwnFunestra(QObject):
 
     def _key(self, key, *, shifted: bool, ctrl: bool, alt: bool = False,
              said_at: float | None = None) -> bool:
-        key = _WASD_AS_ARROWS.get(key, key)
-        if key == Qt.Key.Key_Escape:
-            self._relieve() if shifted else self._toggle_pause()
+        action = meaning_of(key, shifted=shifted, ctrl=ctrl, alt=alt)
+        if action == "pause_or_cancel_startup":
+            self._toggle_pause()
+        elif action == "relief_omnipause":
+            self._relieve()
         elif self._paused:
             return not (ctrl and alt)
-        elif key == Qt.Key.Key_Space:
+        elif action == "enter_omnipause":
             self._toggle_pause()
-        elif alt:
-            direction = _ARROW_DIRECTIONS.get(key)
-            if direction is None or self._mode is MainMode.GENAU:
-                return False
-            self._slideshow.slideshow_nav(direction)
-        elif ctrl:
-            direction = _ARROW_DIRECTIONS.get(key)
-            if direction is None or self._actions.move_hud is None:
-                return False
-            self._actions.move_hud(direction)
-        elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+        elif action == "voice_accept":
             if self._actions.accept is None or not self._actions.accept():
                 return False
-        elif not (self._genaus_key(key, shifted=shifted) if self._mode is MainMode.GENAU
-                  else self._kinos_key(key, shifted=shifted, said_at=said_at)):
+        elif not self._do(action, said_at):
             return False
         self._answered()
         return True
 
-    def _kinos_key(self, key, *, shifted: bool, said_at: float | None) -> bool:
-        slideshow = self._slideshow
-        if shifted and key in _SHIFTED_STEPS:
-            answer(slideshow, _SHIFTED_STEPS[key])
-        elif key == Qt.Key.Key_Left:
-            answer_pressed_over(slideshow, "prev", "", said_at)
-        elif key == Qt.Key.Key_Right:
-            answer_pressed_over(slideshow, "next", "", said_at)
-        elif key == Qt.Key.Key_Up:
-            self._on_the_slide_it_was_pressed_over(slideshow.slideshow_cull, said_at)
-        elif key == Qt.Key.Key_Down:
-            self._on_the_slide_it_was_pressed_over(slideshow.slideshow_toggle_lock, said_at)
-        elif key in (Qt.Key.Key_E, Qt.Key.Key_Home):
-            slideshow.slideshow_loop_cycle()
-        elif key == Qt.Key.Key_F:
-            answer(slideshow, "favorites")
+    def _do(self, action: str | None, said_at: float | None) -> bool:
+        if action is None:
+            return False
+        if action.startswith(("nav_", "hud_")):
+            return self._moves(action)
+        if self._mode is MainMode.GENAU:
+            if action in _GENAUS_STEPS:
+                return self._genau.press(_GENAUS_STEPS[action])
+        elif self._kinos(action, said_at):
+            return True
+        return self._motions(action)
+
+    def _moves(self, action: str) -> bool:
+        kind, _, direction = action.partition("_")
+        if kind == "nav" and self._mode is not MainMode.GENAU:
+            self._slideshow.slideshow_nav(direction)
+        elif kind == "hud" and self._actions.move_hud is not None:
+            self._actions.move_hud(direction)
         else:
-            return self._motions_key(key)
+            return False
         return True
 
-    def _genaus_key(self, key, *, shifted: bool) -> bool:
-        if key in _GENAUS_KEYS and not shifted:
-            return self._genau.press(_GENAUS_KEYS[key])
-        return self._motions_key(key)
+    def _kinos(self, action: str, said_at: float | None) -> bool:
+        slideshow = self._slideshow
+        if action in _ANSWERED_AS_SAID:
+            answer(slideshow, action)
+        elif action in ("prev", "next"):
+            answer_pressed_over(slideshow, action, "", said_at)
+        elif action == "trash":
+            self._on_the_slide_it_was_pressed_over(slideshow.slideshow_cull, said_at)
+        elif action == "lock":
+            self._on_the_slide_it_was_pressed_over(slideshow.slideshow_toggle_lock, said_at)
+        elif action == "loop":
+            slideshow.slideshow_loop_cycle()
+        elif action == "favorites_toggle":
+            answer(slideshow, "favorites")
+        else:
+            return False
+        return True
 
-    def _motions_key(self, key) -> bool:
-        return apply_motion_key(self._motion, key,
-                                robot_hand_drives=self._actions.robot_hand_drives,
-                                playback_speed=self.step_the_playback_speed)
+    def _motions(self, action: str) -> bool:
+        return apply_motion(self._motion, action,
+                            robot_hand_drives=self._actions.robot_hand_drives,
+                            playback_speed=self.step_the_playback_speed)
 
     def step_the_playback_speed(self, faster: bool) -> None:
         self.channel.send(SPEED_UP if faster else SPEED_DOWN)

@@ -464,7 +464,7 @@ def _core_as(*, over: bool, minimized: bool = False, **dressed):
 
 
 def _queue_keys(window) -> list[str]:
-    return [line.key for line in window.queue_foot.section().lines]
+    return [line.key for line in window.queue_foot.section().drawn]
 
 
 class TestTheQueueOnTheOneHud:

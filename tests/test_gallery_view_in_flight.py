@@ -1520,7 +1520,7 @@ def test_an_open_slideshow_is_fed_the_same_queue_the_strip_shows(qtbot, monkeypa
 
     db.delete_generation("gen1")
     view._poll()
-    assert queue_section(*slideshow.shown.queue_foot.hud_queue).lines == ()
+    assert queue_section(*slideshow.shown.queue_foot.hud_queue).drawn == ()
 
     slideshow.close()
 

@@ -7,7 +7,15 @@ from dataclasses import dataclass
 from functools import partial
 
 from funestra.dashboard import ALREADY_DONE
-from funestra.funestra_verbs import SHOW, SPEED_DOWN, SPEED_UP, playback_rate, set_volume
+from funestra.funestra_verbs import (
+    SET_MAX_INTENSITY,
+    SET_TCODE_ENABLED,
+    SHOW,
+    SPEED_DOWN,
+    SPEED_UP,
+    playback_rate,
+    set_volume,
+)
 from funestra.genau_buttons import NEXT_FLICK, PREV_FLICK, TRASH_FLICK
 from funestra.hud_kinds import MODE_BUTTONS, minimize_funestra_button
 from funestra.hud_placement import HudCorner
@@ -85,18 +93,28 @@ class _WhereTheFunestraPlays:
 
 
 class PlayerOnItsOwnFunestra:
-    def __init__(self, clock: Callable[[], float]) -> None:
+    def __init__(self, clock: Callable[[], float], *, send: Callable[[str], object]) -> None:
         self._clock = clock
+        self._send = send
         self._plays = _WhereTheFunestraPlays(0, 0.0, 0.0)
+        self.script_drives = False
 
     def heard(self, fields: dict) -> None:
         status = parse_status(fields)
         self._plays = _WhereTheFunestraPlays(
             status.position_ms, status.read_at or self._clock(),
             0.0 if status.paused else status.speed)
+        self.script_drives = (fields.get("has_funscript") == "1"
+                              and fields.get("funscript_resting") != "1")
 
     def position(self) -> int:
         return self._plays.at(self._clock())
+
+    def let_the_script_drive(self, drives: bool) -> None:
+        self._send(f"{SET_TCODE_ENABLED} {int(drives)}")
+
+    def set_max_intensity(self, level: int) -> None:
+        self._send(f"{SET_MAX_INTENSITY} {level}")
 
 
 class _FollowedChannel(QObject):
@@ -146,7 +164,7 @@ class OnItsOwnFunestra(QObject):
         self.over_the_funestra = _WhereTheFunestraIs()
         self.queue_foot = QueueFoot(actions, beside=lambda: self.over_the_funestra)
         self._hud = HudOnFile(program.channel.hud_file, shape, self.queue_foot)
-        self._player = PlayerOnItsOwnFunestra(wiring.clock)
+        self._player = PlayerOnItsOwnFunestra(wiring.clock, send=program.channel.send)
         self.channel = _FollowedChannel(program.channel, self, genau)
         self.channel.heard.connect(self._heard_from_the_funestra)
         self._tuner = None if wiring.radio is None else wiring.radio.held_by_a_slideshow()
@@ -330,7 +348,10 @@ class OnItsOwnFunestra(QObject):
             self._hear_genau(genaus)
         if not fields:
             return
+        script_drove = self._player.script_drives
         self._player.heard(fields)
+        if self._player.script_drives != script_drove and self._slideshow is not None:
+            self._slideshow.script_turn_changed.emit()
         if fields.get("window"):
             self.window = int(fields["window"])
             self._note.stay_above(self.window)

@@ -132,7 +132,6 @@ from origenerator.item_names import ItemNames
 from origenerator.library_views import NO_VIEWS, LibraryViews, TabViews
 from origenerator.media import ItemType, MediaType, ShownFile
 from origenerator.one_look import looking_once, one_look
-from origenerator.osr2_driver import drive_target_for
 from origenerator.prompt_checks import duplicate_things
 from origenerator.prompt_tokens import prompt_readings
 from origenerator.published_actions import set_many_actions
@@ -1909,9 +1908,6 @@ class GenerateTab(DropZones):
 
     def set_in_front(self, in_front: bool) -> None:
         self._viewport.set_behind(not in_front)
-
-    def osr2_drive_target(self):
-        return drive_target_for(self._displayed_video_path(), self._viewport.playhead())
 
     def video_on_screen(self) -> str | None:
         return self._viewport.video_on_screen()

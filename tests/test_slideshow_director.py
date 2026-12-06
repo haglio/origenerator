@@ -16,7 +16,7 @@ from funestra.hud_title import LATEST_LABEL, SHUFFLE_LABEL
 from funestra.modes import MainMode
 from funestra.playlist import PlaylistItem
 from PIL import Image
-from PySide6.QtCore import QEvent, QObject, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QKeyEvent
 from shared_ui.message_shape import FAVORITE, INFO, WARNING
 
@@ -88,6 +88,9 @@ class FakeSignal:
 
 
 class FakeSlideshow(QObject):
+    media_changed = Signal()
+    script_turn_changed = Signal()
+
     def __init__(self, items=(), *, actions=None, pace=None, hud=None, versions=None, **kwargs):
         super().__init__()
         self.items = list(items)
@@ -98,7 +101,6 @@ class FakeSlideshow(QObject):
         self.opened_with = kwargs
         self.open_requested = FakeSignal()
         self.closed = FakeSignal()
-        self.media_changed = FakeSignal()
         self.added = []
         self.generating = []
         self.enhanced = []

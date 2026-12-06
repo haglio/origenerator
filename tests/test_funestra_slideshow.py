@@ -25,7 +25,7 @@ from shared_ui.message_shape import (
 )
 from shared_ui.testing import appending_to
 
-from origenerator import fun_time_mode, osr2_driver
+from origenerator import fun_time_mode, script_on_the_funestra
 from origenerator.fun_time_mode import FunestraChannel
 from origenerator.funscript import funscript_path_for
 from origenerator.gui import frame_files, funestra_slideshow, slideshow_pass
@@ -407,7 +407,7 @@ def test_a_video_the_session_s_funestra_plays_is_none_on_this_app_s_own_screen(q
 
 def test_the_osr2_follows_nothing_on_a_session_s_funestra(qtbot, tmp_path, monkeypatch):
     places = OutputPlaces.in_one_folder(tmp_path / "output")
-    monkeypatch.setattr(osr2_driver, "OUTPUT_PLACES", places)
+    monkeypatch.setattr(script_on_the_funestra, "OUTPUT_PLACES", places)
     script = funscript_path_for("clip.mp4", places=places)
     script.parent.mkdir(parents=True)
     write_funscript(script, back_and_forth_actions(2.0, hz=1.0))

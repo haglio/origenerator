@@ -312,7 +312,7 @@ class GalleryView(QWidget):
         self._radio = shared.radio if shared.radio is not None else OrigeneratorRadio()
         omnipause.holds(self._radio)
         self.osr2 = Osr2Driving(
-            self._surface_in_front, hosted=fun_time is not None, motion=shared.osr2_motion,
+            self._slideshow_in_front, hosted=fun_time is not None, motion=shared.osr2_motion,
             waits_for_the_window=shared.device_waits_for_the_window, parent=self)
         self._clip_seconds = ClipSeconds(parent=self)
         self._build_the_queue_of_runs(db, client)
@@ -783,7 +783,6 @@ class GalleryView(QWidget):
         tab.item_action_requested.connect(self.run_item_action)
         tab.context_menu_requested.connect(
             lambda prompt_id, pos: self.generation_menu([prompt_id], pos))
-        tab.displayed_changed.connect(self.osr2.reconcile)
         tab.displayed_changed.connect(self.enhance.reconcile)
         tab.displayed_changed.connect(lambda tab=tab: self._reconcile_generating_in(tab))
         tab.enhance_requested.connect(lambda pid: self.enhance.enhance_items([pid]))
@@ -811,16 +810,18 @@ class GalleryView(QWidget):
         return surface.video_on_screen() if surface is not None else None
 
     def _surface_in_front(self):
-        slideshow = self.slideshows.surface_for(None)
+        slideshow = self._slideshow_in_front()
         if slideshow is not None:
             return slideshow
         return self.generate_pane.current_generate_tab()
+
+    def _slideshow_in_front(self):
+        return self.slideshows.surface_for(None)
 
     def group_for_key(self, key: str):
         return self.toc.group_for_key(key)
 
     def _on_front_tab_changed(self, _index):
-        self.osr2.reconcile()
         self._reconcile_generating()
         self._retarget_find()
 

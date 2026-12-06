@@ -65,7 +65,7 @@ from origenerator.gui.slideshow_wiring import SlideshowActions
 from origenerator.library_views import Version
 from origenerator.media import MediaType
 from origenerator.one_look import looking_once
-from origenerator.osr2_driver import drive_target_for, read_the_script_ahead
+from origenerator.script_on_the_funestra import drive_target_for, read_the_script_ahead
 from origenerator.slideshow import Slide, SlideshowFilters, SlideshowState
 
 logger = logging.getLogger(__name__)
@@ -96,6 +96,7 @@ class FunestraSlideshow(QObject):
     open_requested = Signal(str)
     closed = Signal(object)
     media_changed = Signal()
+    script_turn_changed = Signal()
 
     def __init__(self, playing: Playing, seat: Seat, hosting: Hosting = NO_HOSTING, parent=None):
         super().__init__(parent)
@@ -881,7 +882,7 @@ class FunestraSlideshow(QObject):
 
     def osr2_drive_target(self):
         player = self.shown.player
-        if player is None:
+        if player is None or not player.script_drives:
             return None
         target = drive_target_for(self._video_on_screen(), player)
         self._read_the_next_script_ahead()

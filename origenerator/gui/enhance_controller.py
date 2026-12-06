@@ -166,7 +166,7 @@ class EnhanceController:
         if lora:
             self._take(job, lora)
         elif why:
-            alert.error("Train", why)
+            alert.error("Train", why, a_session_can_work_on=True)
 
     def _take(self, job: dict, lora: str) -> None:
         self.pane.use_fix_lora(job["part"], lora)

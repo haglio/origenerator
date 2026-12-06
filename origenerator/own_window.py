@@ -62,7 +62,7 @@ def open_on_its_own(title: str, build, *, launcher: str, find_missing_overlay_ke
     missing = find_missing_overlay_keys()
     if missing:
         from origenerator import alert
-        alert.error(title, "The content overlay is missing: " + ", ".join(missing))
+        alert.error(title, "The content overlay is missing: " + ", ".join(missing), a_session_can_work_on=True)
         return 1
 
     from origenerator.branch_session import shown_as

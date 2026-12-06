@@ -69,7 +69,7 @@ class LookTrainingController:
         if lora:
             self._take(job, lora, tab, key)
         elif why:
-            alert.error("Train", why)
+            alert.error("Train", why, a_session_can_work_on=True)
 
     def _take(self, job: dict, lora: str, tab=None, key: str | None = None) -> None:
         look_training.take(job)

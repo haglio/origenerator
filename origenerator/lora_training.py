@@ -58,7 +58,10 @@ class Refusal:
     def tell(self) -> None:
         from origenerator import alert  # noqa: PLC0415
 
-        (alert.error if self.is_an_error else alert.warning)("Train", self.message)
+        if self.is_an_error:
+            alert.error("Train", self.message, a_session_can_work_on=True)
+        else:
+            alert.warning("Train", self.message)
 
 
 def why_it_cannot_train(program: tuple, program_settings: tuple[str, str], subject: str,

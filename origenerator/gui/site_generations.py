@@ -36,6 +36,13 @@ _WHY = {
 }
 
 
+_ON_THIS_COMPUTERS_SIDE = {CHROME_FAILED, NOT_DOWNLOADED, NOT_SET_UP}
+
+
+def a_session_can_work_on(reason: str) -> bool:
+    return reason in _ON_THIS_COMPUTERS_SIDE
+
+
 def why_in_words(site: str, reason: str) -> str:
     name = shown_name(site)
     if reason in _WHY:
@@ -66,7 +73,7 @@ def _off_the_window_thread(work, done, *, owner) -> None:
 
 class SiteGenerations(QObject):
     finished = Signal(str, str, str)
-    failed = Signal(str, str)
+    failed = Signal(str, str, bool)
 
     def __init__(self, db, folders: OutputFolders, parent=None, *,
                  site: Callable = the_site_here, download: Callable[[str], bytes] = downloaded,
@@ -123,7 +130,7 @@ class SiteGenerations(QObject):
         self._making = None
         if isinstance(made, SiteRefused):
             site_items.give_up(self._db, prompt_id, made.reason)
-            self.failed.emit(key, why_in_words(site, made.reason))
+            self.failed.emit(key, why_in_words(site, made.reason), a_session_can_work_on(made.reason))
         elif site_items.take_in(self._db, prompt_id, *made, self._folders):
             self.finished.emit(key, prompt_id, prompt_id)
         self._make_the_next()

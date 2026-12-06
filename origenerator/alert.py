@@ -14,8 +14,8 @@ ICON_FILE = CHECKOUT / "icon.ico"
 WORK_ON_THIS = WorkOnThis("Origenerator", CHECKOUT)
 
 
-def error(title: str, message: str, *, work_on_this: bool = True) -> None:
-    _show(title, message, error=True, work_on_this=WORK_ON_THIS if work_on_this else None)
+def error(title: str, message: str, *, a_session_can_work_on: bool) -> None:
+    _show(title, message, error=True, work_on_this=WORK_ON_THIS if a_session_can_work_on else None)
 
 
 def warning(title: str, message: str) -> None:

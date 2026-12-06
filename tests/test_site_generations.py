@@ -10,12 +10,20 @@ from origenerator.db import Database
 from origenerator.generation_state import GenerationStatus
 from origenerator.gui.site_generations import (
     NOT_DOWNLOADED,
+    NOT_SET_UP,
     SiteGenerations,
+    a_session_can_work_on,
     why_in_words,
 )
 from origenerator.media import MediaType
 from origenerator.output_places import OutputFolders, OutputPlaces
-from origenerator.site_generation import NEVER_ANSWERED, Made, SiteRefused
+from origenerator.site_generation import (
+    CHROME_FAILED,
+    NEVER_ANSWERED,
+    WINDOW_CLOSED,
+    Made,
+    SiteRefused,
+)
 from origenerator.workflows import workflow_named
 from origenerator.workflows.outside import outside_workflow
 from tests.test_site_items import _webp
@@ -115,7 +123,7 @@ def test_an_image_a_site_refuses_fails_with_the_reason_in_words(making):
     later.run_one()
 
     assert db.get_generation(prompt_id)["status"] == GenerationStatus.ERROR
-    assert heard["failed"] == [(KEY, "madeup did not make the image: the site never answered.")]
+    assert heard["failed"] == [(KEY, "madeup did not make the image: the site never answered.", False)]
 
 
 def test_an_image_that_cannot_be_downloaded_fails(making):
@@ -127,7 +135,7 @@ def test_an_image_that_cannot_be_downloaded_fails(making):
     generations.start_batch(KEY, _its_images(), [ASKED])
     later.run_one()
 
-    assert heard["failed"] == [(KEY, why_in_words("madeup", NOT_DOWNLOADED))]
+    assert heard["failed"] == [(KEY, why_in_words("madeup", NOT_DOWNLOADED), True)]
 
 
 def test_a_download_that_is_no_image_fails_before_anything_is_filed(making):
@@ -137,7 +145,7 @@ def test_a_download_that_is_no_image_fails_before_anything_is_filed(making):
     (prompt_id,) = generations.start_batch(KEY, _its_images(), [ASKED])
     later.run_one()
 
-    assert heard["failed"] == [(KEY, why_in_words("madeup", NOT_DOWNLOADED))]
+    assert heard["failed"] == [(KEY, why_in_words("madeup", NOT_DOWNLOADED), True)]
     assert db.get_generation(prompt_id)["status"] == GenerationStatus.ERROR
 
 
@@ -166,6 +174,22 @@ def test_closing_drops_what_waits_and_closes_the_chrome(making):
 def test_a_reason_the_site_gives_in_its_own_words_is_passed_on():
     assert why_in_words("madeup", "Please revise what you asked for.") == (
         "madeup did not make the image. madeup said: Please revise what you asked for.")
+
+
+def test_a_refusal_in_the_sites_own_words_is_no_failure_a_session_can_work_on(making):
+    generations, _db, later, heard = making(FakeSite(SiteRefused("Please revise what you asked for.")))
+
+    generations.start_batch(KEY, _its_images(), [ASKED])
+    later.run_one()
+
+    ((_key, _said, can_work_on_it),) = heard["failed"]
+    assert not can_work_on_it
+
+
+def test_only_a_failure_on_this_computers_side_is_one_a_session_can_work_on():
+    assert [reason for reason in (NEVER_ANSWERED, WINDOW_CLOSED, CHROME_FAILED, NOT_DOWNLOADED,
+                                  NOT_SET_UP, "Please revise what you asked for.")
+            if a_session_can_work_on(reason)] == [CHROME_FAILED, NOT_DOWNLOADED, NOT_SET_UP]
 
 
 def test_what_a_site_said_is_never_written_to_the_log(making, caplog):

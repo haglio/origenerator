@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from dataclasses import astuple, dataclass
+from dataclasses import astuple, dataclass, replace
 from pathlib import Path
 
 from app_support import library_layout
@@ -21,6 +21,7 @@ _NOT_ALLOWED_IN_A_FOLDER_NAME = re.compile(r'[\s<>:"/\|?*]')
 @dataclass(frozen=True)
 class WorkflowFolders:
     kept_in: Path
+    writes_down_new_names: bool = True
 
     @classmethod
     def kept_beside(cls, thumb_dir: Path) -> WorkflowFolders:
@@ -30,9 +31,17 @@ class WorkflowFolders:
         known = read_json_or_empty(self.kept_in).get(workflow_name)
         if known:
             return known
-        named = locked_update(self.kept_in, lambda folders: {
-            workflow_name: _NOT_ALLOWED_IN_A_FOLDER_NAME.sub("_", shown_as), **folders})
+        if not self.writes_down_new_names:
+            return _folder_named(shown_as)
+        named = locked_update(self.kept_in, lambda folders: {workflow_name: _folder_named(shown_as), **folders})
         return named[workflow_name]
+
+    def read_only(self) -> WorkflowFolders:
+        return replace(self, writes_down_new_names=False)
+
+
+def _folder_named(shown_as: str) -> str:
+    return _NOT_ALLOWED_IN_A_FOLDER_NAME.sub("_", shown_as)
 
 
 def shape_of_a_saved_file(saved: Path) -> str | None:

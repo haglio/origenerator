@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from PySide6.QtWidgets import QRadioButton
 
 from origenerator.gui.param_fields import WorkflowTraits
 from origenerator.gui.param_form import ParamForm
@@ -41,6 +42,11 @@ def _pick(form, key, shown: str) -> None:
     assert index >= 0, f"{key} offers {_offered(form, key)}, not {shown}"
     row.setCurrentIndex(index)
     row.activated.emit(index)
+
+
+def _size_shown(form, *, lying: bool) -> str:
+    return next(radio.toolTip() for radio in form._shape.findChildren(QRadioButton)
+                if radio.text() == ("Landscape" if lying else "Portrait"))
 
 
 def _shown(form, *keys) -> list[str]:
@@ -292,3 +298,58 @@ def test_an_older_videos_model_dropdown_offers_only_the_sites_models(video_form)
     video_form.set_values(A_VIDEO_FROM_BEFORE)
 
     assert _offered(video_form, "model") == ["Swift", "Grand"]
+
+
+def test_a_video_picks_portrait_or_landscape_in_the_place_of_a_width_and_a_height(video_form):
+    video_form.set_values(A_GRAND_VIDEO)
+    video_form._sections["Size"].fold_as_if_pressed(False)
+    video_form.show()
+
+    assert not _row(video_form, "resolution").isVisibleTo(video_form)
+    assert not _row(video_form, "aspect_ratio").isVisibleTo(video_form)
+    assert video_form._shape.isVisibleTo(video_form)
+    assert video_form._shape.lies_down() is False
+    assert video_form._swap_dimensions_btn is None
+
+
+def test_each_shape_says_its_size_at_the_quality_picked(video_form):
+    video_form.set_values(A_GRAND_VIDEO)
+
+    assert (_size_shown(video_form, lying=False), _size_shown(video_form, lying=True)) == (
+        "360 × 640", "640 × 360")
+
+    _pick(video_form, "quality", "Mid")
+
+    assert _size_shown(video_form, lying=True) == "320 × 180"
+
+
+def test_picking_landscape_asks_for_the_size_lying_down(video_form):
+    video_form.set_values(A_GRAND_VIDEO)
+    told = []
+    video_form.changed.connect(lambda: told.append(video_form.get_values()["resolution"]))
+
+    video_form._shape.press(True)
+
+    values = video_form.get_values()
+    assert (values["resolution"], values["aspect_ratio"]) == ("640x360", "16:9")
+    assert told[-1] == "640x360"
+    assert video_form._shape.lies_down() is True
+
+
+def test_an_older_video_shows_its_shape_and_keeps_its_record_until_the_other_is_picked(video_form):
+    video_form.set_values(A_VIDEO_FROM_BEFORE)
+
+    assert video_form._shape.lies_down() is False
+
+    video_form._shape.press(False)
+
+    values = video_form.get_values()
+    assert (values["resolution"], values["aspect_ratio"]) == ("720x1280", "2:3")
+
+
+def test_an_image_keeps_its_width_and_height_rows(form):
+    form._sections["Size"].fold_as_if_pressed(False)
+    form.show()
+
+    assert form._shape is None
+    assert _row(form, "resolution").isVisibleTo(form)

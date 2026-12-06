@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QSignalBlocker
-from PySide6.QtWidgets import QComboBox
+from PySide6.QtCore import QSignalBlocker, Signal
+from PySide6.QtWidgets import QButtonGroup, QComboBox, QHBoxLayout, QRadioButton, QWidget
+from shared_ui.spacing import BUTTON_GROUP_GAP
 
 from origenerator.sites import DURATION, NAMED_AS_TODAY, SiteOptions, lies_down, size_of
 
@@ -35,10 +36,47 @@ def _offer_only_the_sites_and_the_one_held(dropdown: QComboBox, the_sites: tuple
                 dropdown.removeItem(row)
 
 
+class ShapeRadios(QWidget):
+    picked = Signal(bool)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._standing, self._lying = QRadioButton("Portrait"), QRadioButton("Landscape")
+        self._either = QButtonGroup(self)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(BUTTON_GROUP_GAP)
+        for lying, radio in self._by_lying().items():
+            self._either.addButton(radio)
+            row.addWidget(radio)
+            radio.clicked.connect(lambda _checked, lying=lying: self.picked.emit(lying))
+        row.addStretch(1)
+
+    def _by_lying(self) -> dict[bool, QRadioButton]:
+        return {False: self._standing, True: self._lying}
+
+    def show_shape(self, lying: bool | None, sizes: dict[bool, str]) -> None:
+        self._either.setExclusive(False)
+        for way, radio in self._by_lying().items():
+            radio.setChecked(way is lying)
+            radio.setEnabled(way in sizes or way is lying)
+            size = size_of(sizes.get(way, ""))
+            radio.setToolTip(f"{size[0]} × {size[1]}" if size else "")
+        self._either.setExclusive(True)
+
+    def lies_down(self) -> bool | None:
+        return next((way for way, radio in self._by_lying().items() if radio.isChecked()), None)
+
+    def press(self, lying: bool) -> None:
+        self._by_lying()[lying].click()
+
+
 class SiteDropdowns:
     def __init__(self, options: SiteOptions, dropdowns: dict[str, QComboBox],
-                 show_row: Callable[[str, bool], None], changed: Callable[[], None]):
+                 show_row: Callable[[str, bool], None], changed: Callable[[], None],
+                 shape: ShapeRadios | None = None):
         self._options, self._show_row, self._changed = options, show_row, changed
+        self._shape = shape
         self._model, self._style, self._quality = (dropdowns[key] for key in (MODEL, STYLE, QUALITY))
         self._width, self._height = dropdowns[WIDTH_ROW], dropdowns[HEIGHT_ROW]
         self._duration = dropdowns.get(DURATION)
@@ -48,6 +86,10 @@ class SiteDropdowns:
         self._quality.activated.connect(lambda _row: self._follow_the_model_and_quality())
         self._width.activated.connect(self._height.setCurrentIndex)
         self._height.activated.connect(self._width.setCurrentIndex)
+        if shape is not None:
+            show_row(WIDTH_ROW, False)
+            show_row(HEIGHT_ROW, False)
+            shape.picked.connect(self._on_shape_picked)
         self.offer_what_the_site_allows()
 
     def filled(self, params: dict) -> None:
@@ -66,12 +108,28 @@ class SiteDropdowns:
 
     def swap(self) -> None:
         lying = lies_down(self._width.currentData() or "")
+        if lying is not None:
+            self._lie(not lying)
+
+    def _lie(self, lying: bool) -> None:
         for row in range(self._width.count()):
-            other = lies_down(self._width.itemData(row) or "")
-            if lying is not None and other is not None and other != lying:
+            if lies_down(self._width.itemData(row) or "") is lying:
                 self._width.setCurrentIndex(row)
                 self._height.setCurrentIndex(row)
                 return
+
+    def _on_shape_picked(self, lying: bool) -> None:
+        if lies_down(self._width.currentData() or "") is not lying:
+            self._lie(lying)
+        self._show_shape()
+        self._changed()
+
+    def _show_shape(self) -> None:
+        if self._shape is None:
+            return
+        offered = self._options.sizes_under(self._model_today(), self._quality.currentData() or "")
+        self._shape.show_shape(lies_down(self._width.currentData() or ""),
+                               {lies_down(size): size for size in offered.values()})
 
     def offer_what_the_site_allows(self) -> None:
         model = self._model_today()
@@ -85,6 +143,7 @@ class SiteDropdowns:
                        self._quality.currentData() or "")
         self._offer_durations(model)
         self._offer_sizes(self._width.currentData() or "", self._height.currentData() or "")
+        self._show_shape()
 
     def _offer_durations(self, model: str) -> None:
         if self._duration is None:

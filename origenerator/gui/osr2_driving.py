@@ -8,20 +8,20 @@ from PySide6.QtWidgets import QApplication
 
 from origenerator.gui import omnipause
 from origenerator.gui.osr2_control import Osr2Control
-from origenerator.osr2_driver import Osr2Driver
 from origenerator.osr2_motion_driver import Osr2MotionDriver
+from origenerator.script_on_the_funestra import ScriptOnTheFunestra
 
 
 class Osr2Driving(QObject):
-    def __init__(self, surface_in_front: Callable[[], object], *, hosted: bool,
+    def __init__(self, slideshow_in_front: Callable[[], object], *, hosted: bool,
                  motion: Osr2MotionDriver | None = None, waits_for_the_window: bool = False,
                  parent=None) -> None:
         super().__init__(parent)
-        self._surface_in_front = surface_in_front
+        self._slideshow_in_front = slideshow_in_front
         self._waits_for_the_window = waits_for_the_window
         self.motion = None if hosted else (
             motion if motion is not None else Osr2MotionDriver(parent=self))
-        self.driver = Osr2Driver(parent=self) if self.motion is not None else None
+        self.driver = ScriptOnTheFunestra() if self.motion is not None else None
         for device in self._device():
             omnipause.holds(device)
         self.control = Osr2Control(self.motion, script=self.driver, parent=self)
@@ -54,7 +54,7 @@ class Osr2Driving(QObject):
         try:
             held = self.motion.held is not None
             engaged = self.control.engaged() and not self._waits_for_the_window
-            in_front = self._surface_in_front()
+            in_front = self._slideshow_in_front()
             target = (in_front.osr2_drive_target()
                       if in_front is not None and engaged and not held
                       else None)
@@ -69,7 +69,7 @@ class Osr2Driving(QObject):
             self._reconciling = False
 
     @staticmethod
-    def _end(sender: Osr2Driver | Osr2MotionDriver, *, succeeded: bool) -> None:
+    def _end(sender: ScriptOnTheFunestra | Osr2MotionDriver, *, succeeded: bool) -> None:
         if succeeded:
             sender.hand_over()
         else:

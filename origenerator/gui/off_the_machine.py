@@ -16,8 +16,8 @@ from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 from origenerator import (
     config,
-    osr2_driver,
     osr2_motion_driver,
+    script_on_the_funestra,
     toast_raising,
 )
 from origenerator.gui import job_queue, link_listener, osr2_controls, toasts
@@ -60,7 +60,7 @@ def keep_off_the_device(setattr) -> None:
         def send_position(self, pos, interval_ms): pass
         def close(self): pass
 
-    setattr(osr2_driver, "Osr2Broker", lambda *a, **k: _NoDevice())
+    setattr(script_on_the_funestra, "ask_the_broker", lambda verb: None)
     setattr(osr2_motion_driver, "Osr2Broker", lambda *a, **k: _NoDevice())
     class _ABrokerWithTheDeviceThere:
         latest = BrokerState(pid=os.getpid(), mode=Osr2Mode.CONTROLLED, trouble=None)

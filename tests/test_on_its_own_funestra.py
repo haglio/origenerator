@@ -28,14 +28,14 @@ from shared_ui.message_shape import (
 from shared_ui.message_window import MessageWindow
 from shared_ui.testing import appending_to
 
-from origenerator import osr2_driver
+from origenerator import script_on_the_funestra
 from origenerator.gui.funestra_slideshow import Playing
 from origenerator.gui.hud_nav_map import NavMapNeighbors, NavMapRow
 from origenerator.gui.inflight import InFlightItem, RunReading
-from origenerator.gui.on_its_own_funestra import HudWear
+from origenerator.gui.on_its_own_funestra import HudWear, PlayerOnItsOwnFunestra
 from origenerator.gui.slideshow_pace import SlideshowPace
 from origenerator.gui.slideshow_wiring import HudFacts, SlideshowActions
-from origenerator.osr2_driver import DriveScripts
+from origenerator.script_on_the_funestra import DriveScripts
 from origenerator.slideshow import LIVE, Slide, SlideshowFilters, in_order
 from tests.funscript_files import back_and_forth_actions, write_funscript
 from tests.marked_words import words
@@ -2129,7 +2129,7 @@ def test_the_next_video_s_funscript_is_read_before_it_comes_on(qtbot, tmp_path, 
         read.append(path.name)
         return read_actions(path)
 
-    monkeypatch.setattr(osr2_driver, "SCRIPTS", DriveScripts(read=reading, now_ns=lambda: 2**62))
+    monkeypatch.setattr(script_on_the_funestra, "SCRIPTS", DriveScripts(read=reading, now_ns=lambda: 2**62))
     view = _standalone([(str(first), "video"), (str(following), "video")],
                        shuffle=lambda order: None)
 
@@ -3163,6 +3163,48 @@ def test_the_drive_is_told_where_the_video_has_got_to_since_the_funestra_last_sa
     clock.now += 0.1
 
     assert view.player.position() == 12445
+
+
+def test_the_drive_is_told_the_funestra_drives_the_osr2_from_its_videos_funscript(qtbot):
+    view = _view(qtbot, [("b.mp4", "video", "id-b")])
+
+    view.player.let_the_script_drive(True)
+    view.player.let_the_script_drive(False)
+
+    assert view.program.sent[-2:] == ["SET_TCODE_ENABLED 1", "SET_TCODE_ENABLED 0"]
+
+
+def test_the_drive_is_told_the_funestra_holds_the_scripts_depth_to_the_max_intensity(qtbot):
+    view = _view(qtbot, [("b.mp4", "video", "id-b")])
+
+    view.player.set_max_intensity(60)
+
+    assert view.program.sent[-1] == "SET_MAX_INTENSITY 60"
+
+
+@pytest.mark.parametrize(("has_funscript", "resting", "drives"),
+                         [("1", "0", True), ("1", "1", False), ("0", "0", False)])
+def test_the_script_has_the_osr2_while_the_funestra_has_one_that_is_not_resting(
+        has_funscript, resting, drives):
+    player = PlayerOnItsOwnFunestra(lambda: 0.0, send=lambda _verb: True)
+
+    player.heard({"position_ms": "0", "has_funscript": has_funscript,
+                  "funscript_resting": resting})
+
+    assert player.script_drives is drives
+
+
+def test_the_slideshow_says_when_its_funestra_takes_the_osr2_or_gives_it_up(qtbot):
+    view = _view(qtbot, [("b.mp4", "video", "id-b")])
+    turns = []
+    view.slideshow.script_turn_changed.connect(lambda: turns.append(view.player.script_drives))
+    fields = {"position_ms": "0", "has_funscript": "1", "funscript_resting": "0"}
+
+    view.shown._heard_from_the_funestra(fields, {})
+    view.shown._heard_from_the_funestra(fields, {})
+    view.shown._heard_from_the_funestra({**fields, "funscript_resting": "1"}, {})
+
+    assert turns == [True, False]
 
 
 def test_a_paused_video_stays_where_the_funestra_last_said(qtbot):

@@ -67,6 +67,22 @@ def test_an_image_is_made_by_filling_the_page_and_reading_what_it_says_it_made()
                         ("run", SCRIPT)]
 
 
+def test_what_is_asked_of_a_page_that_drops_its_address_is_left_on_the_page_for_the_script():
+    page = FakePage(answers=[{"video": "https://example.com/a.mp4"}])
+
+    made_on(page, ADDRESS, SCRIPT, asked="ft=made-up", until=without_waiting)
+
+    assert page.did[-2:] == [("run", 'window.funTimeAsked = "ft=made-up"'), ("run", SCRIPT)]
+
+
+def test_a_site_passes_on_what_is_asked_of_such_a_page():
+    page = FakePage(answers=[{"video": "https://example.com/a.mp4"}])
+
+    _site(FakeChrome(page)).make(ADDRESS, asked="ft=made-up")
+
+    assert ("run", 'window.funTimeAsked = "ft=made-up"') in page.did
+
+
 def test_a_video_the_page_says_it_made_is_read_the_same_way():
     page = FakePage(answers=[{"video": "https://example.com/a.mp4", "seed": 9}])
 

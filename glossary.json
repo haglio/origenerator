@@ -268,13 +268,9 @@
       "status": "ruled",
       "ruled": "2026-10-25, CLAUDE.md, One word per thing: an item is an image or a video; 2026-12-06: a saved name is moved to the new word too, never kept",
       "keep": [
-        "picture_state",
-        "picture_states",
-        "pictures_being_looked_over",
         "\"photo_stamps\"",
         "\"shared_photos\"",
         "IMAGES_BEFORE_THEIR_RENAME = \"pictures\"",
-        "\"outside picture:\"",
         "close-up photo of",
         "ItemType.IMAGE: \"photo\"",
         "(\"photo\", \"photograph\""

@@ -44,7 +44,7 @@ from origenerator.gui.slideshow_hud import (
     THE_SLIDESHOWS_OWN,
     HudPlacement,
 )
-from origenerator.osr2_controls_commands import shape_press
+from origenerator.osr2_controls_commands import orientation_press
 from origenerator.slideshow_buttons import PRESSES_ON_THE_QUEUE, answer, answer_pressed_over
 
 logger = logging.getLogger(__name__)
@@ -144,7 +144,7 @@ class _WhereTheFunestraIs(QWidget):
 
 
 class OnItsOwnFunestra(QObject):
-    def __init__(self, program, shape: str, actions, wiring: OwnWiring = USUAL_WIRING, *,
+    def __init__(self, program, orientation: str, actions, wiring: OwnWiring = USUAL_WIRING, *,
                  asks=None, message=None, genau=None, parent=None) -> None:
         super().__init__(parent)
         self._program = program
@@ -154,7 +154,7 @@ class OnItsOwnFunestra(QObject):
         self._actions = actions
         self._motion = wiring.motion
         self._clock = wiring.clock
-        self._hud_shape = shape
+        self._hud_orientation = orientation
         self._corner, self._minimized = HudCorner.UPPER_LEFT, False
         self._collapse = self._open_in = self._put_in = None
         self._slideshow = None
@@ -163,7 +163,7 @@ class OnItsOwnFunestra(QObject):
         self._over: QRect | None = None
         self.over_the_funestra = _WhereTheFunestraIs()
         self.queue_foot = QueueFoot(actions, beside=lambda: self.over_the_funestra)
-        self._hud = HudOnFile(program.channel.hud_file, shape, self.queue_foot)
+        self._hud = HudOnFile(program.channel.hud_file, orientation, self.queue_foot)
         self._player = PlayerOnItsOwnFunestra(wiring.clock, send=program.channel.send)
         self.channel = _FollowedChannel(program.channel, self, genau)
         self.channel.heard.connect(self._heard_from_the_funestra)
@@ -202,16 +202,16 @@ class OnItsOwnFunestra(QObject):
             return None
         return self._over
 
-    def wear_the_hud(self, shape: str, wear: HudWear = NO_WEAR) -> None:
-        self._hud_shape = shape
-        self._hud.wear(shape)
+    def wear_the_hud(self, orientation: str, wear: HudWear = NO_WEAR) -> None:
+        self._hud_orientation = orientation
+        self._hud.wear(orientation)
         self._corner, self._minimized = wear.corner, wear.minimized
         self._collapse, self._open_in, self._put_in = wear.collapse, wear.open_in, wear.put_in
         self.hud_changed()
 
     @property
-    def hud_shape(self) -> str:
-        return self._hud_shape
+    def hud_orientation(self) -> str:
+        return self._hud_orientation
 
     def set_hud_place(self, corner, minimized: bool) -> None:
         if (corner, minimized) != (self._corner, self._minimized):
@@ -266,12 +266,12 @@ class OnItsOwnFunestra(QObject):
             self._genau.set_paused(self._paused or not genau_shows)
 
     def hud_changed(self) -> None:
-        if self._slideshow is None or not self._up or not self._hud_shape:
+        if self._slideshow is None or not self._up or not self._hud_orientation:
             return
         placed = {"hud_corner": self._corner, "hud_minimized": self._minimized,
                   "active": True}
         if self._mode is MainMode.GENAU:
-            self._hud.publish_built(partial(self._genau.hud_model, self._hud_shape), **placed)
+            self._hud.publish_built(partial(self._genau.hud_model, self._hud_orientation), **placed)
             return
         self._hud.publish(
             self._slideshow,
@@ -302,7 +302,7 @@ class OnItsOwnFunestra(QObject):
 
     def _route(self, command: str, said_at: float | None) -> bool:
         verb, _, payload = command.partition("|")
-        action, path = shape_press(self._hud_shape, verb, payload)
+        action, path = orientation_press(self._hud_orientation, verb, payload)
         if action in PRESSES_ON_THE_QUEUE:
             self.queue_foot.press(action, path)
         elif action in _MODES_PICKED:
@@ -322,7 +322,7 @@ class OnItsOwnFunestra(QObject):
             self._change_the_sound(action)
         elif (rate := playback_rate(action)) is not None:
             self.channel.send(rate)
-        elif command == minimize_funestra_button(self._hud_shape).command:
+        elif command == minimize_funestra_button(self._hud_orientation).command:
             self._program.minimize()
         else:
             return answer_pressed_over(self._slideshow, action, "", said_at)

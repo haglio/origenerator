@@ -17,19 +17,19 @@ from origenerator.media import MediaType, ShownFile
 SQUARE = 1.0
 
 
-def rows_for(count: int, width: int, height: int, *, shape: float) -> int:
+def rows_for(count: int, width: int, height: int, *, aspect: float) -> int:
     if count <= 0 or width <= 0 or height <= 0:
         return 0
     best = None
     for rows in range(1, count + 1):
-        cell_shape = (width / math.ceil(count / rows)) / (height / rows)
-        mismatch = abs(math.log(cell_shape / shape))
+        cell_aspect = (width / math.ceil(count / rows)) / (height / rows)
+        mismatch = abs(math.log(cell_aspect / aspect))
         if best is None or mismatch < best[0]:
             best = (mismatch, rows)
     return best[1]
 
 
-def shape_of(sizes: list[QSize]) -> float:
+def orientation_of(sizes: list[QSize]) -> float:
     known = [size for size in sizes if size.isValid() and not size.isEmpty()]
     if not known:
         return SQUARE
@@ -72,24 +72,24 @@ class _Image(NamedTuple):
 class _Video(NamedTuple):
     player: QMediaPlayer
     surface: VideoSurface
-    shape: QSize
+    dimensions: QSize
 
     def size(self) -> QSize:
-        return self.shape
+        return self.dimensions
 
 
 class _Read(NamedTuple):
     file: ShownFile
     image: QImage | None
-    shape: QSize
+    dimensions: QSize
 
 
 def _read(file: ShownFile) -> _Read | None:
     if not _is_file(file.path):
         return None
     if file.media_type == MediaType.VIDEO:
-        shape = QImageReader(str(file.thumbnail)).size() if _is_file(file.thumbnail) else QSize()
-        return _Read(file, None, shape)
+        dimensions = QImageReader(str(file.thumbnail)).size() if _is_file(file.thumbnail) else QSize()
+        return _Read(file, None, dimensions)
     image = QImage(str(file.path))
     return None if image.isNull() else _Read(file, image, image.size())
 
@@ -113,11 +113,11 @@ class InlineGallery(QWidget):
         if self._asked is not asked:
             return
         self._shown = [_Image(QPixmap.fromImage(read.image)) if read.image is not None
-                       else self._playing(read.file, read.shape) for read in reads]
+                       else self._playing(read.file, read.dimensions) for read in reads]
         self._place_the_videos()
         self.update()
 
-    def _playing(self, file: ShownFile, shape: QSize) -> _Video:
+    def _playing(self, file: ShownFile, dimensions: QSize) -> _Video:
         surface = VideoSurface(self)
         surface.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         player = self._make_player(self)
@@ -126,7 +126,7 @@ class InlineGallery(QWidget):
         player.setSource(QUrl.fromLocalFile(str(Path(file.path))))
         _play_unless(omnipause.frozen(), player)
         surface.show()
-        return _Video(player, surface, shape)
+        return _Video(player, surface, dimensions)
 
     def clear(self) -> None:
         self._asked = None
@@ -150,7 +150,7 @@ class InlineGallery(QWidget):
         if not self._shown:
             return []
         rows = rows_for(len(self._shown), self.width(), self.height(),
-                        shape=shape_of([shown.size() for shown in self._shown]))
+                        aspect=orientation_of([shown.size() for shown in self._shown]))
         laid = []
         for row, columns in enumerate(row_counts(len(self._shown), rows)):
             top = round(row * self.height() / rows)
@@ -164,7 +164,7 @@ class InlineGallery(QWidget):
     def _place_the_videos(self) -> None:
         for shown, cell in zip(self._shown, self.cells(), strict=True):
             if isinstance(shown, _Video):
-                shown.surface.setGeometry(fitted_into(cell, shown.shape))
+                shown.surface.setGeometry(fitted_into(cell, shown.dimensions))
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)

@@ -53,7 +53,7 @@ def test_a_slideshow_put_on_the_monitor_it_has_moves_nothing():
 
 
 @pytest.mark.parametrize("saved", [None, "sideways", 3])
-def test_a_saved_side_that_is_no_shape_leaves_core_where_it_was(saved):
+def test_a_saved_side_that_is_no_orientation_leaves_core_where_it_was(saved):
     sides = TwoScreens()
 
     sides.put_core_on(saved)

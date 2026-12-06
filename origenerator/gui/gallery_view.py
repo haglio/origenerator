@@ -74,14 +74,14 @@ from origenerator.gallery.collection import (
     FolderCollection,
     folder_collection,
 )
-from origenerator.gallery.shapes import (
+from origenerator.gallery.orientations import (
     SEPARATE as _SEPARATE,
 )
-from origenerator.gallery.shapes import (
+from origenerator.gallery.orientations import (
     TOGETHER as _TOGETHER,
 )
-from origenerator.gallery.shapes import (
-    shape_holding as _shape_holding,
+from origenerator.gallery.orientations import (
+    orientation_holding as _orientation_holding,
 )
 from origenerator.gallery_edits import (
     GalleryEdits,
@@ -145,7 +145,7 @@ from origenerator.gui.gallery_tree import (
 )
 from origenerator.gui.gallery_tree import (
     GalleryTree,
-    ShapeModel,
+    OrientationModel,
     takes_a_favorite,
 )
 from origenerator.gui.gallery_view_parts import NO_SHARED, Shared
@@ -185,12 +185,12 @@ from origenerator.gui.prompt_reveal import reveal_prompt
 from origenerator.gui.request_aims import RequestAims
 from origenerator.gui.shown_job_queue import ShownJobQueue, read_foreign_queue
 from origenerator.gui.site_generations import SiteGenerations
+from origenerator.gui.slideshow_clip_seconds import ClipSeconds
 from origenerator.gui.slideshow_director import (
     DirectorSources,
     DirectorSurroundings,
     SlideshowDirector,
 )
-from origenerator.gui.slideshow_pace import ClipSeconds
 from origenerator.gui.slideshow_wiring import Listing
 from origenerator.gui.sort_by import SortBy
 from origenerator.gui.starting_rows import StartingRows
@@ -203,20 +203,20 @@ from origenerator.gui.toc_editing import (
 from origenerator.gui.two_screens import TwoScreens
 from origenerator.gui.voice_router import VoiceRouter, VoiceSources, VoiceSwitches
 from origenerator.item_names import ItemNames
-from origenerator.item_shape import (
+from origenerator.item_orientation import (
     base_of as _base_of,
 )
-from origenerator.item_shape import (
+from origenerator.item_orientation import (
+    orientation_key,
     plays_in_a_slideshow,
-    requested_shape,
-    row_shape,
-    shaped_key,
+    requested_orientation,
+    row_orientation,
     what_plays_at,
 )
-from origenerator.item_shape import (
-    shape_of as _shape_of,
+from origenerator.item_orientation import (
+    orientation_of as _orientation_of,
 )
-from origenerator.item_shape import (
+from origenerator.item_orientation import (
     split_key as _split_collection_key,
 )
 from origenerator.job_rows import JobRows
@@ -238,11 +238,11 @@ logger = logging.getLogger(__name__)
 
 _POLL_INTERVAL_MS = 1500
 _FOLDERS_A_CLICK_KEEPS_LISTED = 16
-_SATELLITE_SHAPES = ("portrait", "landscape")
+_SATELLITE_ORIENTATIONS = ("portrait", "landscape")
 
 
 def _row_under(row, folder_key: str):
-    if row is None or _shape_of(folder_key) is not None:
+    if row is None or _orientation_of(folder_key) is not None:
         return None
     return next((child for child in (row.child(i) for i in range(row.childCount()))
                  if _base_of(child.data(0, _TREE_KEY_ROLE)) == folder_key), None)
@@ -365,9 +365,9 @@ class GalleryView(QWidget):
                 if item.key not in on_a_site]
 
     def every_satellite_has_its_list(self) -> bool:
-        return all(self.slideshows.region_slideshow(shape) is not None
-                   for shape in _SATELLITE_SHAPES
-                   if self._fun_time is not None and self._fun_time.funestra(shape) is not None)
+        return all(self.slideshows.region_slideshow(orientation) is not None
+                   for orientation in _SATELLITE_ORIENTATIONS
+                   if self._fun_time is not None and self._fun_time.funestra(orientation) is not None)
 
     def build_the_rest(self) -> None:
         for piece in self.pieces_of_the_rest():
@@ -592,7 +592,7 @@ class GalleryView(QWidget):
         self._tree.draw_at_the_huds_scale(hosted=self._fun_time is not None)
 
     def _build_toc_pane(self):
-        self._tree.shapes_changed.connect(self._on_shapes_changed)
+        self._tree.orientations_changed.connect(self._on_orientations_changed)
         self._tree.currentItemChanged.connect(self._on_folder_selected)
         # Qt emits itemSelectionChanged after currentItemChanged, so the selection has the last word on what the panes show.
         self._tree.itemSelectionChanged.connect(self._on_tree_selection_changed)
@@ -1067,7 +1067,7 @@ class GalleryView(QWidget):
         if self.rest_built:
             self._rebuild(rows, meta, prepared=prepared)
         else:
-            self.library.take(rows, meta, self._tree.shapes, prepared)
+            self.library.take(rows, meta, self._tree.orientations, prepared)
         self.slideshows.library_moved()
 
     def _poll(self):
@@ -1096,11 +1096,11 @@ class GalleryView(QWidget):
                         lambda polled: self._finish_poll_rebuild(polled, read_at))
 
     def _read_and_work_out(self, last, *, even_unmoved: bool = False) -> Callable[[], Read]:
-        library, index, shapes = self.library, self.search.index, tuple(self._tree.shapes)
+        library, index, orientations = self.library, self.search.index, tuple(self._tree.orientations)
         folders_listed = self._folders_listed_at_the_last_redraw
 
         def work() -> Read:
-            read = library.read_and_prepare(last, shapes, even_unmoved=even_unmoved)
+            read = library.read_and_prepare(last, orientations, even_unmoved=even_unmoved)
             prepared = read.prepared
             if prepared is None:
                 return read
@@ -1146,7 +1146,7 @@ class GalleryView(QWidget):
     def _redraw(self, rows, meta, prepared: Prepared | None):
         with self._standing_where_the_view_stood():
             trash_collection.settle_regenerations(self._db)
-            library = self.library.take(rows, meta, self._tree.shapes, prepared)
+            library = self.library.take(rows, meta, self._tree.orientations, prepared)
             drawn_from = self.library.drawn_from
             self.combine.offer_the_actions(library.animations_made)
             rows = library.rows
@@ -1198,7 +1198,7 @@ class GalleryView(QWidget):
             self.toc.return_to(toc_place)
 
     def _draw_the_toc(self, library) -> None:
-        trees = {shape: library.tree(shape) for shape in self._tree.shapes}
+        trees = {orientation: library.tree(orientation) for orientation in self._tree.orientations}
         self.toc.populate(
             self._build_sides(trees), folder_meta=self.library.folder_meta,
             recently_worked=library.recently_worked(trees),
@@ -1215,12 +1215,12 @@ class GalleryView(QWidget):
             self._tree.setCurrentItem(item)
 
     def _build_sides(self, trees):
-        return [ShapeModel(
-            shape=shape,
-            tree_model=trees[shape],
-            custom_collections=gallery.outermost(self.library.customs_by_shape[shape]),
-            collection_counts=self._gallery_pane.collection_counts(shape),
-        ) for shape in self._tree.shapes]
+        return [OrientationModel(
+            orientation=orientation,
+            tree_model=trees[orientation],
+            custom_collections=gallery.outermost(self.library.customs_by_orientation[orientation]),
+            collection_counts=self._gallery_pane.collection_counts(orientation),
+        ) for orientation in self._tree.orientations]
 
     def open_folders(self) -> list[str]:
         return sorted(self.toc.folders_left_open())
@@ -1229,18 +1229,18 @@ class GalleryView(QWidget):
         if isinstance(saved, list):
             self.toc.leave_folders_open(key for key in saved if isinstance(key, str))
 
-    def toc_shapes(self) -> list[str]:
+    def toc_orientations(self) -> list[str]:
         return list(self._tree.chosen_sides)
 
     def set_toc_sides(self, saved) -> None:
-        self._tree.choose_shapes(_TOGETHER if saved == list(_TOGETHER) else _SEPARATE)
+        self._tree.choose_orientations(_TOGETHER if saved == list(_TOGETHER) else _SEPARATE)
 
-    def _on_shapes_changed(self):
+    def _on_orientations_changed(self):
         if not self.toc.built:
             return
         stop_spinning = spin_the_pointer()
         try:
-            self.library.show_sides(self._tree.shapes)
+            self.library.show_sides(self._tree.orientations)
             with (self._button_aims.filling(),
                   self._gallery_pane.listing_the_jobs_once(),
                   self._standing_where_the_view_stood()):
@@ -1359,7 +1359,7 @@ class GalleryView(QWidget):
             self.search.follow_the_folder()
             self.search.run()
             return
-        base, shape = _split_collection_key(self.toc.listed_key())
+        base, orientation = _split_collection_key(self.toc.listed_key())
         collection = folder_collection(base)
         self._experiments_bar.setVisible(collection is not None
                                          and collection.which == _EXPERIMENTS_KEY)
@@ -1370,7 +1370,7 @@ class GalleryView(QWidget):
             self._gallery_pane.show_empty()
             return
         if collection is not None:
-            self._open_collection(collection, shape, current)
+            self._open_collection(collection, orientation, current)
             return
         group = current.data(0, _GROUP_ROLE)
         here = self.toc.selected_folder_key()
@@ -1398,7 +1398,7 @@ class GalleryView(QWidget):
         self._gallery_pane.apply_selection(first, Qt.KeyboardModifier.NoModifier)
         return first
 
-    def _open_collection(self, collection: FolderCollection, shape: str | None, item):
+    def _open_collection(self, collection: FolderCollection, orientation: str | None, item):
         if collection.which == _EXPERIMENTS_KEY:
             self._sync_experiments_bar()
         folder = item.data(0, _GROUP_ROLE)
@@ -1412,7 +1412,7 @@ class GalleryView(QWidget):
             self._update_folder_average(folder)
         self._clear_metadata()
         self._gallery_pane.show_collection(
-            collection.key, shape,
+            collection.key, orientation,
             under=() if folder is None else (gallery.child_groups(folder),
                                              self.toc.collections_in(item)))
         self._navigation.record()
@@ -1694,7 +1694,7 @@ class GalleryView(QWidget):
 
     def _go_to_populating_folder(self, _href: str):
         self._tree.setCurrentItem(self.toc.collection_item(_POPULATING_KEY,
-                                                           self.toc.shape_in_view()))
+                                                           self.toc.orientation_in_view()))
 
     def rows_to_play(self) -> list[dict]:
         rows = [] if self._in_the_trash() else self._gallery_pane.collection_rows()
@@ -1712,7 +1712,7 @@ class GalleryView(QWidget):
         return Listing(location=self.slideshow_location(), rows=tuple(self.rows_to_play()),
                        shown=tuple(self.listed_prompt_ids()),
                        picked=tuple(self.selected_prompt_ids()),
-                       subject=self.slideshow_subject(), shape=self.toc.shape_in_view(),
+                       subject=self.slideshow_subject(), orientation=self.toc.orientation_in_view(),
                        latest=pane.showing_all_items() and not pane.showing_search())
 
     def slideshow_subject(self) -> str:
@@ -1881,8 +1881,8 @@ class GalleryView(QWidget):
     def close_the_slideshows(self) -> None:
         self.slideshows.close_the_slideshows()
 
-    def fill_the_region(self, shape: str) -> None:
-        self.slideshows.fill_the_region(shape)
+    def fill_the_region(self, orientation: str) -> None:
+        self.slideshows.fill_the_region(orientation)
 
     def queue_request(self, row, workflow, params, spoken, revision) -> tuple[str, str]:
         name = row.get("workflow_name") or ""
@@ -1943,14 +1943,14 @@ class GalleryView(QWidget):
     def accept_what_the_mic_was_not_sure_of(self) -> bool:
         return self._voice.accept()
 
-    def hud_place(self, shape: str) -> tuple:
-        return self.slideshows.hud_place(shape)
+    def hud_place(self, orientation: str) -> tuple:
+        return self.slideshows.hud_place(orientation)
 
-    def tell_the_hud(self, shape: str, action: str, argument: str) -> None:
-        self.slideshows.tell_the_hud(shape, action, argument)
+    def tell_the_hud(self, orientation: str, action: str, argument: str) -> None:
+        self.slideshows.tell_the_hud(orientation, action, argument)
 
-    def region_slideshow(self, shape: str):
-        return self.slideshows.region_slideshow(shape)
+    def region_slideshow(self, orientation: str):
+        return self.slideshows.region_slideshow(orientation)
 
     def favorite_generation(self, prompt_id: str, favorite: bool = True):
         self.set_items_favorite([prompt_id], favorite)
@@ -2021,8 +2021,8 @@ class GalleryView(QWidget):
 
     def _launched_side(self, key: str) -> str:
         job = self._jobs.job_for(key)
-        asked = requested_shape(job.params) if job is not None else None
-        return _shape_holding(asked, self._tree.shapes) or self.toc.shape_in_view()
+        asked = requested_orientation(job.params) if job is not None else None
+        return _orientation_holding(asked, self._tree.orientations) or self.toc.orientation_in_view()
 
     def _reveal_reroll(self, key: str):
         self.search.leave()
@@ -2369,8 +2369,8 @@ class GalleryView(QWidget):
             self._re_aim_every_button()
 
     def _recount_the_collections(self) -> None:
-        for shape in self._tree.shapes:
-            self.toc.set_collection_counts(shape, self._gallery_pane.collection_counts(shape))
+        for orientation in self._tree.orientations:
+            self.toc.set_collection_counts(orientation, self._gallery_pane.collection_counts(orientation))
 
     def _draw_a_folders_favorite(self, key: str, favorite: bool) -> None:
         if not self._redrew_the_favorites_collection():
@@ -2378,12 +2378,12 @@ class GalleryView(QWidget):
 
     def _redrew_the_favorites_collection(self) -> bool:
         self._recount_the_collections()
-        base, shape = _split_collection_key(self.selected_folder_key())
+        base, orientation = _split_collection_key(self.selected_folder_key())
         collection = folder_collection(base)
         if collection is None or collection.which != _FAVORITES_KEY:
             return False
         place = self._gallery_pane.place()
-        self._gallery_pane.show_collection(collection.key, shape)
+        self._gallery_pane.show_collection(collection.key, orientation)
         self._gallery_pane.return_to(place)
         return True
 
@@ -2579,7 +2579,7 @@ class GalleryView(QWidget):
         row = self._db.get_generation(prompt_id)
         if row is None:
             held = self.row_for(prompt_id)
-            return self.toc.item_for(shaped_key(_TRASH_KEY, row_shape(held))) if held else None
+            return self.toc.item_for(orientation_key(_TRASH_KEY, row_orientation(held))) if held else None
         key = self.library.folder_key_of(row)
         return self.toc.item_for(key) if key else None
 

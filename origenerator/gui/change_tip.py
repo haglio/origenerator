@@ -49,12 +49,12 @@ def fitted(thumbnail: str | None, box: QSize) -> QTextImageFormat | None:
 
 
 def _write_comparison(cursor: QTextCursor, *thumbnails: str | None) -> None:
-    shape = QTextTableFormat()
-    shape.setBorder(0)
-    shape.setCellSpacing(GAP_SMALL)
-    shape.setColumnWidthConstraints([QTextLength(QTextLength.Type.FixedLength, _COMPARED.width())]
+    orientation = QTextTableFormat()
+    orientation.setBorder(0)
+    orientation.setCellSpacing(GAP_SMALL)
+    orientation.setColumnWidthConstraints([QTextLength(QTextLength.Type.FixedLength, _COMPARED.width())]
                                     * len(thumbnails))
-    table = cursor.insertTable(1, len(thumbnails), shape)
+    table = cursor.insertTable(1, len(thumbnails), orientation)
     image_formats = [fitted(thumbnail, _COMPARED) for thumbnail in thumbnails]
     made = next((image_format for image_format in image_formats if image_format is not None), None)
     size = (QSize(round(made.width()), round(made.height())) if made is not None

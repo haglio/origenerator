@@ -13,7 +13,7 @@ from funestra.genau_buttons import FLIP_THE_FLICK, GENAU_VERBS, TRASH_FLICK
 from funestra.genau_controls import FLICK_SECONDS, PAUSE, RESUME
 from funestra.genau_status import GenauStatus, genau_status_from
 from funestra.hud_kinds import HudFacts, HudKind, main_title
-from funestra.inclusion_pair import orientation_pair as shape_pair
+from funestra.inclusion_pair import orientation_pair
 from funestra.main_hud import ModeHud
 from funestra.modes import MainMode
 from funestra.playlist import PlaylistItem
@@ -33,8 +33,8 @@ from origenerator.gui.osr2_controls_state import post_device_action
 
 GENAU_RESET = "genau_reset"
 _ORDERS = {"latest": True, "shuffle": False}
-_SHAPES = {command.partition("_")[2]: included
-                 for command, included in shape_pair("").asked.items()}
+_ORIENTATIONS = {command.partition("_")[2]: included
+                 for command, included in orientation_pair("").asked.items()}
 _COLLECTIONS = ("favorites", "enhanced")
 _SPEED_STEPS = ("speed_up", "speed_down")
 _SPEED = "SPEED"
@@ -110,10 +110,10 @@ class StandaloneGenau:
             self._tell(action.upper())
         elif action in _COLLECTIONS:
             self._narrow(replace(self.filters, **{action: not getattr(self.filters, action)}))
-        elif action in _SHAPES:
-            included = _SHAPES[action]
-            self._narrow(replace(self.filters, shapes=included),
-                         says=shape_pair("").flash(included))
+        elif action in _ORIENTATIONS:
+            included = _ORIENTATIONS[action]
+            self._narrow(replace(self.filters, orientations=included),
+                         says=orientation_pair("").flash(included))
         elif action in _SPEED_STEPS:
             post_device_action(f"robot_hand_{action}", motion=self._sources.motion)
         else:
@@ -135,13 +135,13 @@ class StandaloneGenau:
         flick = self._flick_on_screen()
         return None if flick is None else flick.prompt_id
 
-    def hud_model(self, shape: str, foot) -> HudModel:
+    def hud_model(self, orientation: str, foot) -> HudModel:
         one, many = self._sources.flick_words()
         prompt_id = self.prompt_id_on_screen()
         heard, filters = self.heard, self.filters
-        portrait, landscape = filters.shapes
+        portrait, landscape = filters.orientations
         facts = HudFacts(
-            funestra=shape, main_mode=MainMode.GENAU, hosted=False, locked=heard.locked,
+            funestra=orientation, main_mode=MainMode.GENAU, hosted=False, locked=heard.locked,
             flipped=heard.flipped,
             favorite=prompt_id is not None and self._sources.is_favorite(prompt_id),
             favorites=filters.favorites, enhanced=filters.enhanced, latest=self.latest,
@@ -149,7 +149,7 @@ class StandaloneGenau:
             nothing_to_reset=filters == NO_FILTER and heard.locked and not self.latest,
             flick_one=one, flick_many=many)
         return HudModel(
-            funestra=shape, locked=facts.locked, kind=HudKind.SLIDESHOW, facts=facts,
+            funestra=orientation, locked=facts.locked, kind=HudKind.SLIDESHOW, facts=facts,
             title=main_title(facts, ModeHud()), is_favorite=facts.favorite,
             item_name="" if prompt_id is None else self._sources.name_of(prompt_id), foot=foot)
 

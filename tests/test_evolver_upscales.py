@@ -22,8 +22,8 @@ def _video(tmp_path):
     return _file(tmp_path / "output" / "video" / "clip_00001_.mp4")
 
 
-def _upscale(tmp_path, shape="landscape"):
-    return _file(kino_folder.upscale_in(tmp_path / "kino", shape, EVOLVER_SOURCE, "clip_00001_"))
+def _upscale(tmp_path, orientation="landscape"):
+    return _file(kino_folder.upscale_in(tmp_path / "kino", orientation, EVOLVER_SOURCE, "clip_00001_"))
 
 
 def _upscales(tmp_path):
@@ -39,7 +39,7 @@ def test_a_video_is_matched_to_the_upscale_evolver_filed_for_it(tmp_path):
         "Evolver writes each Kino upscale to")
 
 
-def test_a_portrait_video_is_found_under_its_own_shape(tmp_path):
+def test_a_portrait_video_is_found_under_its_own_orientation(tmp_path):
     video = _video(tmp_path)
     upscale = _upscale(tmp_path, "portrait")
 
@@ -82,8 +82,8 @@ def test_an_upscale_moved_away_since_the_library_was_read_is_no_upscale(tmp_path
 FILED = "videos/2D/{}/AI/{}/example_workflow"
 
 
-def _filed(library, stage, name, shape="portrait", made_by=EVOLVER_SOURCE):
-    return _file(library / "items" / stage / FILED.format(shape, made_by) / name)
+def _filed(library, stage, name, orientation="portrait", made_by=EVOLVER_SOURCE):
+    return _file(library / "items" / stage / FILED.format(orientation, made_by) / name)
 
 
 def test_in_a_reorganized_library_a_video_s_enhanced_version_is_the_one_filed_among_the_enhanced(tmp_path):

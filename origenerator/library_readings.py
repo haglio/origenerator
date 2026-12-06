@@ -38,8 +38,8 @@ class Prepared(NamedTuple):
     names: _NamesOnceWorkedOut
     over: LibrarySnapshot
     state: tuple[int, int]
-    shapes: tuple
-    customs_by_shape: dict[str, list]
+    orientations: tuple
+    customs_by_orientation: dict[str, list]
     requests: list[dict]
     arrived: list[dict]
     searched: object = None
@@ -50,8 +50,8 @@ class Prepared(NamedTuple):
 
     def named_folders(self) -> list:
         return gallery.named_folders(
-            [folder for shape in self.shapes for folder in self.library.tree(shape)],
-            self.library.folder_meta, every_custom_collection(self.customs_by_shape))
+            [folder for orientation in self.orientations for folder in self.library.tree(orientation)],
+            self.library.folder_meta, every_custom_collection(self.customs_by_orientation))
 
 
 class _NamesOnceWorkedOut:
@@ -76,8 +76,8 @@ class LibraryReadings:
         self.reading = LibrarySnapshot([])
         self.folder_meta: dict[str, dict] = {}
         self.requests: list[dict] = []
-        self.customs_by_shape: dict[str, list] = {}
-        self._shapes: tuple = ()
+        self.customs_by_orientation: dict[str, list] = {}
+        self._orientations: tuple = ()
         self.drawn_version = 0
         self._fingerprint: tuple = (None, None)
         self._read_at = None
@@ -90,7 +90,7 @@ class LibraryReadings:
 
     @property
     def customs(self) -> list:
-        return every_custom_collection(self.customs_by_shape)
+        return every_custom_collection(self.customs_by_orientation)
 
     @property
     def just_arrived(self) -> list[dict]:
@@ -138,16 +138,16 @@ class LibraryReadings:
         self._fingerprint = read.fingerprint
         return True
 
-    def read_and_prepare(self, last: Read | None, shapes, *, even_unmoved: bool = False) -> Read:
+    def read_and_prepare(self, last: Read | None, orientations, *, even_unmoved: bool = False) -> Read:
         self._superseded.clear()
         read = read_whole(self._db, last, held=self.reading.rows)
         if read.fingerprint == self._fingerprint and not even_unmoved:
             return read
-        return read._replace(prepared=self.prepare(read.rows, read.meta, shapes, read.fingerprint))
+        return read._replace(prepared=self.prepare(read.rows, read.meta, orientations, read.fingerprint))
 
-    def take(self, rows, meta, shapes, prepared: Prepared | None = None) -> LibrarySnapshot:
-        if prepared is None or not self.still_over(prepared, shapes):
-            prepared = self.prepare(rows, meta, shapes, self._fingerprint_of(rows, meta))
+    def take(self, rows, meta, orientations, prepared: Prepared | None = None) -> LibrarySnapshot:
+        if prepared is None or not self.still_over(prepared, orientations):
+            prepared = self.prepare(rows, meta, orientations, self._fingerprint_of(rows, meta))
         self.folder_meta = meta
         self.drawn_version += 1
         self._superseded[:] = [self.drawn_from]
@@ -157,8 +157,8 @@ class LibraryReadings:
             self._lists_built_from = prepared.state
             self._item_names.adopt(prepared.names.naming)
             self._publish_names(prepared.names.naming.by_file)
-        self._shapes = tuple(shapes)
-        self.customs_by_shape = prepared.customs_by_shape
+        self._orientations = tuple(orientations)
+        self.customs_by_orientation = prepared.customs_by_orientation
         self.requests = prepared.requests
         return library
 
@@ -169,11 +169,11 @@ class LibraryReadings:
                                previous=before, names_version=drawn_from.names.version,
                                populating=self._populating)
 
-    def show_sides(self, shapes) -> None:
-        self._shapes = tuple(shapes)
-        self.customs_by_shape = _customs_by_shape(self.reading, shapes)
+    def show_sides(self, orientations) -> None:
+        self._orientations = tuple(orientations)
+        self.customs_by_orientation = _customs_by_orientation(self.reading, orientations)
 
-    def prepare(self, rows, meta, shapes, state: tuple[int, int]) -> Prepared:
+    def prepare(self, rows, meta, orientations, state: tuple[int, int]) -> Prepared:
         before = self.reading
         moved = state != self._lists_built_from
         names = _NamesOnceWorkedOut(self._item_names)
@@ -186,18 +186,18 @@ class LibraryReadings:
             names.naming = self._item_names.work_out(
                 library.rows, library.held_rows, library.image_index, library.readings)
             self._item_names.record(names.naming)
-        for shape in shapes:
-            library.collection_counts(shape)
-        library.recently_worked(shapes)
+        for orientation in orientations:
+            library.collection_counts(orientation)
+        library.recently_worked(orientations)
         library.make_ready_what_was_asked_of(before)
         _ = (library.files_made, library.job_rows, library.animations_made, library.recency,
              library.rows_by_id, library.image_rows)
-        return Prepared(library, names, before, state, tuple(shapes),
-                        _customs_by_shape(library, shapes),
+        return Prepared(library, names, before, state, tuple(orientations),
+                        _customs_by_orientation(library, orientations),
                         self._db.list_requests(), _arrived(library.rows, before.rows))
 
-    def still_over(self, prepared: Prepared, shapes) -> bool:
-        return prepared.over is self.reading and prepared.shapes == tuple(shapes)
+    def still_over(self, prepared: Prepared, orientations) -> bool:
+        return prepared.over is self.reading and prepared.orientations == tuple(orientations)
 
     def _fingerprint_of(self, rows, meta) -> tuple[int, int]:
         return self._fingerprinted.of(rows, _rows_fingerprint), _folder_meta_fingerprint(meta)
@@ -217,7 +217,7 @@ class LibraryReadings:
                                       workflow_version)
 
     def leaf_folders(self, keys) -> dict[str, list[dict]]:
-        return self.reading.leaf_folders(self._shapes, keys)
+        return self.reading.leaf_folders(self._orientations, keys)
 
     def folder_meta_edited(self) -> None:
         self._fingerprint = (self._fingerprint[0], _folder_meta_fingerprint(self.folder_meta))
@@ -231,12 +231,12 @@ class LibraryReadings:
                      if held["prompt_id"] == prompt_id), None)
 
 
-def _customs_by_shape(library: LibrarySnapshot, shapes) -> dict[str, list]:
-    return {shape: library.custom_collections(shape) for shape in shapes}
+def _customs_by_orientation(library: LibrarySnapshot, orientations) -> dict[str, list]:
+    return {orientation: library.custom_collections(orientation) for orientation in orientations}
 
 
-def every_custom_collection(customs_by_shape: dict[str, list]) -> list:
-    return [folder for folders in customs_by_shape.values() for folder in folders]
+def every_custom_collection(customs_by_orientation: dict[str, list]) -> list:
+    return [folder for folders in customs_by_orientation.values() for folder in folders]
 
 
 def _arrived(rows, before) -> list[dict]:

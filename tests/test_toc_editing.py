@@ -27,7 +27,7 @@ def _editing(qtbot, rows, **parts):
     over = QWidget()
     qtbot.addWidget(over)
     editing = TocEditing(
-        pane, toc, edits=None, library=SimpleNamespace(customs_by_shape={}),
+        pane, toc, edits=None, library=SimpleNamespace(customs_by_orientation={}),
         folder_switches=None, asks_over=over,
         screen=AroundAnEdit(refresh=_nothing, re_aim_every_button=_nothing, delete_rows=_nothing,
                             current_group=_nothing, showing_search=lambda: False,

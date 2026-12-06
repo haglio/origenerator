@@ -19,14 +19,14 @@ class Playing:
 
 @dataclass(frozen=True)
 class Seat:
-    shape: str
+    orientation: str
     channel: object
     frames: FrameFiles
 
 
 @dataclass(frozen=True)
 class Hosting:
-    pace: object = None
+    clip_seconds: object = None
     messages: object = None
     shown: object = None
     clock: object = None

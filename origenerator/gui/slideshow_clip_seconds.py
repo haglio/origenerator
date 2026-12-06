@@ -7,7 +7,7 @@ MIN_S, MAX_S = 1, 60
 DEFAULT_S = 4
 
 
-class SlideshowPace(QObject):
+class SlideshowClipSeconds(QObject):
     changed = Signal(int)
 
     def __init__(self, seconds: int = DEFAULT_S, parent=None):
@@ -40,21 +40,21 @@ class ClipSeconds(QObject):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._on = {orientation: SlideshowPace(parent=self) for orientation in ORIENTATIONS}
-        for pace in self._on.values():
-            pace.changed.connect(lambda _seconds: self.changed.emit())
+        self._on = {orientation: SlideshowClipSeconds(parent=self) for orientation in ORIENTATIONS}
+        for one in self._on.values():
+            one.changed.connect(lambda _seconds: self.changed.emit())
 
-    def of(self, orientation: str) -> SlideshowPace:
+    def of(self, orientation: str) -> SlideshowClipSeconds:
         return self._on.get(orientation, self._on["landscape"])
 
     def saved(self) -> dict[str, int]:
-        return {orientation: pace.seconds for orientation, pace in self._on.items()}
+        return {orientation: one.seconds for orientation, one in self._on.items()}
 
     def restore(self, saved) -> None:
         if type(saved) is int:
             saved = dict.fromkeys(ORIENTATIONS, saved)
         if not isinstance(saved, dict):
             return
-        for orientation, pace in self._on.items():
+        for orientation, one in self._on.items():
             if type(seconds := saved.get(orientation)) is int:
-                pace.set_seconds(seconds)
+                one.set_seconds(seconds)

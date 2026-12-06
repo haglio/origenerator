@@ -17,14 +17,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from shared_ui.icons import qt_icon
-from shared_ui.orientation import orientation_of_size as shape_of_size
+from shared_ui.orientation import orientation_of_size
 from shared_ui.spacing import BUTTON_ICON, GAP_MEDIUM, GAP_SMALL
 from shared_ui.tick_control import TickControl
 from shared_ui.tooltip_shape import shaped
 
 from origenerator.base_models import loras_offered_beside
 from origenerator.config import COMFYUI_INPUT_DIR, OUTPUT_PLACES
-from origenerator.gallery.shapes import SHAPE_LABELS
+from origenerator.gallery.orientations import ORIENTATION_LABELS
 from origenerator.gui import diff_text, folder_icons, icons, param_sections, tracked_prompt
 from origenerator.gui.collapsible_section import CollapsibleSection
 from origenerator.gui.copy_button import CopyButton, shown_while_hovered
@@ -232,21 +232,21 @@ class ParamForm(QWidget):
         self._wire_row_rules()
         for pd in self._seed_defs():
             self._draw(pd)
-        for kept_up in (self._describe_seed_fields, self._explain_lora_picks, self._show_the_shape):
+        for kept_up in (self._describe_seed_fields, self._explain_lora_picks, self._show_the_orientation):
             self.changed.connect(kept_up)
         self._describe_seed_fields()
-        self._show_the_shape()
+        self._show_the_orientation()
 
-    def _show_the_shape(self) -> None:
+    def _show_the_orientation(self) -> None:
         size = self.output_size()
         if size is None:
             self._sections["Size"].set_mark(None, "")
             return
-        shape = shape_of_size(*size)
-        tip = SHAPE_LABELS[shape]
+        orientation = orientation_of_size(*size)
+        tip = ORIENTATION_LABELS[orientation]
         if size[0] == size[1]:
             tip = f"Square, so it goes under {tip}"
-        self._sections["Size"].set_mark(folder_icons.shape_mark(shape), tip)
+        self._sections["Size"].set_mark(folder_icons.orientation_mark(orientation), tip)
 
     def _wire_row_rules(self):
         self.changed.connect(self._refresh_row_rules)

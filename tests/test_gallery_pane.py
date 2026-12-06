@@ -26,7 +26,7 @@ from origenerator.gallery.collection import (
     FolderCollection,
     collection_keys,
 )
-from origenerator.gallery.shapes import LANDSCAPE, SHAPES_AND_BOTH
+from origenerator.gallery.orientations import LANDSCAPE, ORIENTATIONS_AND_BOTH
 from origenerator.gui import gallery_pane, pane_place
 from origenerator.gui.corner_buttons import CornerButtons
 from origenerator.gui.folder_tile import FolderTile
@@ -42,7 +42,7 @@ from origenerator.gui.item_tile import ItemTile
 from origenerator.gui.item_type_icon import VideoLength
 from origenerator.gui.job_queue import CanMove
 from origenerator.gui.tile_pane import TILE_SPACING
-from origenerator.item_shape import shaped_key
+from origenerator.item_orientation import orientation_key
 from origenerator.library_views import LibrarySnapshot
 from origenerator.one_look import entries_in
 from tests.real_db import put_rows
@@ -340,22 +340,22 @@ def test_a_frame_of_an_enhancement_redraws_only_the_tile_of_its_image(qtbot, db,
     assert told == ["b"]
 
 
-def test_every_collection_is_both_gathered_and_drawn_on_every_shape(qtbot, db):
+def test_every_collection_is_both_gathered_and_drawn_on_every_orientation(qtbot, db):
     pane, scroll = _pane(qtbot, db)
     pane.set_model(LibrarySnapshot([_row("a", 1)]))
     not_answered_by_both = []
     for which in collection_keys():
-        for shape in SHAPES_AND_BOTH:
+        for orientation in ORIENTATIONS_AND_BOTH:
             pane.show_empty()
             empty_page = scroll.widget()
             try:
-                gathered = pane.rows_for_collection(shaped_key(which, shape))
-                pane.show_collection(which, shape)
+                gathered = pane.rows_for_collection(orientation_key(which, orientation))
+                pane.show_collection(which, orientation)
             except KeyError:
-                not_answered_by_both.append((which, shape))
+                not_answered_by_both.append((which, orientation))
                 continue
             if gathered is None or scroll.widget() is empty_page:
-                not_answered_by_both.append((which, shape))
+                not_answered_by_both.append((which, orientation))
 
     assert not_answered_by_both == [], (
         "what a collection gathers and how it draws it answer for the same collections, so a "
@@ -1115,7 +1115,7 @@ def test_a_folders_trash_holds_what_was_deleted_from_that_folder(qtbot, db):
     pane.show_collection(trash, LANDSCAPE)
 
     assert pane.listed_prompt_ids() == ["a2"]
-    assert [row["prompt_id"] for row in pane.rows_for_collection(shaped_key(trash, LANDSCAPE))]         == ["a2"]
+    assert [row["prompt_id"] for row in pane.rows_for_collection(orientation_key(trash, LANDSCAPE))]         == ["a2"]
 
 
 def _in_flight(prompt_id, checkpoint):
@@ -1152,7 +1152,7 @@ def test_a_folders_favorites_are_its_favorite_items_beside_the_favorite_folders_
     assert pane.listed_prompt_ids() == ["a1"]
     assert pane._listed_folders == [scene_two.key]
     assert [row["prompt_id"] for row in
-            pane.rows_for_collection(shaped_key(favorites, LANDSCAPE))] == ["a1"]
+            pane.rows_for_collection(orientation_key(favorites, LANDSCAPE))] == ["a1"]
 
 
 def _enhanced_made_with(prompt_id, checkpoint):
@@ -1174,7 +1174,7 @@ def test_a_folders_enhanced_lists_the_enhanced_images_under_it(qtbot, db):
 
     assert pane.listed_prompt_ids() == ["a1"]
     assert [row["prompt_id"] for row in
-            pane.rows_for_collection(shaped_key(enhanced, LANDSCAPE))] == ["a1"]
+            pane.rows_for_collection(orientation_key(enhanced, LANDSCAPE))] == ["a1"]
 
 
 def test_a_folders_experiments_are_the_ones_made_in_that_folder(qtbot, db):
@@ -1344,7 +1344,7 @@ def test_each_folders_collection_counts_what_that_collection_lists(qtbot, db):
     for folder in _folders_of_folders(tree):
         for collection in (FAVORITES_KEY, EXPERIMENTS_KEY, TRASH_KEY):
             key = FolderCollection(collection, folder).key
-            listing = pane.rows_for_collection(shaped_key(key, LANDSCAPE))
+            listing = pane.rows_for_collection(orientation_key(key, LANDSCAPE))
             assert counts.get(key, 0) == len(listing), key
 
 
@@ -1353,7 +1353,7 @@ def test_a_collection_square_wears_the_mark_its_row_wears(qtbot, db):
     pane, scroll = _pane(qtbot, db, rows)
     pane.set_model(LibrarySnapshot(rows))
 
-    _show_folders(pane, [], [shaped_key(TRASH_KEY, LANDSCAPE)])
+    _show_folders(pane, [], [orientation_key(TRASH_KEY, LANDSCAPE)])
 
     (tile,) = scroll.widget().findChildren(FolderTile)
     assert [label for label in tile.findChildren(QLabel)
@@ -1367,7 +1367,7 @@ def test_a_folders_items_come_first_then_one_folders_section_of_its_collections_
     pane, scroll = _pane(qtbot, db, rows)
     pane.set_model(LibrarySnapshot(rows))
 
-    _show_folders(pane, tree, [shaped_key(TRASH_KEY, LANDSCAPE)])
+    _show_folders(pane, tree, [orientation_key(TRASH_KEY, LANDSCAPE)])
 
     layout = scroll.widget().layout()
     shown = [layout.itemAt(index).widget() for index in range(layout.count())]

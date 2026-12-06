@@ -69,8 +69,8 @@ _PRESSES: dict[str, Callable[[Any], object]] = {
     "cycle_version_back": lambda host: host.slideshow_step_version(_OLDER),
     "next_fix": lambda host: host.slideshow_step_fix(1),
     "prev_fix": lambda host: host.slideshow_step_fix(-1),
-    "clip_seconds_up": lambda host: host.step_dwell(1),
-    "clip_seconds_down": lambda host: host.step_dwell(-1),
+    "clip_seconds_up": lambda host: host.step_clip_seconds(1),
+    "clip_seconds_down": lambda host: host.step_clip_seconds(-1),
 }
 _PRESSES_ABOUT_A_FILE: dict[str, Callable[[Any, str], object]] = {
     "play_video": lambda host, path: host.switch_to(path),

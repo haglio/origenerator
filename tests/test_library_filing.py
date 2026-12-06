@@ -129,9 +129,9 @@ def test_a_finished_video_passes_over_every_number_a_video_in_kinos_library_wear
     places = replace(_places(tmp_path), down_the_lanes=(tmp_path / "kino",))
     places.folder("video").mkdir(parents=True)
     (places.folder("video") / "beta_i2v_00002_.mp4").write_bytes(b"old")
-    for shape, name in (("portrait", "beta_i2v_00004__topaz.mp4"),
+    for orientation, name in (("portrait", "beta_i2v_00004__topaz.mp4"),
                         ("landscape", "beta_i2v_00006__topaz (1).mp4")):
-        filed_by_kino = tmp_path / "kino" / "2D" / "AI" / shape / "sample site" / name
+        filed_by_kino = tmp_path / "kino" / "2D" / "AI" / orientation / "sample site" / name
         filed_by_kino.parent.mkdir(parents=True)
         filed_by_kino.write_bytes(b"kino's")
     _saved_by_comfyui(places, "run-two", "video", "beta_i2v_00001_.mp4")

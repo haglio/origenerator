@@ -46,7 +46,7 @@ from origenerator.db import Database, NewGeneration
 from origenerator.fun_time_bridge import FunTimeBridge
 from origenerator.fun_time_mode import CORE_READY, FunestraChannel, FunTimeSession, Rect
 from origenerator.gallery.collection import ALL_ITEMS_KEY
-from origenerator.gallery.shapes import BOTH, SEPARATE, TOGETHER
+from origenerator.gallery.orientations import BOTH, SEPARATE, TOGETHER
 from origenerator.generation_state import GenerationSource
 from origenerator.gui import core, toasts
 from origenerator.gui.core import (
@@ -62,7 +62,7 @@ from origenerator.gui.prompt_field import PROMPT_HEIGHTS
 from origenerator.gui.satellites_first import LONGEST_WAIT_S
 from origenerator.gui.taskbar_identity import TaskbarIdentity
 from origenerator.gui.window_monitor import the_window_on
-from origenerator.item_shape import shaped_key
+from origenerator.item_orientation import orientation_key
 from origenerator.media import MediaType
 from origenerator.run_toast import RunOutcome
 from origenerator.slideshow import SlideshowFilters, SlideshowState
@@ -1497,7 +1497,7 @@ def test_the_toc_reopens_together_when_it_was_closed_together(qtbot, tmp_path):
 
     reopened = _window(qtbot, tmp_path, AppState(path))
 
-    assert reopened._gallery_view._tree.shapes == (BOTH,)
+    assert reopened._gallery_view._tree.orientations == (BOTH,)
 
 
 def test_a_folder_left_open_on_together_is_open_again_after_a_restart(qtbot, tmp_path):
@@ -1506,7 +1506,7 @@ def test_a_folder_left_open_on_together_is_open_again_after_a_restart(qtbot, tmp
     first = _window(qtbot, tmp_path, AppState(path))
     first._gallery_view.refresh()
     first._gallery_view._tree.together_button.click()
-    folder = shaped_key("image/sdxl_t2i", BOTH)
+    folder = orientation_key("image/sdxl_t2i", BOTH)
     first._gallery_view._tree.setCurrentItem(first._gallery_view.toc.item_for(folder))
     first.close()
 
@@ -1522,7 +1522,7 @@ def test_the_videos_folder_left_open_is_open_on_its_videos_after_a_restart(qtbot
     first = _window(qtbot, tmp_path, AppState(path))
     view = first._gallery_view
     view.refresh()
-    videos = shaped_key(MediaType.VIDEO, SEPARATE[1])
+    videos = orientation_key(MediaType.VIDEO, SEPARATE[1])
     view._tree.setCurrentItem(view.toc.item_for(videos))
     first.close()
 
@@ -1539,7 +1539,7 @@ def test_a_folder_left_open_in_the_toc_is_open_after_a_restart(qtbot, tmp_path):
     first = _window(qtbot, tmp_path, AppState(path))
     first._gallery_view.refresh()
     first._gallery_view._tree.together_button.click()
-    folder = shaped_key("image/sdxl_t2i", BOTH)
+    folder = orientation_key("image/sdxl_t2i", BOTH)
     first._gallery_view.toc.item_for(folder).setExpanded(True)
     first.close()
 
@@ -2284,7 +2284,7 @@ def test_a_window_fun_time_launched_draws_together_where_it_was_left_on_together
     state.save()
 
     win = _window(qtbot, tmp_path, AppState(path), fun_time=_fun_time_session())
-    assert win._gallery_view._tree.shapes == TOGETHER
+    assert win._gallery_view._tree.orientations == TOGETHER
     win.close()
 
     assert AppState(path).get("toc_shapes") == [BOTH]
@@ -2293,7 +2293,7 @@ def test_a_window_fun_time_launched_draws_together_where_it_was_left_on_together
 def test_a_window_a_session_launched_keeps_the_folders_left_open_on_together(qtbot, tmp_path):
     _seed_combine_db(tmp_path)
     path = tmp_path / "ui.json"
-    folder = shaped_key("image/sdxl_t2i", BOTH)
+    folder = orientation_key("image/sdxl_t2i", BOTH)
     state = AppState(path)
     state.set("toc_shapes", [BOTH])
     state.set("open_folders", [folder])
@@ -2593,8 +2593,8 @@ def _read_for_the_satellites(win) -> list[str]:
 
 
 def _hosted_with_two_satellites(tmp_path):
-    def channel(shape):
-        return FunestraChannel(*(tmp_path / f"{shape}_{part}" for part in
+    def channel(orientation):
+        return FunestraChannel(*(tmp_path / f"{orientation}_{part}" for part in
                                  ("playlist.tsv", "cmd.txt", "status.txt", "hud.json")))
     return replace(_fun_time_session(), portrait_funestra=channel("portrait"),
                    landscape_funestra=channel("landscape"))
@@ -2629,9 +2629,9 @@ def test_each_satellites_list_fills_before_the_rest_of_the_window_is_built(
     assert not win.rest_built
 
     filled = []
-    for shape in ("portrait", "landscape"):
-        win._gallery_view.fill_the_region(shape)
-        filled.append(win._gallery_view.region_slideshow(shape) is not None)
+    for orientation in ("portrait", "landscape"):
+        win._gallery_view.fill_the_region(orientation)
+        filled.append(win._gallery_view.region_slideshow(orientation) is not None)
 
     assert filled == [True, True], (
         "a list that cannot be made until the whole window is built leaves the Satellite dark "
@@ -2647,7 +2647,7 @@ def test_a_window_serving_the_satellites_first_builds_the_rest_once_they_have_th
 
     with monkeypatch.context() as while_both_play:
         while_both_play.setattr(win._gallery_view.slideshows, "region_slideshow",
-                                lambda shape: object())
+                                lambda orientation: object())
 
         _until(lambda: win.rest_built and _indexed_for_search(win) == ["g-1"])
 

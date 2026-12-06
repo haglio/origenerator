@@ -16,31 +16,31 @@ def _listed(*files):
     return json.dumps([{"filename": name, "subfolder": subfolder, "type": "output"} for subfolder, name in files])
 
 
-def _row(workflow_name, *files, shape="landscape", before_it_was_enhanced=None):
-    return {"workflow_name": workflow_name, "shape": shape, "params_json": "{}", "output_files": _listed(*files),
+def _row(workflow_name, *files, orientation="landscape", before_it_was_enhanced=None):
+    return {"workflow_name": workflow_name, "shape": orientation, "params_json": "{}", "output_files": _listed(*files),
             "original_files": before_it_was_enhanced}
 
 
-def test_an_image_made_here_is_planned_into_its_workflows_folder_among_the_originals_by_its_shape(tmp_path):
+def test_an_image_made_here_is_planned_into_its_workflows_folder_among_the_originals_by_its_orientation(tmp_path):
     places = OutputPlaces.in_one_folder(tmp_path / "output")
     library = tmp_path / "library"
 
     moves = library_move.moves_of_what_was_made_here(
-        [_row("sdxl_t2i", ("image", "one.png"), shape="portrait")], places, library,
+        [_row("sdxl_t2i", ("image", "one.png"), orientation="portrait")], places, library,
         thumb_dir=tmp_path / "records" / "thumbnails")
 
     assert moves == [(tmp_path / "output" / "image" / "one.png",
                       library / "items/originals/images/2D/portrait/AI/origenerator/T2I_SDXL/one.png")]
 
 
-def test_an_image_whose_shape_was_never_recorded_is_planned_by_the_shape_it_measures(tmp_path):
+def test_an_image_whose_orientation_was_never_recorded_is_planned_by_the_orientation_it_measures(tmp_path):
     places = OutputPlaces.in_one_folder(tmp_path / "output")
     saved = tmp_path / "output" / "image" / "tall.png"
     saved.parent.mkdir(parents=True)
     Image.new("RGB", (20, 40)).save(saved)
 
     (_was, home), = library_move.moves_of_what_was_made_here(
-        [_row("sdxl_t2i", ("image", "tall.png"), shape=None)], places, tmp_path / "library",
+        [_row("sdxl_t2i", ("image", "tall.png"), orientation=None)], places, tmp_path / "library",
         thumb_dir=tmp_path / "records" / "thumbnails")
 
     assert home == tmp_path / "library/items/originals/images/2D/portrait/AI/origenerator/T2I_SDXL/tall.png"

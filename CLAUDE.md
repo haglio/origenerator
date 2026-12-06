@@ -973,7 +973,7 @@ still, Fun Time's device and sound -- and leaves the Standalone choices it
 overrides as it found them, so a window handed back, or the next launch in
 Standalone, is where he left it. Separate and Together are no such choice:
 they are offered in Fun Time too and are one setting wherever the window is,
-and a slideshow of both shapes plays there with each shape on its own
+and a slideshow of both orientations plays there with each orientation on its own
 Satellite.
 
 ## Every square icon button is one size, Standalone and in Fun Time
@@ -1011,7 +1011,7 @@ arrangement of monitors is supported: he has never asked for one, and code
 for it is taken out (his decision, 2026-12-02), so every test runs on his two
 monitors (`tests/his_monitors.py`).
 
-- A slideshow he starts on an item of the shape of the monitor Core is on
+- A slideshow he starts on an item of the orientation of the monitor Core is on
   sends Core to the other monitor (his answer, 2026-11-12). The slideshow the
   app brings up by itself, at launch or handed back from a session, leaves
   Core where it was left.

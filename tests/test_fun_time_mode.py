@@ -216,7 +216,7 @@ def test_region_for_items_takes_the_majority_orientation(tmp_path):
     assert region_for_items(items) == "portrait"
 
 
-def test_a_tie_between_the_shapes_goes_to_landscape_the_roomier_region(tmp_path):
+def test_a_tie_between_the_orientations_goes_to_landscape_the_roomier_region(tmp_path):
     tall = _png(tmp_path / "tall.png", 100, 200)
     wide = _png(tmp_path / "wide.png", 200, 100)
     items = [(str(tall), "image", "a", str(tall)), (str(wide), "image", "b", str(wide))]
@@ -267,11 +267,11 @@ def test_the_probe_only_runs_when_nothing_else_measured(tmp_path, monkeypatch):
         (str(tall), "video", "b", None),
     ]
 
-    shape = region_for_items(items)
+    orientation = region_for_items(items)
 
     assert opened == [], (
         "a decode of HEVC costs seconds, so a video is decoded only when nothing else measures")
-    assert shape == "landscape"
+    assert orientation == "landscape"
 
 
 def test_the_probe_stops_at_the_first_video_that_opens(tmp_path, monkeypatch):

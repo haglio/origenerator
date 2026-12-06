@@ -14,7 +14,7 @@ from origenerator.fix_switches import FIXES_KEY, KEPT_KEY
 from origenerator.gallery.enhance_settings import ENHANCE_WORKFLOW
 from origenerator.gallery.output import output_file_path
 from origenerator.generation_state import GenerationStatus
-from origenerator.item_shape import shape_its_files_say
+from origenerator.item_orientation import orientation_its_files_say
 from origenerator.library_filing import HomeOf, file_into_library
 from origenerator.media import ItemType
 from origenerator.output_places import OutputFolders, OutputPlaces
@@ -45,7 +45,7 @@ def extract_completion(workflow, history_data, folders: OutputFolders, prompt_id
 
 
 def home_of_what_it_makes(workflow, folders: OutputFolders, params: dict, *,
-                          shape_of=reorganized_homes.shape_of_a_saved_file) -> HomeOf | None:
+                          orientation_of=reorganized_homes.orientation_of_a_saved_file) -> HomeOf | None:
     places, thumb_dir = folders
     if places.reorganized_library is None:
         return None
@@ -54,7 +54,7 @@ def home_of_what_it_makes(workflow, folders: OutputFolders, params: dict, *,
         workflow_name=workflow.name, shown_as=workflow.display_name,
         videos_are_kept_among=many_flicks if workflow.item_type is ItemType.FLICK else library_layout.VIDEOS,
         folders=reorganized_homes.WorkflowFolders.kept_beside(thumb_dir),
-        shape_of=shape_of,
+        orientation_of=orientation_of,
         **(_among_the_enhanced_of_its_image(params, places) if workflow.name == ENHANCE_WORKFLOW else {}))
 
 
@@ -126,7 +126,7 @@ def mark_generation_completed(db, prompt_id, files, thumb_path, duration):
     if duration is not None:
         fields["duration_seconds"] = duration
     finished = {**(db.get_generation(prompt_id) or {}), **fields}
-    fields["shape"] = shape_its_files_say(finished)
+    fields["shape"] = orientation_its_files_say(finished)
     db.update_generation(prompt_id, **fields)
     length = video_length_of(finished, OUTPUT_PLACES)
     if length is not None:

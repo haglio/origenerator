@@ -50,7 +50,7 @@ def take_in(db, prompt_id: str, made: Made, image: bytes, folders: OutputFolders
         [{"filename": name, "subfolder": waiting.relative_to(places.comfyui).as_posix(),
           "type": "output"}], places, prompt_id,
         home_of=None if places.reorganized_library is None else reorganized_homes.home_of_a_sites_images(
-            site, shape_of=reorganized_homes.shape_of_a_saved_file))
+            site, orientation_of=reorganized_homes.orientation_of_a_saved_file))
     thumb_dir.mkdir(parents=True, exist_ok=True)
     thumbnail = generate_thumbnail(output_file_path(files[0], places), MediaType.IMAGE, thumb_dir,
                                    name=prompt_id)

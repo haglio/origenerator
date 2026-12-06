@@ -22,9 +22,9 @@ from tests.gallery_view_support import (
     _SDXL,
     _image,
     _image_workflow,
+    _orientation,
     _png_bytes,
     _row,
-    _shape,
     _video_workflow,
     _viewport_of,
 )
@@ -406,7 +406,7 @@ def _find_settings_node(view, predicate):
             if hit is not None:
                 return hit
         return None
-    half = _shape(view._tree)
+    half = _orientation(view._tree)
     for i in range(half.topLevelItemCount()):
         hit = walk(half.topLevelItem(i))
         if hit is not None:

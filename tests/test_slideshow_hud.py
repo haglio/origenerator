@@ -18,8 +18,8 @@ from origenerator.gui.hud_queue import CANCEL, OPEN
 from origenerator.gui.inflight import InFlightItem, RunReading
 from origenerator.gui.on_its_own_funestra import HudWear
 from origenerator.gui.osr2_controls import Osr2Controls
+from origenerator.gui.slideshow_clip_seconds import MAX_S, MIN_S, STEP_S, SlideshowClipSeconds
 from origenerator.gui.slideshow_hud import HudPlacement, slideshow_hud_model
-from origenerator.gui.slideshow_pace import MAX_S, MIN_S, STEP_S, SlideshowPace
 from origenerator.gui.slideshow_wiring import HudFacts, SlideshowActions
 from origenerator.slideshow import in_order
 from origenerator.slideshow_buttons import answer
@@ -41,10 +41,10 @@ def _window(items=(("scene one.png", "image"), ("scene two.png", "image")), **kw
 
 
 def _dressed(items=(("scene one.png", "image"), ("scene two.png", "image")),
-             shape="portrait", **kw):
+             orientation="portrait", **kw):
     wear = {name: kw.pop(name) for name in ("collapse", "open_in") if name in kw}
     window = _window(items, **kw)
-    window.wear_the_hud(shape, HudWear(**wear))
+    window.wear_the_hud(orientation, HudWear(**wear))
     return window
 
 
@@ -191,7 +191,7 @@ class TestTheOneHudASlideshowWears:
 
         assert jump.tooltip.endswith("(this slide has no funscript)")
 
-    def test_the_pace_rides_with_the_rows_that_step_the_set(self, qtbot):
+    def test_the_clip_seconds_ride_with_the_rows_that_step_the_set(self, qtbot):
         posted = [button.command for row in self._model().rows for button in row]
 
         assert "portrait_clip_seconds_up" in posted
@@ -213,25 +213,25 @@ class TestTheOneHudASlideshowWears:
         assert "main_lock" not in posted
         assert "genau_trash_clip" not in posted
 
-    def test_a_press_on_the_clip_seconds_pair_paces_the_slideshow(self, qtbot):
+    def test_a_press_on_the_clip_seconds_pair_sets_the_slideshow(self, qtbot):
         window = self._window()
         window.wear_the_hud("portrait")
 
         window.press("portrait_clip_seconds_up")
-        assert window.slideshow.dwell_s == 4 + STEP_S
+        assert window.slideshow.clip_seconds == 4 + STEP_S
 
         window.press("portrait_clip_seconds_down")
-        assert window.slideshow.dwell_s == 4
+        assert window.slideshow.clip_seconds == 4
 
     @pytest.mark.parametrize(("at", "press"), [(MAX_S, "portrait_clip_seconds_up"),
                                                (MIN_S, "portrait_clip_seconds_down")])
     def test_the_clip_seconds_pair_stops_at_its_ends(self, qtbot, at, press):
-        window = self._window(pace=SlideshowPace(at))
+        window = self._window(clip_seconds=SlideshowClipSeconds(at))
         window.wear_the_hud("portrait")
 
         window.press(press)
 
-        assert window.slideshow.dwell_s == at
+        assert window.slideshow.clip_seconds == at
 
     def test_a_press_on_the_transport_still_reaches_the_slideshow(self, qtbot):
         window = self._window()

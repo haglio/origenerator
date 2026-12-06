@@ -38,7 +38,7 @@ from origenerator.gui import (
 )
 from origenerator.gui.gallery_view import GalleryView
 from origenerator.gui.panes import PaneSplitter
-from origenerator.gui.slideshow_pace import DEFAULT_S
+from origenerator.gui.slideshow_clip_seconds import DEFAULT_S
 from origenerator.gui.source_tile import SourceTile
 from origenerator.item_actions import ItemActions
 from origenerator.media import MediaType
@@ -351,14 +351,14 @@ def _voiceable(qtbot, tmp_path, monkeypatch):
     return view
 
 
-def test_start_slideshow_opens_one_at_the_standard_pace(qtbot, tmp_path, monkeypatch):
+def test_start_slideshow_opens_one_at_the_standard_clip_seconds(qtbot, tmp_path, monkeypatch):
     view = _voiceable(qtbot, tmp_path, monkeypatch)
     assert view.slideshows.showing is None
 
     view._voice.listener.speak_command("start slideshow")
 
     assert view.slideshows.showing is not None
-    assert view.slideshows.showing.dwell_s == DEFAULT_S
+    assert view.slideshows.showing.clip_seconds == DEFAULT_S
     assert _will_move_on(view.slideshows.showing)
     view.slideshows.showing.close()
 
@@ -379,7 +379,7 @@ def test_a_double_clicked_images_slideshow_opens_at_the_clip_seconds_set(
 
     slideshow = _double_click_slideshow(view, qtbot)
 
-    assert slideshow.dwell_s == 7
+    assert slideshow.clip_seconds == 7
     assert _will_move_on(slideshow)
     slideshow.close()
 
@@ -394,7 +394,7 @@ def test_pause_slideshow_pauses_the_whole_room_as_esc_does_and_play_slideshow_pl
     assert omnipause.frozen()
     assert slideshow.shown._paused
     assert view.slideshows.showing is slideshow
-    assert slideshow.dwell_s == DEFAULT_S
+    assert slideshow.clip_seconds == DEFAULT_S
 
     view._voice.listener.speak_command("play slideshow")
     assert not omnipause.frozen()
@@ -1238,11 +1238,11 @@ def test_a_motion_word_from_a_slideshow_moves_the_motion_and_adds_nothing_to_his
     view = _listening(qtbot, tmp_path)
     surface = _VoiceSurface("orig")
     view.slideshows._slideshow = surface
-    shape_before = view.osr2.motion.state.state.shape
+    orientation_before = view.osr2.motion.state.state.shape
 
     view._voice.listener.speak("next shape")
 
-    assert (view.osr2.motion.state.state.shape != shape_before, surface.said) == (True, None)
+    assert (view.osr2.motion.state.state.shape != orientation_before, surface.said) == (True, None)
 
 
 def test_a_sentence_holding_a_command_word_is_no_command(qtbot, tmp_path):

@@ -198,8 +198,8 @@ def test_a_second_press_on_favorites_lets_every_flick_back(tmp_path):
     assert genau.listed() == ["liked", "plain"]
 
 
-def test_a_shape_left_out_takes_its_flicks_off_the_list_and_says_so(tmp_path):
-    genau = Genau(tmp_path, [looping_row("tall"), looping_row("wide", shape="landscape")])
+def test_a_orientation_left_out_takes_its_flicks_off_the_list_and_says_so(tmp_path):
+    genau = Genau(tmp_path, [looping_row("tall"), looping_row("wide", orientation="landscape")])
 
     genau.genau.press("orientation_landscape")
 

@@ -144,31 +144,31 @@ def settings_to_tell(param_defs: list[ParamDef], params: dict) -> list[Setting]:
 
 
 _SIZE_KEYS = ("width", "height")
-_SHAPES = (
+_ORIENTATIONS = (
     "Portrait, landscape and square are a matter of Width and Height and never of the prompts: "
     "portrait means Height greater than Width, landscape means Width greater than Height, square "
     "means the two equal, so to make a landscape image portrait or the reverse, swap the two "
     "numbers.")
 
 
-def _shape_of(width: int, height: int) -> str:
+def _orientation_of(width: int, height: int) -> str:
     if width == height:
         return "square"
     return "portrait (taller than wide)" if height > width else "landscape (wider than tall)"
 
 
-def shape_told(settings: list[Setting]) -> str:
+def orientation_told(settings: list[Setting]) -> str:
     size = {setting.key: setting.value for setting in settings if setting.key in _SIZE_KEYS}
     if any(key not in size for key in _SIZE_KEYS):
         return ""
     return (f"Width {size['width']} and Height {size['height']} together make the image "
-            f"{_shape_of(size['width'], size['height'])}. {_SHAPES}")
+            f"{_orientation_of(size['width'], size['height'])}. {_ORIENTATIONS}")
 
 
 def as_told(settings: list[Setting]) -> str:
     lines = [setting.told() for setting in settings]
-    if shape := shape_told(settings):
-        lines.append(shape)
+    if orientation := orientation_told(settings):
+        lines.append(orientation)
     return "\n".join(lines)
 
 

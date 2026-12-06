@@ -24,7 +24,7 @@ from shared_ui.colors import TEXT_PRIMARY, YELLOW
 from shared_ui.flow_layout import FlowLayout
 from shared_ui.icons import icon_then_text, qt_icon
 from shared_ui.message_label import set_marked_text
-from shared_ui.orientation import orientation_of_size as shape_of_size
+from shared_ui.orientation import orientation_of_size
 from shared_ui.spacing import BUTTON_GAP, BUTTON_ROW_GAP, GAP_MEDIUM, MARGIN_STANDARD
 
 from origenerator import (
@@ -62,7 +62,7 @@ from origenerator.gallery import (
     workflow_output_type,
 )
 from origenerator.gallery.labels import item_type_labels
-from origenerator.gallery.shapes import PORTRAIT
+from origenerator.gallery.orientations import PORTRAIT
 from origenerator.gallery.source_image import start_images_among
 from origenerator.generation_config import (
     ConfigSnapshot,
@@ -1064,7 +1064,7 @@ class GenerateTab(DropZones):
 
     def _media_is_portrait(self) -> bool:
         size = self._viewport.media_size()
-        return bool(size) and shape_of_size(*size) == PORTRAIT
+        return bool(size) and orientation_of_size(*size) == PORTRAIT
 
     def show_recent_preview(self):
         if self._autoshow_held or self._being_made is not None:

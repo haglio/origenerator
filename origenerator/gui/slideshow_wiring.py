@@ -89,7 +89,7 @@ class Listing:
     shown: tuple[str, ...] = ()
     picked: tuple[str, ...] = ()
     subject: str = "this folder"
-    shape: str = ""
+    orientation: str = ""
     latest: bool = False
 
 

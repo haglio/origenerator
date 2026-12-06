@@ -38,24 +38,24 @@ def max_intensity_said(level: int) -> str:
 FILTER = "filter"
 
 
-def shape_press(shape: str, verb: str, argument: str = "") -> tuple[str, str]:
-    filtering = spelled_filter(shape, "")
+def orientation_press(orientation: str, verb: str, argument: str = "") -> tuple[str, str]:
+    filtering = spelled_filter(orientation, "")
     if verb.startswith(filtering):
         return FILTER, verb[len(filtering):]
-    return verb.removeprefix(f"{shape}_"), argument
+    return verb.removeprefix(f"{orientation}_"), argument
 
 
-def spelled_for(shape: str, action: str) -> str:
-    return f"{shape}_{action}"
+def spelled_for(orientation: str, action: str) -> str:
+    return f"{orientation}_{action}"
 
 
-def spelled_filter(shape: str, row: str) -> str:
-    return f"{FILTER}_{shape}_{row}"
+def spelled_filter(orientation: str, row: str) -> str:
+    return f"{FILTER}_{orientation}_{row}"
 
 
-def shape_spoken_to(keyword: str, shapes) -> str | None:
+def orientation_spoken_to(keyword: str, orientations) -> str | None:
     folded = keyword.casefold()
-    for shape in shapes:
-        if folded.startswith((spelled_for(shape, ""), spelled_filter(shape, ""))):
-            return shape
+    for orientation in orientations:
+        if folded.startswith((spelled_for(orientation, ""), spelled_filter(orientation, ""))):
+            return orientation
     return None

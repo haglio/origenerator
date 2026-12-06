@@ -16,7 +16,7 @@ from origenerator.gallery.output import (
 )
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.record_fold import file_key
-from origenerator.reorganized_homes import shape_of_a_saved_file
+from origenerator.reorganized_homes import orientation_of_a_saved_file
 from origenerator.workflows import workflow_named
 
 
@@ -27,7 +27,7 @@ def homes_of_a_rows_files(row: dict, places: OutputPlaces, reorganized: OutputFo
     if not kept_here:
         return
     home_of = _home_of_what_it_made(
-        row, reorganized, shape_of=lambda saved: row.get("shape") or shape_of_a_saved_file(held_at(saved)),
+        row, reorganized, orientation_of=lambda saved: row.get("shape") or orientation_of_a_saved_file(held_at(saved)),
         stage_of_an_unknown_workflows=stage_of_an_unknown_workflows)
     before_it_was_enhanced = {file_key(record) for record in original_files_of(row)}
     for record in kept_here:
@@ -38,17 +38,17 @@ def homes_of_a_rows_files(row: dict, places: OutputPlaces, reorganized: OutputFo
         yield record, saved, among_the_enhanced(home) if home and is_an_enhanced_version else home
 
 
-def _home_of_what_it_made(row: dict, reorganized: OutputFolders, *, shape_of: Callable[[Path], str | None],
+def _home_of_what_it_made(row: dict, reorganized: OutputFolders, *, orientation_of: Callable[[Path], str | None],
                           stage_of_an_unknown_workflows: str | None) -> Callable[[str, Path], str] | None:
     workflow = workflow_named(row["workflow_name"])
     if workflow is not None:
-        return home_of_what_it_makes(workflow, reorganized, {}, shape_of=shape_of)
+        return home_of_what_it_makes(workflow, reorganized, {}, orientation_of=orientation_of)
     if stage_of_an_unknown_workflows is None or reorganized.places.reorganized_library is None:
         return None
     return reorganized_homes.home_of_what_a_workflow_makes(
         workflow_name=row["workflow_name"], shown_as=row["workflow_name"],
         videos_are_kept_among=library_layout.VIDEOS,
-        folders=reorganized_homes.WorkflowFolders.kept_beside(reorganized.thumb_dir).read_only(), shape_of=shape_of,
+        folders=reorganized_homes.WorkflowFolders.kept_beside(reorganized.thumb_dir).read_only(), orientation_of=orientation_of,
         stage=stage_of_an_unknown_workflows)
 
 

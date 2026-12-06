@@ -14,11 +14,11 @@ from origenerator.gallery.collection import (
     all_collections,
     folder_collection,
 )
-from origenerator.gallery.shapes import LANDSCAPE, SHAPE_LABELS, shape_holding
+from origenerator.gallery.orientations import LANDSCAPE, ORIENTATION_LABELS, orientation_holding
 from origenerator.gui import folder_icons, icons
 from origenerator.gui.folder_tree import COUNT_ROLE, DROP_KEY_ROLE, RECENT_ROLE, TREE_KEY_ROLE
 from origenerator.gui.split_folder_tree import SplitFolderTree
-from origenerator.item_shape import base_of, shape_of, shaped_key, split_key
+from origenerator.item_orientation import base_of, orientation_key, orientation_of, split_key
 from origenerator.workflows.non_ai import folder_kind
 
 GROUP_ROLE = Qt.ItemDataRole.UserRole
@@ -73,10 +73,10 @@ def _rebased(key: str, base: str) -> str:
     return base + key[len(base_of(key)):]
 
 
-def _shown_collections(shape, group) -> list:
+def _shown_collections(orientation, group) -> list:
     nothing_generated = folder_kind(getattr(group, "workflow_name", None)) == "non_ai"
     at_the_top = getattr(group, "key", None) == gallery.ALL_KEY
-    return [shown for shown in all_collections() if shown.shown_in(shape)
+    return [shown for shown in all_collections() if shown.shown_in(orientation)
             and not (shown.of_what_was_generated and nothing_generated)
             and (at_the_top or not shown.at_the_top_only)]
 
@@ -103,8 +103,8 @@ class _HiddenSide:
 
 
 @dataclass
-class ShapeModel:
-    shape: str
+class OrientationModel:
+    orientation: str
     tree_model: list
     custom_collections: list = field(default_factory=list)
     collection_counts: dict[str, int] = field(default_factory=dict)
@@ -122,7 +122,7 @@ class GalleryTree:
         self.leaf_by_id: dict[str, QTreeWidgetItem] = {}
         self.keys_by_folder: dict[str, list[str]] = {}
         self._recently_worked: set[str] = set()
-        self._drawn_shapes: frozenset[str] | None = None
+        self._drawn_orientations: frozenset[str] | None = None
         self._folders_left_open: set[str] = set()
         self._drawn_folders: dict[str, _DrawnFolder] = {}
         self._customs_drawn: dict[str, list[_DrawnFolder]] = {}
@@ -131,49 +131,49 @@ class GalleryTree:
         self._hidden: dict[str, _HiddenSide] = {}
         self.picked_together = None
 
-    def populate(self, shapes, *, folder_meta=None, recently_worked=()):
+    def populate(self, orientations, *, folder_meta=None, recently_worked=()):
         recent_before = self._recently_worked
-        self._recently_worked = {shaped_key(key, shape)
-                                 for shape, key in recently_worked}
+        self._recently_worked = {orientation_key(key, orientation)
+                                 for orientation, key in recently_worked}
         self._tree.blockSignals(True)
-        drawing = frozenset(shape.shape for shape in shapes)
+        drawing = frozenset(orientation.orientation for orientation in orientations)
         for side in self.drawn_sides - drawing:
             self._hide(side, recent_before)
         turned = recent_before ^ self._recently_worked
         fresh = []
-        for shape in shapes:
-            if shape.shape in self.drawn_sides:
-                self._bring_the_side_up_to_date(self._tree.root_for(shape.shape), shape,
+        for orientation in orientations:
+            if orientation.orientation in self.drawn_sides:
+                self._bring_the_side_up_to_date(self._tree.root_for(orientation.orientation), orientation,
                                                 folder_meta)
-            elif (hidden := self._hidden.pop(shape.shape, None)) is not None:
+            elif (hidden := self._hidden.pop(orientation.orientation, None)) is not None:
                 self._take_back(hidden)
                 turned |= hidden.recent ^ self._recently_worked
-                self._bring_the_side_up_to_date(self._tree.root_for(shape.shape), shape,
+                self._bring_the_side_up_to_date(self._tree.root_for(orientation.orientation), orientation,
                                                 folder_meta)
             else:
-                fresh.append(shape)
+                fresh.append(orientation)
         self._mark_what_turned_recent(turned)
         if fresh:
             self._draw_the_sides(fresh, folder_meta)
         self._tree.blockSignals(False)
-        self._drawn_shapes = drawing
+        self._drawn_orientations = drawing
 
     def _hide(self, side: str, recent: set[str]) -> None:
-        self._folders_left_open |= {key for key in self.expanded_keys() if shape_of(key) == side}
+        self._folders_left_open |= {key for key in self.expanded_keys() if orientation_of(key) == side}
         hidden = _HiddenSide(side, recent, self._customs_drawn.pop(side, []),
                              self._counts_drawn.pop(side, {}))
-        for key in [key for key in self.item_by_key if shape_of(key) == side]:
+        for key in [key for key in self.item_by_key if orientation_of(key) == side]:
             hidden.item_by_key[key] = self.item_by_key.pop(key)
-        for key in [key for key in self._drawn_folders if shape_of(key) == side]:
+        for key in [key for key in self._drawn_folders if orientation_of(key) == side]:
             hidden.drawn_folders[key] = self._drawn_folders.pop(key)
         for folder_key, keys in self.keys_by_folder.items():
-            hidden.keys_by_folder[folder_key] = [key for key in keys if shape_of(key) == side]
-            keys[:] = [key for key in keys if shape_of(key) != side]
+            hidden.keys_by_folder[folder_key] = [key for key in keys if orientation_of(key) == side]
+            keys[:] = [key for key in keys if orientation_of(key) != side]
         for drawn in hidden.drawn_folders.values():
             hidden.leaf_by_id.update(drawn.leaves)
             self._forget_the_leaves(drawn)
         self._hidden[side] = hidden
-        self._drawn_shapes = self._drawn_shapes - {side}
+        self._drawn_orientations = self._drawn_orientations - {side}
 
     def _take_back(self, hidden: _HiddenSide) -> None:
         self.item_by_key.update(hidden.item_by_key)
@@ -184,56 +184,56 @@ class GalleryTree:
         self._customs_drawn[hidden.side] = hidden.customs
         self._counts_drawn[hidden.side] = hidden.counts
 
-    def _draw_the_sides(self, shapes, folder_meta) -> None:
+    def _draw_the_sides(self, orientations, folder_meta) -> None:
         self._folders_left_open = self.folders_left_open()
-        for shape in shapes:
-            root = self._tree.root_for(shape.shape)
-            customs = self._add_customs(root, shape)
-            self._add_node(gallery.all_group(shape.tree_model, folder_meta), root,
-                           shape).setIcon(0, icons.all_icon())
-            self._fill_customs(customs, shape)
-            self._counts_drawn[shape.shape] = dict(shape.collection_counts)
+        for orientation in orientations:
+            root = self._tree.root_for(orientation.orientation)
+            customs = self._add_customs(root, orientation)
+            self._add_node(gallery.all_group(orientation.tree_model, folder_meta), root,
+                           orientation).setIcon(0, icons.all_icon())
+            self._fill_customs(customs, orientation)
+            self._counts_drawn[orientation.orientation] = dict(orientation.collection_counts)
         for key in self._folders_left_open:
             item = self.item_by_key.get(key)
             if item is not None:
                 item.setExpanded(True)
         self._open_all()
 
-    def _add_customs(self, root, shape) -> list[_DrawnFolder]:
+    def _add_customs(self, root, orientation) -> list[_DrawnFolder]:
         customs = []
-        for custom in shape.custom_collections:
+        for custom in orientation.custom_collections:
             holder = _DrawnFolder(custom, None)
             self._drawing.append(holder)
-            holder.item = self._add_custom_collection(custom, root, shape)
+            holder.item = self._add_custom_collection(custom, root, orientation)
             self._drawing.pop()
             customs.append(holder)
-        self._customs_drawn[shape.shape] = customs
+        self._customs_drawn[orientation.orientation] = customs
         return customs
 
-    def _fill_customs(self, customs: list[_DrawnFolder], shape) -> None:
+    def _fill_customs(self, customs: list[_DrawnFolder], orientation) -> None:
         for holder in customs:
             self._drawing.append(holder)
-            self._add_children(holder.group, holder.item, shape, (holder.group.key,))
+            self._add_children(holder.group, holder.item, orientation, (holder.group.key,))
             self._drawing.pop()
 
-    def _bring_the_side_up_to_date(self, root, shape, folder_meta) -> None:
+    def _bring_the_side_up_to_date(self, root, orientation, folder_meta) -> None:
         left_open = set()
-        for holder in self._customs_drawn.pop(shape.shape, []):
+        for holder in self._customs_drawn.pop(orientation.orientation, []):
             left_open |= self._open_under(holder)
             root.removeChild(holder.item)
             self._forget(holder)
-        customs = self._add_customs(root, shape)
+        customs = self._add_customs(root, orientation)
         for place, holder in enumerate(customs):
             root.removeChild(holder.item)
             root.insertChild(place, holder.item)
-        everything = gallery.all_group(shape.tree_model, folder_meta)
-        self._bring_up_to_date(self._drawn_folders[shaped_key(everything.key, shape.shape)],
-                               everything, shape, ())
-        self._fill_customs(customs, shape)
+        everything = gallery.all_group(orientation.tree_model, folder_meta)
+        self._bring_up_to_date(self._drawn_folders[orientation_key(everything.key, orientation.orientation)],
+                               everything, orientation, ())
+        self._fill_customs(customs, orientation)
         for key in left_open:
             if (item := self.item_by_key.get(key)) is not None:
                 item.setExpanded(True)
-        self.set_collection_counts(shape.shape, shape.collection_counts)
+        self.set_collection_counts(orientation.orientation, orientation.collection_counts)
 
     def _open_under(self, drawn: _DrawnFolder) -> set[str]:
         left_open = {key for key, item, _folder_key in drawn.own if item.isExpanded()}
@@ -242,7 +242,7 @@ class GalleryTree:
                 left_open |= self._open_under(child)
         return left_open
 
-    def _bring_up_to_date(self, drawn: _DrawnFolder, group, shape, inside) -> None:
+    def _bring_up_to_date(self, drawn: _DrawnFolder, group, orientation, inside) -> None:
         if drawn.group is group:
             return
         item = drawn.item
@@ -253,21 +253,21 @@ class GalleryTree:
             self._forget_the_leaves(drawn)
             drawn.leaves = [(row["prompt_id"], item) for row in group.rows]
             self.leaf_by_id.update(drawn.leaves)
-        self._bring_the_children_up_to_date(drawn, group, shape, _inside(group, inside))
+        self._bring_the_children_up_to_date(drawn, group, orientation, _inside(group, inside))
 
-    def _bring_the_children_up_to_date(self, drawn: _DrawnFolder, group, shape, inside) -> None:
+    def _bring_the_children_up_to_date(self, drawn: _DrawnFolder, group, orientation, inside) -> None:
         item = drawn.item
         wanted = []
         self._drawing.append(drawn)
         for child in gallery.child_groups(group):
-            child_key = shaped_key(child.key, shape.shape, inside)
+            child_key = orientation_key(child.key, orientation.orientation, inside)
             child_drawn = self._drawn_folders.get(child_key)
             if child_drawn is not None and child_drawn.item.parent() is item:
-                self._bring_up_to_date(child_drawn, child, shape, inside)
+                self._bring_up_to_date(child_drawn, child, orientation, inside)
             else:
                 if child_drawn is not None:
                     self._drop(child_key)
-                self._add_node(child, item, shape, inside)
+                self._add_node(child, item, orientation, inside)
                 drawn.children.pop()
             wanted.append(child_key)
         self._drawing.pop()
@@ -310,23 +310,23 @@ class GalleryTree:
 
     def _mark_what_turned_recent(self, turned) -> None:
         for recent in turned:
-            folder_key, shape = split_key(recent)
+            folder_key, orientation = split_key(recent)
             for key in self.keys_by_folder.get(folder_key, ()):
-                if split_key(key)[1] == shape:
+                if split_key(key)[1] == orientation:
                     self._mark_recent(self.item_by_key[key], key)
 
 
-    def _add_collections(self, folder_item, shape, group, inside=()) -> None:
+    def _add_collections(self, folder_item, orientation, group, inside=()) -> None:
         folder_key = group.key
-        for shown in _shown_collections(shape, group):
+        for shown in _shown_collections(orientation, group):
             key = FolderCollection(shown.key, folder_key).key
             item = QTreeWidgetItem([shown.label])
-            item.setData(0, COUNT_ROLE, shape.collection_counts.get(key, 0))
+            item.setData(0, COUNT_ROLE, orientation.collection_counts.get(key, 0))
             item.setIcon(0, folder_icons.collection_icon(shown.key))
             item.setToolTip(0, shown.tooltip)
             if shown.gathers_folders:
                 item.setData(0, DROP_KEY_ROLE, shown.key)
-            self._register(item, shaped_key(key, shape.shape, inside), folder_item,
+            self._register(item, orientation_key(key, orientation.orientation, inside), folder_item,
                            folder_key=key)
 
     def _register(self, item, key: str, parent_item,
@@ -347,7 +347,7 @@ class GalleryTree:
                 keys.append(key)
 
     def _mark_recent(self, item, key: str) -> None:
-        recent = shaped_key(*split_key(key)) in self._recently_worked
+        recent = orientation_key(*split_key(key)) in self._recently_worked
         if bool(item.data(0, RECENT_ROLE)) == recent:
             return
         item.setData(0, RECENT_ROLE, True if recent else None)
@@ -360,7 +360,7 @@ class GalleryTree:
         for key in self.keys_by_folder.get(gallery.ALL_KEY, ()):
             self.item_by_key[key].setExpanded(True)
 
-    def _add_custom_collection(self, group, parent_item, shape, inside=()) -> QTreeWidgetItem:
+    def _add_custom_collection(self, group, parent_item, orientation, inside=()) -> QTreeWidgetItem:
         rows = gallery.rows_under(group)
         count = len(rows)
         item = QTreeWidgetItem([group.label])
@@ -370,21 +370,21 @@ class GalleryTree:
         item.setData(0, GROUP_ROLE, group)
         item.setData(0, COUNT_ROLE, count)
         item.setData(0, DROP_KEY_ROLE, group.key)
-        return self._register(item, shaped_key(group.key, shape.shape, inside), parent_item,
+        return self._register(item, orientation_key(group.key, orientation.orientation, inside), parent_item,
                               folder_key=group.key)
 
-    def _add_node(self, group, parent_item, shape, inside=()) -> QTreeWidgetItem:
+    def _add_node(self, group, parent_item, orientation, inside=()) -> QTreeWidgetItem:
         if isinstance(group, gallery.CustomCollection):
-            item = self._add_custom_collection(group, parent_item, shape, inside)
-            self._add_children(group, item, shape, _inside(group, inside))
+            item = self._add_custom_collection(group, parent_item, orientation, inside)
+            self._add_children(group, item, orientation, _inside(group, inside))
             return item
-        key = shaped_key(group.key, shape.shape, inside)
+        key = orientation_key(group.key, orientation.orientation, inside)
         drawn = _DrawnFolder(group, None)
         if self._drawing:
             self._drawing[-1].children.append(key)
         self._drawing.append(drawn)
-        drawn.item = self._add_folder(group, parent_item, shape, inside)
-        self._add_children(group, drawn.item, shape, _inside(group, inside))
+        drawn.item = self._add_folder(group, parent_item, orientation, inside)
+        self._add_children(group, drawn.item, orientation, _inside(group, inside))
         self._drawing.pop()
         if isinstance(group, gallery.SettingsGroup) and not inside:
             drawn.leaves = [(row["prompt_id"], drawn.item) for row in group.rows]
@@ -392,18 +392,18 @@ class GalleryTree:
         self._drawn_folders[key] = drawn
         return drawn.item
 
-    def _add_folder(self, group, parent_item, shape, inside) -> QTreeWidgetItem:
+    def _add_folder(self, group, parent_item, orientation, inside) -> QTreeWidgetItem:
         item = QTreeWidgetItem([group.label])
         _dress(item, group)
-        self._register(item, shaped_key(group.key, shape.shape, inside), parent_item,
+        self._register(item, orientation_key(group.key, orientation.orientation, inside), parent_item,
                        folder_key=group.key)
         if not isinstance(group, gallery.SettingsGroup):
-            self._add_collections(item, shape, group, _inside(group, inside))
+            self._add_collections(item, orientation, group, _inside(group, inside))
         return item
 
-    def _add_children(self, group, item, shape, inside) -> None:
+    def _add_children(self, group, item, orientation, inside) -> None:
         for child in gallery.child_groups(group):
-            self._add_node(child, item, shape, inside)
+            self._add_node(child, item, orientation, inside)
 
     def collections_in(self, item) -> list[str]:
         return [child.data(0, TREE_KEY_ROLE) for child in _children(item)
@@ -418,22 +418,22 @@ class GalleryTree:
             item.data(0, GROUP_ROLE).favorite = favorite
             item.emitDataChanged()
 
-    def collection_item(self, collection_key: str, shape: str) -> QTreeWidgetItem | None:
-        key = shaped_key(collection_key, shape)
+    def collection_item(self, collection_key: str, orientation: str) -> QTreeWidgetItem | None:
+        key = orientation_key(collection_key, orientation)
         if folder_collection(collection_key).which == ALL_ITEMS_KEY:
             return self.item_for(key)
         return self.item_by_key.get(key)
 
-    def set_collection_counts(self, shape: str, counts: dict[str, int]) -> None:
+    def set_collection_counts(self, orientation: str, counts: dict[str, int]) -> None:
         blocked = self._tree.blockSignals(True)
-        before = self._counts_drawn.get(shape, {})
+        before = self._counts_drawn.get(orientation, {})
         for folder_key in {*before, *counts}:
             if before.get(folder_key, 0) == counts.get(folder_key, 0):
                 continue
             for key in self.keys_by_folder.get(folder_key, ()):
-                if split_key(key)[1] == shape:
+                if split_key(key)[1] == orientation:
                     self.item_by_key[key].setData(0, COUNT_ROLE, counts.get(folder_key, 0))
-        self._counts_drawn[shape] = dict(counts)
+        self._counts_drawn[orientation] = dict(counts)
         self._tree.blockSignals(blocked)
 
     def default_item(self) -> QTreeWidgetItem | None:
@@ -443,11 +443,11 @@ class GalleryTree:
 
     @property
     def built(self) -> bool:
-        return self._drawn_shapes is not None
+        return self._drawn_orientations is not None
 
     @property
     def drawn_sides(self) -> frozenset[str]:
-        return self._drawn_shapes or frozenset()
+        return self._drawn_orientations or frozenset()
 
     def expanded_keys(self) -> set[str]:
         return {key for key, item in self.item_by_key.items() if item.isExpanded()}
@@ -455,7 +455,7 @@ class GalleryTree:
     def folders_left_open(self) -> set[str]:
         if not self.built:
             return set(self._folders_left_open)
-        return ({key for key in self._folders_left_open if shape_of(key) not in self.drawn_sides}
+        return ({key for key in self._folders_left_open if orientation_of(key) not in self.drawn_sides}
                 | self.expanded_keys())
 
     def leave_folders_open(self, keys) -> None:
@@ -481,9 +481,9 @@ class GalleryTree:
             return key
         return _rebased(key, FolderCollection(ALL_ITEMS_KEY, base_of(key)).key)
 
-    def shape_in_view(self) -> str:
-        return (shape_of(self.selected_folder_key())
-                or shape_holding(LANDSCAPE, self._tree.shapes))
+    def orientation_in_view(self) -> str:
+        return (orientation_of(self.selected_folder_key())
+                or orientation_holding(LANDSCAPE, self._tree.orientations))
 
     def item_for(self, key: str) -> QTreeWidgetItem | None:
         item = self.item_by_key.get(key)
@@ -494,16 +494,16 @@ class GalleryTree:
         if every_item is not None and every_item.which == ALL_ITEMS_KEY:
             return self.item_for(_rebased(key, every_item.folder))
         drawn = self.keys_for_folder(folder)
-        if shape_of(key) in self._tree.shapes:
+        if orientation_of(key) in self._tree.orientations:
             return next((self.item_by_key[row] for row in drawn
-                         if shape_of(row) == shape_of(key)), None)
+                         if orientation_of(row) == orientation_of(key)), None)
         if not drawn:
             return None
-        here = shaped_key(folder, self.shape_in_view())
+        here = orientation_key(folder, self.orientation_in_view())
         return self.item_by_key[here if here in drawn else drawn[0]]
 
-    def stand_in_collection(self, key: str, shape: str | None) -> bool:
-        item = self.item_for(shaped_key(key, shape) if shape else key)
+    def stand_in_collection(self, key: str, orientation: str | None) -> bool:
+        item = self.item_for(orientation_key(key, orientation) if orientation else key)
         if item is None:
             return False
         self._tree.setCurrentItem(item)
@@ -521,7 +521,7 @@ class GalleryTree:
         folder = self.group_for_key(row_key)
         leaf = self.leaf_by_id.get(prompt_id)
         return (isinstance(folder, gallery.CustomCollection) and leaf is not None
-                and shape_of(leaf.data(0, TREE_KEY_ROLE)) == shape_of(row_key))
+                and orientation_of(leaf.data(0, TREE_KEY_ROLE)) == orientation_of(row_key))
 
     def takes_folder(self, row_key: str, folder_key: str) -> bool:
         target, dragged = self.group_for_key(row_key), self.group_for_key(folder_key)
@@ -543,9 +543,9 @@ class GalleryTree:
         while node is not None:
             steps.append(PathStep(_name_of(node), node.data(0, TREE_KEY_ROLE)))
             node = node.parent()
-        shape = shape_of(item.data(0, TREE_KEY_ROLE)) if item is not None else None
-        if shape is not None:
-            steps.append(PathStep(SHAPE_LABELS[shape], None))
+        orientation = orientation_of(item.data(0, TREE_KEY_ROLE)) if item is not None else None
+        if orientation is not None:
+            steps.append(PathStep(ORIENTATION_LABELS[orientation], None))
         return steps[::-1]
 
     def folder_path(self, item) -> str:

@@ -8,12 +8,12 @@ from origenerator.reorganized_homes import WorkflowFolders
 
 def _home_of(tmp_path, **given):
     given = {"workflow_name": "alpha_i2v", "shown_as": "Alpha I2V", "videos_are_kept_among": "videos",
-             "shape_of": lambda saved: "portrait", **given}
+             "orientation_of": lambda saved: "portrait", **given}
     return reorganized_homes.home_of_what_a_workflow_makes(
         folders=WorkflowFolders(tmp_path / "workflow_folders.json"), **given)
 
 
-def test_a_video_is_kept_among_the_originals_under_its_shape_and_its_workflows_folder(tmp_path):
+def test_a_video_is_kept_among_the_originals_under_its_orientation_and_its_workflows_folder(tmp_path):
     home_of = _home_of(tmp_path)
 
     assert home_of("video", tmp_path / "video one.mp4") == (
@@ -21,7 +21,7 @@ def test_a_video_is_kept_among_the_originals_under_its_shape_and_its_workflows_f
 
 
 def test_an_image_is_kept_among_the_images_whatever_the_workflows_videos_are(tmp_path):
-    home_of = _home_of(tmp_path, videos_are_kept_among="flicks", shape_of=lambda saved: "landscape")
+    home_of = _home_of(tmp_path, videos_are_kept_among="flicks", orientation_of=lambda saved: "landscape")
 
     assert home_of("image", tmp_path / "image one.png") == (
         "items/originals/images/2D/landscape/AI/origenerator/Alpha_I2V")
@@ -45,8 +45,8 @@ def test_an_enhancement_of_an_image_outside_the_library_is_kept_among_the_enhanc
         "items/enhanced/images/2D/portrait/AI/origenerator/Enhance")
 
 
-def test_a_file_whose_shape_cannot_be_measured_is_kept_as_landscape(tmp_path):
-    assert "/landscape/" in _home_of(tmp_path, shape_of=lambda saved: None)("video", tmp_path / "video one.mp4")
+def test_a_file_whose_orientation_cannot_be_measured_is_kept_as_landscape(tmp_path):
+    assert "/landscape/" in _home_of(tmp_path, orientation_of=lambda saved: None)("video", tmp_path / "video one.mp4")
 
 
 def test_a_sound_or_a_funscript_stays_in_the_folder_its_kind_names(tmp_path):
@@ -64,17 +64,17 @@ def test_a_workflow_keeps_its_first_folder_when_the_app_shows_it_under_a_new_nam
         "alpha_i2v": "Alpha_I2V__fast"}
 
 
-def test_a_saved_video_is_measured_by_its_frame_and_a_file_that_cannot_be_read_has_no_shape(tmp_path, monkeypatch):
+def test_a_saved_video_is_measured_by_its_frame_and_a_file_that_cannot_be_read_has_no_orientation(tmp_path, monkeypatch):
     monkeypatch.setattr(reorganized_homes, "video_frame_size", lambda saved: (9, 16))
     not_an_image = tmp_path / "image one.png"
     not_an_image.write_bytes(b"no image")
 
-    assert reorganized_homes.shape_of_a_saved_file(tmp_path / "video one.mp4") == "portrait"
-    assert reorganized_homes.shape_of_a_saved_file(not_an_image) is None
+    assert reorganized_homes.orientation_of_a_saved_file(tmp_path / "video one.mp4") == "portrait"
+    assert reorganized_homes.orientation_of_a_saved_file(not_an_image) is None
 
 
 def test_a_sites_image_is_kept_among_the_originals_under_that_site_and_nothing_else_of_its_is_moved(tmp_path):
-    home_of = reorganized_homes.home_of_a_sites_images("a-site", shape_of=lambda saved: "portrait")
+    home_of = reorganized_homes.home_of_a_sites_images("a-site", orientation_of=lambda saved: "portrait")
 
     assert (home_of("image", tmp_path / "a.webp"), home_of("audio", tmp_path / "a.mp3")) == (
         "items/originals/images/2D/portrait/AI/external_site/a-site", "audio")

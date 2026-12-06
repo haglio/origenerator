@@ -287,11 +287,11 @@ class Database:
         return self.folder_meta.delete_folder_meta(folder_key)
 
     def create_custom_collection(self, name: str, folder_id: int | None = None,
-                             shape: str | None = None) -> int:
-        return self.custom_collections.create_custom_collection(name, folder_id, shape)
+                             orientation: str | None = None) -> int:
+        return self.custom_collections.create_custom_collection(name, folder_id, orientation)
 
-    def set_custom_collection_shape(self, folder_id: int, shape: str):
-        return self.custom_collections.set_custom_collection_shape(folder_id, shape)
+    def set_custom_collection_orientation(self, folder_id: int, orientation: str):
+        return self.custom_collections.set_custom_collection_orientation(folder_id, orientation)
 
     def delete_custom_collection(self, folder_id: int):
         return self.custom_collections.delete_custom_collection(folder_id)

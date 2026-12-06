@@ -45,15 +45,15 @@ _LIT = (QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_MouseOver
 def unmade_thumbnail(side: int, size: tuple[int, int] | None) -> QPixmap:
     width, height = size or (1, 1)
     scale = side / max(width, height)
-    shape = QRect(0, 0, max(1, round(width * scale)), max(1, round(height * scale)))
-    thumbnail = QPixmap(shape.size())
+    orientation = QRect(0, 0, max(1, round(width * scale)), max(1, round(height * scale)))
+    thumbnail = QPixmap(orientation.size())
     thumbnail.fill(Qt.GlobalColor.transparent)
     painter = QPainter(thumbnail)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.fillRect(shape, QColor(BORDER_DEFAULT))
-    inset = min(shape.width(), shape.height()) * 0.1
+    painter.fillRect(orientation, QColor(BORDER_DEFAULT))
+    inset = min(orientation.width(), orientation.height()) * 0.1
     draw_icon_filling(painter, "question", QColor(TEXT_MUTED),
-                      QRectF(shape).adjusted(inset, inset, -inset, -inset))
+                      QRectF(orientation).adjusted(inset, inset, -inset, -inset))
     painter.end()
     return thumbnail
 
@@ -70,13 +70,13 @@ def thumbnail_of(thumbnail, side: int, gray: bool = False) -> QPixmap | None:
             else unmade_thumbnail(side, thumbnail.size))
 
 
-def _shape_in_the_box(thumbnail) -> QSize:
-    return _shape_of(thumbnail).scaled(THUMBNAIL_BOX, Qt.AspectRatioMode.KeepAspectRatio)
+def _orientation_in_the_box(thumbnail) -> QSize:
+    return _orientation_of(thumbnail).scaled(THUMBNAIL_BOX, Qt.AspectRatioMode.KeepAspectRatio)
 
 
-def _shape_of(thumbnail) -> QSize:
+def _orientation_of(thumbnail) -> QSize:
     if thumbnail.thumbnail:
-        width, height = _shape_on_disk(str(thumbnail.thumbnail))
+        width, height = _orientation_on_disk(str(thumbnail.thumbnail))
         if width > 0 and height > 0:
             return QSize(width, height)
     width, height = thumbnail.size or (1, 1)
@@ -84,7 +84,7 @@ def _shape_of(thumbnail) -> QSize:
 
 
 @lru_cache(maxsize=1024)
-def _shape_on_disk(path: str) -> tuple[int, int]:
+def _orientation_on_disk(path: str) -> tuple[int, int]:
     size = QImageReader(path).size()
     return size.width(), size.height()
 
@@ -122,7 +122,7 @@ class _ThumbnailRows(QStyledItemDelegate):
 
     def sizeHint(self, option, index):
         widest = super().sizeHint(option, index).grownBy(_ROW_INSET).width() + _BRACE_COLUMN
-        return QSize(widest, sum(shape.height() + _INSET_HEIGHT for shape in _shapes(index)))
+        return QSize(widest, sum(orientation.height() + _INSET_HEIGHT for orientation in _orientations(index)))
 
     def initStyleOption(self, option, index):
         super().initStyleOption(option, index)
@@ -136,7 +136,7 @@ class _ThumbnailRows(QStyledItemDelegate):
         filled = QStyleOptionViewItem(option)
         self.initStyleOption(filled, index)
         thumbnails = index.data(THUMBNAILS_ROLE)
-        places = _thumbnail_places(option.rect, _shapes(index), worded=bool(index.data()))
+        places = _thumbnail_places(option.rect, _orientations(index), worded=bool(index.data()))
         for thumbnail, place in zip(thumbnails, places, strict=True):
             drawn = (self._drawn(thumbnail, index.row())
                      if place.intersects(painter.viewport()) else None)
@@ -171,25 +171,25 @@ def _ground_of(option: QStyleOptionViewItem) -> QStyleOptionViewItem:
     return ground
 
 
-def _shapes(index) -> list[QSize]:
+def _orientations(index) -> list[QSize]:
     thumbnails = index.data(THUMBNAILS_ROLE)
     if index.data():
         return [THUMBNAIL_BOX] * len(thumbnails)
-    return [_shape_in_the_box(thumbnail) for thumbnail in thumbnails]
+    return [_orientation_in_the_box(thumbnail) for thumbnail in thumbnails]
 
 
-def _thumbnail_places(rect: QRect, shapes: list[QSize], *, worded: bool) -> list[QRect]:
+def _thumbnail_places(rect: QRect, orientations: list[QSize], *, worded: bool) -> list[QRect]:
     places = []
     top = rect.top()
-    for shape in shapes:
+    for orientation in orientations:
         cell = QRect(rect.left(), top, rect.width(),
-                     shape.height() + _INSET_HEIGHT).marginsRemoved(_ROW_INSET)
+                     orientation.height() + _INSET_HEIGHT).marginsRemoved(_ROW_INSET)
         if worded:
             cell.setWidth(THUMBNAIL_BOX.width())
-        place = QRect(QPoint(0, 0), shape)
+        place = QRect(QPoint(0, 0), orientation)
         place.moveCenter(cell.center())
         places.append(place)
-        top += shape.height() + _INSET_HEIGHT
+        top += orientation.height() + _INSET_HEIGHT
     return places
 
 

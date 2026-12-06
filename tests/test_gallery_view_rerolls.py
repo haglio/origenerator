@@ -21,7 +21,7 @@ from origenerator import (
 )
 from origenerator.db import Database, NewGeneration
 from origenerator.db_requests import NewRequest, Turn
-from origenerator.gallery.shapes import PORTRAIT
+from origenerator.gallery.orientations import PORTRAIT
 from origenerator.generation_state import GenerationSource
 from origenerator.gui import (
     combine_controller,
@@ -33,7 +33,7 @@ from origenerator.gui.item_tile import ItemTile
 from origenerator.gui.modify_batch_tile import ModifyBatchTile
 from origenerator.gui.new_tile import NewTile
 from origenerator.gui.progress_bar import ProgressBar
-from origenerator.item_shape import base_of
+from origenerator.item_orientation import base_of
 from origenerator.one_look import once_a_look
 from origenerator.prompt_edit import work_out
 from origenerator.workflows import model_files
@@ -549,8 +549,8 @@ def test_toggling_populate_starts_populate(qtbot, tmp_path):
     view._buttons.populate.click()
 
     assert view._populate.is_active(key), (
-        "Populate runs under the folder's own key, not the TOC row's, which carries the shape: "
-        "it is filed with the jobs it launches, and those are keyed by folder whichever shape's "
+        "Populate runs under the folder's own key, not the TOC row's, which carries the orientation: "
+        "it is filed with the jobs it launches, and those are keyed by folder whichever orientation's "
         "row is selected")
     assert key in view._live_jobs
     client.submit_job.assert_called_once()
@@ -2058,7 +2058,7 @@ def test_a_revealed_launch_parks_on_the_latest_that_holds_its_in_flight_tile(qtb
     view.reveal_launch(key)
 
     assert view._jobs.job_for(key).prompt_id in view._gallery_pane._inflight_tiles, (
-        "a run just launched is revealed on the shape its asked size says, since it has no "
+        "a run just launched is revealed on the orientation its asked size says, since it has no "
         "result to measure yet, read the same way its in-flight tile is filed between the "
         "two Latest collections, or the view parks on the Latest collection that does not "
         "hold the run's tile")

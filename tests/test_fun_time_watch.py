@@ -241,7 +241,7 @@ def test_a_takeover_arriving_is_recorded(qtbot, tmp_path, caplog):
 
 
 def _marked(state_dir):
-    return handoff.the_shape_shown_in(state_dir, by=handoff.this_process())
+    return handoff.the_orientation_shown_in(state_dir, by=handoff.this_process())
 
 
 def test_an_open_app_says_beside_its_offer_which_side_its_slideshow_is_showing_on(tmp_path):

@@ -42,7 +42,7 @@ def _in_order(slideshow) -> str:
     return label if label in IN_ORDER_LABELS else LATEST_LABEL
 
 
-def slideshow_hud_model(shape: str, slideshow, placement: HudPlacement = USUAL_PLACEMENT, *,
+def slideshow_hud_model(orientation: str, slideshow, placement: HudPlacement = USUAL_PLACEMENT, *,
                         foot=None) -> HudModel | None:
     shown = slideshow.hud_map()
     if shown is None:
@@ -51,16 +51,16 @@ def slideshow_hud_model(shape: str, slideshow, placement: HudPlacement = USUAL_P
     placed = place_rects(origin=(0, 0), place_w=0, seeds=len(shown.seeds),
                          actions=len(shown.column))
     facts = HudFacts(
-        funestra=shape, locked=slideshow.locked, favorite=slideshow.hud_is_favorite,
+        funestra=orientation, locked=slideshow.locked, favorite=slideshow.hud_is_favorite,
         favorites=slideshow.hud_favorites_filter, enhanced=slideshow.hud_enhanced_filter,
         latest=slideshow.hud_order_label in IN_ORDER_LABELS, in_order=_in_order(slideshow),
         media=slideshow.hud_media,
         hosted=placement.hosted,
-        has_other_versions=slideshow.has_other_versions, clip_seconds=slideshow.dwell_s,
+        has_other_versions=slideshow.has_other_versions, clip_seconds=slideshow.clip_seconds,
         has_osr2=placement.drives_the_osr2 or slideshow.transport.has_osr2,
         **slideshow.transport.row_facts())
     return HudModel(
-        funestra=shape,
+        funestra=orientation,
         locked=facts.locked,
         kind=HudKind.SLIDESHOW,
         facts=facts,

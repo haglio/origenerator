@@ -43,7 +43,7 @@ class Collection:
     glyph: Glyph
     rows: Callable[[object], list[dict]] | None = None
     picked_fresh: Callable[[object, list[dict]], list[dict]] | None = None
-    shown_in: Callable[[object], bool] = lambda shape: True
+    shown_in: Callable[[object], bool] = lambda orientation: True
     marked: bool = False
     counted: bool = True
     gathers_folders: bool = False
@@ -59,13 +59,13 @@ ALL_COLLECTIONS: tuple[Collection, ...] = (
     Collection(
         ALL_ITEMS_KEY, ALL_ITEMS_LABEL, "Every item in this folder", Glyph("latest"),
         rows=lambda library: library.recent_rows,
-        shown_in=lambda _shape: False, counted=False,
+        shown_in=lambda _orientation: False, counted=False,
         voice=Voice(("all",)), newest_first=True),
     Collection(
         FAVORITES_KEY, FAVORITES_LABEL,
         "Your favorite folders and items — drop a folder here to add it",
         Glyph("star", "GREEN"), picked_fresh=lambda _library, rows: favorite_generations(rows),
-        shown_in=lambda shape: bool(shape.tree_model), marked=True, gathers_folders=True,
+        shown_in=lambda orientation: bool(orientation.tree_model), marked=True, gathers_folders=True,
         empty=("No bookmarks yet.\n\nStar an item from its right-click menu, "
                "or favorite a folder from the list, to collect them here."),
         voice=Voice(("favorites",), said_bare=False), slideshow_filter="favorites"),
@@ -73,7 +73,7 @@ ALL_COLLECTIONS: tuple[Collection, ...] = (
         ENHANCED_KEY, ENHANCED_LABEL, "Your enhanced items",
         Glyph("plus", "YELLOW"),
         rows=lambda library: library.enhanced_rows,
-        shown_in=lambda shape: bool(shape.tree_model), marked=True,
+        shown_in=lambda orientation: bool(orientation.tree_model), marked=True,
         empty=("No enhanced items yet.\n\nEnhance an image from its "
                "right-click menu or the plus in its corner to see it here. Any other item shows "
                "here once Evolver has enhanced it."),
@@ -82,7 +82,7 @@ ALL_COLLECTIONS: tuple[Collection, ...] = (
         POPULATING_KEY, POPULATING_LABEL,
         "What Populate has made and is making, in every folder it is running in",
         Glyph("bolt"), picked_fresh=lambda library, rows: library.populating_rows(rows),
-        shown_in=lambda shape: bool(shape.tree_model), counted=False,
+        shown_in=lambda orientation: bool(orientation.tree_model), counted=False,
         empty=("Nothing is populating.\n\nTurn on Populate in a leaf folder to see what it "
                "makes here."),
         of_what_was_generated=True, newest_first=True, at_the_top_only=True),

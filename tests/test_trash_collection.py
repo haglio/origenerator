@@ -184,7 +184,7 @@ def test_what_was_trashed_from_beside_an_items_file_under_its_name_is_restored_b
         b"beside", b"thumb")
 
 
-def test_an_item_trashed_before_shapes_were_recorded_is_restored_by_the_shape_its_trashed_file_measures(tmp_path):
+def test_an_item_trashed_before_orientations_were_recorded_is_restored_by_the_orientation_its_trashed_file_measures(tmp_path):
     db = Database(tmp_path / "test.db")
     places = OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash")
     made = tmp_path / "output" / "image" / "one.png"

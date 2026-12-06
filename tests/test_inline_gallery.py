@@ -41,33 +41,33 @@ def _show_images(gallery, paths):
 
 
 def test_nothing_to_tile_lays_out_no_grid():
-    assert rows_for(0, 400, 300, shape=SQUARE) == 0
-    assert rows_for(4, 0, 300, shape=SQUARE) == 0
+    assert rows_for(0, 400, 300, aspect=SQUARE) == 0
+    assert rows_for(4, 0, 300, aspect=SQUARE) == 0
     assert row_counts(4, 0) == []
 
 
 def test_one_thumbnail_takes_the_whole_pane():
-    assert rows_for(1, 400, 300, shape=SQUARE) == 1
+    assert rows_for(1, 400, 300, aspect=SQUARE) == 1
     assert row_counts(1, 1) == [1]
 
 
 def test_square_thumbnails_get_the_squarest_cells_the_pane_allows():
-    assert rows_for(9, 400, 300, shape=SQUARE) == 3
+    assert rows_for(9, 400, 300, aspect=SQUARE) == 3
     assert row_counts(9, 3) == [3, 3, 3]
-    assert rows_for(9, 1200, 100, shape=SQUARE) == 1
+    assert rows_for(9, 1200, 100, aspect=SQUARE) == 1
 
 
-def _mismatch(count: int, rows: int, width: int, height: int, shape: float) -> float:
-    cell_shape = (width / max(row_counts(count, rows))) / (height / rows)
-    return abs(math.log(cell_shape / shape))
+def _mismatch(count: int, rows: int, width: int, height: int, aspect: float) -> float:
+    cell_aspect = (width / max(row_counts(count, rows))) / (height / rows)
+    return abs(math.log(cell_aspect / aspect))
 
 
 def test_the_grid_the_search_picks_is_the_grid_that_gets_drawn():
-    for shape in (9 / 16, SQUARE, 16 / 9):
+    for aspect in (9 / 16, SQUARE, 16 / 9):
         for count in range(1, 40):
-            chosen = rows_for(count, 400, 300, shape=shape)
-            assert _mismatch(count, chosen, 400, 300, shape) == min(
-                _mismatch(count, rows, 400, 300, shape) for rows in range(1, count + 1))
+            chosen = rows_for(count, 400, 300, aspect=aspect)
+            assert _mismatch(count, chosen, 400, 300, aspect) == min(
+                _mismatch(count, rows, 400, 300, aspect) for rows in range(1, count + 1))
 
 
 def test_the_last_rows_share_the_remainder_rather_than_leaving_a_gap():

@@ -711,7 +711,7 @@ def test_the_corners_move_to_the_item_once_a_videos_resolution_arrives(qtbot, tm
                if not b.isHidden())
 
 
-def test_a_video_says_its_shape_once_its_resolution_arrives(qtbot, tmp_path):
+def test_a_video_says_its_orientation_once_its_resolution_arrives(qtbot, tmp_path):
     known = {}
     player = MagicMock()
     player.metaData.return_value.value.side_effect = known.get
@@ -727,7 +727,7 @@ def test_a_video_says_its_shape_once_its_resolution_arrives(qtbot, tmp_path):
 
     assert told == [(480, 864)], (
         "a Generate tab in Fun Time stands a portrait item beside its settings, so a video has "
-        "to say what shape it is")
+        "to say what orientation it is")
 
 
 def test_a_video_without_a_funscript_still_gets_its_timeline(qtbot, tmp_path):

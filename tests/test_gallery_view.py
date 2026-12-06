@@ -3342,3 +3342,17 @@ def test_actions_set_for_a_folder_reach_every_item_in_it_and_the_tab_showing_one
             for prompt_id in ("i1", "i2")] == [(name,), (name,)]
     assert tab._action.form().parentWidget().findChild(
         TickControl, action_checkbox(MediaType.IMAGE, name)).isChecked()
+
+
+def test_going_to_a_folder_works_out_the_buttons_once(qtbot, monkeypatch):
+    view = _of_both_kinds(qtbot)
+    view._tree.setCurrentItem(_alls(view._tree)["Images"])
+    worked_out = []
+    real = view.button_states
+    monkeypatch.setattr(view, "button_states", lambda: worked_out.append("buttons") or real())
+
+    view._tree.setCurrentItem(_alls(view._tree)["Videos"])
+
+    assert worked_out == ["buttons"], (
+        "the buttons follow the TOC's selection only while folders are picked together, so a "
+        "folder gone to works them out once, as it is shown")

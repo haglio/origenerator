@@ -1343,12 +1343,12 @@ class GalleryView(QWidget):
     def _show_the_selected_folder(self, current):
         if self.toc.picked_together is not None:
             return
+        self._re_aim_every_button()
         self.search.sync_placeholder()
         if self.search.query and not self._navigation.suppressed:
             self.search.follow_the_folder()
             self.search.run()
             return
-        self._re_aim_every_button()
         base, shape = _split_collection_key(self.toc.listed_key())
         collection = folder_collection(base)
         self._experiments_bar.setVisible(collection is not None
@@ -1358,7 +1358,6 @@ class GalleryView(QWidget):
             self._folder_actions.show_folder(None)
             self._avg_label.setText("")
             self._gallery_pane.show_empty()
-            self._re_aim_every_button()
             return
         if collection is not None:
             self._open_collection(collection, shape, current)
@@ -1370,7 +1369,6 @@ class GalleryView(QWidget):
         self._show_group_contents(group, current)
         if not self._navigation.suppressed:
             self._after_painting(lambda: self._land_where_the_click_left_it(here, group))
-        self._re_aim_every_button()
 
     def _after_painting(self, work: Callable[[], None]) -> None:
         defer(self, work)
@@ -1432,8 +1430,6 @@ class GalleryView(QWidget):
         self.toc.picked_together = None
         if was_multi:
             self._on_folder_selected(self._tree.currentItem(), None)
-        else:
-            self._re_aim_every_button()
 
     def _selected_groups(self) -> list:
         return [group for key in self._tree.selected_folder_keys()

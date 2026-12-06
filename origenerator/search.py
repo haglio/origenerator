@@ -52,7 +52,7 @@ _TIGHT_PUBLIC_SYNONYMS = (
     ("redhead", "ginger"),
     ("photo", "photograph", "photography", "photographic", "photorealistic"),
     ("video", "clip", "footage", "animation", "animated"),
-    ("picture", "image", "render"),
+    ("image", "render"),
     ("smile", "smiling", "grin", "grinning"),
     ("outdoor", "outdoors", "outside"),
     ("indoor", "indoors", "inside"),

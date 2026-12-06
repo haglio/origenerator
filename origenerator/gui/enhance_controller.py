@@ -25,6 +25,7 @@ from origenerator.gui.enhancements import RunningEnhancement
 from origenerator.gui.generation_job import display_status
 from origenerator.gui.inflight import RunReading
 from origenerator.gui.training_run import TrainingRun
+from origenerator.library_views import KeptUntilTheLibraryChanges
 from origenerator.media import MediaType
 from origenerator.timing import typical_run_seconds
 from origenerator.workflows import WORKFLOW_REGISTRY
@@ -108,6 +109,8 @@ class EnhanceController:
         self._host = host
         self._db = db
         self._library = library
+        self._enhance_runs = KeptUntilTheLibraryChanges(
+            db, lambda: db.rows_made_by(gallery.ENHANCE_WORKFLOW))
         (self._jobs, self._gallery_pane, self._slideshows,
          self._generate_pane_of) = parts
         self._settings = gallery.EnhanceSettings()
@@ -233,8 +236,7 @@ class EnhanceController:
                            f"{_WHAT_AN_ENHANCE_DOES}")
 
     def _awaiting(self, rows) -> list[dict]:
-        return gallery.rows_awaiting_enhancement(
-            rows, self._db.rows_made_by(gallery.ENHANCE_WORKFLOW))
+        return gallery.rows_awaiting_enhancement(rows, self._enhance_runs())
 
     def _picked_rows(self) -> list[dict]:
         ids = self._gallery_pane.selected_prompt_ids()

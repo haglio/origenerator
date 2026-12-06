@@ -396,6 +396,38 @@ def test_a_folders_offer_reads_what_the_enhance_runs_made_never_the_whole_librar
 
 
 
+class CountsTheEnhanceRuns(SpiedDB):
+    reads = 0
+
+    def rows_made_by(self, workflow_name):
+        self.reads += 1
+        return super().rows_made_by(workflow_name)
+
+
+def test_a_folders_offer_asked_again_of_an_unchanged_library_reads_the_enhance_runs_once(
+        enhance, stored):
+    folder = gallery.SettingsGroup("k", "S", [_image("i1"), _image("i2")])
+    db = stored([_image("i1"), _image("i2")], kind=CountsTheEnhanceRuns)
+    controller, _host = enhance(FakeHost(group=folder), db=db)
+
+    offers = [controller.offer() for _ in range(3)]
+
+    assert (offers[-1], db.reads) == (
+        (True, "Enhance 2 not-yet-enhanced images in this folder (upscale + light redraw)"), 1)
+
+
+def test_a_folders_offer_counts_an_enhance_run_made_since_it_was_last_asked(enhance, stored):
+    folder = gallery.SettingsGroup("k", "S", [_image("i1"), _image("i2")])
+    db = stored([_image("i1"), _image("i2")])
+    controller, _host = enhance(FakeHost(group=folder), db=db)
+    controller.offer()
+
+    put_rows(db, [{**_image("e1"), "workflow_name": ENHANCE, "enhance_of": "i2"}])
+
+    assert controller.offer() == (
+        True, "Enhance 1 not-yet-enhanced image in this folder (upscale + light redraw)")
+
+
 def test_a_batch_lands_under_the_folder_its_settings_shape(enhance, monkeypatch, stored):
     monkeypatch.setattr(module.gallery, "enhance_params_for",
                         lambda row, settings: {"input_image": "one.png", "seed": 1})

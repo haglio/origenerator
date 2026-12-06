@@ -265,7 +265,7 @@ def _refuse_an_incomplete_overlay(missing: tuple[str, ...], fun_time) -> int:
     )
     print(f"Origenerator: {message}", file=sys.stderr)
     if fun_time is None:
-        alert.error("Origenerator: incomplete content overlay", message)
+        alert.error("Origenerator: incomplete content overlay", message, a_session_can_work_on=True)
     return 1
 
 
@@ -278,7 +278,7 @@ def _refuse_a_library_of_its_own(checkout: Path, fun_time) -> int:
     )
     print(f"Origenerator: {message}", file=sys.stderr)
     if fun_time is None:
-        alert.error("Origenerator: not the production copy", message, work_on_this=False)
+        alert.error("Origenerator: not the production copy", message, a_session_can_work_on=False)
     return 1
 
 
@@ -294,7 +294,7 @@ def _say_what_evolver_no_longer_agrees_with(fun_time) -> None:
                + "\n".join(f"    {line}" for line in said))
     print(f"Origenerator: {message}", file=sys.stderr)
     if fun_time is None:
-        alert.error("Origenerator: Evolver has moved", message)
+        alert.error("Origenerator: Evolver has moved", message, a_session_can_work_on=True)
 
 
 @dataclass

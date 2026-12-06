@@ -472,7 +472,7 @@ class GalleryView(QWidget):
         self._jobs.run_ended.connect(self.run_ended)
         self._sites = SiteGenerations(db, OutputFolders(OUTPUT_PLACES, THUMB_DIR), self)
         self._sites.finished.connect(self._on_reroll_finished)
-        self._sites.failed.connect(self._on_reroll_failed)
+        self._sites.failed.connect(self._on_generation_failed)
         self._generation_failed = GenerationFailed(self)
         self._populate = PopulateController(self._start_populate_reroll)
         self._populate.stopped.connect(self._on_populate_stopped)
@@ -2161,9 +2161,12 @@ class GalleryView(QWidget):
             self.generate_pane.show_landed(key, finished_row, besides=launcher)
 
     def _on_reroll_failed(self, key: str, message: str = ""):
+        self._on_generation_failed(key, format_execution_error(message), a_session_can_work_on=True)
+
+    def _on_generation_failed(self, key: str, message: str, a_session_can_work_on: bool):
         self._populate.note_failed(key)
         self._after_a_job_ended_unfinished(key)
-        self._generation_failed.say(format_execution_error(message))
+        self._generation_failed.say(message, a_session_can_work_on=a_session_can_work_on)
 
     def _rerender_current_leaf(self):
         if isinstance(self.current_group(), gallery.SettingsGroup):
@@ -2431,7 +2434,7 @@ class GalleryView(QWidget):
         except Exception as e:
             logger.exception(logged)
             stop_spinning()
-            alert.error(failed, f"{could_not}:\n\n{e}")
+            alert.error(failed, f"{could_not}:\n\n{e}", a_session_can_work_on=True)
             return
         self._gallery_pane.clear_selection()
         if self.library.drawn_from is not None:

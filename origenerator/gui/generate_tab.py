@@ -1872,7 +1872,7 @@ class GenerateTab(DropZones):
                       inbox=self._inbox, places=OUTPUT_PLACES)
         except Exception as e:
             logger.exception("Failed to send %s to %s", path, lane.name)
-            alert.error(lane.failure_title, lane.failure_body(e))
+            alert.error(lane.failure_title, lane.failure_body(e), a_session_can_work_on=True)
             return
         self._redraw_lane_button()
 

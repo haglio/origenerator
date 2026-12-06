@@ -21,6 +21,8 @@ LOADS_WITHIN_S = 60.0
 ANSWERS_WITHIN_S = 900.0
 LOOKS_FOR_A_SIGN_IN_EVERY_S = 1.0
 
+ASKED_OF_THE_SCRIPT = "funTimeAsked"
+
 _NOWHERE = "about:blank"
 _IS_NOWHERE = f"location.href === '{_NOWHERE}' && document.readyState === 'complete'"
 _HAS_LOADED = "document.readyState === 'complete'"
@@ -40,12 +42,15 @@ class SiteRefused(Exception):
         self.reason = reason
 
 
-def made_on(page, address: str, script: str, *, until: Callable = wait_until) -> Made:
+def made_on(page, address: str, script: str, *, asked: str = "",
+            until: Callable = wait_until) -> Made:
     try:
         page.go_to(_NOWHERE)
         until(lambda: page.read(_IS_NOWHERE), timeout=LOADS_WITHIN_S)
         page.go_to(address)
         until(lambda: page.read(_HAS_LOADED), timeout=LOADS_WITHIN_S)
+        if asked:
+            page.run(f"window.{ASKED_OF_THE_SCRIPT} = {json.dumps(asked)}")
         page.run(script)
         said: list[dict] = []
         until(lambda: _has_answered(page, said), timeout=ANSWERS_WITHIN_S)
@@ -75,24 +80,24 @@ class Site:
         self._chrome, self._script, self._until = chrome, script, until
         self._page = None
 
-    def make(self, address: str) -> Made:
+    def make(self, address: str, *, asked: str = "") -> Made:
         try:
-            return self._made_unseen(address)
+            return self._made_unseen(address, asked)
         except SiteRefused as refused:
             if refused.reason != SIGNED_OUT:
                 raise
         self._wait_for_a_sign_in(address.split("#", 1)[0])
-        return self._made_unseen(address)
+        return self._made_unseen(address, asked)
 
     def close(self) -> None:
         self._page = None
         self._chrome.close()
 
-    def _made_unseen(self, address: str) -> Made:
+    def _made_unseen(self, address: str, asked: str) -> Made:
         try:
             if self._page is None:
                 self._page = self._chrome.open()
-            return made_on(self._page, address, self._script(), until=self._until)
+            return made_on(self._page, address, self._script(), asked=asked, until=self._until)
         except (ChromeRefused, OSError, TimeoutError) as failed:
             logger.warning("The Chrome for sites did not start: %r", failed)
             self.close()

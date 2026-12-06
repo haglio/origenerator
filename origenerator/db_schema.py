@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import NamedTuple
+
 from app_support.gallery_rows import FAVORITE, MADE_ELSEWHERE
 
 from origenerator.db_seed_uses import (
@@ -368,9 +370,19 @@ ADDED_COLUMNS = {
 
 RENAMED_TABLES = {"custom_collection_members": "custom_folder_items"}
 FAVORITE_BEFORE_ITS_RENAME = "starred"
-RENAMED_COLUMNS = ((FAVORITE_BEFORE_ITS_RENAME, FAVORITE),)
-TABLES_WITH_RENAMED_COLUMNS = ("generations", "folder_meta")
 IMAGE_STATE_BEFORE_ITS_RENAME = "picture_state"
+
+
+class RenamedColumn(NamedTuple):
+    old: str
+    new: str
+    kept: str
+
+
+RENAMED_COLUMNS = (
+    RenamedColumn(FAVORITE_BEFORE_ITS_RENAME, FAVORITE, "max(coalesce({new}, 0), {old})"),
+    RenamedColumn(IMAGE_STATE_BEFORE_ITS_RENAME, "image_state", "coalesce({new}, {old})"))
+TABLES_WITH_RENAMED_COLUMNS = ("generations", "folder_meta")
 OUTSIDE_IMAGE_BEFORE_ITS_RENAME = "outside picture:"
 OUTSIDE_IMAGE = "outside image:"
 
@@ -442,36 +454,26 @@ def rename_tables(conn) -> None:
 def rename_columns(conn) -> None:
     for table in TABLES_WITH_RENAMED_COLUMNS:
         existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
-        for old, new in RENAMED_COLUMNS:
+        for old, new, kept in RENAMED_COLUMNS:
             if old not in existing:
                 continue
             if new in existing:
-                conn.execute(f"UPDATE {table} SET {new} = max({new}, {old})")
+                conn.execute(f"UPDATE {table} SET {new} = {kept.format(new=new, old=old)}")
                 conn.execute(f"ALTER TABLE {table} DROP COLUMN {old}")
             else:
                 conn.execute(f"ALTER TABLE {table} RENAME COLUMN {old} TO {new}")
 
 
-def call_the_favorite_column_favorite(conn) -> None:
+def call_every_renamed_column_by_its_new_name(conn) -> None:
     rename_columns(conn)
-    old = FAVORITE_BEFORE_ITS_RENAME
-    conn.execute(
-        f"UPDATE deletions SET row_json = json_set(json_remove(row_json, '$.{old}'),"
-        f" '$.{FAVORITE}', max(coalesce(json_extract(row_json, '$.{FAVORITE}'), 0),"
-        f" json_extract(row_json, '$.{old}'))) WHERE json_type(row_json, '$.{old}') IS NOT NULL")
+    for old, new, kept in RENAMED_COLUMNS:
+        held = kept.format(new=f"json_extract(row_json, '$.{new}')", old=f"json_extract(row_json, '$.{old}')")
+        conn.execute(
+            f"UPDATE deletions SET row_json = json_set(json_remove(row_json, '$.{old}'), '$.{new}', {held})"
+            f" WHERE json_type(row_json, '$.{old}') IS NOT NULL")
 
 
-def call_images_images(conn) -> None:
-    old, new = IMAGE_STATE_BEFORE_ITS_RENAME, "image_state"
-    existing = {row[1] for row in conn.execute("PRAGMA table_info(generations)")}
-    if old in existing and new in existing:
-        conn.execute(f"UPDATE generations SET {new} = coalesce({new}, {old})")
-        conn.execute(f"ALTER TABLE generations DROP COLUMN {old}")
-    elif old in existing:
-        conn.execute(f"ALTER TABLE generations RENAME COLUMN {old} TO {new}")
-    conn.execute(
-        f"UPDATE deletions SET row_json = json_set(json_remove(row_json, '$.{old}'), '$.{new}',"
-        f" json_extract(row_json, '$.{old}')) WHERE json_type(row_json, '$.{old}') IS NOT NULL")
+def call_another_sites_images_images(conn) -> None:
     was, now = OUTSIDE_IMAGE_BEFORE_ITS_RENAME, OUTSIDE_IMAGE
     conn.execute("UPDATE generations SET workflow_name = ? || substr(workflow_name, ?)"
                  " WHERE substr(workflow_name, 1, ?) = ?", (now, len(was) + 1, len(was), was))
@@ -486,8 +488,8 @@ def call_images_images(conn) -> None:
 
 
 def migrate(conn) -> None:
-    call_the_favorite_column_favorite(conn)
-    call_images_images(conn)
+    call_every_renamed_column_by_its_new_name(conn)
+    call_another_sites_images_images(conn)
     for table, columns in ADDED_COLUMNS.items():
         existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
         for column, declaration in columns.items():

@@ -108,7 +108,7 @@ for one thing cost four. So:
   in the help for its settings, is the **result**. A saved name moves with
   the word (2026-12-06): the image-state column, the folders of his drawings
   (`action_drawings`), `images_being_looked_over.json` and the `outside image:`
-  workflow names were each moved by `db_schema.call_images_images` and
+  workflow names were each moved by `db_schema.RENAMED_COLUMNS`, `db_schema.call_another_sites_images_images` and
   `saved_under_the_old_word`, which go once production has opened under them,
   and a trainable look's folder is the overlay's `images` key, read under its
   old name by `look_training` only until his overlay says `images`.

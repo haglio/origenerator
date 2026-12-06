@@ -15,6 +15,7 @@ _WEIGHT_CLOSING_A_GROUP = re.compile(r"[ \t]*:[ \t]*[\d.]+[ \t]*(?=\))")
 _ONE_PARENTHESIS_ADDS = 1.1
 _ENDS = " ,\n" + BOX_BREAK
 _EMPTY_GROUP = re.compile(r"(?<!\\)\([ ,\n]*\)")
+_WRITTEN_OUT_LINE_BREAK = re.compile(r"(?<!\\)\\n")
 
 
 def unpaired_parentheses(text: str) -> tuple[int, ...]:
@@ -117,10 +118,11 @@ def _without_empty_groups(text: str) -> str:
 
 
 def tidied(text: str, *, reads_numbers: bool = False) -> str:
+    text = _WRITTEN_OUT_LINE_BREAK.sub("\n", text)
     text = _without_empty_groups(re.sub(r"[ \t]+", " ", text))
-    text = re.sub(rf" *([\n{BOX_BREAK}]) *", r"\1", text)
     text = re.sub(r" +,", ",", text)
     text = re.sub(rf",(?:[ \n{BOX_BREAK}]*,)+", _one_comma, text)
+    text = re.sub(rf" *([\n{BOX_BREAK}]) *", r"\1", text)
     text = re.sub(rf"(?<={BOX_BREAK})[, ]+", "", text)
     text = re.sub(r",(?=[^\W\d_]|\()", ", ", text)
     if reads_numbers:

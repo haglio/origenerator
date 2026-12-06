@@ -672,13 +672,13 @@ class ParamForm(QWidget):
             return
         btn.adjustSize()
         content = self._sections["Size"].content()
-        cells = [self._labels[key].parentWidget() for key in ("width", "height")]
+        words = [self._labels[key] for key in self._dimension_rows()]
+        cells = [word.parentWidget() for word in words]
         for cell in cells:
             cell.make_room_for(btn.width() + 2 * GAP_SMALL)
         top, lower = (QRect(row.mapTo(content, QPoint(0, 0)), row.size()) for row in (top_row, lower_row))
         y = (top.center().y() + lower.center().y()) // 2 - btn.height() // 2
-        words_start = min(self._labels[key].mapTo(content, QPoint(0, 0)).x()
-                          for key in ("width", "height"))
+        words_start = min(word.mapTo(content, QPoint(0, 0)).x() for word in words)
         cells_start = min(cell.mapTo(content, QPoint(0, 0)).x() for cell in cells)
         btn.move(max(cells_start, words_start - GAP_SMALL - btn.width()), y)
         btn.raise_()

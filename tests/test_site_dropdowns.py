@@ -110,6 +110,19 @@ def test_the_swap_button_picks_the_shape_lying_the_other_way(form):
     assert _shown(form, "resolution", "aspect_ratio") == ["900", "700"]
 
 
+def test_the_swap_button_sits_between_the_width_and_height_rows_of_an_open_size_section(form):
+    form._sections["Size"].fold_as_if_pressed(False)
+    form.resize(500, 900)
+    form.show()
+
+    button = form._swap_dimensions_btn.geometry()
+    content = form._sections["Size"].content()
+    rows = [_row(form, key).mapTo(content, _row(form, key).rect().center()).y()
+            for key in ("resolution", "aspect_ratio")]
+
+    assert rows[0] < button.center().y() < rows[1]
+
+
 def test_swapping_a_square_leaves_it_square(form):
     form.set_values({**AS_TODAY, "aspect_ratio": "1:1", "resolution": "800x800"})
 

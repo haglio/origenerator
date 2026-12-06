@@ -25,10 +25,14 @@ class RowReadings:
         self._now[reading] = (depends_on, now)
 
         def read(row: dict):
-            kept = now.get(id(row)) or before.get(id(row))
+            key = id(row)
+            kept = now.get(key)
+            if kept is not None and kept[0] is row:
+                return kept[1]
+            kept = before.get(key)
             if kept is None or kept[0] is not row:
                 kept = (row, work_out(row))
-            now[id(row)] = kept
+            now[key] = kept
             return kept[1]
         return read
 
@@ -42,14 +46,16 @@ class RowReadings:
         self._now[reading] = (index, now)
 
         def read(row: dict):
-            kept = now.get(id(row))
-            if kept is None or kept[0] is not row:
-                kept = before.get(id(row))
-                if (kept is None or kept[0] is not row
-                        or not (trusted or _found_the_same(kept[2], index))):
-                    lookups = _Lookups(index)
-                    kept = (row, work_out(row, lookups), lookups.seen())
-                now[id(row)] = kept
+            key = id(row)
+            kept = now.get(key)
+            if kept is not None and kept[0] is row:
+                return kept[1]
+            kept = before.get(key)
+            if (kept is None or kept[0] is not row
+                    or not (trusted or _found_the_same(kept[2], index))):
+                lookups = _Lookups(index)
+                kept = (row, work_out(row, lookups), lookups.seen())
+            now[key] = kept
             return kept[1]
         return read
 

@@ -5,7 +5,7 @@ from io import BytesIO
 from unittest.mock import MagicMock, call
 
 import pytest
-from app_support.black_margins import Picture
+from app_support.black_margins import ShownPart
 from PIL import Image
 from PySide6.QtCore import SIGNAL, QEvent, QPoint, QPointF, QSize, Qt, QUrl
 from PySide6.QtGui import QColor, QHideEvent, QImage, QMouseEvent, QMovie, QResizeEvent, QShowEvent
@@ -1573,12 +1573,12 @@ def test_a_redrawn_image_shows_at_once_without_its_file_being_read(make_preview,
 
 
 class _KnownMargins:
-    def __init__(self, pictures=None):
-        self.pictures = dict(pictures or {})
+    def __init__(self, shown_parts=None):
+        self.shown_parts = dict(shown_parts or {})
         self.asked_to_measure = []
 
-    def picture(self, video):
-        return self.pictures.get(video)
+    def shown_part(self, video):
+        return self.shown_parts.get(video)
 
     def measure_later(self, video, then=None):
         self.asked_to_measure.append((video, then))
@@ -1598,20 +1598,20 @@ def _landscape_preview(qtbot, zoom):
 
 def test_a_video_no_model_made_is_shown_zoomed_past_the_black_margins_drawn_into_it(qtbot, tmp_path):
     video = tmp_path / "video one.mp4"
-    w = _landscape_preview(qtbot, _KnownMargins({video: Picture(480, 480, 80, 0)}))
+    w = _landscape_preview(qtbot, _KnownMargins({video: ShownPart(480, 480, 80, 0)}))
 
     w.show_video(video, past_black_margins=True)
 
     drawn = w.media_rect()
     assert drawn.width() == drawn.height(), (
-        "the square picture inside a 4:3 frame with black at its sides fills the square pane")
+        "the square image inside a 4:3 frame with black at its sides fills the square pane")
     assert w._video.rootObject().scale() == pytest.approx(4 / 3)
     assert w.media_size() == (480, 480), "a Generate tab places an item by the shape it shows"
 
 
 def test_a_video_a_model_made_is_neither_zoomed_nor_measured(qtbot, tmp_path):
     video = tmp_path / "video one.mp4"
-    zoom = _KnownMargins({video: Picture(480, 480, 80, 0)})
+    zoom = _KnownMargins({video: ShownPart(480, 480, 80, 0)})
     w = _landscape_preview(qtbot, zoom)
 
     w.show_video(video)
@@ -1634,7 +1634,7 @@ def test_a_video_no_model_made_whose_margins_are_unknown_is_measured_for_next_ti
 
 def test_an_image_shown_after_a_zoomed_video_leaves_the_video_unzoomed(qtbot, tmp_path):
     video = tmp_path / "video one.mp4"
-    w = _landscape_preview(qtbot, _KnownMargins({video: Picture(480, 480, 80, 0)}))
+    w = _landscape_preview(qtbot, _KnownMargins({video: ShownPart(480, 480, 80, 0)}))
     w.show_video(video, past_black_margins=True)
 
     w.show_image(_make_png(tmp_path / "p.png"))

@@ -77,4 +77,4 @@ def test_a_new_previews_first_click_shows_the_snapshots_an_earlier_preview_left(
     report = dry_run(_REPO_ROOT / "launch_preview_branch.vbs")
 
     primary = _REPO_ROOT.parents[2]
-    assert Path(report.value("pictures")) == primary / "state" / "origenerator_launcher.screen" / "preview"
+    assert Path(report.value("images")) == primary / "state" / "origenerator_launcher.screen" / "preview"

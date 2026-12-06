@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from functools import cache
 
-from app_support.black_margins import Picture as ShownPart
+from app_support.black_margins import ShownPart
 from PySide6.QtCore import QEvent, QObject, QPointF, QRect, QSize, Qt, QUrl
 from PySide6.QtGui import QImage
 from PySide6.QtMultimedia import QMediaPlayer, QVideoSink

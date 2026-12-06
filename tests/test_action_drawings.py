@@ -44,5 +44,5 @@ def test_a_drawing_the_running_copy_carries_answers_before_the_librarys(
 
 
 def test_the_drawings_stay_in_the_folders_every_copy_of_the_app_reads():
-    assert drawing_path("state one").parent.name == "picture_states"
-    assert OWN_DRAWINGS_DIR.name == "picture_states"
+    assert drawing_path("state one").parent.name == "action_drawings"
+    assert OWN_DRAWINGS_DIR.name == "action_drawings"

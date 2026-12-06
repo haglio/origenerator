@@ -2308,7 +2308,7 @@ def test_following_a_source_link_lands_on_the_image_itself(qtbot):
 def test_following_a_link_to_a_word_made_videos_hidden_frame_lands_on_that_video(qtbot, tmp_path):
     frame_file = tmp_path / "frames" / "f1.jpg"
     frame = {"prompt_id": "f1", "source": GenerationSource.STARTING_FRAME,
-             "workflow_name": "outside picture:a-site", "workflow_version": "outside",
+             "workflow_name": "outside image:a-site", "workflow_version": "outside",
              "status": "completed", "params_json": "{}",
              "output_files": json.dumps([{"filename": "f1.jpg", "path": str(frame_file)}])}
     video = {"prompt_id": "o1", "source": GenerationSource.OUTSIDE,

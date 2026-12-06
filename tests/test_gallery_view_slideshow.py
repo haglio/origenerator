@@ -291,9 +291,9 @@ def test_a_standalone_huds_order_pair_plays_the_library_of_its_shape(qtbot, monk
     slideshow.close()
 
 
-def _a_gallery_with_another_sites_picture(qtbot, monkeypatch):
+def _a_gallery_with_another_sites_image(qtbot, monkeypatch):
     keep_rows_on_disk(monkeypatch)
-    theirs = {**_row("o1", "outside picture:a-site", {"positive_prompt": "a cat", "seed": 2},
+    theirs = {**_row("o1", "outside image:a-site", {"positive_prompt": "a cat", "seed": 2},
                      "a-site_o1.png"),
               "source": "outside", "workflow_version": "outside"}
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1), theirs]))
@@ -313,7 +313,7 @@ def _playing(slideshow) -> list[str]:
 
 
 def test_a_standalone_huds_order_pair_leaves_out_what_other_sites_made(qtbot, monkeypatch):
-    view = _a_gallery_with_another_sites_picture(qtbot, monkeypatch)
+    view = _a_gallery_with_another_sites_image(qtbot, monkeypatch)
     _stand_on_the_folder_of(view, "i1")
     view.slideshows.start()
     slideshow = view.slideshows.showing
@@ -329,7 +329,7 @@ def test_a_standalone_huds_order_pair_leaves_out_what_other_sites_made(qtbot, mo
 
 
 def test_a_slideshow_started_on_latest_leaves_out_what_other_sites_made(qtbot, monkeypatch):
-    view = _a_gallery_with_another_sites_picture(qtbot, monkeypatch)
+    view = _a_gallery_with_another_sites_image(qtbot, monkeypatch)
     view._tree.setCurrentItem(_collection(view, ALL_ITEMS_KEY))
 
     view.slideshows.start()
@@ -341,7 +341,7 @@ def test_a_slideshow_started_on_latest_leaves_out_what_other_sites_made(qtbot, m
 
 
 def test_a_slideshow_of_a_searchs_hits_plays_what_it_found(qtbot, monkeypatch):
-    view = _a_gallery_with_another_sites_picture(qtbot, monkeypatch)
+    view = _a_gallery_with_another_sites_image(qtbot, monkeypatch)
     view._tree.setCurrentItem(view.toc.item_for(shaped_key(gallery.ALL_KEY, LANDSCAPE)))
     _search_for(view, "cat")
 
@@ -374,7 +374,7 @@ def test_a_slideshow_of_a_searchs_hits_leaves_out_what_a_looping_workflow_made(
 def test_a_slideshow_started_on_favorites_plays_what_other_sites_made_that_you_made_favorites(
         qtbot, monkeypatch):
     keep_rows_on_disk(monkeypatch)
-    theirs = {**_row("o1", "outside picture:a-site", {"positive_prompt": "a", "seed": 2},
+    theirs = {**_row("o1", "outside image:a-site", {"positive_prompt": "a", "seed": 2},
                      "a-site_o1.png"),
               "source": "outside", "workflow_version": "outside", "favorite": 1}
     view = GalleryView(database_of([{**_image("i1", "a cat", 50, 1), "favorite": 1}, theirs]))
@@ -391,7 +391,7 @@ def test_a_slideshow_started_on_favorites_plays_what_other_sites_made_that_you_m
 
 
 def test_a_slideshow_started_on_a_sites_folder_plays_what_it_holds(qtbot, monkeypatch):
-    view = _a_gallery_with_another_sites_picture(qtbot, monkeypatch)
+    view = _a_gallery_with_another_sites_image(qtbot, monkeypatch)
     _stand_on_the_folder_of(view, "o1")
 
     view.slideshows.start()

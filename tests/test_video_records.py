@@ -167,7 +167,7 @@ _FRAME = "frame-one.png"
 
 
 def _frame(db, prompt_id: str, *files: str, source=GenerationSource.STARTING_FRAME, **fields):
-    db.insert_rows([{"prompt_id": prompt_id, "source": source, "workflow_name": "outside picture:Example Site",
+    db.insert_rows([{"prompt_id": prompt_id, "source": source, "workflow_name": "outside image:Example Site",
                      "workflow_version": "outside", "status": GenerationStatus.COMPLETED,
                      "params_json": "{}", "workflow_json": "{}",
                      "output_files": json.dumps([{"filename": name} for name in files]), **fields}])

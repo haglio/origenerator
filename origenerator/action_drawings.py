@@ -5,8 +5,8 @@ from pathlib import Path
 
 from origenerator.config import LIBRARY_STATE_DIR, STATE_DIR
 
-DRAWINGS_DIR = LIBRARY_STATE_DIR / "picture_states"
-OWN_DRAWINGS_DIR = STATE_DIR / "picture_states"
+DRAWINGS_DIR = LIBRARY_STATE_DIR / "action_drawings"
+OWN_DRAWINGS_DIR = STATE_DIR / "action_drawings"
 
 
 def _slug(state: str) -> str:

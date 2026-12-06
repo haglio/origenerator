@@ -44,7 +44,6 @@ class SiteDropdowns:
         self._duration = dropdowns.get(DURATION)
         self._creativity = dropdowns.get(CREATIVITY)
         self._named_as_today = True
-        show_row(CREATIVITY, bool(options.creativities))
         self._model.activated.connect(self._on_model_picked)
         self._quality.activated.connect(lambda _row: self._follow_the_model_and_quality())
         self._width.activated.connect(self._height.setCurrentIndex)

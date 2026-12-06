@@ -275,8 +275,10 @@ def test_an_older_video_starts_on_the_model_that_made_it_and_keeps_its_record(vi
 def test_a_site_that_lists_no_creativity_shows_no_creativity_row(video_form):
     video_form.set_values(A_GRAND_VIDEO)
 
-    assert "creativity" not in video_form._widgets or not _row(
-        video_form, "creativity").isVisibleTo(video_form)
+    video_form.show()
+
+    assert "creativity" not in video_form._widgets
+    assert not video_form._sections["Calibration"].isVisibleTo(video_form)
 
 
 def test_an_older_images_dropdowns_offer_no_blank_and_no_model_under_its_old_name(form):

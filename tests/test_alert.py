@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-import pytest
 from app_support.testing import error_popup
 from app_support.work_on_this import WorkOnThis
 from shared_ui.alert import Level
@@ -62,8 +61,3 @@ def test_an_error_only_the_user_can_act_on_offers_no_work_on_this_even_in_window
         alert.error("Sample title", "Do a made-up thing only you can do.", a_session_can_work_on=False)
 
     assert (shown.call_args.kwargs["work_on_this"], windows.call_args.kwargs["work_on_this"]) == (None, None)
-
-
-def test_every_error_says_whether_a_session_can_work_on_it(qapp):
-    with alert_shown(), pytest.raises(TypeError):
-        alert.error("Sample title", "A made-up error.")

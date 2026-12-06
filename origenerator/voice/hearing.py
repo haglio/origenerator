@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection
 
+from funestra.missed_words import NO_COMMAND, miss_in
 from PySide6.QtCore import QObject, Signal
 from voice_core.commands import CommandRules
 from voice_core.listener import (
@@ -23,6 +24,7 @@ LOUD_ENOUGH_TO_ANSWER = 1000
 
 class Hearing(QObject):
     said = Signal(str, float)
+    missed_it = Signal(object, float)
     failed = Signal(str)
 
     def __init__(self, phrases: Collection[str], *, never_repaired: Collection[str] = (),
@@ -60,6 +62,10 @@ class Hearing(QObject):
     def _on_heard(self, heard: Heard) -> None:
         if heard.recognition.phrase:
             self.said.emit(heard.recognition.phrase, heard.spoken_at)
+            return
+        miss = miss_in(heard.recognition)
+        if miss is not None and miss.line is not NO_COMMAND:
+            self.missed_it.emit(miss, heard.spoken_at)
 
     def _on_speech(self, words: str, heard: Heard) -> None:
         if heard.peak >= LOUD_ENOUGH_TO_ANSWER or any(character.isalpha() for character in words):

@@ -4,7 +4,7 @@ import logging
 from typing import Protocol
 
 from funestra.as_he_reads_it import as_he_reads_it
-from funestra.missed_words import DID_NOT_CATCH_IT
+from funestra.missed_words import DID_NOT_CATCH_IT, Miss
 from funestra.omnipause import DURING_OMNIPAUSE, VoiceHolds, ignored
 from funestra.on_screen_history import OnScreenHistory
 from funestra.osr2_visualizer import DRIVEN_BY_ROBOT_HAND
@@ -154,6 +154,7 @@ class VoiceRouter(QObject):
         self.listener.missed.connect(self._on_missed)
         self.listener.error.connect(self._on_error)
         self.listener.not_caught.connect(self._on_not_caught)
+        self.listener.unsure.connect(self._on_unsure)
         self.listener.request.connect(self.on_spoken_request)
         self.requests = sources.requests or RequestAnswerer(
             sources.db, sources.jobs, sources.client, parent=self)
@@ -231,6 +232,12 @@ class VoiceRouter(QObject):
 
     def _on_not_caught(self) -> None:
         self._slideshows.note_voice_command(DID_NOT_CATCH_IT, kind=WARNING)
+
+    def _on_unsure(self, miss: Miss) -> None:
+        self._slideshows.note_voice_command(miss.shown, kind=WARNING)
+
+    def accept(self) -> bool:
+        return self.listener.accept()
 
     def _on_error(self, message: str) -> None:
         self._slideshows.note_voice_command(message, kind=ERROR)

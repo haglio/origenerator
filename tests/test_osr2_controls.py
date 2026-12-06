@@ -340,6 +340,17 @@ def test_a_panel_with_no_switch_hands_the_max_intensity_to_the_motion(qtbot):
     assert motion.calls == [("max_intensity", 0)]
 
 
+def test_a_new_max_intensity_says_the_level_it_holds_the_osr2_to(qtbot):
+    said = []
+    controls = Osr2Controls(FakeMotion(), say=said.append)
+    qtbot.addWidget(controls)
+    controls.drawing()
+
+    _slide(controls, 0.0)
+
+    assert said == ["Max intensity 0%"], "as Fun Time says it"
+
+
 def test_the_osr2_controls_switch_is_the_apps_one_switch(qtbot):
     control = FakeControl()
     controls, _motion = _controls(qtbot, control=control)

@@ -41,6 +41,7 @@ class Presses:
     open_find: Callable[[], None]
     pause_or_play: Callable[[], None]
     relieve: Callable[[], None]
+    accept: Callable[[], bool]
     motion_key: Callable[[int], bool]
     slideshows_key: Callable[[QEvent], bool]
 
@@ -65,7 +66,8 @@ class AppKeys(QObject):
 
     def pressed(self, _watched: QObject, event: QKeyEvent) -> bool:
         if ((event.key() == Qt.Key.Key_Escape and self.handle_escape(event.modifiers()))
-                or self._hands_the_slideshow_its_key(event)):
+                or self._hands_the_slideshow_its_key(event)
+                or self._accepts_what_the_mic_was_not_sure_of(event)):
             return True
         if (event.key() == Qt.Key.Key_Escape and self._find_bar.isVisible()
                 and not self.other_window_owns_keys()):
@@ -82,6 +84,11 @@ class AppKeys(QObject):
         return bool(self.gallery_owns_keys(even_from_the_generate_pane=True)
                     and not event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
                     and self._presses.motion_key(event.key()))
+
+    def _accepts_what_the_mic_was_not_sure_of(self, event) -> bool:
+        return (event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self._standalone()
+                and self.gallery_owns_keys(even_from_the_generate_pane=True)
+                and self._presses.accept())
 
     def _hands_the_slideshow_its_key(self, event) -> bool:
         return (event.key() in _THE_SLIDESHOWS_KEYS and self._screen.isVisible()

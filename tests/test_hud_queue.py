@@ -82,8 +82,22 @@ def test_every_job_in_flight_is_a_row_of_its_own():
                                    typical_seconds=30),
                              _item("waiting-one", job_kind="Video", typical_seconds=600)], 0)
 
-    assert [line.key for line in section.lines] == ["running-one", "waiting-one"]
-    assert section.lines[1].lead == "~10 min · Video"
+    assert [line.key for line in section.drawn] == ["running-one", "waiting-one"]
+    assert section.drawn[1].lead == "~10 min · Video"
+
+
+def test_a_long_queue_words_only_the_rows_the_hud_draws(monkeypatch):
+    worded = []
+    monkeypatch.setattr(hud_queue, "queue_lead_tooltip",
+                        lambda item: worded.append(item.key) or "")
+
+    section = queue_section([_item(f"j{index}", typical_seconds=30) for index in range(40)], 0,
+                            first=10)
+
+    assert [line.key for line in section.drawn] == [f"j{index}" for index in range(10, 10 + ROWS)]
+    assert worded == [line.key for line in section.drawn], (
+        "each Funestra's HUD asks for the Job Queue five times a second, so wording all 40 "
+        "waiting jobs to draw four of them held the window up")
 
 
 def test_the_job_being_made_leads_the_block_with_its_frame_and_its_clock():
@@ -246,7 +260,7 @@ def test_a_usual_line_reads_in_full_across_the_portrait_satellites_hud(monkeypat
     rows = [rect for rect, button in targets if button.command.startswith(f"{OPEN}|")]
     assert len(rows) == 2
     assert all((x, row) == (10, width) for x, _y, row, _h in rows)
-    assert section.lines[1].lead in fitted
+    assert section.drawn[1].lead in fitted
 
 
 def test_with_nothing_of_ours_in_flight_shield_all_and_cancel_all_are_left_off():
@@ -506,7 +520,7 @@ class TestThePointerOnTheBlock:
         pointer.press(*_middle_of(pointer, SHIELD_ALL))
 
         assert asked == [("j2", True)]
-        assert all(line.shielded for line in queue_section(*host.hud_queue).lines)
+        assert all(line.shielded for line in queue_section(*host.hud_queue).drawn)
 
     def test_cancel_all_is_asked_of_the_slideshow_which_asks_first(self):
         pointer, host = _pointer_over([_item("j1", cancel=lambda: None)])
@@ -533,7 +547,7 @@ class TestThePointerOnTheBlock:
         pointer.press(*_middle_of(pointer, f"{SHIELD}|j1"))
 
         assert asked == [True]
-        assert queue_section(*host.hud_queue).lines[0].shielded
+        assert queue_section(*host.hud_queue).drawn[0].shielded
 
     def test_a_press_on_a_row_goes_to_the_folder_its_job_will_land_in(self):
         opened = []

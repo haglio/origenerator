@@ -198,7 +198,8 @@ class Leader:
 
 @dataclass(frozen=True)
 class QueueSection:
-    lines: tuple[JobLine, ...] = ()
+    drawn: tuple[JobLine, ...] = ()
+    count: int = 0
     leader: Leader | None = None
     foreign: int = 0
     any_to_shield: bool = False
@@ -212,10 +213,6 @@ class QueueSection:
         if self.leader is not None:
             return ""
         return foreign_queue_text(self.foreign) or ""
-
-    @property
-    def drawn(self) -> tuple[JobLine, ...]:
-        return self.lines[self.first:self.first + ROWS]
 
     def thumbnails(self) -> tuple[str | None, ...]:
         heads = self.leader.source if self.leader is not None else ()
@@ -245,16 +242,16 @@ class QueueSection:
         if self.leader is not None or self.foreign:
             self._paint_head(canvas, x, y, width)
         rows = y + _FRAME + BLOCK_GAP
-        if not self.lines:
+        if not self.count:
             return
         self._paint_mark(image, x, rows, width, self.first > 0)
         self._paint_rows(canvas, x, rows + _MARK_H, width)
         self._paint_mark(image, x, rows + _MARK_H + ROWS * _ROW_H, width,
-                         self.first + ROWS < len(self.lines))
+                         self.first + ROWS < self.count)
 
     def _paint_head(self, canvas, x, y, width) -> None:
         draw = canvas.draw
-        if self.lines:
+        if self.count:
             width = max(0, width - _GAP - _for_all_width())
             self._paint_for_all(canvas, x + width + _GAP, y)
         column, room = x, width
@@ -500,13 +497,14 @@ def core_shows_the_queue(core, beside) -> bool:
 def queue_section(items, foreign: int = 0, *, first: int = 0,
                   drop_at: int | None = None,
                   pointer: QueuePointer | None = None) -> QueueSection:
-    lines = tuple(_line(item) for item in items)
-    return QueueSection(lines=lines,
+    first = max(0, min(first, len(items) - ROWS))
+    return QueueSection(drawn=tuple(_line(item) for item in items[first:first + ROWS]),
+                        count=len(items),
                         leader=_leader(items[0]) if items else None,
                         foreign=foreign,
                         any_to_shield=bool(jobs_to_shield(items)),
                         any_to_cancel=bool(jobs_to_cancel(items)),
-                        first=max(0, min(first, max(0, len(lines) - ROWS))),
+                        first=first,
                         drop_at=drop_at, pointer=pointer)
 
 

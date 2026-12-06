@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import json
 import logging
-from functools import lru_cache
+from collections.abc import Callable
+from functools import cache, lru_cache
 from pathlib import Path
 
 from app_support.comfy_file_refs import frame_name
@@ -65,14 +66,16 @@ def makes_flicks(workflow_name: str | None) -> bool:
 
 
 def is_a_flick(row: dict) -> bool:
-    return not without_flicks([row])
+    return _a_flick(row, makes_flicks)
 
 
 def without_flicks(rows: list[dict]) -> list[dict]:
-    flick_makers = {name for name in {row.get("workflow_name") for row in rows}
-                    if makes_flicks(name)}
-    return [row for row in rows if row.get("workflow_name") not in flick_makers
-            or media_type_of_row(row) is not MediaType.VIDEO]
+    makes = cache(makes_flicks)
+    return [row for row in rows if not _a_flick(row, makes)]
+
+
+def _a_flick(row: dict, makes: Callable[[str | None], bool]) -> bool:
+    return makes(row.get("workflow_name")) and media_type_of_row(row) is MediaType.VIDEO
 
 
 def counted(rows) -> str:

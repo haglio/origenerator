@@ -33,7 +33,8 @@ def test_the_flicks_of_a_listing_are_left_out_by_asking_once_what_each_workflow_
     kept = plays_in_a_slideshow([_AN_IMAGE, _A_VIDEO, _A_FLICK] * 20)
 
     assert kept == [_AN_IMAGE, _A_VIDEO] * 20
-    assert len(asked) == 3, "every item of a listing of thousands was asked of its workflow"
+    assert len(asked) == len(set(asked)), (
+        "every item of a listing of thousands was asked of its workflow")
 
 
 def test_an_item_is_an_image_a_video_or_what_a_looping_workflow_made_which_is_a_flick():

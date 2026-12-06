@@ -34,31 +34,32 @@ def source_image_id_for(input_image: str | None, image_rows: list[dict]) -> str 
 
 
 def _image_named(input_image: str | None, image_rows: list[dict]) -> dict | None:
-    if not input_image:
-        return None
-    target = frame_name(input_image)
-    return next((image for image in image_rows
-                 if target in frame_names_of(image.get("output_files"))), None)
+    return images_named_among(image_rows)(input_image)
 
 
 def source_image_of(row: dict, image_rows: list[dict]) -> dict | None:
     return _image_named(_start_frame_of(row), image_rows)
 
 
-_LAST_START_IMAGES: KeptForTheSameRows[
-    list[dict], Callable[[dict], dict | None]] = KeptForTheSameRows()
+_LAST_IMAGES_BY_FRAME: KeptForTheSameRows[
+    list[dict], Callable[[str | None], dict | None]] = KeptForTheSameRows()
+
+
+def images_named_among(image_rows: list[dict]) -> Callable[[str | None], dict | None]:
+    return _LAST_IMAGES_BY_FRAME.of(image_rows, _images_by_frame)
 
 
 def start_images_among(image_rows: list[dict]) -> Callable[[dict], dict | None]:
-    return _LAST_START_IMAGES.of(image_rows, _start_images_in)
+    image_named = images_named_among(image_rows)
+    return lambda row: image_named(_start_frame_of(row))
 
 
-def _start_images_in(image_rows: list[dict]) -> Callable[[dict], dict | None]:
+def _images_by_frame(image_rows: list[dict]) -> Callable[[str | None], dict | None]:
     by_frame: dict[str, dict] = {}
     for image in image_rows:
         for name in frame_names_of(image.get("output_files")):
             by_frame.setdefault(name, image)
-    return lambda row: by_frame.get(frame_name(_start_frame_of(row)))
+    return lambda input_image: by_frame.get(frame_name(input_image)) if input_image else None
 
 
 def rebuildable_source_image(row: dict, image_rows: list[dict]) -> dict | None:

@@ -2331,6 +2331,23 @@ def test_a_video_whose_start_image_is_sent_for_enhancement_waits_and_is_made_fro
     assert _ENHANCED_REF in json.dumps(client.submit_job.call_args_list[-1].args[0])
 
 
+def test_taking_back_many_waiting_videos_looks_at_each_item_of_the_library_once(
+        qtbot, tmp_path, monkeypatch):
+    db = Database(tmp_path / "test.db")
+    _image(db)
+    for n in range(6):
+        _pending_row(db, f"video-{n}", params=_params(input_image=_IMAGE))
+    queue = _enhanced_into(JobQueue(db, _client()), [])
+    looked_at = []
+    kind_of = gallery.media_type_of_row
+    monkeypatch.setattr(gallery, "media_type_of_row", lambda row: looked_at.append(1) or kind_of(row))
+
+    queue.reconnect_running(folder_key_of=gallery.settings_folder_key)
+
+    assert len(looked_at) <= len(db.list_generations()), (
+        "each waiting video looked through the whole library for its start image")
+
+
 def test_a_video_held_over_a_restart_starts_from_the_enhancement_its_image_gained(
         qtbot, tmp_path):
     client = _client()

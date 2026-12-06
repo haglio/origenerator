@@ -6,7 +6,7 @@ from funestra.hud_kinds import HudFacts, HudKind, slideshow_title
 from funestra.hud_title import IN_ORDER_LABELS, LATEST_LABEL
 from funestra.inclusion_pair import media_pair
 from funestra.loop_cycle import SEED
-from funestra.satellite_hud import NAV_MAP_CELLS, HudCell, HudModel
+from funestra.satellite_hud import HudCell, HudModel, place_rects
 
 from origenerator.gui.slideshow_set import thumb_of
 
@@ -18,8 +18,6 @@ THE_SLIDESHOWS_OWN = frozenset({
     "cycle_action", "cycle_version", "cycle_version_back", "clip_seconds_up",
     "clip_seconds_down", "next_fix", "prev_fix",
 })
-
-DRAWN_BESIDE_THE_CORNER = NAV_MAP_CELLS - 1
 
 COLLAPSES = {"hud_minimize": True, "hud_restore": False}
 OPENS_IN = "hud_restore_at"
@@ -50,6 +48,8 @@ def slideshow_hud_model(shape: str, slideshow, placement: HudPlacement = USUAL_P
     if shown is None:
         return None
     action_filter = slideshow.hud_action_filter
+    placed = place_rects(origin=(0, 0), place_w=0, seeds=len(shown.seeds),
+                         actions=len(shown.column))
     facts = HudFacts(
         funestra=shape, locked=slideshow.locked, favorite=slideshow.hud_is_favorite,
         favorites=slideshow.hud_favorites_filter, enhanced=slideshow.hud_enhanced_filter,
@@ -70,10 +70,9 @@ def slideshow_hud_model(shape: str, slideshow, placement: HudPlacement = USUAL_P
         item_note=slideshow.hud_item_note,
         foot=foot,
         corner=_cell(shown.corner, slideshow),
-        seeds=tuple(_cell(slide, slideshow)
-                    for slide in shown.seeds[:DRAWN_BESIDE_THE_CORNER]),
+        seeds=tuple(_cell(slide, slideshow) for slide in shown.seeds[:len(placed.seeds)]),
         actions=tuple(_cell(row.slide, slideshow, row.label)
-                      for row in shown.column[:DRAWN_BESIDE_THE_CORNER]),
+                      for row in shown.column[:len(placed.actions)]),
         current_action=shown.label,
         filter_query=action_filter or (shown.label if shown.loop == SEED else ""),
         seed_count=len(shown.seeds) + 1,

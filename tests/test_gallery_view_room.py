@@ -1003,3 +1003,17 @@ def test_a_hosted_gallery_says_its_mic_is_off_since_the_session_owns_the_room_s_
 
     assert view.mic_enabled() is False, (
         "two listeners on one microphone are two transcriptions of every utterance")
+
+
+def test_enter_in_core_accepts_what_the_mic_was_not_sure_of_as_fun_time_does(
+        qtbot, tmp_path, monkeypatch):
+    view, _radio, _key = _startable_view(qtbot, tmp_path, monkeypatch)
+    accepted = []
+    monkeypatch.setattr(view._voice, "accept", lambda: accepted.append(True) or True)
+    view.show()
+    view.activateWindow()
+    QTest.qWaitForWindowActive(view)
+
+    gestures.press_key(view, Qt.Key.Key_Return)
+
+    assert accepted == [True]

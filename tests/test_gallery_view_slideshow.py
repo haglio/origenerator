@@ -762,7 +762,7 @@ def test_clear_filter_leaves_f_mode_and_the_enhanced_filter_on(qtbot, monkeypatc
     _open_all_items(view)
     view.slideshows.start()
     slideshow = view.slideshows.showing
-    slideshow.toggle_favorites_filter()
+    slideshow.set_favorites_filter(True)
     slideshow.set_enhanced_filter(True)
     assert [item[2] for item in slideshow._set.playlist._items] == ["i2"]
     assert (slideshow.hud_favorites_filter, slideshow.hud_enhanced_filter) == (True, True)

@@ -134,7 +134,8 @@ def test_the_mic_going_on_hearing_does_not_empty_the_corner(qtbot, tmp_path, mon
     window = view.slideshows.showing.shown
 
     view._voice.listener.heard.emit("something else entirely")
+    view._voice.listener.missed.emit("something else entirely")
 
-    assert "heard" in words_shown(window._note)
+    assert "something else entirely" in words_shown(window._note)
     _fade(window)
     assert "working out" in words_shown(window._note)

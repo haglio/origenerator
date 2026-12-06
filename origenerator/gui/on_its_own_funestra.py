@@ -26,6 +26,7 @@ from shared_ui.message_window import MessageWindow
 from origenerator.fun_time_mode import Rect
 from origenerator.genau_flicks import AS_GENAU_STARTS, GenauLeft
 from origenerator.gui.hud_queue import QueueFoot
+from origenerator.gui.messages_shown import a_message_was_shown
 from origenerator.gui.motion_hud import apply_motion_key
 from origenerator.gui.on_a_sessions_funestra import HudOnFile
 from origenerator.gui.request_promise import RequestPromise
@@ -416,6 +417,9 @@ class OnItsOwnFunestra(QObject):
         else:
             self.room_paused(not self._paused)
 
+    def _accepts(self) -> bool:
+        return self._actions.accept is not None and self._actions.accept()
+
     def _relieve(self) -> None:
         if self._actions.relief is not None:
             self._actions.relief()
@@ -428,6 +432,7 @@ class OnItsOwnFunestra(QObject):
             self._slideshow.close()
 
     def flash(self, text: str, *, kind: str = INFO, mark: str = "") -> None:
+        a_message_was_shown()
         self._say(text, kind=kind, mark=mark)
         self._note_timer.start(time_to_read_ms(text))
 
@@ -501,7 +506,7 @@ class OnItsOwnFunestra(QObject):
                 return False
             self._actions.move_hud(direction)
         elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            self._leave()
+            self._accepts() or self._leave()
         elif not (self._genaus_key(key, shifted=shifted) if self._mode is MainMode.GENAU
                   else self._kinos_key(key, shifted=shifted, said_at=said_at)):
             return False

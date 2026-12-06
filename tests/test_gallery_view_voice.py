@@ -208,12 +208,7 @@ class _VoiceSurface:
     def state(self):
         return None
 
-    def toggle_favorites_filter(self):
-        self.favorites_filter = not getattr(self, "favorites_filter", False)
-
-    @property
-    def hud_favorites_filter(self):
-        return getattr(self, "favorites_filter", False)
+    hud_favorites_filter = False
 
     def set_paused(self, paused):
         self.paused = paused
@@ -715,11 +710,12 @@ def test_a_request_item_shows_its_words_in_its_tab_s_request_section(
     assert exchange.turns() == [("no hat", 'Removed "a hat" from the Positive prompt.')]
 
 
-def test_what_the_microphone_heard_reaches_the_slideshow(
+def test_words_the_microphone_heard_that_are_no_command_reach_the_slideshow(
         qtbot, tmp_path, monkeypatch):
     view = _requesting_view(qtbot, tmp_path, monkeypatch)
 
     view._voice.listener.heard.emit("something off the mic")
+    view._voice.listener.missed.emit("something off the mic")
 
     assert "something off the mic" in words(view.slideshows.showing.shown._note), (
         "from a slideshow this window cannot be seen, so a mic that heard nothing and one that "

@@ -41,11 +41,11 @@ class _Host:
     def slideshow_order(self, *, latest):
         self.calls.append(("order", latest))
 
-    def toggle_favorites_filter(self):
-        self.calls.append("favorites")
+    hud_favorites_filter = False
+    hud_enhanced_filter = False
 
-    def toggle_enhanced_filter(self):
-        self.calls.append("enhanced")
+    def set_enhanced_filter(self, on):
+        self.calls.append(("enhanced filter", on))
 
     def set_media(self, included):
         self.calls.append(("media", included))
@@ -116,7 +116,7 @@ def test_every_declared_button_is_answered_by_the_slideshow():
         "normal speed", "reset",
         ("order", False), ("order", True),
         ("media", (False, True)), ("media", (True, False)),
-        "enhanced", "favorites",
+        ("enhanced filter", True), ("favorites filter", True),
         ("version", -1)], key=repr)
 
 

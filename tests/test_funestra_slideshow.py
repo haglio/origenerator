@@ -32,6 +32,7 @@ from origenerator.gui.funestra_slideshow import (
 )
 from origenerator.gui.hud_nav_map import NavMapNeighbors, NavMapRow
 from origenerator.gui.hud_queue import OPEN
+from origenerator.gui.messages_shown import counting_messages_shown
 from origenerator.gui.on_its_own_funestra import OnItsOwnFunestra
 from origenerator.gui.region_openings import RegionOpening
 from origenerator.gui.slideshow_hud import slideshow_hud_model
@@ -875,7 +876,7 @@ def test_narrowing_hands_the_funestra_what_is_left(qtbot, tmp_path):
     slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(is_favorite={"id-3"}.__contains__))
     _sent(slideshow)
 
-    assert slideshow.toggle_favorites_filter() is True
+    assert slideshow.set_favorites_filter(True) is True
 
     played = [str(item.path) for item in read_playlist(slideshow.channel.playlist)]
     assert played == ["three.png"]
@@ -889,7 +890,7 @@ def test_an_item_favorited_from_the_slideshow_is_one_the_favorites_filter_keeps(
     on_screen = slideshow._set.current_prompt_id()
 
     assert slideshow.favorite() is True
-    slideshow.toggle_favorites_filter()
+    slideshow.set_favorites_filter(True)
 
     assert [slide.prompt_id for slide in slideshow._set.playlist.items] == [on_screen], (
         "the star readout and the Favorites filter follow a favorite made here")
@@ -899,7 +900,7 @@ def test_narrowing_reaches_a_funestra_partway_through_reading_the_last_list(qtbo
     slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(is_favorite={"id-3"}.__contains__))
 
     with _held_open_for(slideshow.channel.playlist, 0.1):
-        assert slideshow.toggle_favorites_filter() is True
+        assert slideshow.set_favorites_filter(True) is True
 
     played = [str(item.path) for item in read_playlist(slideshow.channel.playlist)]
     assert played == ["three.png"]
@@ -3153,3 +3154,43 @@ def test_an_image_drawn_again_that_no_funestra_shows_sends_nothing(qtbot, tmp_pa
     slideshow.show_again("two.png")
 
     assert _sent(slideshow) == []
+
+
+def test_a_message_written_for_fun_time_counts_as_the_answer_to_what_was_said(qtbot, tmp_path):
+    seat = Seat("portrait", replace(_channel(tmp_path), message_file=tmp_path / "said.txt"),
+                FrameFiles(tmp_path / "frames"))
+    slideshow = FunestraSlideshow(Playing(_ITEMS, shuffle=in_order), seat, _NO_HOSTING)
+    stop_the_poll_to_tick_by_hand(slideshow)
+
+    with counting_messages_shown() as shown:
+        slideshow.shown.flash("trash")
+
+    assert shown.count == 1
+
+
+def _flashed(slideshow, monkeypatch) -> list[str]:
+    said = []
+    monkeypatch.setattr(slideshow.shown, "flash",
+                        lambda message, **_how: said.append(message))
+    return said
+
+
+def test_a_spoken_enhanceds_answers_in_words_of_its_own(qtbot, tmp_path, monkeypatch):
+    slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(is_enhanced={"id-2", "id-3"}.__contains__))
+    said = _flashed(slideshow, monkeypatch)
+
+    with answering_what_he_said():
+        answer(slideshow, "enhanced")
+        answer(slideshow, "favorites_on")
+
+    assert said == ["Enhanceds — 2 to play", "Favorites on"]
+
+
+def test_a_pressed_enhanceds_says_nothing(qtbot, tmp_path, monkeypatch):
+    slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(is_enhanced={"id-2", "id-3"}.__contains__))
+    said = _flashed(slideshow, monkeypatch)
+
+    answer(slideshow, "enhanced")
+
+    assert said == []
+    assert slideshow.hud_enhanced_filter is True

@@ -453,6 +453,7 @@ class GalleryView(QWidget):
                 undo=self._undo, redo=self._redo, open_find=self._open_find,
                 pause_or_play=self.slideshows.pause_or_play_the_room,
                 relieve=self.relieve,
+                accept=self.accept_what_the_mic_was_not_sure_of,
                 motion_key=self._motion_key,
                 slideshows_key=self.slideshows.take_key))
         self.keys.intercept(True)
@@ -613,7 +614,8 @@ class GalleryView(QWidget):
         self._osr2_controls = None
         self._motion_pane = None
         if self.osr2.motion is not None:
-            self._osr2_controls = Osr2Controls(self.osr2.motion, control=self.osr2.control)
+            self._osr2_controls = Osr2Controls(self.osr2.motion, control=self.osr2.control,
+                                               say=self.slideshows.say)
             hud_scroll = FittingScroll(self._osr2_controls)
             self._motion_pane, hud_column = pane()
             hud_column.addWidget(hud_scroll)
@@ -1970,6 +1972,9 @@ class GalleryView(QWidget):
 
     def relieve(self) -> None:
         self._voice.on_command(AppCommand.STOP)
+
+    def accept_what_the_mic_was_not_sure_of(self) -> bool:
+        return self._voice.accept()
 
     def hud_place(self, shape: str) -> tuple:
         return self.slideshows.hud_place(shape)

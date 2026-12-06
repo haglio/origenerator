@@ -40,6 +40,7 @@ class Presses:
     open_find: Callable[[], None]
     pause_or_play: Callable[[], None]
     relieve: Callable[[], None]
+    accept: Callable[[], bool]
     motion_key: Callable[[int], bool]
     slideshows_key: Callable[[QEvent], bool]
 
@@ -68,7 +69,8 @@ class AppKeys(QObject):
     def eventFilter(self, obj, event):  # noqa: N802 -- Qt's name
         if event.type() == QEvent.Type.KeyPress:
             if ((event.key() == Qt.Key.Key_Escape and self.handle_escape(event.modifiers()))
-                    or self._hands_the_slideshow_its_key(event)):
+                    or self._hands_the_slideshow_its_key(event)
+                    or self._accepts_what_the_mic_was_not_sure_of(event)):
                 return True
             if (event.key() == Qt.Key.Key_Escape and self._find_bar.isVisible()
                     and not self.other_window_owns_keys()):
@@ -89,6 +91,11 @@ class AppKeys(QObject):
         # Qt hands an application-wide filter events for objects being destroyed;
         # the base class's answer for one dereferences a freed C++ pointer and aborts.
         return False
+
+    def _accepts_what_the_mic_was_not_sure_of(self, event) -> bool:
+        return (event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self._standalone()
+                and self.gallery_owns_keys(even_from_the_generate_pane=True)
+                and self._presses.accept())
 
     def _hands_the_slideshow_its_key(self, event) -> bool:
         return (event.key() in _THE_SLIDESHOWS_KEYS and self._screen.isVisible()

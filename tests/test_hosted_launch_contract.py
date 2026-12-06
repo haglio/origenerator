@@ -152,3 +152,12 @@ def test_the_document_names_every_fix_a_session_should_hear_for_the_built_in_par
         "listen for, so a part added here without being published is one nobody can fix by "
         "voice from the headset")
     assert [phrase for phrase in phrases if not detail_parts.match_fix_command(phrase)] == []
+
+
+def test_the_words_a_slideshow_answers_in_words_of_its_own_are_published_for_the_session():
+    answered = contract.declaration()["answered_in_words"]
+
+    assert set(answered) == {"favorites", "favorites_on", "favorites_off",
+                             "enhanced", "enhanced_on", "enhanced_off"}, (
+        "the session shows what he said only where nothing else answered it, so it has to "
+        "know which of its lines a slideshow here answers in words of its own")

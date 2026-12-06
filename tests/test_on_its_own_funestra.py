@@ -31,6 +31,7 @@ from origenerator import osr2_driver
 from origenerator.gui.funestra_slideshow import Playing
 from origenerator.gui.hud_nav_map import NavMapNeighbors, NavMapRow
 from origenerator.gui.inflight import InFlightItem, RunReading
+from origenerator.gui.messages_shown import counting_messages_shown
 from origenerator.gui.on_its_own_funestra import HudWear
 from origenerator.gui.slideshow_pace import SlideshowPace
 from origenerator.gui.slideshow_wiring import HudFacts, SlideshowActions
@@ -186,7 +187,7 @@ def test_both_switches_together_keep_what_answers_both_and_enhanced_and_original
     view = _view(qtbot, _named(tmp_path, "a", "b", "c"),
                  library_favorites={"a", "b"}, library_enhanced={"b", "c"})
 
-    view.slideshow.toggle_favorites_filter()
+    view.slideshow.set_favorites_filter(True)
     _settle(view)
     view.slideshow.set_enhanced_filter(True)
     _settle(view)
@@ -266,7 +267,7 @@ def test_locking_a_slide_makes_it_a_favorite_the_switch_can_see(qtbot, tmp_path)
 def test_reset_drops_both_switches(qtbot, tmp_path):
     view = _view(qtbot, _named(tmp_path, "a", "b", "c"),
                  library_favorites={"a"}, library_enhanced={"a"})
-    view.slideshow.toggle_favorites_filter()
+    view.slideshow.set_favorites_filter(True)
     _settle(view)
     view.slideshow.set_enhanced_filter(True)
     _settle(view)
@@ -414,7 +415,7 @@ def test_a_new_set_played_into_an_open_slideshow_starts_it_over_on_that_set(qtbo
 
 def test_a_new_set_played_in_drops_the_switches_the_last_one_left_on(qtbot):
     view = _view(qtbot, [("a.png", "image", "id-a")], library_favorites={"id-a"})
-    view.slideshow.toggle_favorites_filter()
+    view.slideshow.set_favorites_filter(True)
     _settle(view)
     assert view.slideshow.hud_favorites_filter
 
@@ -3243,3 +3244,21 @@ def test_a_corner_said_to_the_slideshow_puts_its_hud_there(qtbot):
     assert view.press("portrait_hud_lower_right")
 
     assert put == [HudCorner.LOWER_RIGHT]
+
+
+def test_a_message_shown_on_the_slideshow_counts_as_the_answer_to_what_was_said(qtbot):
+    view = _view(qtbot)
+
+    with counting_messages_shown() as shown:
+        view.flash("trash")
+
+    assert shown.count == 1
+
+
+def test_enter_accepts_what_the_mic_was_not_sure_of_as_fun_time_does(qtbot):
+    accepted = []
+    view = _view(qtbot, on_accept=lambda: accepted.append(True) or True)
+
+    _press(view, Qt.Key.Key_Return)
+
+    assert accepted == [True]

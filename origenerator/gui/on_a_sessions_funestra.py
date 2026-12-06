@@ -9,6 +9,7 @@ from funestra.satellite_hud import hud_text
 from shared_ui.message_shape import ERROR, FAVORITE, HEARD_MARK, INFO, WARNING
 
 from origenerator.gui.hud_queue import JobQueueFile, QueueFoot
+from origenerator.gui.messages_shown import a_message_was_shown
 from origenerator.gui.slideshow_hud import USUAL_PLACEMENT, HudPlacement, slideshow_hud_model
 
 READER_HOLD_BUDGET_S = 1.0
@@ -64,6 +65,7 @@ class OnASessionsFunestra:
         self._hud.publish(self._slideshow)
 
     def flash(self, text: str, *, kind: str = INFO, mark: str = "") -> None:
+        a_message_was_shown()
         self._messages.say(text, level=_LEVELS[kind], mark=mark)
 
     def request_message(self, message: str, request=None, *, working: bool = False,

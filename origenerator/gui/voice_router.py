@@ -4,7 +4,7 @@ import logging
 from typing import Protocol
 
 from funestra.as_he_reads_it import as_he_reads_it
-from funestra.missed_words import DID_NOT_CATCH_IT
+from funestra.missed_words import DID_NOT_CATCH_IT, Miss
 from funestra.omnipause import DURING_OMNIPAUSE, VoiceHolds, ignored
 from funestra.on_screen_history import OnScreenHistory
 from funestra.osr2_visualizer import DRIVEN_BY_ROBOT_HAND
@@ -20,6 +20,7 @@ from origenerator.gallery.collection import collection
 from origenerator.gallery.voice_commands import said_in
 from origenerator.generation_config import filled_params
 from origenerator.gui.inflight_items import requested_of
+from origenerator.gui.messages_shown import counting_messages_shown
 from origenerator.gui.open_setters import ForTheSetter, OpenSetters
 from origenerator.gui.picking import Picks
 from origenerator.gui.request_answering import RequestAnswerer
@@ -148,6 +149,7 @@ class VoiceRouter(QObject):
         self.listener.missed.connect(self._on_missed)
         self.listener.error.connect(self._on_error)
         self.listener.not_caught.connect(self._on_not_caught)
+        self.listener.unsure.connect(self._on_unsure)
         self.listener.request.connect(self.on_spoken_request)
         self.requests = sources.requests or RequestAnswerer(
             sources.db, sources.jobs, sources.client, parent=self)
@@ -202,7 +204,7 @@ class VoiceRouter(QObject):
         if not self.listening():
             self.shut_the_mic()
             return
-        self.listener.start_commands(self.on_command)
+        self.listener.start_commands(self._on_command_heard)
 
     def shut_the_mic(self) -> None:
         self.listener.stop_commands()
@@ -215,7 +217,6 @@ class VoiceRouter(QObject):
         if any(char.isalpha() for char in text):
             spelled = gallery.recognized_spelling(text) or app_command_spelling(text) or text
             self._words = as_he_reads_it(spelled)
-            self._slideshows.note_voice_command(f"heard: “{self._words}”")
 
     def room_paused(self, paused: bool, *, at: float) -> None:
         self._holds.change(DURING_OMNIPAUSE if paused else None, at=at)
@@ -225,6 +226,12 @@ class VoiceRouter(QObject):
 
     def _on_not_caught(self) -> None:
         self._slideshows.note_voice_command(DID_NOT_CATCH_IT, kind=WARNING)
+
+    def _on_unsure(self, miss: Miss) -> None:
+        self._slideshows.note_voice_command(miss.shown, kind=WARNING)
+
+    def accept(self) -> bool:
+        return self.listener.accept()
 
     def _on_error(self, message: str) -> None:
         self._slideshows.note_voice_command(message, kind=ERROR)
@@ -256,6 +263,12 @@ class VoiceRouter(QObject):
             return False
         self.on_command(matched, said_at)
         return True
+
+    def _on_command_heard(self, matched, said_at: float | None = None) -> None:
+        with counting_messages_shown() as shown:
+            self.on_command(matched, said_at)
+        if not shown.count and self._words:
+            self._slideshows.note_voice_command(self._words)
 
     def on_command(self, matched, said_at: float | None = None) -> None:
         with answering_what_he_said():

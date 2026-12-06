@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 import pytest
+from funestra.missed_words import NOT_SURE_ENOUGH, Miss
 from funestra.osr2_visualizer import DRIVEN_BY_FUNSCRIPT, DRIVEN_BY_ROBOT_HAND
 from PySide6.QtWidgets import QWidget
 from shared_ui.message_shape import ERROR, INFO, WARNING
@@ -14,6 +15,7 @@ from origenerator.gallery.collection import ALL_ITEMS_KEY
 from origenerator.gallery.voice_commands import said_in
 from origenerator.gui import voice_router as module
 from origenerator.gui.gallery_pane_buttons import GROUP_TIP
+from origenerator.gui.messages_shown import a_message_was_shown
 from origenerator.gui.picking import Picks
 from origenerator.gui.starting_rows import StartingRows
 from origenerator.gui.voice_router import REQUEST_KIND, VoiceRouter, VoiceSources, VoiceSwitches
@@ -57,7 +59,9 @@ class FakeListener:
         self.heard = FakeSignal()
         self.missed = FakeSignal()
         self.not_caught = FakeSignal()
+        self.unsure = FakeSignal()
         self.error = FakeSignal()
+        self.accepts = 0
         self.request = FakeSignal()
         self.commands_on = False
         self.closed = False
@@ -79,6 +83,10 @@ class FakeListener:
 
     def bare_command(self, text):
         return self.bare
+
+    def accept(self):
+        self.accepts += 1
+        return True
 
     def push_dictation(self, text, spoken_at=None):
         self.dictation_fed.append((text, spoken_at))
@@ -130,6 +138,7 @@ class FakeSlideshow:
         return self.said_over.get(said_at, self.target)
 
     def note_voice_command(self, message, *, kind=INFO):
+        a_message_was_shown()
         self.said.append(message)
 
     def note_voice_run(self, prompt_id, message, *, kind):
@@ -167,6 +176,7 @@ class FakeSlideshows:
         return self.by_shape.get(shape) if shape is not None else self.showing
 
     def note_voice_command(self, message, *, kind=INFO):
+        a_message_was_shown()
         self.said.append(message)
         self.kinds.append(kind)
 
@@ -416,42 +426,54 @@ def test_closing_shuts_the_mic_and_waits_for_the_microphone_to_close(router):
     assert voice.listener.closed is True
 
 
-def test_what_was_heard_shows_at_the_center_top_of_the_slideshow(router):
-    slideshow = FakeSlideshow()
-    voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=slideshow))
+def _hears(voice, words, matched=None, said_at=1.0):
+    voice.listener.heard.emit(words)
+    if matched is None:
+        voice.listener.missed.emit(words)
+    else:
+        voice.listener.on_command(matched, said_at)
 
-    voice.listener.heard.emit("start slideshow")
 
-    assert slideshows.said == ["heard: “start slideshow”"]
-
-
-def test_what_was_heard_is_spelled_the_way_the_app_knows_the_command(router):
+def test_what_was_said_shows_when_nothing_else_answered_it(router):
     voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=FakeSlideshow()))
+    voice.sync()
 
-    voice.listener.heard.emit("Enhanced it.")
-    voice.listener.heard.emit("give her a wider hat")
+    _hears(voice, "start slideshow", SlideshowControl(SlideshowCommand.START, None))
 
-    assert slideshows.said == ["heard: “enhance it”", "heard: “give her a wider hat”"]
+    assert slideshows.said == ["start slideshow"]
 
 
-def test_words_that_are_no_command_show_for_a_moment_and_are_logged_nowhere(router, caplog):
+def test_a_command_that_answers_in_words_shows_its_answer_alone(router):
+    voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=FakeSlideshow()))
+    voice.sync()
+    voice.room_paused(True, at=5.0)
+
+    _hears(voice, "next", AppCommand.FORWARD, said_at=6.0)
+
+    assert slideshows.said == ["ignored during OmniPause: next"]
+
+
+@pytest.mark.parametrize(("heard", "shown"), [
+    ("Enhanced it.", "enhance it"), ("h i on", "H I on"), ("Hi on.", "H I on"),
+    ("un park", "unpark")])
+def test_what_was_said_is_spelled_the_way_the_help_gives_the_command(router, heard, shown):
+    voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=FakeSlideshow()))
+    voice.sync()
+
+    _hears(voice, heard, SlideshowControl(SlideshowCommand.START, None))
+
+    assert slideshows.said == [shown]
+
+
+def test_words_that_are_no_command_say_so_once_and_are_logged_nowhere(router, caplog):
     voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=FakeSlideshow()))
     voice.sync()
 
     with caplog.at_level(logging.DEBUG):
-        voice.listener.heard.emit("put the kettle on")
+        _hears(voice, "put the kettle on")
 
-    assert slideshows.said == ["heard: “put the kettle on”"]
+    assert slideshows.said == ["unrecognized voice command: put the kettle on"]
     assert caplog.messages == []
-
-
-@pytest.mark.parametrize(("heard", "shown"), [("h i on", "H I on"), ("Hi on.", "H I on"), ("un park", "unpark")])
-def test_a_heard_command_is_shown_in_the_spelling_the_help_gives_it(router, heard, shown):
-    voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=FakeSlideshow()))
-
-    voice.listener.heard.emit(heard)
-
-    assert slideshows.said == [f"heard: “{shown}”"]
 
 
 def test_a_sound_with_no_words_says_it_was_not_caught_as_a_warning(router):
@@ -460,6 +482,22 @@ def test_a_sound_with_no_words_says_it_was_not_caught_as_a_warning(router):
     voice.listener.not_caught.emit()
 
     assert (slideshows.said, slideshows.kinds) == (["couldn't catch what you said"], [WARNING])
+
+
+def test_a_phrase_it_is_not_sure_of_is_shown_as_a_warning(router):
+    voice, _host, slideshows = router()
+
+    voice.listener.unsure.emit(Miss(NOT_SURE_ENOUGH, "undo", "undo", "undo"))
+
+    assert (slideshows.said, slideshows.kinds) == (
+        ["not sure enough of: undo (press Enter to accept)"], [WARNING])
+
+
+def test_enter_accepts_what_the_mic_was_not_sure_of(router):
+    voice, _host, _slideshows = router()
+
+    assert voice.accept()
+    assert voice.listener.accepts == 1
 
 
 def test_a_transcription_with_no_letters_in_it_says_nothing(router):

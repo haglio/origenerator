@@ -7,7 +7,9 @@ from funestra.funestra_verbs import NEXT_FUNSCRIPTED
 from funestra.hud_overlay import FOOT_DRAG, FOOT_MENU, FOOT_PRESS, FOOT_RELEASE, FOOT_WHEEL
 from funestra.inclusion_pair import Included, InclusionPair, media_pair
 from funestra.loop_cycle import ACTION, SEED
+from shared_ui.message_shape import is_answering_what_he_said
 
+from origenerator.filter_answers import answer_the_enhanced_filter, answer_the_favorites_filter
 from origenerator.osr2_controls_commands import FILTER
 
 _NEWER, _OLDER = -1, 1
@@ -19,6 +21,20 @@ def _inclusion_presses(pair: InclusionPair,
                        press: Callable[[Any, Included], object]) -> dict:
     return {verb.removeprefix("_"): (lambda host, kept=included: press(host, kept))
             for verb, included in pair.asked.items()}
+
+
+def _favorites(host, on: bool) -> None:
+    if is_answering_what_he_said():
+        answer_the_favorites_filter(host, on)
+    else:
+        host.set_favorites_filter(on)
+
+
+def _enhanced(host, on: bool) -> None:
+    if is_answering_what_he_said():
+        answer_the_enhanced_filter(host, on)
+    else:
+        host.set_enhanced_filter(on)
 
 
 def _reset(host) -> None:
@@ -41,12 +57,12 @@ _PRESSES: dict[str, Callable[[Any], object]] = {
     "reset": _reset,
     "shuffle": lambda host: host.slideshow_order(latest=False),
     "latest": lambda host: host.slideshow_order(latest=True),
-    "favorites": lambda host: host.toggle_favorites_filter(),
-    "favorites_on": lambda host: host.set_favorites_filter(True),
-    "favorites_off": lambda host: host.set_favorites_filter(False),
-    "enhanced": lambda host: host.toggle_enhanced_filter(),
-    "enhanced_on": lambda host: host.set_enhanced_filter(True),
-    "enhanced_off": lambda host: host.set_enhanced_filter(False),
+    "favorites": lambda host: _favorites(host, not host.hud_favorites_filter),
+    "favorites_on": lambda host: _favorites(host, True),
+    "favorites_off": lambda host: _favorites(host, False),
+    "enhanced": lambda host: _enhanced(host, not host.hud_enhanced_filter),
+    "enhanced_on": lambda host: _enhanced(host, True),
+    "enhanced_off": lambda host: _enhanced(host, False),
     **_inclusion_presses(media_pair(""), lambda host, kept: host.set_media(kept)),
     "seed_loop": lambda host: host.slideshow_loop("seed"),
     "action_loop": lambda host: host.slideshow_loop("action"),

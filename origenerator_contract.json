@@ -315,6 +315,14 @@
   ],
   "said_at_suffix": " @{said_at_epoch_seconds}",
   "heard_suffix": " heard",
+  "answered_in_words": [
+    "favorites",
+    "favorites_on",
+    "favorites_off",
+    "enhanced",
+    "enhanced_on",
+    "enhanced_off"
+  ],
   "request_lines": [
     "portrait_request_open",
     "portrait_request_closed",

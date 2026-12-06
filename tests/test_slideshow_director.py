@@ -221,6 +221,9 @@ class FakeSlideshow(QObject):
         self.said.append(message)
         self.said_kinds.append(kind)
 
+    def say(self, message):
+        self.said.append(message)
+
     def note_voice_run(self, prompt_id, message, *, kind=INFO):
         self.runs_said.append((prompt_id, message))
 
@@ -248,9 +251,6 @@ class FakeSlideshow(QObject):
 
     def osr2_drive_target(self):
         return self.opened_with.get("drive_target")
-
-    def toggle_favorites_filter(self):
-        self.hud_favorites_filter = not self.hud_favorites_filter
 
     def set_favorites_filter(self, on):
         self.hud_favorites_filter = bool(on)
@@ -502,6 +502,8 @@ class FakeHost:
     def relieve(self):
         self.room_paused.append("relief")
 
+    def accept_what_the_mic_was_not_sure_of(self):
+        return False
 
 
 class _ReadingItFailsTheTest(dict):
@@ -2375,6 +2377,16 @@ def test_a_row_dragged_down_the_block_re_lines_the_queue(slideshows):
     made[0].actions.move("g2", "g1")
 
     assert director._jobs.moved == [("g2", "g1")]
+
+
+def test_what_cores_osr2_controls_say_shows_on_the_slideshow(slideshows):
+    slideshow = FakeSlideshow()
+    director, _host, _made = slideshows()
+    director._slideshow = slideshow
+
+    director.say("Max intensity 40%")
+
+    assert slideshow.said == ["Max intensity 40%"]
 
 
 def test_the_spoken_filter_narrows_the_slideshow_and_says_what_is_left(slideshows):

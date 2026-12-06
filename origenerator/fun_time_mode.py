@@ -15,6 +15,7 @@ from funestra.file_channel import append_command
 from funestra.playlist import write_playlist
 from shared_ui.orientation import orientation_of_size as shape_of_size
 
+from origenerator.filter_answers import ANSWERED_IN_WORDS
 from origenerator.gallery_names_file import GALLERY_NAMES_FILE
 from origenerator.media import MediaType
 from origenerator.osr2_controls_commands import spelled_filter, spelled_for
@@ -176,6 +177,7 @@ def declaration() -> dict:
         "command_patterns": list(command_patterns()),
         "said_at_suffix": f"{SAID_AT}{{said_at_epoch_seconds}}",
         "heard_suffix": HEARD,
+        "answered_in_words": list(ANSWERED_IN_WORDS),
         "request_lines": [spelled_for(shape, line) for shape in SHAPES
                           for line in (REQUEST_OPEN, REQUEST_CLOSED)],
         "lock_lines": [f"{spelled_for(shape, LOCK_HELD)}|{{file}}" for shape in SHAPES],

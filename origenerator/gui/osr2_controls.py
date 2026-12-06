@@ -14,17 +14,20 @@ from origenerator.gui.osr2_controls_state import (
     osr2_controls_room,
     post_device_action,
 )
+from origenerator.osr2_controls_commands import max_intensity_asked_for, max_intensity_said
 
 DEVICE_WATCH_MS = 1000
 
 
 class Osr2Controls(PressableDrawing):
-    def __init__(self, motion, parent=None, device=None, control=None, trouble=None):
+    def __init__(self, motion, parent=None, device=None, control=None, trouble=None,
+                 say=None):
         painter = Osr2PartPainter()
         super().__init__(Osr2ControlsHost(post=self._post, painter=painter), parent)
         self._painter = painter
         self._motion = motion
         self._control = control
+        self._say = say
         if control is not None:
             control.changed.connect(self.refresh)
             control.settled.connect(self.refresh)
@@ -76,6 +79,9 @@ class Osr2Controls(PressableDrawing):
 
     def _post(self, action: str) -> None:
         post_device_action(action, motion=self._motion, control=self._control)
+        level = max_intensity_asked_for(action)
+        if level is not None and self._say is not None:
+            self._say(max_intensity_said(level))
         self.update()
 
     def _script(self):

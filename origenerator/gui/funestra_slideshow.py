@@ -704,14 +704,8 @@ class FunestraSlideshow(QObject):
     def hud_order_label(self) -> str:
         return self._set.order_label
 
-    def toggle_favorites_filter(self) -> bool:
-        return self.set_favorites_filter(not self._set.filters.favorites)
-
     def set_favorites_filter(self, on: bool) -> bool:
         return self._set.set_filters(replace(self._set.filters, favorites=bool(on)))
-
-    def toggle_enhanced_filter(self) -> bool:
-        return self.set_enhanced_filter(not self._set.filters.enhanced)
 
     def set_enhanced_filter(self, on: bool) -> bool:
         return self._set.set_filters(replace(self._set.filters, enhanced=bool(on)))
@@ -913,6 +907,9 @@ class FunestraSlideshow(QObject):
             self._set.note_enhancement_asked(prompt_id)
             self._publish()
         self.note_voice_command(message, kind=kind)
+
+    def say(self, message: str) -> None:
+        self._flash(message)
 
     def _flash(self, message: str, *, kind: str = INFO, mark: str = "") -> None:
         self.shown.flash(message, kind=kind, mark=mark_of_a_message_said_now(mark))

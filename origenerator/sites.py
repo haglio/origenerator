@@ -87,6 +87,13 @@ class SiteOptions:
         named = self.told.get("models", {}).get(model, {}).get("sizes")
         return dict(self.told.get("sizes", {}).get(named, {}).get(quality, {}))
 
+    @property
+    def one_size_each_way(self) -> bool:
+        offered = [sizes for named in self.told.get("sizes", {}).values() for sizes in named.values()]
+        return bool(offered) and all(
+            sorted(lies_down(size) is True for size in sizes.values()) == [False, True]
+            and None not in map(lies_down, sizes.values()) for sizes in offered)
+
     def named_today(self, model: str) -> str:
         return self.told.get("renamed_models", {}).get(model, model)
 

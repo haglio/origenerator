@@ -4,6 +4,7 @@ import pytest
 
 from origenerator.gallery.signatures import canonical_settings
 from origenerator.media import MediaType
+from origenerator.setting_advice import files_not_installed
 from origenerator.sites import DURATION
 from origenerator.workflows.outside import OutsideWorkflow, VideoKind
 from tests.site_support import write_a_site, write_a_site_that_makes_videos
@@ -55,3 +56,7 @@ def test_a_longer_duration_is_a_folder_of_its_own():
     longer = canonical_settings(FROM_TEXT.name, {**RECORDED, DURATION: "10 seconds"})
 
     assert longer[DURATION] == "10 seconds"
+
+
+def test_a_model_the_site_has_renamed_is_no_file_that_is_not_installed():
+    assert files_not_installed(RECORDED, FROM_TEXT) == []

@@ -623,3 +623,21 @@ def test_a_folder_of_another_sites_images_keeps_its_star_under_the_new_workflow_
     db = Database(path)
 
     assert db.folder_meta_map()["image/outside image:a-site"]["favorite"]
+
+
+def test_a_library_an_older_copy_gave_the_old_column_back_keeps_a_state_either_one_holds(tmp_path):
+    path = tmp_path / "origenerator.db"
+    Database(path)
+    with sqlite3.connect(path) as conn:
+        conn.execute(f"ALTER TABLE generations ADD COLUMN {db_schema.IMAGE_STATE_BEFORE_ITS_RENAME} TEXT")
+        for prompt_id, state, old_state in (("new", "state one", None), ("old", None, "state two")):
+            conn.execute(
+                "INSERT INTO generations (prompt_id, source, workflow_name, workflow_version, status,"
+                f" params_json, workflow_json, image_state, {db_schema.IMAGE_STATE_BEFORE_ITS_RENAME})"
+                " VALUES (?, 'imported', 'sdxl_t2i', 'v1', 'completed', '{}', '{}', ?, ?)",
+                (prompt_id, state, old_state))
+
+    db = Database(path)
+
+    assert {pid: db.get_generation(pid)["image_state"] for pid in ("new", "old")} == {
+        "new": "state one", "old": "state two"}

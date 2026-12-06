@@ -3,6 +3,7 @@ from __future__ import annotations
 from funestra.as_he_reads_it import as_he_reads_it
 from funestra.hud_placement import HudCorner
 from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA, SPEEDS_SET
+from funestra.said_to_either_app import AMP, CENTER, level_words_shown
 from shared_ui.reference import CommandRef, ReferenceGroup, ReferenceSection
 
 from origenerator.gallery.collection import spoken_collections
@@ -100,10 +101,10 @@ def _osr2() -> ReferenceSection:
                  said=("OSR2 min speed", "OSR2 max speed", "OSR2 speed 0–100",
                        "Robot Hand min speed", "Robot Hand max speed", "Robot Hand speed 0–100")),
             _row("amplitude up / down", ("9", "7"), said=_said(AppCommand.AMP_UP, AppCommand.AMP_DOWN)),
-            _row("set amplitude", said=("min amp", "max amp", "amp 0–100")),
+            _row("set amplitude", said=level_words_shown(AMP)),
             _row("center up / down", ("O", "U"),
                  said=_said(AppCommand.CENTER_UP, AppCommand.CENTER_DOWN)),
-            _row("set center", said=("min center", "max center", "center 0–100")),
+            _row("set center", said=level_words_shown(CENTER)),
             _row("previous waveform shape", said=_said(AppCommand.PREVIOUS_SHAPE)),
             _row("next waveform shape", ("I",), said=_said(AppCommand.NEXT_SHAPE)),
             _row("enable / disable human-inspired motion", (";",),

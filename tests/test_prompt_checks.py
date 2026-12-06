@@ -108,6 +108,10 @@ def test_a_thing_in_both_is_found_without_its_weight_and_without_regard_to_capit
     ("a, ((, )), b", "a, b"),
     (f"a{BOX_BREAK}, b", f"a{BOX_BREAK}b"),
     (f"a{BOX_BREAK} ,, b", f"a{BOX_BREAK}b"),
+    (r"a, b\nc", "a, b\nc"),
+    (r"a, \n b", "a,\nb"),
+    (r"a,\n, b", "a,\nb"),
+    (r"a, b\n", "a, b"),
 ])
 def test_tidying_cleans_spaces_and_commas(messy, clean):
     assert tidied(messy) == clean

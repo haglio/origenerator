@@ -46,6 +46,7 @@ class MiniMaxH3I2vWorkflow(StartsOnAnImage, WorkflowTemplate):
     loras_keyed_only_when_named = LORA_KEYS[1:]
     keyed_only_when_on = ("enable_audio",)
     output_node_id = "19"
+    ends_on_its_start_image = False
 
     def default_params(self) -> dict:
         return {
@@ -107,7 +108,8 @@ class MiniMaxH3I2vWorkflow(StartsOnAnImage, WorkflowTemplate):
                 ids["h3"]: {"class_type": "MiniMaxH3ImageToVideo", "inputs": {
                     "clip": ["2", 0], "vae": ["3", 0], "prompt": params["positive_prompt"],
                     "width": width, "height": height, "length": at.length,
-                    **({"first_frame": at.start} if at.start is not None else {})}},
+                    **({"first_frame": at.start} if at.start is not None else {}),
+                    **({"last_frame": start_ref} if self.ends_on_its_start_image and at.last else {})}},
                 ids["noise"]: {"class_type": "RandomNoise",
                                "inputs": {"noise_seed": params["noise_seed"] + at.index}},
                 ids["schedule"]: {"class_type": "BasicScheduler", "inputs": {

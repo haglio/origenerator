@@ -232,6 +232,7 @@ GRAPH_FINGERPRINTS = {
     ("ltx25_i2v", "v001"): "ae32cb9c3f017730",
     ("ltx25_t2v", "v001"): "de6aa0e6230e7581",
     ("minimax_h3_i2v", "v001"): "3dadea242d43f242",
+    ("minimax_h3_loop", "v001"): "1c0e01d8eaa1570f",
     ("minimax_h3_t2v", "v001"): "ab2e8aa4383c02c9",
     ("wan22_t2v", "v002"): "5a5aab8e78e99158",
     ("sdxl_t2i", "v004"): "8230da5f4d3a3bed",

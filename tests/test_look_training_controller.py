@@ -60,7 +60,7 @@ def look(monkeypatch, tmp_path, installed_models, titled_models, worded_loras):
     folder = tmp_path / "images"
     folder.mkdir()
     monkeypatch.setattr(look_training, "load_content", lambda: {"trainable_loras": {"Example Look": {
-        "pictures": str(folder), "base_model": "example_raw.safetensors",
+        "images": str(folder), "base_model": "example_raw.safetensors",
         "text_encoder": "example_te.safetensors", "vae": "example_vae.safetensors"}}})
     monkeypatch.setattr(config, "LOOK_TRAINING_DIR", tmp_path / "lora training")
     monkeypatch.setattr(config, "KREA2_TRAINING_PYTHON", tmp_path / "musubi" / "python.exe")

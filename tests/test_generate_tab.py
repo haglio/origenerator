@@ -5183,11 +5183,11 @@ def test_a_tabs_lora_dropdown_says_when_its_picked_lora_was_trained(
 
 
 def _trainable_look(monkeypatch, tmp_path):
-    folder = tmp_path / "pictures"
+    folder = tmp_path / "images"
     folder.mkdir()
     (folder / "one.jpg").write_bytes(b"")
     monkeypatch.setattr(look_training, "load_content", lambda: {"trainable_loras": {"Example Look": {
-        "pictures": str(folder), "base_model": "example_raw.safetensors",
+        "images": str(folder), "base_model": "example_raw.safetensors",
         "text_encoder": "example_te.safetensors", "vae": "example_vae.safetensors"}}})
     monkeypatch.setattr(config, "LOOK_TRAINING_DIR", tmp_path / "lora training")
 

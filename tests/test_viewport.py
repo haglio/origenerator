@@ -14,7 +14,14 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 from origenerator.fun_time_mode import FunestraChannel
 from origenerator.funscript import funscript_path_for
-from origenerator.gui import corner_buttons, drag_thumbnail, icons, omnipause, viewport
+from origenerator.gui import (
+    corner_buttons,
+    drag_thumbnail,
+    icons,
+    inline_gallery,
+    omnipause,
+    viewport,
+)
 from origenerator.gui.combination import Combination
 from origenerator.gui.drag_thumbnail import THUMBNAIL_MAX
 from origenerator.gui.frame_files import FrameFiles
@@ -1405,10 +1412,14 @@ def test_releasing_the_player_detaches_it_from_the_pane(make_preview):
     ]
 
 
-def test_a_folder_shown_fills_the_inline_gallery(make_preview, tmp_path):
+def test_a_folder_shown_fills_the_inline_gallery(make_preview, tmp_path, monkeypatch):
+    read_later = []
+    monkeypatch.setattr(inline_gallery, "run_off_thread",
+                        lambda work, done, *, owner: read_later.append((work, done)))
     w = make_preview()
 
     w.show_folder([ShownFile(str(_make_png(tmp_path / "wall.png")), MediaType.IMAGE)])
+    _finish(read_later)
 
     assert w._inline_gallery.count() == 1, (
         "the pane is put down before the inline gallery is laid out, because putting it down "

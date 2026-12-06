@@ -4197,6 +4197,7 @@ def test_a_modify_batch_cannot_be_edited_after_the_tab_opens_on_it():
 
 def test_a_modify_batch_tab_shows_the_whole_folder_in_its_preview(modify_batch_tab):
     preview = modify_batch_tab._viewport
+    wait_until(lambda: preview._inline_gallery.count() > 0, pump=QApplication.processEvents)
     assert (preview._stack.currentWidget() is preview._inline_gallery, preview._inline_gallery.count()) == (True, 3), (
         "a rewrite lands on every item in the folder, so the preview has to be every item: "
         "showing the newest one alone would say the edit was about that item")

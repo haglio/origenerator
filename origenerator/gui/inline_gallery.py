@@ -5,11 +5,12 @@ from pathlib import Path
 from typing import NamedTuple
 
 from PySide6.QtCore import QPoint, QRect, QSize, Qt, QUrl
-from PySide6.QtGui import QImageReader, QPainter, QPixmap
+from PySide6.QtGui import QImage, QImageReader, QPainter, QPixmap
 from PySide6.QtMultimedia import QMediaPlayer
 from PySide6.QtWidgets import QWidget
 
 from origenerator.gui import omnipause
+from origenerator.gui.off_thread import run_off_thread
 from origenerator.gui.video_surface import VideoSurface, release_media_player
 from origenerator.media import MediaType, ShownFile
 
@@ -77,28 +78,46 @@ class _Video(NamedTuple):
         return self.shape
 
 
+class _Read(NamedTuple):
+    file: ShownFile
+    image: QImage | None
+    shape: QSize
+
+
+def _read(file: ShownFile) -> _Read | None:
+    if not _is_file(file.path):
+        return None
+    if file.media_type == MediaType.VIDEO:
+        shape = QImageReader(str(file.thumbnail)).size() if _is_file(file.thumbnail) else QSize()
+        return _Read(file, None, shape)
+    image = QImage(str(file.path))
+    return None if image.isNull() else _Read(file, image, image.size())
+
+
 class InlineGallery(QWidget):
     def __init__(self, parent=None, *, make_player=QMediaPlayer):
         super().__init__(parent)
         self._make_player = make_player
         self._shown: list[_Image | _Video] = []
+        self._asked: object = None
         omnipause.holds(self)
 
     def show_files(self, files) -> None:
         self.clear()
-        self._shown = [shown for file in files if (shown := self._readable(file)) is not None]
+        files = list(files)
+        asked = self._asked = object()
+        run_off_thread(lambda: [read for file in files if (read := _read(file)) is not None],
+                       lambda reads: self._show_read(asked, reads), owner=self)
+
+    def _show_read(self, asked: object, reads: list[_Read]) -> None:
+        if self._asked is not asked:
+            return
+        self._shown = [_Image(QPixmap.fromImage(read.image)) if read.image is not None
+                       else self._playing(read.file, read.shape) for read in reads]
         self._place_the_videos()
         self.update()
 
-    def _readable(self, file: ShownFile) -> _Image | _Video | None:
-        if not _is_file(file.path):
-            return None
-        if file.media_type == MediaType.VIDEO:
-            return self._playing(file)
-        pixmap = QPixmap(str(file.path))
-        return None if pixmap.isNull() else _Image(pixmap)
-
-    def _playing(self, file: ShownFile) -> _Video:
+    def _playing(self, file: ShownFile, shape: QSize) -> _Video:
         surface = VideoSurface(self)
         surface.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         player = self._make_player(self)
@@ -107,10 +126,10 @@ class InlineGallery(QWidget):
         player.setSource(QUrl.fromLocalFile(str(Path(file.path))))
         _play_unless(omnipause.frozen(), player)
         surface.show()
-        shape = QImageReader(str(file.thumbnail)).size() if _is_file(file.thumbnail) else QSize()
         return _Video(player, surface, shape)
 
     def clear(self) -> None:
+        self._asked = None
         for shown in self._shown:
             if isinstance(shown, _Video):
                 release_media_player(shown.player)

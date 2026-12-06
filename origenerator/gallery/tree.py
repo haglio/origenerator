@@ -42,6 +42,7 @@ from origenerator.gallery.output import (
     item_type_of,
     makes_flicks,
     media_type_of_row,
+    workflow_name_of,
 )
 from origenerator.gallery.signatures import (
     _grouping_version,
@@ -78,7 +79,7 @@ def in_alphabetical_order(folders: list) -> list:
 
 def settings_folder_key(row: dict, image_index: dict | None = None) -> str:
     media_type = media_type_of_row(row)
-    workflow_name = row.get("workflow_name") or "unknown"
+    workflow_name = workflow_name_of(row)
     return settings_key(
         media_type, workflow_name,
         folder_signature(workflow_name, row.get("params_json"), image_index,
@@ -96,7 +97,7 @@ def folder_key_for(workflow_name: str, params: dict, image_index: dict | None = 
 
 def folder_key_at_level(row: dict, level: str, image_index: dict | None = None) -> str:
     media_type = media_type_of_row(row)
-    workflow_name = row.get("workflow_name") or "unknown"
+    workflow_name = workflow_name_of(row)
     params_json = row.get("params_json")
     if level == "media":
         return item_type_of(row)
@@ -122,7 +123,7 @@ def media_folder_holding(key: str) -> str:
 
 
 def folder_chain(row: dict, image_index: dict | None = None) -> tuple[str, ...]:
-    workflow_name = row.get("workflow_name") or "unknown"
+    workflow_name = workflow_name_of(row)
     levels = ("media", "workflow", *_levels_between(media_type_of_row(row), workflow_name),
               "settings")
     return (ALL_KEY, *(folder_key_at_level(row, level, image_index) for level in levels))
@@ -157,7 +158,7 @@ def _source_image_place(workflow_name: str, params_json: str | None,
 
 def legacy_parentless_folder_key(row: dict, level: str, image_index: dict | None = None) -> str:
     media_type = media_type_of_row(row)
-    workflow_name = row.get("workflow_name") or "unknown"
+    workflow_name = workflow_name_of(row)
     params_json = row.get("params_json")
     if level == "lora":
         return lora_key(media_type, workflow_name, lora_signature(workflow_name, params_json))
@@ -167,7 +168,7 @@ def legacy_parentless_folder_key(row: dict, level: str, image_index: dict | None
 
 def legacy_settings_folder_key(row: dict) -> str:
     media_type = media_type_of_row(row)
-    workflow_name = row.get("workflow_name") or "unknown"
+    workflow_name = workflow_name_of(row)
     signature = json.dumps(settings_only(parse_params(row.get("params_json"))), sort_keys=True)
     return settings_key(media_type, workflow_name, signature)
 
@@ -181,7 +182,7 @@ def _preenhance_settings(workflow_name: str, params: dict) -> dict:
 
 def legacy_preframe_settings_folder_key(row: dict) -> str:
     media_type = media_type_of_row(row)
-    workflow_name = row.get("workflow_name") or "unknown"
+    workflow_name = workflow_name_of(row)
     signature = json.dumps(
         _preenhance_settings(workflow_name, parse_params(row.get("params_json"))),
         sort_keys=True, default=str,
@@ -191,7 +192,7 @@ def legacy_preframe_settings_folder_key(row: dict) -> str:
 
 def legacy_preversion_settings_folder_key(row: dict, image_index: dict | None = None) -> str:
     media_type = media_type_of_row(row)
-    workflow_name = row.get("workflow_name") or "unknown"
+    workflow_name = workflow_name_of(row)
     params = parse_params(row.get("params_json"))
     settings = _preenhance_settings(workflow_name, params)
     if is_image_conditioned(workflow_name):
@@ -207,7 +208,7 @@ def legacy_preenhance_settings_folder_keys(rows, image_index: dict | None = None
     keys = set()
     for row in rows:
         media_type = media_type_of_row(row)
-        workflow_name = row.get("workflow_name") or "unknown"
+        workflow_name = workflow_name_of(row)
         params = parse_params(row.get("params_json"))
         settings = {
             **_preenhance_settings(workflow_name, params),
@@ -386,20 +387,16 @@ def _start_image_of(row: dict, image_index) -> object:
     return start_image_entry(row.get("params_json"), image_index)
 
 
-def _workflow_of(row: dict) -> str:
-    return row.get("workflow_name") or "unknown"
-
-
 def _model_place(row: dict) -> str:
-    return model_signature(_workflow_of(row), row.get("params_json"))
+    return model_signature(workflow_name_of(row), row.get("params_json"))
 
 
 def _row_lora_place(row: dict) -> str:
-    return _lora_place(_workflow_of(row), row.get("params_json"))
+    return _lora_place(workflow_name_of(row), row.get("params_json"))
 
 
 def _row_source_image_place(row: dict, image_index) -> str:
-    return _source_image_place(_workflow_of(row), row.get("params_json"), image_index)
+    return _source_image_place(workflow_name_of(row), row.get("params_json"), image_index)
 
 
 def _leaf_label(workflow_name: str, key: str, rows: list[dict]) -> str:
@@ -570,7 +567,7 @@ def build_gallery_tree(
 def _placed_under(row: dict) -> tuple[ItemType | None, str | None]:
     if not is_placeable(row):
         return None, None
-    return item_type_of(row), _workflow_of(row)
+    return item_type_of(row), workflow_name_of(row)
 
 
 def _media_folder(item_type: ItemType, workflows_rows, folder_meta, image_index, name_of,

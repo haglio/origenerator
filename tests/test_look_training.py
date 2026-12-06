@@ -10,14 +10,12 @@ from origenerator.model_titles import model_title
 from origenerator.trigger_words import trigger_words_by_lora
 from origenerator.workflows.model_files import NO_LORA
 
-_PICTURES = Path("C:/example/images")
-
 
 def _trainable(monkeypatch, tmp_path, **loras):
     folder = tmp_path / "images"
     folder.mkdir(exist_ok=True)
     content = {"trainable_loras": loras or {"Example Look": {
-        "pictures": str(folder), "base_model": "example_raw.safetensors",
+        "images": str(folder), "base_model": "example_raw.safetensors",
         "text_encoder": "example_te.safetensors", "vae": "example_vae.safetensors"}}}
     monkeypatch.setattr(look_training, "load_content", lambda: content)
     monkeypatch.setattr(config, "LOOK_TRAINING_DIR", tmp_path / "lora training")
@@ -110,7 +108,7 @@ def test_the_next_version_trains_on_the_word_the_overlay_names_for_it_over_the_n
     folder = tmp_path / "images"
     folder.mkdir()
     _trainable(monkeypatch, tmp_path, **{"Example Look": {
-        "pictures": str(folder), "base_model": "example_raw.safetensors",
+        "images": str(folder), "base_model": "example_raw.safetensors",
         "text_encoder": "example_te.safetensors", "vae": "example_vae.safetensors",
         "trigger_words": ["qq"]}})
     _installed(installed_models, titled_models, worded_loras, ("example_look", "Example Look 1.0"))
@@ -197,3 +195,11 @@ def test_a_looks_training_names_images_never_pictures_or_photos(
 
     assert "the images in" in offer.tooltip
     assert [line for line in said if "picture" in line.lower() or "photo" in line.lower()] == []
+
+
+def test_an_overlay_that_still_names_the_folder_under_the_old_key_trains_on_it(monkeypatch, tmp_path):
+    folder = tmp_path / "kept"
+    monkeypatch.setattr(look_training, "load_content", lambda: {"trainable_loras": {"Example Look": {
+        look_training.IMAGES_BEFORE_THEIR_RENAME: str(folder)}}})
+
+    assert look_training.images_folder("Example Look") == folder

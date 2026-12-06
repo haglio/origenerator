@@ -351,6 +351,16 @@ def test_right_and_left_navigate(qtbot, arrows):
     assert view.slideshow._set.playlist.current() == Slide("a.png", "image")
 
 
+def test_the_main_funestras_m_and_period_step_the_one_funestra_as_in_fun_time(qtbot):
+    view = _view(qtbot)
+    _press(view, Qt.Key.Key_Period)
+    stepped_on = view.slideshow._set.playlist.current()
+    _press(view, Qt.Key.Key_M)
+
+    assert (stepped_on, view.slideshow._set.playlist.current()) == (
+        Slide("b.mp4", "video"), Slide("a.png", "image"))
+
+
 @pytest.mark.parametrize("step", [
     lambda view: _press(view, Qt.Key.Key_Right),
     lambda view: view.shown.press("portrait_next", said_at=1.0),

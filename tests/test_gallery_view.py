@@ -10,11 +10,9 @@ import pytest
 import shiboken6
 from app_support.threading_utils import wait_until
 from PySide6.QtCore import (
-    QEvent,
     QMargins,
     QPoint,
     Qt,
-    QTimer,
 )
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -3080,15 +3078,6 @@ def test_the_poll_fetch_reads_nothing_with_no_client():
     facts = gallery_view_module._fetch_poll_facts(None, [("q1", "queued")])
 
     assert facts == gallery_view_module._PollFacts({}, {}, None)
-
-
-def test_an_event_about_an_object_already_gone_does_not_take_the_app_down(qtbot):
-    view = GalleryView(database_of([]))
-    qtbot.addWidget(view)
-    doomed = QTimer()
-    shiboken6.delete(doomed)
-
-    assert view.keys.eventFilter(doomed, QEvent(QEvent.Type.Timer)) is False
 
 
 def test_the_view_looks_for_a_preview_where_its_actions_were_pointed(qtbot, tmp_path,

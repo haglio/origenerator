@@ -1749,7 +1749,7 @@ def _core_beside_its_slideshow(qtbot, monkeypatch):
 
 
 def _arrow_pressed_in_core(view, key=Qt.Key.Key_Right) -> bool:
-    return view.keys.eventFilter(view, QKeyEvent(QEvent.Type.KeyPress, key,
+    return view.keys.pressed(view, QKeyEvent(QEvent.Type.KeyPress, key,
                                             Qt.KeyboardModifier.NoModifier))
 
 

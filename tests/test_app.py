@@ -877,7 +877,6 @@ def test_a_hosted_boot_shows_every_window_under_the_sessions_taskbar_button(qapp
         }):
             assert main(hosted_launch(**{"--taskbar-identity": "FunTime.App.Preview"})) == 0
 
-        taskbar = built.call_args.kwargs["launch"].taskbar
         window = QWidget()
         try:
             window.show()
@@ -885,7 +884,6 @@ def test_a_hosted_boot_shows_every_window_under_the_sessions_taskbar_button(qapp
             assert worn == ["FunTime.App.Preview"]
         finally:
             window.close()
-            qapp.removeEventFilter(taskbar)
 
 
 

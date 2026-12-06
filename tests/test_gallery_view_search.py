@@ -952,7 +952,7 @@ def test_esc_closes_the_find_and_leaves_no_highlights(qtbot, tmp_path, monkeypat
     _find_query(view).setText("cat")
     assert positive.extraSelections()
 
-    handled = view.keys.eventFilter(
+    handled = view.keys.pressed(
         view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, _NO_MOD))
 
     assert handled is True
@@ -1003,7 +1003,7 @@ def test_ctrl_f_after_the_searched_prompts_are_gone_opens_over_the_ones_in_front
     view, _db, _file = _shown_view_with_one_image(qtbot, tmp_path)
     searched = _tab_with_prompts(view).prompt_fields()
     _press_ctrl_f(view, monkeypatch)
-    view.keys.eventFilter(view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, _NO_MOD))
+    view.keys.pressed(view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape, _NO_MOD))
     view.generate_pane._close_subtab(view.generate_pane.currentIndex())
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     assert all(not shiboken6.isValid(field) for field in searched)

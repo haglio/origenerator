@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QKeyEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QApplication,
@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QTextEdit,
     QWidget,
 )
+from shared_ui.app_wide_events import on_every
 
 _TEXT_FIELDS = (QLineEdit, QPlainTextEdit, QTextEdit, QAbstractSpinBox)
 _THE_SLIDESHOWS_KEYS = frozenset({Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right,
@@ -52,42 +53,34 @@ class AppKeys(QObject):
         self._generate_pane = generate_pane
         self._presses = presses
         self._standalone = standalone
+        self._hand_back = lambda: None
 
     def intercept(self, intercepting: bool) -> None:
-        """Take (or hand back) every key the application delivers; Qt installs a filter already on its list once."""
-        app = QApplication.instance()
-        if app is None:
-            return
+        self._hand_back()
+        self._hand_back = lambda: None
         if intercepting:
             # Qt's scroll area keeps a clicked thumbnail's key press from the view, so neither keyPressEvent nor a shortcut delivers it.
-            app.installEventFilter(self)
-        else:
-            app.removeEventFilter(self)
+            self._hand_back = on_every(QEvent.Type.KeyPress, self.pressed, owner=self)
 
-    def eventFilter(self, obj, event):  # noqa: N802 -- Qt's name
-        if event.type() == QEvent.Type.KeyPress:
-            if ((event.key() == Qt.Key.Key_Escape and self.handle_escape(event.modifiers()))
-                    or self._hands_the_slideshow_its_key(event)):
-                return True
-            if (event.key() == Qt.Key.Key_Escape and self._find_bar.isVisible()
-                    and not self.other_window_owns_keys()):
-                self._find_bar.close_find()
-                return True
-            if (event.key() == Qt.Key.Key_F
-                    and event.modifiers() & Qt.KeyboardModifier.ControlModifier
-                    and self._screen.isVisible() and not self.other_window_owns_keys()):
-                self._presses.open_find()
-                return True
-            if self.gallery_owns_keys() and (press := self._press_for_the_gallery(event)):
-                press()
-                return True
-            if (self.gallery_owns_keys(even_from_the_generate_pane=True)
+    def pressed(self, _watched: QObject, event: QKeyEvent) -> bool:
+        if ((event.key() == Qt.Key.Key_Escape and self.handle_escape(event.modifiers()))
+                or self._hands_the_slideshow_its_key(event)):
+            return True
+        if (event.key() == Qt.Key.Key_Escape and self._find_bar.isVisible()
+                and not self.other_window_owns_keys()):
+            self._find_bar.close_find()
+            return True
+        if (event.key() == Qt.Key.Key_F
+                and event.modifiers() & Qt.KeyboardModifier.ControlModifier
+                and self._screen.isVisible() and not self.other_window_owns_keys()):
+            self._presses.open_find()
+            return True
+        if self.gallery_owns_keys() and (press := self._press_for_the_gallery(event)):
+            press()
+            return True
+        return bool(self.gallery_owns_keys(even_from_the_generate_pane=True)
                     and not event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
-                    and self._presses.motion_key(event.key())):
-                return True
-        # Qt hands an application-wide filter events for objects being destroyed;
-        # the base class's answer for one dereferences a freed C++ pointer and aborts.
-        return False
+                    and self._presses.motion_key(event.key()))
 
     def _hands_the_slideshow_its_key(self, event) -> bool:
         return (event.key() in _THE_SLIDESHOWS_KEYS and self._screen.isVisible()

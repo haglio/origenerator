@@ -308,7 +308,7 @@ def test_an_item_the_gallery_has_not_named_yet_offers_no_name_to_copy(qtbot, mon
 
 def _press_ctrl_c(view, monkeypatch):
     monkeypatch.setattr(view.keys, "gallery_owns_keys", lambda **_kw: True)
-    return view.keys.eventFilter(view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_C, _CTRL))
+    return view.keys.pressed(view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_C, _CTRL))
 
 
 def test_ctrl_c_copies_the_names_of_the_picked_items_one_to_a_line(qtbot, monkeypatch):
@@ -367,7 +367,7 @@ def test_ctrl_c_in_a_focused_text_field_is_left_to_the_field(qtbot, tmp_path, mo
     )
     QApplication.clipboard().setText("words copied from the field")
 
-    taken = view.keys.eventFilter(view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_C, _CTRL))
+    taken = view.keys.pressed(view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_C, _CTRL))
 
     assert (taken, QApplication.clipboard().text()) == (False, "words copied from the field")
 

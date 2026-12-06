@@ -61,6 +61,7 @@ from origenerator.gallery.source_image import build_image_config_index
 from origenerator.generation_state import GenerationSource, in_sight
 from origenerator.media import ItemType, MediaType
 from origenerator.output_files import produced_output
+from origenerator.row_readings import RowReadings
 from origenerator.workflows.non_ai import FOLDER_KINDS, folder_kind, non_ai_folder
 
 
@@ -310,10 +311,13 @@ FOLDERS_A_SITTING_REACHES = 20
 
 def recently_worked_folders(
     trees: dict[str, list], rows: list[dict], limit: int = FOLDERS_A_SITTING_REACHES,
-    *, bumped=None,
+    *, bumped=None, freshest_in=None,
 ) -> set[tuple[str, str]]:
     if bumped is None:
         bumped = enhancement_recency(rows)
+    if freshest_in is None:
+        def freshest_in(leaf):
+            return freshest_row_in(leaf, bumped)
     ranked: list[tuple[tuple[datetime, int], tuple[str, str]]] = []
 
     def walk(group, shape: str) -> None:
@@ -322,10 +326,7 @@ def recently_worked_folders(
             for child in children:
                 walk(child, shape)
             return
-        freshest = max(
-            (row_recency(row, bumped) for row in getattr(group, "rows", ())),
-            default=None,
-        )
+        freshest = freshest_in(group)
         if freshest is not None:
             ranked.append((freshest, (shape, group.key)))
 
@@ -334,6 +335,10 @@ def recently_worked_folders(
             walk(group, shape)
     ranked.sort(key=lambda entry: entry[0], reverse=True)
     return {folder for _freshest, folder in ranked[:limit]}
+
+
+def freshest_row_in(leaf, bumped: dict) -> tuple[datetime, int] | None:
+    return max((row_recency(row, bumped) for row in getattr(leaf, "rows", ())), default=None)
 
 
 def favorite_generations(newest_first: list[dict]) -> list[dict]:
@@ -361,6 +366,7 @@ class _Tier:
     image_index: dict
     name_of: Callable[[str], str]
     kept: KeptFolders
+    readings: RowReadings
 
     def kept_folder(self, key, rows: list[dict], make: Callable, *made_from):
         return self.kept.kept(key, rows, make, *made_from,
@@ -369,8 +375,31 @@ class _Tier:
     def _start_images_of(self, rows: list[dict]) -> tuple:
         if not made_from_an_image(self.workflow_name):
             return ()
-        entries = (start_image_entry(row.get("params_json"), self.image_index) for row in rows)
+        entries = map(self.looking_up("start image", _start_image_of), rows)
         return tuple((entry, entry and self.name_of(entry.prompt_id)) for entry in entries)
+
+    def looking_up(self, reading: str, work_out: Callable[[dict, dict], object]):
+        return self.readings.looking_up(reading, work_out, self.image_index)
+
+
+def _start_image_of(row: dict, image_index) -> object:
+    return start_image_entry(row.get("params_json"), image_index)
+
+
+def _workflow_of(row: dict) -> str:
+    return row.get("workflow_name") or "unknown"
+
+
+def _model_place(row: dict) -> str:
+    return model_signature(_workflow_of(row), row.get("params_json"))
+
+
+def _row_lora_place(row: dict) -> str:
+    return _lora_place(_workflow_of(row), row.get("params_json"))
+
+
+def _row_source_image_place(row: dict, image_index) -> str:
+    return _source_image_place(_workflow_of(row), row.get("params_json"), image_index)
 
 
 def _leaf_label(workflow_name: str, key: str, rows: list[dict]) -> str:
@@ -380,14 +409,9 @@ def _leaf_label(workflow_name: str, key: str, rows: list[dict]) -> str:
 
 
 def _build_settings_groups(tier: _Tier, rows: list[dict]) -> list[SettingsGroup]:
-    grouped = _group_by_creation(
-        rows, lambda r: folder_signature(tier.workflow_name, r.get("params_json"),
-                                         tier.image_index,
-                                         workflow_version=r.get("workflow_version"))
-    )
+    grouped = _group_by_creation(rows, tier.looking_up("settings folder", settings_folder_key))
     groups = []
-    for sig, sig_rows in grouped:
-        key = settings_key(tier.media_type, tier.workflow_name, sig)
+    for key, sig_rows in grouped:
         label, favorite = _overlay(_leaf_label(tier.workflow_name, key, sig_rows), key,
                                    tier.folder_meta)
         groups.append(tier.kept_folder(key, sig_rows, SettingsGroup, key, label, sig_rows, favorite))
@@ -420,7 +444,7 @@ def _folder_at(tier: _Tier, level: _Level, key, rows: list[dict]):
 def _build_model_groups(tier: _Tier, rows: list[dict]) -> list[ModelGroup]:
     return in_alphabetical_order(_grouped_folders(tier, rows, _Level(
         cls=ModelGroup,
-        signature=lambda r: model_signature(tier.workflow_name, r.get("params_json")),
+        signature=tier.readings.of("model place", _model_place),
         key_for=lambda sig: model_key(tier.media_type, tier.workflow_name, sig),
         label_for=lambda params: model_label(tier.workflow_name, params),
         children_for=lambda sub: _build_lora_groups(tier, sub),
@@ -430,7 +454,7 @@ def _build_model_groups(tier: _Tier, rows: list[dict]) -> list[ModelGroup]:
 def _build_lora_groups(tier: _Tier, rows: list[dict]) -> list[LoraGroup]:
     return in_alphabetical_order(_grouped_folders(tier, rows, _Level(
         cls=LoraGroup,
-        signature=lambda r: _lora_place(tier.workflow_name, r.get("params_json")),
+        signature=tier.readings.of("lora place", _row_lora_place),
         key_for=lambda sig: lora_key(tier.media_type, tier.workflow_name, sig),
         label_for=lambda params: lora_label(tier.workflow_name, params),
         children_for=lambda sub: _build_leaves(tier, sub),
@@ -446,8 +470,7 @@ def _build_leaves(tier: _Tier, rows: list[dict]) -> list:
 def _build_source_image_groups(tier: _Tier, rows: list[dict]) -> list[SourceImageGroup]:
     return _grouped_folders(tier, rows, _Level(
         cls=SourceImageGroup,
-        signature=lambda r: _source_image_place(tier.workflow_name, r.get("params_json"),
-                                                tier.image_index),
+        signature=tier.looking_up("source image place", _row_source_image_place),
         key_for=lambda sig: source_image_key(tier.media_type, tier.workflow_name, sig),
         label_for=lambda params: _source_image_label(params, tier.image_index, tier.name_of),
         children_for=lambda sub: _build_settings_groups(tier, sub),
@@ -455,7 +478,11 @@ def _build_source_image_groups(tier: _Tier, rows: list[dict]) -> list[SourceImag
 
 
 def placeable_rows(rows: list[dict]) -> list[dict]:
-    return [row for row in rows_with_a_folder(rows) if in_sight(row)]
+    return [row for row in rows if is_placeable(row)]
+
+
+def is_placeable(row: dict) -> bool:
+    return has_a_folder(row) and in_sight(row)
 
 
 def is_an_enhance_being_made(row: dict) -> bool:
@@ -463,12 +490,13 @@ def is_an_enhance_being_made(row: dict) -> bool:
 
 
 def rows_with_a_folder(rows: list[dict]) -> list[dict]:
-    return [
-        row for row in rows
-        if (produced_output(row) or is_in_progress(row))
-        and not is_an_enhance_being_made(row)
-        and row.get("source") != GenerationSource.BASE_RENDER
-    ]
+    return [row for row in rows if has_a_folder(row)]
+
+
+def has_a_folder(row: dict) -> bool:
+    return ((produced_output(row) or is_in_progress(row))
+            and not is_an_enhance_being_made(row)
+            and row.get("source") != GenerationSource.BASE_RENDER)
 
 
 def start_frame_index(rows: list[dict]) -> dict:
@@ -521,30 +549,39 @@ def build_gallery_tree(
     *, image_index: dict | None = None,
     name_of: Callable[[str], str] | None = None,
     kept: KeptFolders | None = None,
+    readings: RowReadings | None = None,
 ) -> list[MediaGroup]:
     folder_meta = folder_meta or {}
     if image_index is None:
         image_index = start_frame_index(rows)
     kept = kept or KeptFolders()
-    rows = placeable_rows(rows)
-    by_type = dict(_group_by_creation(rows, item_type_of))
+    readings = readings or RowReadings()
+    by_type: dict[ItemType, list] = {}
+    for (item_type, wf_name), wf_rows in _group_by_creation(
+            rows, readings.of("placed under", _placed_under)):
+        if item_type is not None:
+            by_type.setdefault(item_type, []).append((wf_name, wf_rows))
     media = [_media_folder(item_type, by_type[item_type], folder_meta, image_index,
-                           name_of or _unnamed, kept)
+                           name_of or _unnamed, kept, readings)
              for item_type in ItemType if item_type in by_type]
     return kept.kept("tree", media, list, media)
 
 
-def _media_folder(item_type: ItemType, rows, folder_meta, image_index, name_of,
-                  kept) -> MediaGroup:
+def _placed_under(row: dict) -> tuple[ItemType | None, str | None]:
+    if not is_placeable(row):
+        return None, None
+    return item_type_of(row), _workflow_of(row)
+
+
+def _media_folder(item_type: ItemType, workflows_rows, folder_meta, image_index, name_of,
+                  kept, readings) -> MediaGroup:
     label, favorite = _overlay(item_type_label(item_type), item_type, folder_meta)
     media_type = item_type.filed_as
     workflows = []
-    for wf_name, wf_rows in _group_by_creation(
-        rows, lambda r: r.get("workflow_name") or "unknown"
-    ):
+    for wf_name, wf_rows in workflows_rows:
         wf_key = f"{media_type}/{wf_name}"
         wf_label, wf_favorite = _overlay(workflow_label(wf_name), wf_key, folder_meta)
-        tier = _Tier(media_type, wf_name, folder_meta, image_index, name_of, kept)
+        tier = _Tier(media_type, wf_name, folder_meta, image_index, name_of, kept, readings)
         workflows.append(tier.kept_folder(wf_key, wf_rows, _workflow_folder,
                                           tier, wf_key, wf_label, wf_rows, wf_favorite))
     workflows = sorted(in_alphabetical_order(workflows),

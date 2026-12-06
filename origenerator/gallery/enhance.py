@@ -7,6 +7,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from app_support.comfy_file_refs import frame_name
 
@@ -287,38 +288,65 @@ def enhance_targets_row(input_image: str | None, row: dict) -> bool:
     return name in {frame_name(f.get("filename")) for f in row_output_files(row)}
 
 
-def enhancement_recency(rows) -> dict[str, tuple[datetime, int]]:
+class RecencyPart(NamedTuple):
+    prompt_id: str | None
+    frames_held: tuple[str, ...]
+    asked: tuple[int, str] | None
+    enhances: str | None
+    enhances_the_holder_of: str | None
+    finished: str | None
+    run_id: object
+    enhanced_before: tuple[tuple[object, object], ...]
+
+
+def recency_part(row: dict) -> RecencyPart:
+    enhances = enhances_the_holder_of = None
+    if (row.get("workflow_name") or "") == ENHANCE_WORKFLOW:
+        enhances = row.get("enhance_of") or None
+        if enhances is None:
+            enhances_the_holder_of = frame_name(
+                parse_params(row.get("params_json")).get("input_image")) or None
+    return RecencyPart(
+        row.get("prompt_id"),
+        (frame_names_of(row.get("output_files"))
+         if media_type_of_row(row) == MediaType.IMAGE else ()),
+        ((row["id"], row["created_at"])
+         if isinstance(row.get("id"), int) and row.get("created_at") else None),
+        enhances, enhances_the_holder_of, row.get("completed_at"), row.get("id"),
+        tuple((entry.get("finished_at"), entry.get("run_id"))
+              for entry in parse_file_list(row.get("enhance_history"))
+              if isinstance(entry, dict)),
+    )
+
+
+def enhancement_recency(rows, part_of=recency_part) -> dict[str, tuple[datetime, int]]:
+    parts = [part_of(row) for row in rows]
     holders: dict[str, str] = {}
-    for row in rows:
-        if media_type_of_row(row) != MediaType.IMAGE:
-            continue
-        for name in frame_names_of(row.get("output_files")):
-            holders.setdefault(name, row.get("prompt_id"))
+    for part in parts:
+        for name in part.frames_held:
+            holders.setdefault(name, part.prompt_id)
     recency: dict[str, tuple[datetime, int]] = {}
-    asked = sorted((row["id"], row["created_at"]) for row in rows
-                   if isinstance(row.get("id"), int) and row.get("created_at"))
-    asked_ids = [row_id for row_id, _stamp in asked]
+    asked: list[tuple[int, str]] = []
 
     def asked_around(run_id):
-        next_asked = min(bisect_left(asked_ids, run_id), len(asked) - 1)
-        return asked[next_asked][1] if asked else None
+        if not asked:
+            asked.extend(sorted(part.asked for part in parts if part.asked is not None))
+        if not asked:
+            return None
+        return asked[min(bisect_left(asked, (run_id,)), len(asked) - 1)][1]
 
     def note(prompt_id, finished, run_id):
         if isinstance(run_id, int):
             recency[prompt_id] = max(recency.get(prompt_id, (BEFORE_EVERY_RECORD, 0)),
                                      (moment_of(finished or asked_around(run_id)), run_id))
 
-    for row in rows:
-        if (row.get("workflow_name") or "") == ENHANCE_WORKFLOW:
-            target = row.get("enhance_of")
-            if not target:
-                name = frame_name(parse_params(row.get("params_json")).get("input_image"))
-                target = holders.get(name) if name else None
-            if target is not None and target != row.get("prompt_id"):
-                note(target, row.get("completed_at"), row.get("id"))
-        for entry in parse_file_list(row.get("enhance_history")):
-            if isinstance(entry, dict):
-                note(row.get("prompt_id"), entry.get("finished_at"), entry.get("run_id"))
+    for part in parts:
+        target = part.enhances or (holders.get(part.enhances_the_holder_of)
+                                   if part.enhances_the_holder_of else None)
+        if target is not None and target != part.prompt_id:
+            note(target, part.finished, part.run_id)
+        for finished_at, run_id in part.enhanced_before:
+            note(part.prompt_id, finished_at, run_id)
     return recency
 
 

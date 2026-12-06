@@ -19,11 +19,16 @@ from origenerator.gallery.collection import (
     folder_collection,
 )
 from origenerator.gallery.custom import index_folders
-from origenerator.gallery.enhance import EnhanceVersion, file_at, upscale_and_original
+from origenerator.gallery.enhance import (
+    EnhanceVersion,
+    file_at,
+    recency_part,
+    upscale_and_original,
+)
 from origenerator.gallery.output import FilesMade
 from origenerator.gallery.placement import Placement
 from origenerator.gallery.shapes import LANDSCAPE, shape_covers
-from origenerator.gallery.tree import ALL_KEY, KeptFolders, all_the_same
+from origenerator.gallery.tree import ALL_KEY, KeptFolders, all_the_same, freshest_row_in
 from origenerator.generation_state import on_the_map
 from origenerator.item_shape import filter_rows, row_shape, split_key
 from origenerator.job_rows import JobRows
@@ -75,6 +80,7 @@ class LibrarySnapshot:
         self._drawn_before = previous.drawn() if previous else {}
         self._image_index_before = previous.image_index if previous else None
         self._upscales_before = vars(previous).get("upscales") if previous else None
+        self._recency_before = vars(previous).get("recency") if previous else None
         self._unmoved = (previous is not None and all_the_same(self.rows, previous.rows)
                          and self.folder_meta is previous.folder_meta)
         self._drawn: dict[str, tuple[KeptFolders, list]] = {}
@@ -108,7 +114,8 @@ class LibrarySnapshot:
                                    named_with=named_with)
                 self._drawn[shape] = (kept, gallery.build_gallery_tree(
                     self._on_the_shape(self.rows, shape), self.folder_meta,
-                    image_index=self.image_index, name_of=self._name_of, kept=kept))
+                    image_index=self.image_index, name_of=self._name_of, kept=kept,
+                    readings=self.readings))
         return self._drawn[shape][1]
 
     def leaf_folders(self, shapes) -> dict[str, list[dict]]:
@@ -135,8 +142,12 @@ class LibrarySnapshot:
     def recently_worked(self, shapes) -> set[tuple[str, str]]:
         shapes = tuple(shapes)
         if shapes not in self._recently_worked:
+            bumped = self.recency
             self._recently_worked[shapes] = gallery.recently_worked_folders(
-                {shape: self.tree(shape) for shape in shapes}, self.rows, bumped=self.recency)
+                {shape: self.tree(shape) for shape in shapes}, self.rows, bumped=bumped,
+                freshest_in=self.readings.of(
+                    "freshest in a leaf folder",
+                    lambda leaf: freshest_row_in(leaf, bumped), depends_on=bumped))
         return self._recently_worked[shapes]
 
     @cached_property
@@ -173,7 +184,9 @@ class LibrarySnapshot:
 
     @cached_property
     def recency(self) -> dict:
-        return gallery.enhancement_recency(self.rows)
+        return _carried_over_whole(
+            gallery.enhancement_recency(self.rows, self.readings.of("recency part", recency_part)),
+            self._recency_before)
 
     @cached_property
     def recent_rows(self) -> list[dict]:

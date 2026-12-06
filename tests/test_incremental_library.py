@@ -96,3 +96,48 @@ def test_an_image_landing_works_out_again_only_the_folders_of_what_it_touches(tm
     assert sorted(worked_out) == ["late", "vid-late"], (
         "an image landing adds its frames to the image index; only the rows that look one of "
         "them up, and the row that changed, are worked out again")
+
+
+def _drawn(folders) -> list:
+    return [(folder.key, folder.label, [row["prompt_id"] for row in gallery.rows_under(folder)],
+             _drawn(gallery.child_groups(folder))) for folder in folders]
+
+
+def test_the_tocs_trees_drawn_change_by_change_are_those_drawn_afresh():
+    rows = _library()
+    snapshot = LibrarySnapshot(rows)
+    assert snapshot.tree("landscape")
+    for change in _changes():
+        rows = change(rows)
+        snapshot = LibrarySnapshot(rows, previous=snapshot)
+        fresh = LibrarySnapshot(copy.deepcopy(rows))
+        for shape in ("portrait", "landscape"):
+            assert _drawn(snapshot.tree(shape)) == _drawn(fresh.tree(shape)), change.__name__
+
+
+def test_a_delete_works_out_the_kind_of_no_item_that_stayed(monkeypatch):
+    rows = _library()
+    snapshot = LibrarySnapshot(rows)
+    assert snapshot.tree("landscape")
+    worked_out = []
+    real = gallery.tree.item_type_of
+    monkeypatch.setattr(gallery.tree, "item_type_of",
+                        lambda row: worked_out.append(row["prompt_id"]) or real(row))
+
+    snapshot = LibrarySnapshot(_changes()[2](rows), previous=snapshot)
+    snapshot.tree("landscape")
+
+    assert worked_out == []
+
+
+def test_the_recently_worked_folders_change_by_change_are_those_worked_out_afresh():
+    shapes = ("portrait", "landscape")
+    rows = _library()
+    snapshot = LibrarySnapshot(rows)
+    assert snapshot.recently_worked(shapes)
+    for change in _changes():
+        rows = change(rows)
+        snapshot = LibrarySnapshot(rows, previous=snapshot)
+        fresh = LibrarySnapshot(copy.deepcopy(rows))
+        assert snapshot.recency == fresh.recency, change.__name__
+        assert snapshot.recently_worked(shapes) == fresh.recently_worked(shapes), change.__name__

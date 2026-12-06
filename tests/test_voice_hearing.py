@@ -4,6 +4,8 @@ import array
 from unittest.mock import Mock
 
 import pytest
+from app_support.threading_utils import wait_until
+from PySide6.QtWidgets import QApplication
 from shared_ui.testing import appending_to
 from voice_core.speech import HearsSpeech
 from voice_core.testing import said, scripted_engines
@@ -146,3 +148,19 @@ def test_a_hearing_told_to_listen_alone_has_every_other_listener_muted_while_it_
 
     _rules, settings, _events, _engines = built.call_args.args
     assert settings.listens_alone
+
+
+def test_a_phrase_the_verifying_listener_doubts_is_told_as_a_miss_before_its_words(qtbot):
+    hearing = Hearing({"undo"}, engines=_engines(
+        ["undo"], verifying_listener=lambda audio, hint: "good night",
+        take_down=lambda audio, hint: "good night"))
+    told = []
+    hearing.missed_it.connect(lambda miss, spoken_at: told.append(("miss", miss.shown)))
+    hearing.said.connect(lambda words, spoken_at: told.append(("said", words)))
+
+    hearing.start()
+    wait_until(lambda: len(told) == 2, pump=QApplication.processEvents)
+    hearing.close()
+
+    assert told == [("miss", "not sure enough of: undo (press Enter to accept)"),
+                    ("said", "good night")]

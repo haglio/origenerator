@@ -923,6 +923,9 @@ class FunestraSlideshow(QObject):
             self._publish()
         self.note_voice_command(message, kind=kind)
 
+    def say(self, message: str) -> None:
+        self._flash(message)
+
     def _flash(self, message: str, *, kind: str = INFO, mark: str = "") -> None:
         if shows_beside_his_words(kind):
             self.shown.flash(message, kind=kind, mark=mark_of_a_message_said_now(mark))

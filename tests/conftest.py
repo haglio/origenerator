@@ -191,6 +191,7 @@ class FakeCommandAndRequestListener(QObject):
     heard = Signal(str)
     missed = Signal(str)
     not_caught = Signal()
+    unsure = Signal(object)
     request = Signal(object)
 
     def __init__(self, *, command_matcher=None, bare_matcher=None, dictation=None,
@@ -226,6 +227,9 @@ class FakeCommandAndRequestListener(QObject):
     def bare_command(self, text):
         return self._bare_matcher(text) if self._bare_matcher is not None else None
 
+    def accept(self):
+        return False
+
     def speak(self, text):
         spoken = self.push_dictation(text)
         if spoken is not None:
@@ -248,6 +252,7 @@ class FakeCommandAndRequestListener(QObject):
 
 class FakeHearing(QObject):
     said = Signal(str, float)
+    missed_it = Signal(object, float)
     failed = Signal(str)
 
     def __init__(self, says="no hat"):
@@ -259,6 +264,9 @@ class FakeHearing(QObject):
 
     def hear(self, spoken_at=0.0):
         self.said.emit(self.says, spoken_at)
+
+    def doubt(self, miss, spoken_at=0.0):
+        self.missed_it.emit(miss, spoken_at)
 
     def start(self):
         self.started = True

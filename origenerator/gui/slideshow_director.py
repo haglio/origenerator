@@ -157,6 +157,8 @@ class SlideshowHost(Protocol):
 
     def relieve(self) -> None: ...
 
+    def accept_what_the_mic_was_not_sure_of(self) -> bool: ...
+
 
 class _PlayedFrom(NamedTuple):
     location: object
@@ -703,6 +705,8 @@ class SlideshowDirector:
             leave_for_core=self._leave_for_core,
             omnipause=self._ask_the_room_to_pause(),
             relief=self._host.relieve if self._fun_time is None else None,
+            accept=(self._host.accept_what_the_mic_was_not_sure_of
+                    if self._fun_time is None else None),
             neighbors=partial(self.neighbors_of, shape=shape),
             widen=partial(self.beyond_the_row_of, shape=shape),
             actions_of=partial(self.actions_of, shape=shape),
@@ -1397,6 +1401,10 @@ class SlideshowDirector:
     def show_his_words(self, words: str) -> None:
         if self._slideshow is not None:
             self._slideshow.show_his_words(words)
+
+    def say(self, message: str) -> None:
+        if self._slideshow is not None:
+            self._slideshow.say(message)
 
     def note_voice_command(self, message: str, *, kind: str = INFO) -> None:
         if self._slideshow is not None:

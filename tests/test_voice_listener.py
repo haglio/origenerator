@@ -4,6 +4,7 @@ import logging
 from unittest.mock import Mock
 
 import pytest
+from funestra.missed_words import NOT_SURE_ENOUGH, TOO_QUIET, Miss
 from shared_ui.testing import appending_to
 
 from origenerator.voice.dictation import RequestDictation
@@ -357,3 +358,75 @@ def test_it_says_a_request_is_being_taken_from_its_opening_word_until_submit(qtb
     listener.push_dictation("a red scarf submit")
 
     assert (taking_one, listener.taking_a_request) == (True, False)
+
+
+def _doubted(phrase):
+    return Miss(NOT_SURE_ENOUGH, phrase, phrase, phrase)
+
+
+def _unsure_of(listener):
+    shown = []
+    listener.unsure.connect(lambda miss: shown.append(miss.shown))
+    return shown
+
+
+def test_a_phrase_it_is_not_sure_of_says_so_and_waits_for_enter(qtbot):
+    listener, hearing = _listener(says="mumble mumble")
+    ran = []
+    shown = _unsure_of(listener)
+    listener.start_commands(lambda matched, said_at: ran.append((matched, said_at)))
+
+    hearing.doubt(_doubted("fix teeth"), spoken_at=3.0)
+    hearing.hear(spoken_at=3.0)
+
+    assert (shown, ran) == (["not sure enough of: fix teeth (press Enter to accept)"], [])
+    assert listener.accept()
+    assert ran == [("teeth", 3.0)]
+    assert not listener.accept(), "a doubted phrase is accepted once"
+
+
+def test_a_doubted_phrase_whose_words_were_taken_down_as_a_command_is_that_command(qtbot):
+    listener, hearing = _listener(says="fix teeth please")
+    ran = []
+    shown = _unsure_of(listener)
+    listener.start_commands(_into(ran))
+
+    hearing.doubt(_doubted("undo"), spoken_at=2.0)
+    hearing.hear(spoken_at=2.0)
+
+    assert (shown, ran) == ([], ["teeth"])
+    assert not listener.accept()
+
+
+def test_words_too_quiet_to_act_on_say_so_and_are_not_acted_on(qtbot):
+    listener, hearing = _listener(says="fix teeth")
+    ran = []
+    shown = _unsure_of(listener)
+    listener.start_commands(_into(ran))
+
+    hearing.doubt(Miss(TOO_QUIET, "fix teeth", "fix teeth"), spoken_at=4.0)
+    hearing.hear(spoken_at=4.0)
+
+    assert (shown, ran) == (["too quiet to act on: fix teeth"], [])
+
+
+def test_nothing_waiting_to_be_accepted_accepts_nothing(qtbot):
+    listener, _hearing = _listener()
+    listener.start_commands(_ignore)
+
+    assert not listener.accept()
+
+
+def test_an_open_request_takes_the_words_of_a_doubted_phrase(qtbot):
+    listener, hearing = _request_listener(says="Request.")
+    spoken = []
+    listener.request.connect(appending_to(spoken))
+    shown = _unsure_of(listener)
+    listener.start_commands(_ignore)
+    hearing.hear()
+
+    hearing.says = "no hat"
+    hearing.doubt(_doubted("undo"), spoken_at=5.0)
+    hearing.hear(spoken_at=5.0)
+
+    assert (shown, len(spoken)) == ([], 2)

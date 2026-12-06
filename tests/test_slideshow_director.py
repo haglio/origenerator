@@ -224,6 +224,9 @@ class FakeSlideshow(QObject):
     def show_his_words(self, words):
         self.said.append(words)
 
+    def say(self, message):
+        self.said.append(message)
+
     def note_voice_run(self, prompt_id, message, *, kind=INFO):
         self.runs_said.append((prompt_id, message))
 
@@ -504,6 +507,9 @@ class FakeHost:
 
     def relieve(self):
         self.room_paused.append("relief")
+
+    def accept_what_the_mic_was_not_sure_of(self):
+        return False
 
 
 
@@ -2400,6 +2406,16 @@ def test_a_row_dragged_down_the_block_re_lines_the_queue(slideshows):
     made[0].actions.move("g2", "g1")
 
     assert director._jobs.moved == [("g2", "g1")]
+
+
+def test_what_cores_osr2_controls_say_shows_on_the_slideshow(slideshows):
+    slideshow = FakeSlideshow()
+    director, _host, _made = slideshows()
+    director._slideshow = slideshow
+
+    director.say("Max intensity 40%")
+
+    assert slideshow.said == ["Max intensity 40%"]
 
 
 def test_the_spoken_filter_narrows_the_slideshow_and_says_what_is_left(slideshows):

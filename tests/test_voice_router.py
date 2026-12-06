@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 import pytest
+from funestra.missed_words import NOT_SURE_ENOUGH, Miss
 from funestra.osr2_visualizer import DRIVEN_BY_FUNSCRIPT, DRIVEN_BY_ROBOT_HAND
 from PySide6.QtWidgets import QWidget
 from shared_ui.message_shape import ERROR, INFO, WARNING, shows_beside_his_words
@@ -57,7 +58,9 @@ class FakeListener:
         self.heard = FakeSignal()
         self.missed = FakeSignal()
         self.not_caught = FakeSignal()
+        self.unsure = FakeSignal()
         self.error = FakeSignal()
+        self.accepts = 0
         self.request = FakeSignal()
         self.commands_on = False
         self.closed = False
@@ -79,6 +82,10 @@ class FakeListener:
 
     def bare_command(self, text):
         return self.bare
+
+    def accept(self):
+        self.accepts += 1
+        return True
 
     def push_dictation(self, text, spoken_at=None):
         self.dictation_fed.append((text, spoken_at))
@@ -466,6 +473,22 @@ def test_a_sound_with_no_words_says_it_was_not_caught_as_a_warning(router):
     assert (slideshows.said, slideshows.kinds) == (["couldn't catch what you said"], [WARNING])
 
 
+def test_a_phrase_it_is_not_sure_of_is_shown_as_a_warning(router):
+    voice, _host, slideshows = router()
+
+    voice.listener.unsure.emit(Miss(NOT_SURE_ENOUGH, "undo", "undo", "undo"))
+
+    assert (slideshows.said, slideshows.kinds) == (
+        ["not sure enough of: undo (press Enter to accept)"], [WARNING])
+
+
+def test_enter_accepts_what_the_mic_was_not_sure_of(router):
+    voice, _host, _slideshows = router()
+
+    assert voice.accept()
+    assert voice.listener.accepts == 1
+
+
 def test_a_transcription_with_no_letters_in_it_says_nothing(router):
     voice, _host, slideshows = router()
 
@@ -648,13 +671,13 @@ def test_a_command_said_before_the_pause_is_answered_however_late(router):
     assert slideshows.slide_words == [(AppCommand.FORWARD, 4.0)]
 
 
-def test_mic_off_turns_the_mic_off_and_says_mic_off_as_fun_time_does(router):
+def test_mic_off_turns_the_mic_off_and_adds_nothing_to_his_words(router):
     mic = FakeButton(checked=True)
     voice, _host, slideshows = router(buttons={"mic": mic})
 
     voice.on_command(AppCommand.MIC_OFF)
 
-    assert (mic.isChecked(), slideshows.said) == (False, ["mic off"])
+    assert (mic.isChecked(), slideshows.said) == (False, [])
 
 
 def test_a_spoken_number_puts_a_bar_where_it_says(router):

@@ -14,7 +14,7 @@ from funestra.playlist import read_playlist
 from origenerator.genau_flicks import AS_GENAU_STARTS, GenauFilters, GenauLeft
 from origenerator.gui.standalone_genau import GenauSources, StandaloneGenau
 from origenerator.osr2_motion_driver import Osr2MotionDriver
-from tests.genau_support import FlicksLibrary, HeardBeat, looping_row
+from tests.genau_support import FlicksLibrary, looping_row
 from tests.own_funestra_support import FakeProgram
 
 
@@ -65,7 +65,6 @@ class Genau:
         self.gallery = _Gallery(favorites)
         self.program = FakeProgram(tmp_path / "funestra")
         self.program.start()
-        self.beat = HeardBeat()
         self.motion = motion
         self.genau = StandaloneGenau(self.program, GenauSources(
             library=lambda: self.library, is_favorite=self.gallery.favorites.__contains__,
@@ -73,7 +72,7 @@ class Genau:
             flip=lambda prompt_id, flipped: self.gallery.flipped.append((prompt_id, flipped)),
             name_of=lambda prompt_id: f"name of {prompt_id}",
             generation_of_file=lambda _flick: None, motion=motion, starts_with=left,
-            flick_words=lambda: ("twirl", "twirls")), beat=self.beat)
+            flick_words=lambda: ("twirl", "twirls")))
 
     @property
     def launch(self):
@@ -321,82 +320,23 @@ def test_let_go_it_is_told_to_play(tmp_path):
     assert genau.told()[-1] == "RESUME"
 
 
-def test_while_it_shows_and_the_osr2_is_driven_it_is_told_the_beat_and_its_pace(tmp_path):
-    motion = _motion()
-    genau = Genau(tmp_path, [looping_row("one")], motion=motion)
-    motion.start()
-
-    genau.genau.follow_the_beat(showing=True)
-
-    assert genau.beat.said == ["drive 1", f"bpm {motion.state.bpm:g}"]
-
-
-def test_a_new_speed_is_said_as_a_new_beat(tmp_path):
-    motion = _motion()
-    genau = Genau(tmp_path, [looping_row("one")], motion=motion)
-    motion.start()
-    genau.genau.follow_the_beat(showing=True)
-
-    motion.adjust_speed(5)
-    genau.genau.follow_the_beat(showing=True)
-
-    assert genau.beat.said[-1] == f"bpm {motion.state.bpm:g}"
-
-
-def test_each_time_the_motion_comes_round_genau_is_told_to_meet_it(tmp_path):
-    motion = _motion()
-    genau = Genau(tmp_path, [looping_row("one")], motion=motion)
-    motion.start()
-    genau.genau.follow_the_beat(showing=True)
-
-    genau.genau.loop_came_round()
-
-    assert genau.beat.said[-1] == "sync"
-
-
-def test_closed_it_says_no_more_when_the_motion_comes_round(tmp_path):
-    motion = _motion()
-    genau = Genau(tmp_path, [looping_row("one")], motion=motion)
-    motion.start()
-    genau.genau.follow_the_beat(showing=True)
-    genau.genau.close()
-
-    genau.genau.loop_came_round()
-
-    assert genau.beat.said[-2:] == ["drive 0", "closed"]
-
-
-def test_closed_it_follows_no_beat_however_the_motion_stands(tmp_path):
+def test_closed_it_is_told_no_speed_however_the_motion_stands(tmp_path):
     motion = _motion()
     genau = Genau(tmp_path, [looping_row("one")], motion=motion)
     genau.genau.close()
     motion.start()
 
-    genau.genau.follow_the_beat(showing=True)
+    genau.genau.follow_the_speed()
 
-    assert genau.beat.said == ["closed"]
     assert genau.told() == []
-
-
-def test_with_kino_showing_it_follows_no_beat(tmp_path):
-    motion = _motion()
-    genau = Genau(tmp_path, [looping_row("one")], motion=motion)
-    motion.start()
-    genau.genau.follow_the_beat(showing=True)
-
-    genau.genau.follow_the_beat(showing=False)
-    genau.genau.loop_came_round()
-
-    assert genau.beat.said[-1] == "drive 0"
 
 
 def test_with_the_osr2_not_driven_genau_loops_on_its_own_at_the_speed_bars_pace(tmp_path):
     motion = _motion()
     genau = Genau(tmp_path, [looping_row("one")], motion=motion)
 
-    genau.genau.follow_the_beat(showing=True)
+    genau.genau.follow_the_speed()
 
-    assert genau.beat.said == ["drive 0"]
     assert genau.told()[-1] == f"SPEED {motion.state.state.speed}"
 
 
@@ -409,31 +349,12 @@ def test_told_to_pause_twice_it_is_told_once(tmp_path):
     assert genau.told() == ["PAUSE"]
 
 
-def test_with_no_osr2_controls_it_follows_no_beat_and_is_told_no_speed(tmp_path):
+def test_with_no_osr2_controls_it_is_told_no_speed(tmp_path):
     genau = Genau(tmp_path, [looping_row("one")])
 
-    genau.genau.follow_the_beat(showing=True)
+    genau.genau.follow_the_speed()
 
-    assert (genau.beat.said, genau.told()) == (["drive 0"], [])
-
-
-def test_closed_while_it_follows_the_beat_it_lets_go_of_it(tmp_path):
-    motion = _motion()
-    genau = Genau(tmp_path, [looping_row("one")], motion=motion)
-    motion.start()
-    genau.genau.follow_the_beat(showing=True)
-
-    genau.genau.close()
-
-    assert genau.beat.said[-2:] == ["drive 0", "closed"]
-
-
-def test_closed_while_it_follows_none_it_only_closes(tmp_path):
-    genau = Genau(tmp_path, [looping_row("one")])
-
-    genau.genau.close()
-
-    assert genau.beat.said == ["closed"]
+    assert genau.told() == []
 
 
 def test_trash_with_no_flick_up_yet_does_nothing(tmp_path):

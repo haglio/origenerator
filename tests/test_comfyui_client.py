@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import socket
 import struct
 
 from app_support.threading_utils import wait_until
@@ -11,9 +12,14 @@ from origenerator import comfyui_client
 from origenerator.comfyui_api import ComfyUIApi
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.comfyui_inputs import ComfyFolders
-from origenerator.gui.funestra_program import a_free_port
 from origenerator.output_places import OutputPlaces
 from tests.comfyui_folders import SUITE_FOLDERS
+
+
+def a_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
 
 
 def test_stop_interrupts_reconnect_sleep_promptly(qtbot):

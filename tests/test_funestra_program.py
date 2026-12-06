@@ -114,14 +114,13 @@ def test_the_program_drives_the_osr2_from_a_videos_funscript_through_the_brokers
     assert SLIDESHOW_SENDER != osr2.SENDER
 
 
-def test_the_program_carries_genau_on_files_of_its_own_and_a_beat_port_of_its_own(tmp_path):
-    program, started = _program(tmp_path, free_port=lambda: 50777)
+def test_the_program_carries_genau_on_files_of_its_own(tmp_path):
+    program, started = _program(tmp_path)
 
     program.start()
 
     launch = genau_from_args(build_parser().parse_args(started.commands[0][3:]))
     assert launch == program.genau
-    assert launch.beat_port == 50777
     assert {launch.command, launch.paused, launch.status, launch.drive, launch.flicks}.isdisjoint(
         {program.channel.playlist, program.channel.command_file, program.channel.status_file,
          program.channel.hud_file, program.asks_file, program.paused_file})

@@ -28,20 +28,3 @@ class FlicksLibrary:
     def slides_of(self, rows) -> list[tuple]:
         self.slides_asked += 1
         return [(self.file_of(row["prompt_id"]), "video", row["prompt_id"], None) for row in rows]
-
-
-class HeardBeat:
-    def __init__(self) -> None:
-        self.said: list[str] = []
-
-    def drive(self, on: bool) -> None:
-        self.said.append(f"drive {int(on)}")
-
-    def bpm(self, bpm: float) -> None:
-        self.said.append(f"bpm {bpm:g}")
-
-    def sync(self) -> None:
-        self.said.append("sync")
-
-    def close(self) -> None:
-        self.said.append("closed")

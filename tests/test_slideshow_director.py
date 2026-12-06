@@ -3989,7 +3989,7 @@ def test_a_spoken_pause_pauses_the_room_once_and_play_plays_it_again(slideshows)
 
 
 def _genau_tells(status_file: Path, flick: str) -> None:
-    status_file.write_text(f"flick={flick}\nposition_ms=500\nspeed=1.0\nread_at=1.0\n",
+    status_file.write_text(f"flick={flick}\nframes=60\nframes_per_second=30.0\n",
                            encoding="utf-8")
 
 

@@ -15,6 +15,7 @@ import pytest
 import shiboken6
 from app_support import win32 as windows_api
 from app_support.testing import StandInWindows
+from funestra.osr2_beat import BEAT_FILE_ENV
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, Signal, qInstallMessageHandler
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
@@ -708,3 +709,8 @@ def another_program():
     yield program
     program.kill()
     program.wait()
+
+
+@pytest.fixture(autouse=True)
+def _every_test_tells_the_osr2_beat_in_a_file_of_its_own(monkeypatch, tmp_path):
+    monkeypatch.setenv(BEAT_FILE_ENV, str(tmp_path / "osr2_beat.json"))

@@ -8,6 +8,7 @@ from functools import partial
 
 from app_support.osr2_hold import PARK, RESUME
 from funestra.main_hud import HOLD_VERB
+from funestra.osr2_beat import BeatTeller, the_beat_file
 from funestra.osr2_moves import Osr2Moves
 from PySide6.QtCore import QObject, Signal
 
@@ -23,14 +24,15 @@ _MOTION_CLOCK_HZ = 40
 _TICK_MS = 1000 // _MOTION_CLOCK_HZ
 _LOOKAHEAD_MS = 40
 _HANDOFF_MS = 300
+BEAT_TOLD_BY = "origenerator"
 
 
 class Osr2MotionDriver(QObject):
     active_changed = Signal(bool)
-    came_round = Signal()
 
     def __init__(self, broker=None, *, interval_ms: int = _TICK_MS,
-                 now_source=time.monotonic, ticker_factory=None, parent=None):
+                 now_source=time.monotonic, ticker_factory=None, beat_teller=None,
+                 parent=None):
         super().__init__(parent)
         self._broker = broker or Osr2Broker()
         self._moves = Osr2Moves(self._broker.send_position, full_travel=100)
@@ -49,6 +51,7 @@ class Osr2MotionDriver(QObject):
         self._held: str | None = None
         self._frozen = False
         self._asked: str | None = None
+        self._beat = beat_teller or BeatTeller(BEAT_TOLD_BY, the_beat_file())
 
     @property
     def active(self) -> bool:
@@ -94,6 +97,7 @@ class Osr2MotionDriver(QObject):
         self._state.state.playing = False
         self._stop_the_clock()
         self._broker.want(False)
+        self._beat.stop()
         return True
 
     def _sending(self) -> bool:
@@ -119,6 +123,7 @@ class Osr2MotionDriver(QObject):
             self._stop_the_clock()
             if self._active:
                 self._ask_the_broker(HOLD_VERB[self._held] if self._held else PARK)
+                self._beat.tell(self._state.phase, loop_seconds=0.0)
 
     def _ask_the_broker(self, verb: str) -> None:
         if verb != self._asked:
@@ -135,23 +140,25 @@ class Osr2MotionDriver(QObject):
             ticker.stop()
         self._running_ahead.close()
 
+    def go_to(self, phase: float) -> None:
+        with self._lock:
+            self._state.phase = phase
+
     def poll(self) -> None:
         if not self._sending():
             return
         now = self._now()
         lead_ms = self._lead_for(now)
         with self._lock:
-            before = self._state.phase
             motion_engine.advance(self._state, now - self._last_tick)
-            round_again = self._state.phase < before
             self._last_tick = now
+            phase, bpm = self._state.phase, self._state.state.bpm
             motion_engine.tick_learned_motion(self._state, now)
             pos = motion_engine.position_ahead(self._state, lead_ms / 1000.0)
             catching_up = self._moves.ms_to_catch_up(
                 pos, now, self._state.state.max_intensity, tick_ms=_LOOKAHEAD_MS)
         self._moves.send(pos, max(lead_ms, catching_up), now)
-        if round_again:
-            self.came_round.emit()
+        self._beat.tell(phase, loop_seconds=60.0 / bpm if bpm > 0 else 0.0)
         if not self._streaming:
             self._streaming = True
             logger.info("OSR2 motion streaming: first T-code pos=%.0f", pos)

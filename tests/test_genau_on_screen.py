@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from funestra.file_channel import consume_command_file
 from funestra.funestra_verbs import SCRUB_DONE, scrub_to
+from funestra.osr2_beat import Osr2Beat, publish_beat, the_beat_file
 
 from origenerator.gui.genau_on_screen import GenauOnScreen
 
 
 class _Clock:
-    def __init__(self) -> None:
-        self.now = 50.0
+    def __init__(self, now: float) -> None:
+        self.now = now
 
     def __call__(self) -> float:
         return self.now
@@ -17,32 +18,46 @@ class _Clock:
 _FLICK = "C:/flicks/flick one.mp4"
 
 
-def _told(position_ms: int = 1_000, speed: float = 1.0, read_at: float = 50.0,
-          flick: str = _FLICK) -> dict[str, str]:
-    return {"flick": flick, "position_ms": str(position_ms), "speed": str(speed),
-            "read_at": str(read_at)}
+def _on_screen(flick: str = _FLICK, frames: int = 8, frames_per_second: float = 4.0,
+               flipped: bool = False) -> dict[str, str]:
+    return {"flick": flick, "frames": str(frames), "frames_per_second": str(frames_per_second),
+            "flipped": "1" if flipped else "0"}
 
 
-def _genau(tmp_path, clock=None) -> GenauOnScreen:
-    return GenauOnScreen(tmp_path / "genau_cmd.txt",
-                         prompt_id_of={_FLICK: "made-one"}.get, clock=clock or _Clock())
+def _told_beat(by: str = "genau", phase: float = 0.25, at: float = 1000.0,
+               loop_seconds: float = 2.0) -> None:
+    publish_beat(Osr2Beat(by, phase, at, loop_seconds), the_beat_file())
 
 
-def test_genau_plays_the_item_of_the_flick_it_tells_the_moment_of(tmp_path):
-    genau = _genau(tmp_path)
+class _Built:
+    def __init__(self, tmp_path, status_file=None) -> None:
+        self.clock, self.wall = _Clock(50.0), _Clock(1000.5)
+        self.went: list[float] = []
+        self.genau = GenauOnScreen(tmp_path / "genau_cmd.txt",
+                                   prompt_id_of={_FLICK: "made-one"}.get, clock=self.clock,
+                                   wall_clock=self.wall, status_file=status_file,
+                                   controls_go_to=self.went.append)
 
-    genau.heard(_told())
+    def later(self, seconds: float) -> None:
+        self.clock.now += seconds
+        self.wall.now += seconds
 
-    assert (genau.plays("made-one"), genau.plays("made-two")) == (True, False)
+
+def test_genau_plays_the_item_of_the_stroke_on_its_main_screen(tmp_path):
+    built = _Built(tmp_path)
+
+    built.genau.heard(_on_screen())
+
+    assert (built.genau.plays("made-one"), built.genau.plays("made-two")) == (True, False)
 
 
-def test_genau_that_tells_no_moment_plays_nothing(tmp_path):
-    genau = _genau(tmp_path)
-    genau.heard(_told())
+def test_genau_with_no_stroke_on_its_main_screen_plays_nothing(tmp_path):
+    built = _Built(tmp_path)
+    built.genau.heard(_on_screen())
 
-    genau.heard({"flick": _FLICK})
+    built.genau.heard({"flick": _FLICK})
 
-    assert not genau.plays("made-one")
+    assert not built.genau.plays("made-one")
 
 
 def _published(status_file, values: dict[str, str]) -> None:
@@ -52,34 +67,70 @@ def _published(status_file, values: dict[str, str]) -> None:
 
 def test_genau_in_another_program_is_read_from_its_status_file_when_asked(tmp_path):
     status_file = tmp_path / "genau_status.txt"
-    clock = _Clock()
-    genau = GenauOnScreen(tmp_path / "genau_cmd.txt", prompt_id_of={_FLICK: "made-one"}.get,
-                          clock=clock, status_file=status_file)
-    _published(status_file, _told())
-    asked_at_once = genau.plays("made-one")
+    built = _Built(tmp_path, status_file)
+    _published(status_file, _on_screen())
+    asked_at_once = built.genau.plays("made-one")
 
     _published(status_file, {"flick": _FLICK})
-    asked_again_at_once = genau.plays("made-one")
-    clock.now += 0.2
+    asked_again_at_once = built.genau.plays("made-one")
+    built.later(0.2)
 
-    assert (asked_at_once, asked_again_at_once, genau.plays("made-one")) == (True, True, False)
-
-
-def test_where_genau_has_the_flick_is_counted_on_from_when_it_said_at_its_speed(tmp_path):
-    clock = _Clock()
-    genau = _genau(tmp_path, clock)
-    genau.heard(_told(position_ms=1_000, speed=-1.0))
-    clock.now += 0.25
-
-    assert (genau.playhead.position(), genau.playhead.paused) == (750, True)
+    assert (asked_at_once, asked_again_at_once, built.genau.plays("made-one")) == (
+        True, True, False)
 
 
-def test_a_scrub_of_genau_s_flick_is_said_to_genau_with_the_flick_it_is_aimed_at(tmp_path):
-    genau = _genau(tmp_path)
-    genau.heard(_told())
+def test_the_video_stands_where_the_beat_of_the_osr2_controls_has_got_to_and_goes_on_at_its_pace(
+        tmp_path):
+    built = _Built(tmp_path)
+    _told_beat(phase=0.25, at=1000.0, loop_seconds=2.0)
 
-    genau.scrub_to(2_500)
-    genau.scrub_done()
+    built.genau.heard(_on_screen(frames=8, frames_per_second=4.0))
+    at_first = built.genau.playhead.position()
+    built.later(0.25)
+
+    assert (at_first, built.genau.playhead.position(), built.genau.playhead.speed) == (
+        750, 500, -1.0)
+
+
+def test_with_no_osr2_controls_telling_a_beat_the_video_stands_still(tmp_path):
+    built = _Built(tmp_path)
+
+    built.genau.heard(_on_screen())
+    built.later(1.0)
+
+    assert (built.genau.playhead.speed, built.genau.playhead.position()) == (0.0, 0)
+
+
+def test_a_scrub_of_genau_s_stroke_is_said_to_genau_with_the_stroke_it_is_aimed_at(tmp_path):
+    built = _Built(tmp_path)
+    built.genau.heard(_on_screen())
+
+    built.genau.scrub_to(2_500)
+    built.genau.scrub_done()
 
     assert consume_command_file(tmp_path / "genau_cmd.txt", uppercase=False) == [
         scrub_to(2_500, _FLICK), SCRUB_DONE]
+
+
+def test_let_go_of_a_scrub_while_origenerator_s_osr2_controls_drive_they_go_on_from_there(
+        tmp_path):
+    built = _Built(tmp_path)
+    _told_beat(by="origenerator", at=1000.5)
+    built.genau.heard(_on_screen(frames=8, frames_per_second=4.0))
+
+    built.genau.scrub_to(750)
+    built.genau.scrub_done()
+
+    assert built.went == [0.5625]
+
+
+def test_let_go_of_a_scrub_while_genau_s_own_osr2_controls_drive_no_other_controls_move(
+        tmp_path):
+    built = _Built(tmp_path)
+    _told_beat(by="genau", at=1000.5)
+    built.genau.heard(_on_screen())
+
+    built.genau.scrub_to(750)
+    built.genau.scrub_done()
+
+    assert built.went == []

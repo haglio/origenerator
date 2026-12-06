@@ -157,9 +157,7 @@ class WhatWaits(NamedTuple):
 def what_waits(item_type: str = ItemType.IMAGE, first: str = "") -> WhatWaits:
     from origenerator.config import DB_PATH, OUTPUT_PLACES
     from origenerator.db import Database
-    from origenerator.saved_under_the_old_word import move_to_their_new_names
 
-    move_to_their_new_names()
     db = Database(DB_PATH)
     return WhatWaits(db, waiting_folders(db, OUTPUT_PLACES, item_type, first), item_type, first)
 

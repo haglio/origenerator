@@ -108,10 +108,10 @@ for one thing cost four. So:
   in the help for its settings, is the **result**. A saved name moves with
   the word (2026-12-06): the image-state column, the folders of his drawings
   (`action_drawings`), `images_being_looked_over.json` and the `outside image:`
-  workflow names were each moved by `db_schema.RENAMED_COLUMNS`, `db_schema.call_another_sites_images_images` and
-  `saved_under_the_old_word`, which go once production has opened under them,
-  and a trainable look's folder is the overlay's `images` key, read under its
-  old name by `look_training` only until his overlay says `images`.
+  workflow names were each moved by a step that ran once production had
+  opened under it and then went, and a trainable look's folder is the
+  overlay's `images` key, read under its old name by `look_training` only
+  until his overlay says `images`.
 - **An item made better is enhanced on the screen, whoever did it.** An image
   this app re-samples and a video Evolver ran through Topaz are both enhanced
   items to the user: the Enhanced folder, the slideshow's Enhanced filter, a

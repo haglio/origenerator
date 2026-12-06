@@ -476,10 +476,7 @@ def _open_the_library(boot, client) -> Library:
     from origenerator.warm_gun_records import PhoneRecords
 
     boot.say(OPENING_THE_LIBRARY)
-    from origenerator.saved_under_the_old_word import move_to_their_new_names
-
     boot.logger.info("Library: %s", DB_PATH)
-    move_to_their_new_names()
     db = Database(DB_PATH)
     library = Library(db=db, client=client, places=OUTPUT_PLACES, thumb_dir=THUMB_DIR,
                       log_dir=COMFYUI_LOG_DIR, inbox=default_inbox(), in_flight=in_flight_at(db))

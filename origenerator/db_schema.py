@@ -370,7 +370,6 @@ ADDED_COLUMNS = {
 
 RENAMED_TABLES = {"custom_collection_members": "custom_folder_items"}
 FAVORITE_BEFORE_ITS_RENAME = "starred"
-IMAGE_STATE_BEFORE_ITS_RENAME = "picture_state"
 
 
 class RenamedColumn(NamedTuple):
@@ -380,11 +379,8 @@ class RenamedColumn(NamedTuple):
 
 
 RENAMED_COLUMNS = (
-    RenamedColumn(FAVORITE_BEFORE_ITS_RENAME, FAVORITE, "max(coalesce({new}, 0), {old})"),
-    RenamedColumn(IMAGE_STATE_BEFORE_ITS_RENAME, "image_state", "coalesce({new}, {old})"))
+    RenamedColumn(FAVORITE_BEFORE_ITS_RENAME, FAVORITE, "max(coalesce({new}, 0), {old})"),)
 TABLES_WITH_RENAMED_COLUMNS = ("generations", "folder_meta")
-OUTSIDE_IMAGE_BEFORE_ITS_RENAME = "outside picture:"
-OUTSIDE_IMAGE = "outside image:"
 
 WAITS_FOR_ITS_FINISH = "trash_requested_at IS NOT NULL OR enhance_requested_at IS NOT NULL"
 _INDEX_WHAT_WAITS_FOR_ITS_FINISH = (
@@ -473,23 +469,8 @@ def call_every_renamed_column_by_its_new_name(conn) -> None:
             f" WHERE json_type(row_json, '$.{old}') IS NOT NULL")
 
 
-def call_another_sites_images_images(conn) -> None:
-    was, now = OUTSIDE_IMAGE_BEFORE_ITS_RENAME, OUTSIDE_IMAGE
-    conn.execute("UPDATE generations SET workflow_name = ? || substr(workflow_name, ?)"
-                 " WHERE substr(workflow_name, 1, ?) = ?", (now, len(was) + 1, len(was), was))
-    conn.execute("UPDATE deletions SET row_json = json_set(row_json, '$.workflow_name', ? ||"
-                 " substr(json_extract(row_json, '$.workflow_name'), ?)) WHERE"
-                 " substr(json_extract(row_json, '$.workflow_name'), 1, ?) = ?",
-                 (now, len(was) + 1, len(was), was))
-    for table in ("folder_meta", "custom_folder_items", "item_numbers"):
-        conn.execute(f"UPDATE OR IGNORE {table} SET folder_key = replace(folder_key, ?, ?)"
-                     " WHERE instr(folder_key, ?) > 0", (f"/{was}", f"/{now}", f"/{was}"))
-        conn.execute(f"DELETE FROM {table} WHERE instr(folder_key, ?) > 0", (f"/{was}",))
-
-
 def migrate(conn) -> None:
     call_every_renamed_column_by_its_new_name(conn)
-    call_another_sites_images_images(conn)
     for table, columns in ADDED_COLUMNS.items():
         existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
         for column, declaration in columns.items():

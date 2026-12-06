@@ -50,7 +50,7 @@ def slideshow_hud_model(orientation: str, slideshow, placement: HudPlacement = U
         return None
     action_filter = slideshow.hud_action_filter
     portrait, landscape = slideshow.hud_orientations
-    placed = place_rects(origin=(0, 0), place_w=0, seeds=len(shown.seeds),
+    placed = place_rects(origin=(0, 0), place=(0, 0), seeds=len(shown.seeds),
                          actions=len(shown.column))
     facts = HudFacts(
         funestra=orientation, locked=slideshow.locked, favorite=slideshow.hud_is_favorite,

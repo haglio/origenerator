@@ -625,7 +625,7 @@ def test_a_run_double_clicked_from_another_folder_is_the_one_its_slideshow_follo
     win = view.slideshows.open_on_preview(None, job.prompt_id)
 
     assert win._set.current_prompt_id() == job.prompt_id, (
-        "a double click on the picture of an item being made opens the slideshow on that item's "
+        "a double click on the image of an item being made opens the slideshow on that item's "
         "generation as it goes, whatever the Gallery pane happens to be showing")
     assert engine_of(win.shown).on_screen.read_bytes() == _png_bytes()
     win.close()
@@ -649,7 +649,7 @@ def test_open_in_slideshow_on_an_item_being_made_follows_its_generation_as_it_go
     win.close()
 
 
-def test_the_live_picture_of_a_run_says_which_item_it_is(qtbot, tmp_path):
+def test_the_live_image_of_a_run_says_which_item_it_is(qtbot, tmp_path):
     client = _reroll_client()
     view = GalleryView(_seeded_db(tmp_path, seed=7), client=client)
     qtbot.addWidget(view)
@@ -657,10 +657,10 @@ def test_the_live_picture_of_a_run_says_which_item_it_is(qtbot, tmp_path):
     _key, job = _a_streaming_run_listed_in_flight(view, client)
 
     assert _viewport_of(view)._generation == job.prompt_id, (
-        "a double click hands the slideshow the item the picture belongs to")
+        "a double click hands the slideshow the item the image belongs to")
 
 
-def test_the_live_picture_says_the_item_whose_picture_it_is_when_the_folder_makes_another(
+def test_the_live_image_says_the_item_whose_image_it_is_when_the_folder_makes_another(
         qtbot, tmp_path):
     client = _reroll_client()
     view = GalleryView(_seeded_db(tmp_path, seed=7), client=client)
@@ -671,7 +671,7 @@ def test_the_live_picture_says_the_item_whose_picture_it_is_when_the_folder_make
     view._on_reroll_preview(key, "the-next-run", _png_bytes())
 
     assert _viewport_of(view)._generation == "the-next-run", (
-        "a tab watching a folder shows the pictures of whichever run the folder is making; a "
+        "a tab watching a folder shows the images of whichever run the folder is making; a "
         "double click on one opens that run, never the run the tab first watched (his report, "
         "2026-11-19: another image from the same folder came up)")
 

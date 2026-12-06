@@ -95,27 +95,23 @@ for one thing cost four. So:
   video file (`ItemType.filed_as`). A flick's folders keep the keys they had
   when a flick was filed under Videos, so no item was renamed; only the top
   folder's key says flick (`gallery.media_folder_holding`).
-- **An item is an image or a video, and neither is a picture or a record.**
-  This code said "picture" all through it where it meant an image, and still
-  says "record" where it means an item or the row behind one. Neither is the
-  user's word, and an agent who reads them here says them to him: a
-  loading-screen line read "Leaving one record per picture...", and he could
-  not tell what it meant. So an agent says image, video and item, to him and
-  on the screen. The code's "picture" became "image" (2026-10-25), and a
-  picture that was no image took a name of its own: the small one on a tile,
-  a row or a tile is a **thumbnail**, one frame of a video or of this window
-  sent to the headset is a **frame**, his drawings on the action setter tool's
-  buttons and the OSR2 controls' drawing are **drawings**, and what a run is
-  making, in the help for its settings, is the **result**. Saved names keep
-  the old word and are read under the new one in one place each, as the
-  recipe ones are: the `picture_state` column is `image_state`
-  (`db_schema.STORED_NAMES`), a tab
-  saved with a `picture_border` restores it as its `media_border`, and the
-  folders of his drawings, `pictures_being_looked_over.json` and the
-  `outside picture:` workflow names keep theirs. So do the saved names
-  other repos own, each read under the new word there: Funestra's
-  `HOLD_PICTURE`, a verb every running Funestra speaks, and app_support's
-  loading screen's `pictures.json`.
+- **An item is an image or a video, never anything else.**
+  The code once called an image by another word, and still says "record" where
+  it means an item or the row behind one. Neither was the user's word, and an
+  agent who read them here said them to him: a loading-screen line spoke of
+  one record per image under the old word, and he could not tell what it
+  meant. So an agent says image, video and item, to him and on the screen.
+  What was no image took a name of its own: the small one on a tile, a row or
+  a tile is a **thumbnail**, one frame of a video or of this window sent to
+  the headset is a **frame**, his drawings on the action setter tool's buttons
+  and the OSR2 controls' drawing are **drawings**, and what a run is making,
+  in the help for its settings, is the **result**. A saved name moves with
+  the word (2026-12-06): the image-state column, the folders of his drawings
+  (`action_drawings`), `images_being_looked_over.json` and the `outside image:`
+  workflow names were each moved by `db_schema.call_images_images` and
+  `saved_under_the_old_word`, which go once production has opened under them,
+  and a trainable look's folder is the overlay's `images` key, read under its
+  old name by `look_training` only until his overlay says `images`.
 - **An item made better is enhanced on the screen, whoever did it.** An image
   this app re-samples and a video Evolver ran through Topaz are both enhanced
   items to the user: the Enhanced folder, the slideshow's Enhanced filter, a
@@ -169,8 +165,7 @@ for one thing cost four. So:
   `JobQueue` the controller behind both), `core` (`gui/core.py`, `Core`) and
   `standalone`, and no part of this app is a panel: a Generate tab, the Enhance
   pane, the Combine and the OSR2 controls each have their own word. So no agent reaches for
-  another word: an audit that called the HUD a "panel", the Job Queue
-  "the list of pictures and videos being made or waiting" and Standalone
+  another word: an audit that called the HUD a "panel" and Standalone
   "on its own" left him asking whether each meant his word.
 - **`glossary.json` lists the things on this app's screen and their words, and
   `tests/test_glossary.py` holds the code to it.** One row per thing: the word
@@ -686,7 +681,7 @@ would be lost. `tests/test_the_library_windows_launchers.py` holds both to that.
   still waiting and in what order, and what each press does, is
   `action_setter`, and the window is `gui/action_setter_window.py`. Each
   image button wears the user's own drawing, found by `action_drawings` in the
-  running copy's own `state/picture_states/` and then the live install's: his,
+  running copy's own `state/action_drawings/` and then the live install's: his,
   and library subject matter, so
   they are as uncommittable as the button names and live beside the library.
 - `default_animation_settings.vbs` -> `origenerator.default_animation_settings` -- settles what each

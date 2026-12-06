@@ -478,9 +478,9 @@ def _stand_in_sizes(tip):
     while block.isValid():
         for fragment in _fragments(block):
             if fragment.charFormat().isImageFormat():
-                picture = fragment.charFormat().toImageFormat()
-                sizes.append((round(picture.width()), round(picture.height()))
-                             if "not made" in picture.name() else None)
+                image = fragment.charFormat().toImageFormat()
+                sizes.append((round(image.width()), round(image.height()))
+                             if "not made" in image.name() else None)
         block = block.next()
     return sizes
 

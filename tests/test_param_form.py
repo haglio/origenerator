@@ -1362,13 +1362,13 @@ def _stub_file_dialog(monkeypatch, chosen, captured=None):
 
 
 def test_param_form_browse_button_picks_any_file(qtbot, monkeypatch):
-    _stub_file_dialog(monkeypatch, "C:/Users/Example/Pictures/cat.png")
+    _stub_file_dialog(monkeypatch, "C:/Users/Example/Downloads/cat.png")
 
     form = ParamForm([ParamDef("input_image", "Input Image", "image", "")])
     qtbot.addWidget(form)
     _browse_the_zone(form, "input_image")
 
-    assert form.get_values()["input_image"] == "C:/Users/Example/Pictures/cat.png"
+    assert form.get_values()["input_image"] == "C:/Users/Example/Downloads/cat.png"
 
 
 def test_param_form_browse_cancel_keeps_existing_image(qtbot, monkeypatch):

@@ -32,6 +32,7 @@ from origenerator.gallery.output import (
 from origenerator.gallery.signatures import parse_params
 from origenerator.gallery.source_image import source_image_id_for
 from origenerator.generation_state import GenerationSource
+from origenerator.kept_for_the_same_rows import KeptForTheSameRows
 from origenerator.media import MediaType
 from origenerator.output_files import parse_file_list, produced_output
 from origenerator.workflows import WORKFLOW_REGISTRY
@@ -197,6 +198,10 @@ def enhance_run_targets_row(enhance_of: str | None, input_image: str | None,
     return enhance_targets_row(input_image, row)
 
 
+_LAST_ENHANCES_IN_FLIGHT: KeptForTheSameRows[list[dict], tuple[set[str], set[str]]] = (
+    KeptForTheSameRows())
+
+
 def _enhances_in_flight(rows) -> tuple[set[str], set[str]]:
     ids, names = set(), set()
     for row in rows:
@@ -319,7 +324,7 @@ def enhancement_recency(rows) -> dict[str, tuple[datetime, int]]:
 
 
 def rows_awaiting_enhancement(folder_rows, enhance_rows) -> list[dict]:
-    in_flight_ids, in_flight_names = _enhances_in_flight(enhance_rows)
+    in_flight_ids, in_flight_names = _LAST_ENHANCES_IN_FLIGHT.of(enhance_rows, _enhances_in_flight)
     awaiting = []
     for row in folder_rows:
         if not is_enhanceable_row(row) or is_enhanced_row(row):

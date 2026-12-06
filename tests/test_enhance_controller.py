@@ -10,6 +10,7 @@ from shared_ui.message_shape import ERROR, INFO, WARNING
 from origenerator import config, gallery, timing
 from origenerator.db import Database
 from origenerator.enhance_presets import Preset
+from origenerator.gallery import output as output_module
 from origenerator.gui import enhance_controller as module
 from origenerator.gui.enhance_controller import (
     ALREADY_AT_THESE_SETTINGS,
@@ -773,6 +774,25 @@ def test_a_run_from_before_the_stamp_is_matched_by_the_file_it_reads(enhance, st
 
     assert controller.run_of(read) is not None
     assert controller.run_of(other) is None
+
+
+def test_finding_the_images_of_the_runs_again_reads_no_images_files_a_second_time(
+        enhance, monkeypatch):
+    images = [_image(f"i{n}", files=(f"made-up-{n}.png",)) for n in range(5)]
+    jobs = FakeReroll([FakeJob("run-old", input_image="made-up-3.png")])
+    gallery_pane = FakeGalleryPane()
+    controller, _host = enhance(FakeHost(rows=images), jobs=jobs, gallery_pane=gallery_pane)
+    controller.reconcile()
+    read = []
+    real = output_module.parse_file_list
+    monkeypatch.setattr(output_module, "parse_file_list",
+                        lambda raw: read.append(raw) or real(raw))
+
+    jobs.all_jobs.append(FakeJob("run-new", input_image="made-up-1.png"))
+    controller.reconcile()
+
+    assert set(gallery_pane.enhancing) == {"i3", "i1"}
+    assert read == [], "an image's files are read once, however often the runs change"
 
 
 def test_a_run_over_is_nobody_s_enhance_any_more(enhance, monkeypatch, stored):

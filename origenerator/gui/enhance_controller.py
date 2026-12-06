@@ -17,6 +17,7 @@ from origenerator import (
     gallery,
     lora_training,
 )
+from origenerator.gallery.enhance import rows_an_enhance_run_targets
 from origenerator.gallery.enhance_settings import basic_enhance_settings
 from origenerator.generation_config import randomize_seeds
 from origenerator.generation_state import GenerationSource
@@ -479,8 +480,9 @@ class EnhanceController:
             self._by_prompt = {
                 row["prompt_id"]: job
                 for job in running
-                for row in self._library.reading.image_rows
-                if self._of_row(job, row)
+                for row in rows_an_enhance_run_targets(
+                    self._target_of(job), job.params.get("input_image"),
+                    self._library.reading.image_rows)
             }
         self._show_the_runs_on_their_tiles()
 

@@ -194,9 +194,17 @@ def enhance_target_id(enhance_row: dict, image_rows) -> str | None:
 
 def enhance_run_targets_row(enhance_of: str | None, input_image: str | None,
                             row: dict) -> bool:
+    return bool(rows_an_enhance_run_targets(enhance_of, input_image, [row]))
+
+
+def rows_an_enhance_run_targets(enhance_of: str | None, input_image: str | None,
+                                rows) -> list[dict]:
     if enhance_of:
-        return row.get("prompt_id") == enhance_of
-    return enhance_targets_row(input_image, row)
+        return [row for row in rows if row.get("prompt_id") == enhance_of]
+    name = frame_name(input_image)
+    if not name:
+        return []
+    return [row for row in rows if name in frame_names_of(row.get("output_files"))]
 
 
 _LAST_ENHANCES_IN_FLIGHT: KeptForTheSameRows[list[dict], tuple[set[str], set[str]]] = (
@@ -281,13 +289,6 @@ def models_matching_a_folders_sources(folder) -> frozenset[str] | None:
     return frozenset(models)
 
 
-def enhance_targets_row(input_image: str | None, row: dict) -> bool:
-    name = frame_name(input_image)
-    if not name:
-        return False
-    return name in {frame_name(f.get("filename")) for f in row_output_files(row)}
-
-
 class RecencyPart(NamedTuple):
     prompt_id: str | None
     frames_held: tuple[str, ...]
@@ -359,8 +360,7 @@ def rows_awaiting_enhancement(folder_rows, enhance_rows) -> list[dict]:
             continue
         if row.get("prompt_id") in in_flight_ids:
             continue
-        names = {frame_name(f.get("filename")) for f in row_output_files(row)}
-        if names & in_flight_names:
+        if in_flight_names.intersection(frame_names_of(row.get("output_files"))):
             continue
         awaiting.append(row)
     return awaiting

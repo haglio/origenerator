@@ -4,16 +4,31 @@ import math
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
 from PIL import Image
 from PySide6.QtCore import QRect
 
-from origenerator.gui import omnipause
+from origenerator.gui import inline_gallery, omnipause
 from origenerator.gui.inline_gallery import InlineGallery, row_counts, rows_for
 from origenerator.gui.video_surface import VideoSurface
 from origenerator.media import MediaType, ShownFile
 from tests.media_files import write_mp4
 
 SQUARE = 1.0
+
+
+@pytest.fixture(autouse=True)
+def decoded_at_once(monkeypatch):
+    monkeypatch.setattr(inline_gallery, "run_off_thread",
+                        lambda work, done, *, owner: done(work()), raising=False)
+
+
+@pytest.fixture
+def decodes_held(monkeypatch):
+    held = []
+    monkeypatch.setattr(inline_gallery, "run_off_thread",
+                        lambda work, done, *, owner: held.append((work, done)), raising=False)
+    return held
 
 
 def _thumbnail(path, color=(200, 40, 40), size=(16, 12)):
@@ -222,3 +237,33 @@ def test_a_video_shown_while_everything_is_paused_is_held_on_its_first_frame(qtb
     assert (players[0].pause.called, players[0].play.call_count) == (True, 1), (
         "a player never told to pause or play decodes nothing, and its surface stays black; "
         "paused, it shows the first frame")
+
+
+def test_a_folders_images_are_read_off_the_window_thread_and_tiled_once_they_are_ready(
+        qtbot, tmp_path, decodes_held):
+    gallery = InlineGallery()
+    qtbot.addWidget(gallery)
+    gallery.resize(400, 300)
+
+    _show_images(gallery, [_thumbnail(tmp_path / f"p{n}.png") for n in range(3)])
+    assert (len(decodes_held), gallery.count()) == (1, 0), (
+        "looking for each file and decoding each image froze the action setter tool's "
+        "window for half a second as it opened")
+
+    [(work, done)] = decodes_held
+    done(work())
+    assert gallery.count() == 3
+
+
+def test_a_folder_stepped_past_before_its_images_were_read_never_shows(
+        qtbot, tmp_path, decodes_held):
+    gallery = InlineGallery()
+    qtbot.addWidget(gallery)
+    gallery.resize(400, 300)
+    _show_images(gallery, [_thumbnail(tmp_path / f"passed{n}.png") for n in range(4)])
+    _show_images(gallery, [_thumbnail(tmp_path / "landed.png")])
+
+    for work, done in reversed(decodes_held):
+        done(work())
+
+    assert gallery.count() == 1

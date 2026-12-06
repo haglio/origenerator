@@ -52,7 +52,6 @@ from origenerator import (
     library_views,
     look_training,
     one_look,
-    osr2_driver,
     prompt_edit,
     prompt_tokens,
 )
@@ -2434,67 +2433,6 @@ def _script_for(video_path, output_dir=None):
             else funscript_path_for(video_path, places=OutputPlaces.in_one_folder(output_dir)))
     write_funscript(dest, actions)
     return actions
-
-
-def test_osr2_drive_target_gives_path_player_and_actions_for_a_scripted_video(
-    saved_panel, tmp_path
-, kept):
-    tab, db = saved_panel
-    video = _video_row(db, "vid1", input_image="hand.png")
-    vpath = tmp_path / "vid1.mp4"
-    vpath.write_bytes(b"v")
-    actions = _script_for(vpath)
-    tab.show_saved_generation(kept(db, video, vpath), [])
-
-    assert tab.osr2_drive_target() == (vpath, tab._viewport.playhead(), osr2_driver.drive_script(actions))
-
-
-def test_osr2_drive_target_reads_the_scripts_folder(saved_panel, monkeypatch, tmp_path, kept):
-    tab, db = saved_panel
-    video = _video_row(db, "vid1", input_image="hand.png")
-    vpath = tmp_path / "video" / "vid1.mp4"
-    vpath.parent.mkdir()
-    vpath.write_bytes(b"v")
-    monkeypatch.setattr(osr2_driver, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path))
-    actions = _script_for(vpath, output_dir=tmp_path)
-    tab.show_saved_generation(kept(db, video, vpath), [])
-
-    assert tab.osr2_drive_target() == (vpath, tab._viewport.playhead(), osr2_driver.drive_script(actions))
-
-
-def test_osr2_drive_target_is_none_for_a_video_without_a_funscript(saved_panel, tmp_path, kept):
-    tab, db = saved_panel
-    video = _video_row(db, "vid1", input_image="hand.png")
-    vpath = tmp_path / "vid1.mp4"
-    vpath.write_bytes(b"v")
-    tab.show_saved_generation(kept(db, video, vpath), [])
-
-    assert tab.osr2_drive_target() is None
-
-
-def test_osr2_drive_target_is_none_for_an_image(saved_panel, kept):
-    tab, db = saved_panel
-    image = _image_row(db, "img1", filename="i.png")
-    image = kept(db, image)
-    tab.show_saved_generation(image, [image])
-
-    assert tab.osr2_drive_target() is None
-
-
-def test_osr2_drive_target_follows_an_idle_autoshow_not_just_a_selection(
-    saved_panel, monkeypatch, tmp_path
-):
-    tab, _db = saved_panel
-    vpath = tmp_path / "auto.mp4"
-    vpath.write_bytes(b"v")
-    actions = _script_for(vpath)
-    monkeypatch.setattr(tab, "_recent_matching_row", lambda: {
-        "prompt_id": "v", "workflow_name": "wan22_i2v",
-        "output_files": json.dumps([{"filename": vpath.name, "path": str(vpath)}])})
-
-    tab.show_recent_preview()
-
-    assert tab.osr2_drive_target() == (vpath, tab._viewport.playhead(), osr2_driver.drive_script(actions))
 
 
 def test_showing_a_generation_emits_displayed_changed(saved_panel, tmp_path, kept):
@@ -5542,21 +5480,6 @@ def test_a_finished_run_with_no_file_leaves_the_frames_standing(tab):
     tab._viewport.show_media.assert_not_called()
     assert tab._viewport.show_message.call_count + tab._viewport.clear.call_count == 0, (
         "with nothing to look at, the last frames stay rather than the pane going blank")
-
-
-def test_the_drive_target_looks_the_video_up_at_each_ask(saved_panel, tmp_path, kept):
-    tab, db = saved_panel
-    video = _video_row(db, "vid1", input_image="hand.png")
-    vpath = tmp_path / "vid1.mp4"
-    vpath.write_bytes(b"v")
-    _script_for(vpath)
-    tab.show_saved_generation(kept(db, video, vpath), [])
-    assert tab.osr2_drive_target() is not None
-
-    vpath.unlink()
-
-    assert tab.osr2_drive_target() is None, (
-        "the file is looked for afresh at each ask, so one deleted since it was shown is caught")
 
 
 def test_a_tab_the_gallery_opens_sends_into_the_inbox_the_gallery_was_handed(

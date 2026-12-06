@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from app_support import ports
 from app_support.file_channel import publish_whole
 from funestra.funestra import Channels
 from funestra.funestra_verbs import QUIT
@@ -34,6 +35,7 @@ from origenerator.gui.taskbar_identity import TaskbarIdentity
 
 logger = logging.getLogger(__name__)
 
+SLIDESHOW_SENDER = "origenerator slideshow"
 _FILES = ("playlist.tsv", "cmd.txt", "status.txt", "hud.json", "asks.txt", "paused.txt")
 _GENAUS_FILES = ("genau_cmd.txt", "genau_paused.txt", "genau_status.txt", "genau_drive.txt",
                  "genau_flicks.tsv")
@@ -108,7 +110,8 @@ class FunestraProgram:
             self._python_exe or _the_interpreter_that_is_not_pythonw(),
             Channels(playlist=channel.playlist, command=channel.command_file,
                      status=channel.status_file, hud=channel.hud_file,
-                     dashboard_cmd=self.asks_file, paused=self.paused_file),
+                     dashboard_cmd=self.asks_file, paused=self.paused_file,
+                     osr2_sender=SLIDESHOW_SENDER, osr2_port=ports.OSR2_SLOT),
             WindowPlacement(title=self.wearing.title, icon=self.wearing.icon,
                             taskbar_identity=self.wearing.taskbar_identity),
             Asked(hidden=True, keys=True,

@@ -635,6 +635,7 @@ class SlideshowDirector:
             slideshow.open_requested.connect(self._pick_where_it_played)
             slideshow.closed.connect(self._on_closed)
             slideshow.media_changed.connect(self._osr2.reconcile)
+            slideshow.script_turn_changed.connect(self._osr2.reconcile)
         return slideshow
 
     def _enhance_from_slideshow(self, prompt_id: str) -> bool:

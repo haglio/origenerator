@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from app_support.osr2_hold import PARK
 from funestra.hud_osr2 import state_for
 from funestra.main_hud import (
     OSR2_DRIVING,
@@ -20,7 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from origenerator import (
-    osr2_driver,
+    script_on_the_funestra,
 )
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.gui import (
@@ -56,7 +57,6 @@ from tests.gallery_view_support import (
     _viewport_of,
 )
 from tests.lit_switches import lit_in
-from tests.osr2_fakes import FakeBroker
 from tests.own_funestra_support import VIEWPORT
 from tests.real_db import database_of, keep_on_disk, keep_rows_on_disk, kept_file
 from tests.slideshow_hud_support import (
@@ -67,7 +67,7 @@ from tests.slideshow_hud_support import (
     tick_the_funestra,
 )
 from tests.test_fun_time_gallery import _session
-from tests.test_osr2_driver import SCRIPT, FakePlayer
+from tests.test_script_on_the_funestra import SCRIPT, FakePlayer
 
 
 class _FakeDriver:
@@ -93,13 +93,24 @@ class _FakeDriver:
         return ()
 
 
+class _SlideshowInFront:
+    def osr2_drive_target(self):
+        return None
+
+
+def _in_front_of(view):
+    front = _SlideshowInFront()
+    view.osr2._slideshow_in_front = lambda: view._slideshow_in_front() or front
+    return front
+
+
 def _osr2_view(qtbot):
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]), client=ComfyUIClient(folders=SUITE_FOLDERS), shared=Shared(osr2_motion=_SignalMotion()))
     qtbot.addWidget(view)
     driver = _FakeDriver()
     view.osr2.driver = driver
     view.osr2.control.script = driver
-    return view, driver, view.generate_pane.current_generate_tab()
+    return view, driver, _in_front_of(view)
 
 
 def test_the_osr2_controls_control_group_is_the_apps_one_osr2_switch(qtbot):
@@ -274,18 +285,22 @@ def test_browsing_to_a_new_video_retargets_the_running_driver(qtbot):
     assert driver.started[-1] == ("pA", "aA")
 
     tab.osr2_drive_target = lambda: ("B.mp4", "pB", "aB")
-    tab.displayed_changed.emit()
+    view.osr2.reconcile()
     assert driver.started[-1] == ("pB", "aB")
 
 
-def test_switching_to_a_tab_without_a_scripted_video_stops_driving(qtbot):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: ("A.mp4", "pA", "aA")
-    view.osr2.control.setChecked(True)
-    assert driver.started
+def test_cores_preview_leaves_the_osr2_to_the_robot_hand_whatever_video_it_shows(qtbot):
+    view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]), client=ComfyUIClient(folders=SUITE_FOLDERS), shared=Shared(osr2_motion=_SignalMotion()))
+    qtbot.addWidget(view)
+    driver = _FakeDriver()
+    view.osr2.driver = driver
 
-    view.generate_pane._add_subtab()
-    assert driver.stopped >= 1
+    view.osr2.control.setChecked(True)
+
+    assert driver.started == []
+    assert view.osr2.motion.active, (
+        "only a slideshow's Funestra drives the OSR2 from a funscript, as in Fun Time, where "
+        "Core drives nothing")
 
 
 def test_the_control_state_round_trips_for_persistence(qtbot):
@@ -371,19 +386,19 @@ def test_the_rooms_pause_reaches_the_radio_and_the_motion(qtbot):
     assert (radio.frozen, motion.frozen) == (False, False)
 
 
-def test_the_rooms_pause_holds_a_scripted_videos_drive_still(qtbot, monkeypatch):
-    broker = FakeBroker()
-    monkeypatch.setattr(osr2_driver, "Osr2Broker", lambda *a, **k: broker)
+def test_the_rooms_pause_stops_the_slideshows_funestra_driving_the_osr2(qtbot, monkeypatch):
+    asked = []
+    monkeypatch.setattr(script_on_the_funestra, "ask_the_broker", asked.append)
     view = GalleryView(database_of([]), actions=FakeActions(), shared=Shared(osr2_motion=_SignalMotion()))
     qtbot.addWidget(view)
-    tab = view.generate_pane.current_generate_tab()
-    tab.osr2_drive_target = lambda: ("A.mp4", FakePlayer(pos=100), SCRIPT)
+    player = FakePlayer(pos=100)
+    _in_front_of(view).osr2_drive_target = lambda: ("A.mp4", player, SCRIPT)
     view.osr2.control.setChecked(True)
 
     view.set_room_paused(True)
-    view.osr2.control.script.poll()
 
-    assert broker.positions == []
+    assert player.told[-1] == ("drives", False)
+    assert asked[-1] == PARK
 
 
 def test_a_double_click_plays_the_visible_folder_in_its_own_order(qtbot, monkeypatch):
@@ -472,14 +487,16 @@ def test_a_slideshow_opened_with_the_switch_off_drives_nothing(qtbot):
 
 
 def test_the_video_in_front_is_the_front_tab_s_while_no_slideshow_is_up(qtbot):
-    view, _driver, tab = _osr2_view(qtbot)
+    view, _driver, _front = _osr2_view(qtbot)
+    tab = view.generate_pane.current_generate_tab()
     tab.video_on_screen = lambda: "alpha-1"
 
     assert view.video_in_front() == "alpha-1"
 
 
 def test_a_slideshow_up_is_what_is_in_front_of_the_tab(qtbot):
-    view, _driver, tab = _osr2_view(qtbot)
+    view, _driver, _front = _osr2_view(qtbot)
+    tab = view.generate_pane.current_generate_tab()
     tab.video_on_screen = lambda: "alpha-1"
     slideshow = _double_click_slideshow(view, qtbot)
     slideshow.video_on_screen = lambda: "beta-1"
@@ -520,15 +537,14 @@ def test_a_funscript_coming_into_view_takes_the_device_off_the_motion(qtbot, mon
     view, _key = _populating_view(qtbot, monkeypatch, [_image("i1", "a cat", 50, 1)])
     driver = _FakeDriver()
     view.osr2.driver = driver
-    tab = view.generate_pane.current_generate_tab()
-    tab.osr2_drive_target = lambda: None
+    tab = _in_front_of(view)
 
     view.osr2.control.setChecked(True)
     assert view.osr2.motion.active
     assert driver.started == []
 
     tab.osr2_drive_target = lambda: ("A.mp4", "pA", "aA")
-    tab.displayed_changed.emit()
+    view.osr2.reconcile()
 
     assert driver.started == [("pA", "aA")]
     assert not view.osr2.motion.active
@@ -705,31 +721,32 @@ def test_closing_the_slideshow_stops_driving_with_no_tab_video_behind_it(qtbot):
     assert driver.stopped >= 1
 
 
-def test_the_slideshows_video_overrides_the_toggle_target_then_hands_back(qtbot):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: ("A.mp4", "pA", "aA")
+def test_a_slideshows_scripted_video_takes_the_osr2_and_closing_it_hands_it_back(qtbot):
+    view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]), client=ComfyUIClient(folders=SUITE_FOLDERS), shared=Shared(osr2_motion=_SignalMotion()))
+    qtbot.addWidget(view)
+    driver = _FakeDriver()
+    view.osr2.driver = driver
     view.osr2.control.setChecked(True)
-    assert driver.started[-1] == ("pA", "aA")
 
     slideshow = _double_click_slideshow(view, qtbot, target=("F.mp4", "pF", "aF"))
     assert driver.started[-1] == ("pF", "aF")
+    assert not view.osr2.motion.active
 
     slideshow.close()
-    assert driver.started[-1] == ("pA", "aA")
-
-
-def test_a_slideshow_with_nothing_scripted_takes_the_device_off_the_tabs_funscript(qtbot):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: ("A.mp4", "pA", "aA")
-    view.osr2.control.setChecked(True)
-    assert driver.started == [("pA", "aA")]
-
-    slideshow = _double_click_slideshow(view, qtbot)
-
-    assert driver.stopped >= 1, (
-        "the surface in front answers for the device alone, the way a Funestra hands back to the "
-        "motion between scripted videos")
+    assert driver.stopped >= 1
     assert view.osr2.motion.active
+
+
+def test_the_slideshows_funestra_taking_the_script_turn_hands_it_the_osr2(qtbot):
+    view, driver, _front = _osr2_view(qtbot)
+    view.osr2.control.setChecked(True)
+    slideshow = _double_click_slideshow(view, qtbot)
+    assert driver.started == []
+
+    slideshow.osr2_drive_target = lambda: ("F.mp4", "pF", "aF")
+    slideshow.script_turn_changed.emit()
+
+    assert driver.started[-1] == ("pF", "aF")
     slideshow.close()
 
 

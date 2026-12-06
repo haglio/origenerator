@@ -28,7 +28,6 @@ from origenerator import (
     config,
     enhance_presets,
     graphics_card,
-    osr2_driver,
     osr2_motion_driver,
     running_ahead,
 )
@@ -300,8 +299,7 @@ def keep_off_the_device(setattr) -> None:
         def stop(self): pass
 
     off_the_machine.keep_off_the_device(setattr)
-    for driver in (osr2_driver, osr2_motion_driver):
-        setattr(driver, "TickThread", _NoTicker)
+    setattr(osr2_motion_driver, "TickThread", _NoTicker)
 
 
 def finish_every_job_on_the_tests_own_thread(setattr) -> None:

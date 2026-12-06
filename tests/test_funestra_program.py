@@ -3,6 +3,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from app_support import ports
 from app_support.file_channel import read_paused_state
 from app_support.win32 import TaskbarApp
 from funestra.funestra_verbs import QUIT
@@ -17,8 +18,10 @@ from funestra.program.window_verbs import (
     window_place,
 )
 
+from origenerator import osr2
 from origenerator.fun_time_mode import Rect
 from origenerator.gui.funestra_program import (
+    SLIDESHOW_SENDER,
     FunestraProgram,
     OwnFunestras,
     Wearing,
@@ -88,6 +91,16 @@ def test_the_program_is_handed_the_files_the_app_reaches_it_through(tmp_path):
     assert (args.dashboard_cmd, args.paused) == (program.asks_file, program.paused_file)
     assert len({args.playlist, args.command, args.status, args.hud, args.dashboard_cmd,
                 args.paused}) == 6
+
+
+def test_the_program_drives_the_osr2_from_a_videos_funscript_through_the_brokers_slot(tmp_path):
+    program, started = _program(tmp_path)
+
+    program.start()
+
+    args = build_parser().parse_args(started.commands[0][3:])
+    assert (args.osr2_sender, args.osr2_port) == (SLIDESHOW_SENDER, ports.OSR2_SLOT)
+    assert SLIDESHOW_SENDER != osr2.SENDER
 
 
 def test_the_program_carries_genau_on_files_of_its_own_and_a_beat_port_of_its_own(tmp_path):

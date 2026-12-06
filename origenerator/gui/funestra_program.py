@@ -4,7 +4,6 @@ import ctypes
 import logging
 import os
 import shutil
-import socket
 import subprocess
 import sys
 from collections.abc import Callable
@@ -50,16 +49,9 @@ def _let_a_program_take_the_keyboard() -> None:
         ctypes.WinDLL("user32").AllowSetForegroundWindow(_ANY_PROGRAM)
 
 
-def a_free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
-def genau_beside(folder: Path, *, beat_port: int) -> GenauLaunch:
+def genau_beside(folder: Path) -> GenauLaunch:
     command, paused, status, drive, flicks = (folder / name for name in _GENAUS_FILES)
-    return GenauLaunch(command=command, paused=paused, status=status, drive=drive, flicks=flicks,
-                       beat_port=beat_port)
+    return GenauLaunch(command=command, paused=paused, status=status, drive=drive, flicks=flicks)
 
 
 def _the_interpreter_that_is_not_pythonw() -> Path:
@@ -82,7 +74,7 @@ class FunestraProgram:
     def __init__(self, folder: Path, *, wearing: Wearing = AS_IT_COMES, python_exe: Path | None = None,
                  popen=subprocess.Popen, app_pid: int | None = None,
                  let_it_take_the_keyboard=_let_a_program_take_the_keyboard,
-                 free_port=a_free_port, vr_folders: tuple[Path, ...] = VR_FOLDERS) -> None:
+                 vr_folders: tuple[Path, ...] = VR_FOLDERS) -> None:
         self._folder = Path(folder)
         self.wearing = wearing
         self._python_exe = python_exe
@@ -99,7 +91,7 @@ class FunestraProgram:
         self.asks_file = asks
         self.paused_file = paused
         self.funestras_messages_file = funestras_messages
-        self.genau = genau_beside(self._folder, beat_port=free_port())
+        self.genau = genau_beside(self._folder)
 
     @property
     def running(self) -> bool:

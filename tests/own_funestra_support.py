@@ -15,13 +15,12 @@ from PySide6.QtCore import QRect
 
 from origenerator.gui.frame_files import FrameFiles
 from origenerator.gui.funestra_asks import AsksFromTheFunestra
-from origenerator.gui.funestra_program import Wearing, a_free_port, genau_beside
+from origenerator.gui.funestra_program import Wearing, genau_beside
 from origenerator.gui.funestra_slideshow import FunestraSlideshow
 from origenerator.gui.on_its_own_funestra import OnItsOwnFunestra, OwnWiring
 from origenerator.gui.slideshow_playing import NO_HOSTING, Hosting, Playing, Seat
 from origenerator.gui.slideshow_wiring import SlideshowActions
 from origenerator.gui.standalone_genau import StandaloneGenau
-from tests.genau_support import HeardBeat
 
 VIEWPORT = (1280, 720)
 USUAL_WEARING = Wearing()
@@ -133,7 +132,7 @@ class FakeProgram:
         self.asks_file = folder / "asks.txt"
         self.paused_file = folder / "paused.txt"
         self.funestras_messages_file = folder / "funestras_messages.txt"
-        self.genau = genau_beside(folder, beat_port=a_free_port())
+        self.genau = genau_beside(folder)
         self.engine = FakeEngine()
         self.window = _Window()
         self.funestra: Funestra | None = None
@@ -233,9 +232,8 @@ class StandaloneSlideshow:
             self.program.engine = engine
         self.program.start()
         actions = actions if actions is not None else SlideshowActions()
-        self.beat = HeardBeat()
         self.genau = (None if genau is None
-                      else StandaloneGenau(self.program, genau, beat=self.beat))
+                      else StandaloneGenau(self.program, genau))
         self.asks = AsksFromTheFunestra(self.program.asks_file, clock=clock)
         self.shown = OnItsOwnFunestra(
             self.program, orientation, actions,

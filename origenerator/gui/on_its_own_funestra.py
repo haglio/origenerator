@@ -385,13 +385,9 @@ class OnItsOwnFunestra(QObject):
 
     def _hear_genau(self, fields: dict) -> None:
         genau_shows = self._mode is MainMode.GENAU
-        self._genau.follow_the_beat(showing=genau_shows)
+        self._genau.follow_the_speed()
         if self._genau.heard_from(fields) and genau_shows:
             self.hud_changed()
-
-    def loop_came_round(self) -> None:
-        if self._genau is not None:
-            self._genau.loop_came_round()
 
     def _change_the_sound(self, change: str) -> None:
         sound = changed_by(self._volume_told or self._volume_heard or VolumeHud(), change)

@@ -5,7 +5,6 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from app_support.file_channel import publish_whole, read_key_values
-from funestra.broker_feed import BeatSender
 from funestra.file_channel import append_command
 from funestra.flick_list import RELOAD_FLICKS, write_flicks
 from funestra.funestra_verbs import LOCK_OFF, LOCK_ON, NEXT, TOGGLE_LOCK, play_file
@@ -60,22 +59,20 @@ _LOCKS_SAID = {LOCK_FLICK: LOCK_ON, UNLOCK_FLICK: LOCK_OFF}
 
 
 class StandaloneGenau:
-    def __init__(self, program, sources: GenauSources, *, beat=None) -> None:
+    def __init__(self, program, sources: GenauSources) -> None:
         self._launch = program.genau
         self._channel = program.channel
         self._sources = sources
-        self._beat = beat if beat is not None else BeatSender(program.genau.beat_port)
         self._left_as: GenauLeft | None = sources.starts_with
         self.filters = sources.starts_with.filters
         self.latest = sources.starts_with.latest
         self.heard = GenauStatus()
-        self.on_screen = GenauOnScreen(program.genau.command, prompt_id_of=self._prompt_id_of)
+        self.on_screen = GenauOnScreen(program.genau.command, prompt_id_of=self._prompt_id_of,
+                                       controls_go_to=self._controls_go_to)
         self._flicks: dict[Path, Flick] = {}
         self._flipped_here: dict[str, bool] = {}
         self._gone: set[str] = set()
         self._paused: bool | None = None
-        self._driving: bool | None = None
-        self._bpm: float | None = None
         self._speed: int | None = None
         self._closed = False
 
@@ -176,34 +173,21 @@ class StandaloneGenau:
         publish_whole(self._launch.paused, "1" if paused else "0")
         self._tell(PAUSE if paused else RESUME)
 
-    def follow_the_beat(self, *, showing: bool) -> None:
-        if self._closed:
-            return
+    def follow_the_speed(self) -> None:
         motion = self._sources.motion
-        driving = showing and motion is not None and motion.active
-        if driving != self._driving:
-            self._driving, self._bpm = driving, None
-            self._beat.drive(driving)
-        if motion is None:
+        if self._closed or motion is None:
             return
-        if driving and motion.state.bpm != self._bpm:
-            self._bpm = motion.state.bpm
-            self._beat.bpm(self._bpm)
         speed = motion.state.state.speed
         if speed != self._speed:
             self._speed = speed
             self._tell(f"{_SPEED} {speed}")
 
-    def loop_came_round(self) -> None:
-        if self._driving:
-            self._beat.sync()
+    def _controls_go_to(self, phase: float) -> None:
+        if self._sources.motion is not None:
+            self._sources.motion.go_to(phase)
 
     def close(self) -> None:
-        if self._driving:
-            self._driving = False
-            self._beat.drive(False)
         self._closed = True
-        self._beat.close()
 
     def _tell(self, verb: str) -> None:
         append_command(self._launch.command, verb)

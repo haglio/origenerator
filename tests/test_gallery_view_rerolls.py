@@ -166,7 +166,7 @@ def test_a_folder_made_with_a_lora_no_longer_installed_grays_populate_and_says_w
     assert view._buttons.populate.toolTip() == _new_tile(view).toolTip()
 
 
-def test_a_click_on_a_folder_looks_through_each_models_folder_once_for_each_signal_of_the_toc(
+def test_a_click_on_a_folder_looks_through_each_models_folder_once(
         qtbot, installed_models, monkeypatch):
     rows = [_row("i1", "sdxl_t2i", {"positive_prompt": "a cat", "seed": 1,
                                     "lora": "retired_look.safetensors"}, "i1.png")]
@@ -181,7 +181,7 @@ def test_a_click_on_a_folder_looks_through_each_models_folder_once_for_each_sign
 
     _select_first_leaf(view)
 
-    assert set(walked.values()) == {2}, "one look as the selection changes, one as the folder opens"
+    assert set(walked.values()) == {1}, "one look, as the folder opens: the selection works nothing out"
 
 
 def test_reroll_of_sparse_import_fills_params_from_defaults(qtbot, tmp_path):

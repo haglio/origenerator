@@ -1083,3 +1083,20 @@ def test_following_a_link_puts_a_running_search_away(qtbot):
 
     assert not view._gallery_pane.showing_search()
     assert view.search.field.text() == ""
+
+
+def test_going_to_a_folder_while_searching_works_out_the_buttons_for_it(qtbot, monkeypatch):
+    rows = [_image("i1", "a cat", 50, 1), _image("i2", "a dog", 50, 2)]
+    view = GalleryView(database_of(rows))
+    qtbot.addWidget(view)
+    view.refresh()
+    leaves = _children_by_prompt(_at(_image_workflow(view._tree), 0, 0))
+    view._tree.setCurrentItem(leaves["a cat"])
+    _search_for(view, "dog")
+    worked_out = []
+    real = view.button_states
+    monkeypatch.setattr(view, "button_states", lambda: worked_out.append("buttons") or real())
+
+    view._tree.setCurrentItem(leaves["a dog"])
+
+    assert worked_out == ["buttons"]

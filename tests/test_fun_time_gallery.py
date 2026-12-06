@@ -924,7 +924,8 @@ def test_more_seeds_widens_the_row_to_the_nearest_configurations_and_loops_it(
     answer(slideshow, "more_seeds")
 
     model = slideshow_hud_model("portrait", slideshow)
-    assert [cell.path for cell in model.seeds] == ["g2.png", "g3.png", "g4.png"]
+    assert [cell.path for cell in model.seeds] == ["g2.png", "g3.png"]
+    assert model.seed_count == 4
     assert model.active_loop == "seed"
     assert [item[2] for item in slideshow._set.playlist.items] == ["g1", "g2", "g3", "g4"]
     assert _said_on(slideshow) == "More seeds"

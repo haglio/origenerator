@@ -25,7 +25,6 @@ from shared_ui.tick_control import TickControl
 
 from origenerator import (
     alert,
-    audio_for_videos,
     combine_runs,
     evolver_export,
     gallery,
@@ -465,13 +464,6 @@ class GalleryView(QWidget):
     def _build_the_queue_of_runs(self, db, client):
         self._jobs = JobQueue(db, client)
         self._remakes = RemakesInTheQueue(db, self._jobs, client=client, places=OUTPUT_PLACES)
-        self._audio = audio_for_videos.AudioInTheQueue(
-            db, self._jobs, client=client, places=audio_for_videos.the_places(),
-            run=lambda work, done: run_off_thread(work, done, owner=self, waits_long=True))
-        self._looks_for_audio = QTimer(self)
-        self._looks_for_audio.setInterval(audio_for_videos.LOOK_EVERY_MS)
-        self._looks_for_audio.timeout.connect(self._audio.look)
-        self._looks_for_audio.start()
         self._jobs.changed.connect(self._rerender_current_leaf)
         self._jobs.changed.connect(self._reconcile_generating)
         self._jobs.preview.connect(self._on_reroll_preview)
@@ -2117,8 +2109,8 @@ class GalleryView(QWidget):
         launcher = (None if self._populate.note_landed(origin=run, prompt_id=prompt_id)
                     else self.generate_pane.tab_that_launched(run))
         finished_row = self._db.get_generation(prompt_id)
-        if finished_row is None or finished_row.get("source") in (
-                GenerationSource.EXPERIMENT, GenerationSource.REMAKE, GenerationSource.AUDIO):
+        if finished_row is None or finished_row.get("source") in (GenerationSource.EXPERIMENT,
+                                                                  GenerationSource.REMAKE):
             self.refresh_off_the_window_thread(lambda: self._populate.note_finished(key))
             return
         folded = False

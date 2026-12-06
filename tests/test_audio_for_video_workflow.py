@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from origenerator.workflows import WORKFLOW_REGISTRY, workflow_named
+from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.audio_for_video import AUDIO_FOR_VIDEO
 
 _ASKED = {**AUDIO_FOR_VIDEO.default_params(), "positive_prompt": "A red kite flies. The wind is heard.",
@@ -42,13 +42,5 @@ def test_the_model_holds_the_videos_frames_as_they_are_and_makes_only_the_audio(
     }
 
 
-def test_the_audio_run_lists_no_file_for_the_library_to_take():
-    saved = {"outputs": {"31": {"audio": [{"filename": "audio_00001_.flac", "subfolder": "origenerator/run",
-                                           "type": "output"}]}}}
-
-    assert AUDIO_FOR_VIDEO.extract_output_info(saved) == []
-
-
-def test_a_row_naming_the_audio_run_finds_it_though_no_form_offers_it():
-    assert workflow_named("audio_for_video") is AUDIO_FOR_VIDEO
+def test_no_form_or_dropdown_offers_the_audio_run():
     assert "audio_for_video" not in WORKFLOW_REGISTRY

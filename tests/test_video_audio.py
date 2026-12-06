@@ -159,3 +159,15 @@ def test_the_wording_is_the_overlays_and_never_this_repos():
     assert video_audio.the_wording() == Wording(
         description="Every sound the video shows is heard, close and clear. Nobody speaks.",
         soundscape="A quiet room.")
+
+
+def test_a_videos_old_audio_is_kept_as_it_is_in_a_file_of_its_own(tmp_path):
+    video, ran = _a_video(tmp_path), _Ran()
+    kept = tmp_path / "archive" / "kite_00001_ a video.mka"
+
+    video_audio.keep_the_audio_of(video, kept, run=ran)
+
+    assert ran.asked == [["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vn", "-map", "0:a:0",
+                          "-c:a", "copy", "-f", "matroska", f"{kept}.partial"]]
+    assert kept.read_bytes() == b"written by ffmpeg"
+    assert not Path(f"{kept}.partial").exists()

@@ -2730,33 +2730,3 @@ def test_a_remake_he_never_asked_for_fails_without_a_word_to_him(qtbot, tmp_path
 
     assert told == []
     assert db.list_generations()[0]["status"] == "error"
-
-
-def test_an_audio_run_gives_way_to_a_job_of_his_and_leaves_no_row(qtbot, tmp_path):
-    client = _client()
-    db = Database(tmp_path / "test.db")
-    queue = JobQueue(db, client)
-    queue.start_prepared("audio/a-video", _I2V, _params(), source=GenerationSource.AUDIO)
-    audio = queue.job_for("audio/a-video")
-    client.progress.emit(audio.prompt_id, "s", 1, 10)
-
-    queue.start_prepared("user-key", _I2V, _params(seed=7))
-
-    assert client.interrupt.call_count == 1
-    assert not queue.has("audio/a-video")
-    assert db.get_generation(audio.prompt_id) is None
-    assert queue.has("user-key")
-
-
-def test_an_audio_run_fails_without_a_word_to_him(qtbot, tmp_path):
-    client = _client()
-    db = Database(tmp_path / "test.db")
-    queue = JobQueue(db, client)
-    queue.start_prepared("audio/a-video", _I2V, _params(), source=GenerationSource.AUDIO)
-    told = []
-    queue.failed.connect(lambda *said: told.append(said))
-
-    queue.job_for("audio/a-video").failed.emit("the sampler ran out of memory")
-
-    assert told == []
-    assert db.list_generations()[0]["status"] == "error"

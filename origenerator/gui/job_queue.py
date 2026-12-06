@@ -22,12 +22,7 @@ from origenerator.config import (
     REQUEST_MODEL_STAYS_LOADED_S,
 )
 from origenerator.generation_config import filled_params, prepared_params
-from origenerator.generation_state import (
-    FAILS_WITHOUT_A_WORD,
-    GIVES_WAY_TO_HIS_JOBS,
-    GenerationSource,
-    GenerationStatus,
-)
+from origenerator.generation_state import GenerationSource, GenerationStatus
 from origenerator.gui.errand import Errand
 from origenerator.gui.generation_job import (
     GenerationJob,
@@ -369,7 +364,7 @@ class JobQueue(QObject):
 
     def _admit(self, newcomer: GenerationJob):
         if _the_users_own(newcomer.source):
-            self._give_way_to_his_job()
+            self._preempt_experiments()
         if queue_line.takes_the_front(newcomer):
             self._image_asked_at = self._clock()
             self._set_aside_for(newcomer)
@@ -585,12 +580,13 @@ class JobQueue(QObject):
         self._db.update_generation(job.prompt_id, status=GenerationStatus.PENDING,
                                    progress_json=None)
 
-    def _give_way_to_his_job(self):
+    def _preempt_experiments(self):
         for jobs in list(self._jobs.values()):
             for job in list(jobs):
-                if job.source in GIVES_WAY_TO_HIS_JOBS and not job.shielded:
-                    logger.info("Stopping the %s run %s for the user's work", job.source,
-                                job.prompt_id)
+                if job.source == GenerationSource.EXPERIMENT and not job.shielded:
+                    logger.info(
+                        "Preempting background experiment %s for user work", job.prompt_id
+                    )
                     self.cancel_job(job.prompt_id)
 
     def _register(self, key, job, on_finished):
@@ -893,7 +889,7 @@ class JobQueue(QObject):
             self._db.update_generation(ended_job.prompt_id, status=GenerationStatus.ERROR,
                                        error_message=why)
             logger.warning("Re-roll failed for %s: %s", ended_key, why)
-            if ended_job.source not in FAILS_WITHOUT_A_WORD:
+            if ended_job.source != GenerationSource.REMAKE:
                 self.failed.emit(ended_key, why)
             self.run_ended.emit(_outcome_of(self._db, ended_job, ok=False))
 

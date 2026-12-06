@@ -137,9 +137,10 @@ def copies_by_the_name_each_was_made_under(lanes: Iterable[Path]) -> CopiesDownT
     return {made_as: sorted(worn) for made_as, worn in copies.items()}
 
 
-def copies_in_use_of(name: str, places: OutputPlaces) -> list[Path]:
-    worn = copies_by_the_name_each_was_made_under(where_a_filed_name_may_be_worn(places)).get(name, ())
-    return [copy for copy, lane in worn if not _held_in_a_trash(copy, lane)]
+def copies_in_use_by_the_name_each_was_made_under(places: OutputPlaces) -> dict[str, list[Path]]:
+    worn = copies_by_the_name_each_was_made_under(where_a_filed_name_may_be_worn(places))
+    return {made_as: [copy for copy, lane in copies if not _held_in_a_trash(copy, lane)]
+            for made_as, copies in worn.items()}
 
 
 def _held_in_a_trash(copy: Path, lane: Path) -> bool:

@@ -14,7 +14,7 @@ from funestra.messages import SaidMessage, read_message
 from funestra.modes import MessageLevel
 from funestra.playback_rate import NORMAL_RATE
 from funestra.playlist import PlaylistItem, read_playlist
-from funestra.satellite_hud import parse_hud
+from funestra.satellite_hud import parse_hud, place_rects
 from funestra.status import FunestraStatus, status_fields
 from shared_ui.message_shape import (
     ERROR,
@@ -1776,6 +1776,25 @@ def test_the_hud_maps_the_item_on_screen_against_the_library(qtbot, tmp_path):
         "the HUD hands the Funestra the item's other seeds for its row and its other actions for "
         "its column, as a Fun Time satellite maps a video, so the two maps read alike")
     assert (model.current_action, model.seed_count, model.action_count) == ("fox", 2, 2)
+
+
+def test_the_hud_builds_only_the_seeds_and_actions_the_funestra_draws(qtbot, tmp_path):
+    many = NavMapNeighbors(
+        seeds=tuple(Slide(f"seed-{n}.png", "image", f"id-s{n}") for n in range(30)),
+        column=tuple(NavMapRow(Slide(f"act-{n}.png", "image", f"id-a{n}"), f"a{n}")
+                     for n in range(30)))
+    slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(
+        neighbors=lambda prompt_id: many if prompt_id == "id-1" else NavMapNeighbors()))
+
+    model = slideshow_hud_model("portrait", slideshow)
+
+    drawn = place_rects(origin=(0, 0), place_w=1, seeds=30, actions=30)
+    assert ([cell.path for cell in model.seeds], [cell.path for cell in model.actions]) == (
+        [f"seed-{n}.png" for n in range(len(drawn.seeds))],
+        [f"act-{n}.png" for n in range(len(drawn.actions))]), (
+        "the HUD is built five times a second while a slideshow plays, and naming every seed and "
+        "action of an item with dozens of each held the window up for cells no Funestra draws")
+    assert (model.seed_count, model.action_count) == (31, 31)
 
 
 def test_a_loop_hands_the_funestra_the_row_to_play_and_its_ending_hands_back_the_set(qtbot, tmp_path):

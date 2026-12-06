@@ -43,3 +43,8 @@ def test_the_plain_minimax_form_still_ends_wherever_the_model_takes_it():
 
 def test_its_files_are_named_for_the_looping_form():
     assert MiniMaxH3LoopWorkflow().default_params()["filename_prefix"] == "video/minimax_h3_loop"
+
+
+def test_a_flick_starts_at_the_shortest_length_minimax_h3_was_trained_on():
+    duration, = (pd for pd in MiniMaxH3LoopWorkflow().param_definitions() if pd.key == "frame_count")
+    assert duration.default == duration.good[0]

@@ -1871,7 +1871,7 @@ def test_the_hud_builds_only_the_seeds_and_actions_the_funestra_draws(qtbot, tmp
 
     model = slideshow_hud_model("portrait", slideshow)
 
-    drawn = place_rects(origin=(0, 0), place_w=1, seeds=30, actions=30)
+    drawn = place_rects(origin=(0, 0), place=(1, 1), seeds=30, actions=30)
     assert ([cell.path for cell in model.seeds], [cell.path for cell in model.actions]) == (
         [f"seed-{n}.png" for n in range(len(drawn.seeds))],
         [f"act-{n}.png" for n in range(len(drawn.actions))]), (

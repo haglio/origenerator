@@ -8,7 +8,11 @@ from origenerator.gui.param_form import ParamForm
 from origenerator.media import MediaType
 from origenerator.sites import DURATION, NAMED_AS_TODAY
 from origenerator.workflows.outside import OutsideWorkflow, VideoKind
-from tests.site_support import write_a_site, write_a_site_that_makes_videos
+from tests.site_support import (
+    write_a_site,
+    write_a_site_that_makes_videos,
+    write_a_site_that_makes_videos_from_images,
+)
 
 AS_TODAY = {"model": "Alpha", "style": "Neon", "creativity": "Loose", "quality": "Top",
             "aspect_ratio": "7:9", "resolution": "700x900", NAMED_AS_TODAY: True}
@@ -353,3 +357,38 @@ def test_an_image_keeps_its_width_and_height_rows(form):
 
     assert form._shape is None
     assert _row(form, "resolution").isVisibleTo(form)
+
+
+@pytest.fixture
+def form_of_a_video_from_an_image(qtbot, monkeypatch, tmp_path):
+    write_a_site_that_makes_videos_from_images(monkeypatch, tmp_path)
+    workflow = OutsideWorkflow("a-site", MediaType.VIDEO, VideoKind.IMAGE_TO_VIDEO)
+    made = ParamForm(workflow.param_definitions(),
+                     WorkflowTraits(lora_keys=workflow.lora_keys, generates_here=False,
+                                    site_options=workflow.site_options))
+    qtbot.addWidget(made)
+    return made
+
+
+A_VIDEO_FROM_AN_IMAGE = {"model": "First Video", "quality": "Big", "aspect_ratio": "7:9",
+                         "resolution": "560x720"}
+
+
+def test_a_video_from_an_image_offers_no_size_since_its_image_decides_it(form_of_a_video_from_an_image):
+    form = form_of_a_video_from_an_image
+    form.set_values(A_VIDEO_FROM_AN_IMAGE)
+    form._sections["Size"].fold_as_if_pressed(False)
+
+    assert not _row(form, "resolution").isVisibleTo(form)
+    assert not _row(form, "aspect_ratio").isVisibleTo(form)
+    assert form._shape is None
+    assert form._swap_dimensions_btn is None
+    assert form.get_values()["resolution"] == "560x720"
+
+
+def test_a_video_from_an_image_offers_the_qualities_of_its_model_beside_the_one_it_recorded(
+        form_of_a_video_from_an_image):
+    form_of_a_video_from_an_image.set_values(A_VIDEO_FROM_AN_IMAGE)
+
+    assert _offered(form_of_a_video_from_an_image, "model") == ["Swift", "Grand"]
+    assert _offered(form_of_a_video_from_an_image, "quality") == ["Rough", "Fine", "Big"]

@@ -590,9 +590,21 @@ the images one after another off the window's thread.
   folder, and an older video's Duration is read from how long the video is
   (`OutsideWorkflow.what_only_its_file_says`).
 
-A site's video made from an image keeps its dead Generate: the site's video
-page takes a starting frame only from the images already on the account, and
-never a file.
+- A site's video made from an image is made in two steps (his ruling,
+  2026-12-06: make its starting image on the site again, then the video from
+  it), since the site's video page starts only from an image already on the
+  account and never from a file. `SiteGenerations` asks the image page for the
+  video's source image again, from that image's own settings and seed, and
+  then opens the address the site's entry names as `video_from_image` on the
+  image the site just made (`sites.asking_for_a_video_from`). That page drops
+  what its address asks, so what is asked is left on the page for the fill
+  script (`site_generation.ASKED_OF_THE_SCRIPT`). The image made again is
+  filed as an image of its own and the new video starts from it, also when
+  the site then refuses the video. A video whose starting image no site made
+  (a frame taken from the video) is not asked for. Such a video's tab takes
+  its dropdowns from the entry's `video_from_image_options`: the form that
+  starts from an image names its qualities differently under each model and
+  sizes the video by the image, so the tab has no Width, Height or Shape.
 
 ## The gallery holds the videos no model made, where they are kept
 

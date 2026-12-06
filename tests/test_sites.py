@@ -7,7 +7,12 @@ import pytest
 
 from origenerator import sites
 from origenerator.media import MediaType
-from tests.site_support import VIDEO_PAGE, write_a_site, write_a_site_that_makes_videos
+from tests.site_support import (
+    VIDEO_PAGE,
+    write_a_site,
+    write_a_site_that_makes_videos,
+    write_a_site_that_makes_videos_from_images,
+)
 
 
 @pytest.fixture
@@ -129,3 +134,49 @@ def test_a_video_from_before_a_model_was_renamed_is_asked_of_the_model_that_made
         "positive_prompt": "a pear", "model": "First Video", "quality": "Mid"}))
 
     assert ["Model", "Swift"] in asked["settings"]
+
+
+@pytest.fixture
+def from_an_image(monkeypatch, tmp_path):
+    write_a_site_that_makes_videos_from_images(monkeypatch, tmp_path)
+    return sites.options_for("a-site", MediaType.VIDEO, from_an_image=True)
+
+
+FROM_AN_IMAGE = {"positive_prompt": "the pear rolls off the counter", "model": "First Video",
+                 "quality": "Fine", "aspect_ratio": "7:9", "resolution": "560x720"}
+MADE_AT = "https://cdn.example.com/made/0a1b2c3d-1111-2222-3333-444455556666.webp"
+
+
+def test_a_site_makes_videos_from_images_once_the_settings_name_the_page_and_its_options(
+        monkeypatch, tmp_path):
+    write_a_site_that_makes_videos(monkeypatch, tmp_path)
+    assert not sites.makes_videos_from_images("a-site")
+
+    write_a_site_that_makes_videos_from_images(monkeypatch, tmp_path)
+
+    assert sites.makes_videos_from_images("a-site")
+
+
+def test_a_video_from_an_image_has_qualities_of_its_own_and_a_size_that_follows_the_image(
+        from_an_image, video_options):
+    assert from_an_image.qualities_under("Swift") == ("Rough", "Fine")
+    assert from_an_image.sizes_follow_the_image
+    assert not from_an_image.shows_width_and_height
+    assert not video_options.sizes_follow_the_image
+
+
+def test_a_video_from_an_image_is_asked_for_on_the_page_that_starts_from_the_image_made(from_an_image):
+    address, asked = sites.asking_for_a_video_from("a-site", MADE_AT, FROM_AN_IMAGE)
+
+    assert address == "https://example.com/video?from=0a1b2c3d-1111-2222-3333-444455556666"
+    said = _asked("#" + asked)
+    assert (said["kind"], said["positive"], said["submit"]) == (
+        "video", "the pear rolls off the counter", True)
+    labels = [label for label, _value in said["settings"]]
+    assert ["Model", "Swift"] in said["settings"]
+    assert ["Quality", "Fine"] in said["settings"]
+    assert "Aspect ratio" not in labels
+
+
+def test_an_image_whose_address_does_not_name_it_starts_no_video(from_an_image):
+    assert sites.asking_for_a_video_from("a-site", "https://cdn.example.com/a.webp", FROM_AN_IMAGE) is None

@@ -123,7 +123,8 @@ class OutsideWorkflow(MadeElsewhereWorkflow):
     def site_options(self) -> sites.SiteOptions | None:
         if (self.output_type, self.kind) not in _WITH_A_SITES_OPTIONS:
             return None
-        return sites.options_for(self.source, self.output_type)
+        return sites.options_for(self.source, self.output_type,
+                                 from_an_image=self.starts_from_an_image())
 
     @property
     def site_that_made_its_images(self) -> str | None:
@@ -131,6 +132,8 @@ class OutsideWorkflow(MadeElsewhereWorkflow):
 
     @property
     def makes_on_its_site(self) -> bool:
+        if self.starts_from_an_image():
+            return sites.makes_videos_from_images(self.source)
         return ((self.output_type, self.kind) in _MADE_ON_THEIR_SITE
                 and sites.makes(self.source, self.output_type))
 

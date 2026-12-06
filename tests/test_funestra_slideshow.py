@@ -2457,7 +2457,7 @@ def _being_enhanced_on_screen(qtbot, tmp_path) -> FunestraSlideshow:
 def test_an_item_being_enhanced_is_held_for_half_the_pace_on_the_funestra(qtbot, tmp_path):
     slideshow = _being_enhanced_on_screen(qtbot, tmp_path)
 
-    assert "HOLD_PICTURE 2" in _sent(slideshow)
+    assert "HOLD_IMAGE 2" in _sent(slideshow)
 
 
 def test_an_item_being_made_makes_its_move_at_the_ordinary_pace(qtbot, tmp_path):
@@ -2472,7 +2472,7 @@ def test_an_item_nothing_is_being_made_of_holds_for_the_whole_pace(qtbot, tmp_pa
     _says(slideshow, video="two.png")
     slideshow.tick()
 
-    assert not any(verb.startswith("HOLD_PICTURE") for verb in _sent(slideshow))
+    assert not any(verb.startswith("HOLD_IMAGE") for verb in _sent(slideshow))
 
 
 def test_a_request_spoken_over_an_image_keeps_it_on_the_funestra_still_moving(qtbot, tmp_path):
@@ -2628,7 +2628,7 @@ def test_an_item_whose_enhancement_starts_while_it_is_up_keeps_its_whole_time(qt
     slideshow.note_enhancing({"id-1": "running"})
     slideshow.tick()
 
-    assert not any(verb.startswith("HOLD_PICTURE") for verb in _sent(slideshow))
+    assert not any(verb.startswith("HOLD_IMAGE") for verb in _sent(slideshow))
 
 
 def test_an_image_enhanced_during_the_slideshow_steps_its_versions_on_the_funestra(qtbot, tmp_path):

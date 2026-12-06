@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from app_support.black_margins import Picture as ShownPart
+from app_support.black_margins import ShownPart
 from app_support.funscript import read_actions
 from funestra.zoom_to_fit import ZOOMS_NOTHING
 from PySide6.QtCore import (
@@ -344,7 +344,7 @@ class Viewport(QWidget):
         return rect
 
     def _zoom_past_black_margins(self, video) -> None:
-        part = self._zoom.picture(video)
+        part = self._zoom.shown_part(video)
         if part is not None:
             self._show_only(part)
             return

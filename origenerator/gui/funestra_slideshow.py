@@ -9,9 +9,9 @@ from pathlib import Path
 from funestra.funestra_verbs import (
     CLEAR_FRAME,
     FORGET_VERSIONS,
+    HOLD_IMAGE,
     HOLD_OFF,
     HOLD_ON,
-    HOLD_PICTURE,
     LOCK_OFF,
     LOCK_ON,
     NEXT,
@@ -314,10 +314,10 @@ class FunestraSlideshow(QObject):
         current, pace = self._set.playlist.current(), self._funestra_pace()
         held_for = self._set.pace_for(current, pace) if current is not None else pace
         if held_for < pace:
-            self._send(f"{HOLD_PICTURE} {held_for:g}")
+            self._send(f"{HOLD_IMAGE} {held_for:g}")
             self._held_short = True
         elif self._held_short:
-            self._send(f"{HOLD_PICTURE} 0")
+            self._send(f"{HOLD_IMAGE} 0")
             self._held_short = False
 
     def _step_past_a_file_that_would_not_open(self, fields: dict, status) -> None:
@@ -854,7 +854,7 @@ class FunestraSlideshow(QObject):
     def _take_the_whole_pace_unless_being_made(self) -> None:
         current = self._set.playlist.current()
         if self._held_short and current is not None and not self._set.being_made(current):
-            self._send(f"{HOLD_PICTURE} 0")
+            self._send(f"{HOLD_IMAGE} 0")
             self._held_short = False
 
     def lead_with_what_is_being_made(self) -> None:

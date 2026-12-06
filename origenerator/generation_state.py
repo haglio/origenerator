@@ -25,25 +25,16 @@ class GenerationSource(StrEnum):
     REPLACED = "replaced"
     NON_AI = "non_ai"
     REMAKE = "remake"
-    AUDIO = "audio"
 
 
 MADE_ELSEWHERE = tuple(sorted(GenerationSource(source) for source in gallery_rows.MADE_ELSEWHERE))
 OUT_OF_SIGHT = (GenerationSource.STARTING_FRAME, GenerationSource.LEFT_OUT,
-                GenerationSource.REPLACED, GenerationSource.REMAKE, GenerationSource.AUDIO)
+                GenerationSource.REPLACED, GenerationSource.REMAKE)
 UNLISTED = (GenerationSource.LEFT_OUT, GenerationSource.REPLACED)
-FOLDED_INTO_ANOTHER_ITEM = (GenerationSource.BASE_RENDER, GenerationSource.AUDIO)
-GIVES_WAY_TO_HIS_JOBS = (GenerationSource.EXPERIMENT, GenerationSource.AUDIO)
-FAILS_WITHOUT_A_WORD = (GenerationSource.REMAKE, GenerationSource.AUDIO)
-KEPT_OUT_OF_THE_JOB_QUEUE = (GenerationSource.AUDIO,)
 
 
 def in_sight(row: dict) -> bool:
     return source_of(row) not in OUT_OF_SIGHT
-
-
-def shown_in_the_job_queue(row: dict) -> bool:
-    return source_of(row) not in KEPT_OUT_OF_THE_JOB_QUEUE
 
 
 def made_by_no_model(row: dict) -> bool:

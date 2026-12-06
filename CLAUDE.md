@@ -737,12 +737,17 @@ is the two hooks that call the guard, below.
   each of them again by itself at launch, through its own Job Queue, and the
   remade image takes the wrong one's place. Once this count is zero on
   production, the launch pass and this command come out of the code.
-- `tools/count_videos_owed_audio.py` — counts the videos still owed audio
-  (`audio_for_videos.owed`), how many of those were made here and sent to
-  Kino, how many have theirs, and how many are left out for their length,
-  reading a copy of the database it opens read-only. It changes nothing:
-  production Origenerator makes the audio by itself, as the section on audio
-  below says. Run it from the production checkout.
+- `tools/give_videos_audio.py` — gives audio to the videos a model made before
+  audio was part of making one (`giving_videos_audio.give_audio`), one at a
+  time, those made here and sent to Kino first, as the section on audio below
+  says. No `--apply` is a dry run that reads a copy of the database and prints
+  how many are owed audio, how many of those were sent to Kino, how many have
+  been given theirs and how many are left out for their length. `--archive`
+  names the folder a video's old audio is kept in before the video gets new
+  audio; without it a video that has audio keeps it. `--at-most` stops after
+  that many videos. It is a process of its own, never the running app's, it
+  can be stopped and started again, and it prints counts alone. Run it from
+  the production checkout.
 - `tools/speech_worker.py` — the voice: speaks a story's scene lines with
   Qwen3-TTS, one WAV per scene at exactly the scene's length, from a JSON job
   `origenerator.speech` writes. Run by path under the `speech_python` the
@@ -837,14 +842,14 @@ the time anyone needs it.
 
 ## Every AI video gets audio, made from the video itself
 
-A video a model made is owed audio (his ask, 2026-12-05): the ones made
-before, beginning with those made here and sent to Kino, and every one made
-from then on. `audio_for_videos.owed` says which and in what order: a
-completed video from any source but `non_ai`, out of Trash, 3 to 15 seconds
-long, whose `audio` column says nothing yet; made here and sent to Kino
-first, then the rest, favorites first within each, and a video that failed
-once last. A new video is owed from the moment it completes, since its
-`audio` is empty.
+A video a model made is to have audio (his ask, 2026-12-05). The ones made
+before get theirs from `tools/give_videos_audio.py`, a process of its own
+outside the running app, and no job of it ever shows in the Job Queue (his
+rulings, 2026-12-06). Genau's flicks are not videos and get none.
+`audio_for_videos.owed` says which videos and in what order: a completed
+video from any source but `non_ai`, out of Trash, 3 to 15 seconds long, whose
+`audio` column says nothing yet; made here and sent to Kino first, then the
+rest, favorites first within each, and a video that failed once last.
 
 - The audio is MiniMax H3's, shown the video's own frames and asked for the
   audio alone (`workflows/audio_for_video.py`, which no form or dropdown
@@ -853,29 +858,29 @@ once last. A new video is owed from the moment it completes, since its
   the accepted trials used, with seed 1. Its description is the video's own
   prompt followed by the overlay's `audio_description`, which this repo
   cannot carry; a video with no prompt gets the overlay's alone.
+- The command asks ComfyUI itself (`giving_videos_audio.AskedOfComfyUI`): it
+  waits as a LoRA training does until ComfyUI's queue has been empty and the
+  graphics card is free, takes the card's claim, and gives way the moment
+  another job joins ComfyUI's queue, starting that video over afterward.
 - The audio is put on the video in place (`video_audio.put_on`): the video
   stream copied, AAC at 192k cut to the video's length with a short fade at
   the end, the tags kept, written under the running copy's `state/audio` and
   moved over the video in one step, with the video's date put back. The item
-  stays the same item. Every copy of a sent video still in use down the lanes
-  gets the same audio the same way (`library_filing.copies_in_use_of`), so
-  Evolver enhances nothing again and needs no change.
-- The `audio` column is the record: empty for owed, `made`, `its own` for a
-  video that already had audio, `failed once` for one more try, and `failed`.
-  A video outside 3 to 15 seconds stays empty and is passed over by its
-  length.
-- An audio job is a row of the source `audio`, out of sight everywhere, whose
-  `backfill_of` names its video; `audio_for_videos.settle` puts its audio on
-  and deletes the row, the run's folder and the frames. One runs at a time
-  (`AudioInTheQueue`), through the Job Queue's own submit, only after the
-  Job Queue has held nothing of his for five minutes and ComfyUI's queue is
-  empty, and never during a training; it is canceled the moment a job of his
-  is admitted or ComfyUI's queue holds anything else, and its video stays
-  owed. While the app is closed `downtime` hands ComfyUI one per turn. A
-  preview leaves all of it to production.
-- The Job Queue does not show audio jobs. `generation_state.
-  KEPT_OUT_OF_THE_JOB_QUEUE` is the one line that decides it, and showing
-  them needs his word for what the line says.
+  stays the same item. A copy of a sent video still in use down the lanes
+  that is the same file takes the finished file, and one that differs (an
+  enhanced version) gets the same audio put on it; the lanes are read once
+  for the whole run (`library_filing.
+  copies_in_use_by_the_name_each_was_made_under`).
+- A video that already has audio gets new audio only when the command is
+  given a folder to keep the old audio in (`--archive`): the old audio is
+  copied out as it is, to `<the video's name> <its prompt id>.mka`, never
+  over a file already there, and then replaced.
+- The `audio` column is the record: empty for owed, `made`, `failed once`
+  for one more try, and `failed`. A video outside 3 to 15 seconds stays
+  empty and is passed over by its length.
+- Not built yet, each waiting on his word: a new video's audio as the last
+  phase of generating it, Enable audio on by default, and writing down a
+  video given audio afterward as one generated with Enable audio on.
 
 ## This app writes no funscript: GoblinScript makes every video's
 

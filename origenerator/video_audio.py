@@ -128,3 +128,14 @@ def put_on(video: Path, audio: Path, *, seconds: float, work: Path, run: Run = _
         retried_while_held(lambda: replace(written, video))
     finally:
         written.unlink(missing_ok=True)
+
+
+def keep_the_audio_of(video: Path, kept: Path, *, run: Run = _run) -> None:
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    written = kept.with_name(f"{kept.name}.partial")
+    try:
+        run(["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vn", "-map", "0:a:0",
+             "-c:a", "copy", "-f", "matroska", str(written)])
+        os.replace(written, kept)
+    finally:
+        written.unlink(missing_ok=True)

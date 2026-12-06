@@ -5,7 +5,6 @@ from collections.abc import Mapping
 
 from origenerator import timing
 from origenerator.gallery.output import is_in_progress
-from origenerator.generation_state import shown_in_the_job_queue
 
 
 class JobRows:
@@ -18,8 +17,7 @@ class JobRows:
         for row in rows:
             by_id[row.get("prompt_id")] = row
             if is_in_progress(row):
-                if shown_in_the_job_queue(row):
-                    self.in_progress.append(row)
+                self.in_progress.append(row)
             else:
                 self._ended[row.get("workflow_name")].append(row)
         self._by_id = by_id
@@ -42,8 +40,7 @@ class JobRows:
         over = JobRows([])
         listed = [fresh.get(row.get("prompt_id"), row) for row in self.in_progress]
         new = [row for prompt_id, row in fresh.items() if prompt_id not in self._by_id]
-        over.in_progress = [row for row in listed + new
-                            if is_in_progress(row) and shown_in_the_job_queue(row)]
+        over.in_progress = [row for row in listed + new if is_in_progress(row)]
         over._by_id = ChainMap(fresh, self._by_id)
         over._ended, over._typical = self._ended, self._typical
         return over

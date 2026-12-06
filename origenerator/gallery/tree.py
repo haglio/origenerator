@@ -59,7 +59,7 @@ from origenerator.gallery.signatures import (
     start_image_entry,
 )
 from origenerator.gallery.source_image import build_image_config_index
-from origenerator.generation_state import FOLDED_INTO_ANOTHER_ITEM, GenerationSource, in_sight
+from origenerator.generation_state import GenerationSource, in_sight
 from origenerator.media import ItemType, MediaType
 from origenerator.output_files import produced_output
 from origenerator.row_readings import RowReadings
@@ -493,7 +493,7 @@ def rows_with_a_folder(rows: list[dict]) -> list[dict]:
 def has_a_folder(row: dict) -> bool:
     return ((produced_output(row) or is_in_progress(row))
             and not is_an_enhance_being_made(row)
-            and row.get("source") not in FOLDED_INTO_ANOTHER_ITEM)
+            and row.get("source") != GenerationSource.BASE_RENDER)
 
 
 def start_frame_index(rows: list[dict]) -> dict:

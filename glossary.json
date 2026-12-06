@@ -270,7 +270,6 @@
       "keep": [
         "\"photo_stamps\"",
         "\"shared_photos\"",
-        "IMAGES_BEFORE_THEIR_RENAME = \"pictures\"",
         "close-up photo of",
         "ItemType.IMAGE: \"photo\"",
         "(\"photo\", \"photograph\""

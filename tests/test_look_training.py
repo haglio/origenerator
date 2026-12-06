@@ -195,11 +195,3 @@ def test_a_looks_training_names_images_never_pictures_or_photos(
 
     assert "the images in" in offer.tooltip
     assert [line for line in said if "picture" in line.lower() or "photo" in line.lower()] == []
-
-
-def test_an_overlay_that_still_names_the_folder_under_the_old_key_trains_on_it(monkeypatch, tmp_path):
-    folder = tmp_path / "kept"
-    monkeypatch.setattr(look_training, "load_content", lambda: {"trainable_loras": {"Example Look": {
-        look_training.IMAGES_BEFORE_THEIR_RENAME: str(folder)}}})
-
-    assert look_training.images_folder("Example Look") == folder

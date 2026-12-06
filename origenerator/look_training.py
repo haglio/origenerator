@@ -39,12 +39,8 @@ def _model_file(category: str, name: str) -> Path:
     return config.COMFYUI_DIR / "models" / category / name
 
 
-IMAGES_BEFORE_THEIR_RENAME = "pictures"
-
-
 def images_folder(base: str) -> Path:
-    lora = trainable_loras()[base]
-    return Path(lora.get("images") or lora[IMAGES_BEFORE_THEIR_RENAME])
+    return Path(trainable_loras()[base]["images"])
 
 
 def image_stamps(base: str) -> dict[str, list[int]]:

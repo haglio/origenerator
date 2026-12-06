@@ -414,7 +414,7 @@ def build_stylesheet() -> str:
         background-color: {_h(BLUE)};
         color: {_h(TEXT_PRIMARY)};
     }}
-    /* The standing label over each half of the TOC pane, naming the shape that
+    /* The standing label over each half of the TOC pane, naming the orientation that
        half holds. Outside the tree rather than a row in it, so it is still on
        screen when the rows under it have scrolled. */
     QFrame#treeSectionLabel {{

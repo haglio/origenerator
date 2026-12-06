@@ -315,18 +315,18 @@ class CustomCollectionActions:
         self._db = db
         self._history = history
 
-    def create(self, name: str, folders: list[tuple], shape: str | None = None) -> int:
-        folder_id = self._db.create_custom_collection(name, shape=shape)
+    def create(self, name: str, folders: list[tuple], orientation: str | None = None) -> int:
+        folder_id = self._db.create_custom_collection(name, orientation=orientation)
         self._db.add_folders_to_custom_collection(folder_id, folders)
-        self._record_creation(name, folder_id, folders, shape)
+        self._record_creation(name, folder_id, folders, orientation)
         return folder_id
 
     def _record_creation(self, name: str, folder_id: int, folders: list[tuple],
-                         shape: str | None) -> None:
+                         orientation: str | None) -> None:
         def redo() -> None:
-            self._db.create_custom_collection(name, folder_id, shape)
+            self._db.create_custom_collection(name, folder_id, orientation)
             self._db.add_folders_to_custom_collection(folder_id, folders)
-            self._record_creation(name, folder_id, folders, shape)
+            self._record_creation(name, folder_id, folders, orientation)
 
         self._history.push(UndoEntry(
             f"Create folder “{name}”",
@@ -382,11 +382,11 @@ class CustomCollectionActions:
         ]
         order = {key: i for i, key in enumerate(record["folders"])}
         folders.sort(key=lambda m: order[m[0]])
-        name, shape, items = record["name"], record["side"], record["items"]
+        name, orientation, items = record["name"], record["side"], record["items"]
         self._db.delete_custom_collection(folder_id)
 
         def undo() -> str | None:
-            self._db.create_custom_collection(name, folder_id, shape)
+            self._db.create_custom_collection(name, folder_id, orientation)
             self._db.add_folders_to_custom_collection(folder_id, folders)
             self._db.add_items_to_custom_collection(folder_id, items)
             return None

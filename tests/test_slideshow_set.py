@@ -252,13 +252,13 @@ def test_a_run_still_streaming_its_frames_leads_when_the_slideshow_is_asked_to()
     assert slideshow_set.current_prompt_id() == "id-run"
 
 
-def test_an_image_being_made_holds_the_screen_half_as_long_as_the_pace():
+def test_an_image_being_made_holds_the_screen_half_as_long_as_the_clip_seconds():
     slideshow_set, _dealt = _set(hud=HudFacts(enhancing={"id-2": "queued", "id-3": "running"}))
     plain, waiting, being_made = (Slide.of(item) for item in _ITEMS)
 
-    assert slideshow_set.pace_for(being_made, 5) == 2.5
-    assert slideshow_set.pace_for(waiting, 5) == 5
-    assert slideshow_set.pace_for(plain, 5) == 5
+    assert slideshow_set.clip_seconds_for(being_made, 5) == 2.5
+    assert slideshow_set.clip_seconds_for(waiting, 5) == 5
+    assert slideshow_set.clip_seconds_for(plain, 5) == 5
 
 
 _TWO_VERSIONS = [("one_enhanced.png", "image", "Enhancement 1/1"), ("one.png", "image", "Original")]

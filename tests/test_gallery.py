@@ -64,7 +64,7 @@ from origenerator.gallery import output as gallery_output
 from origenerator.gallery import signatures as signatures_module
 from origenerator.gallery import source_image as source_image_module
 from origenerator.gallery.labels import workflow_label
-from origenerator.gallery.shapes import LANDSCAPE, PORTRAIT
+from origenerator.gallery.orientations import LANDSCAPE, PORTRAIT
 from origenerator.gallery.signatures import canonical_settings
 from origenerator.gallery.tree import folder_chain
 from origenerator.generation_config import prepared_params
@@ -2277,7 +2277,7 @@ def test_a_folder_is_marked_only_on_the_side_the_work_landed_on():
 
     assert (PORTRAIT, "s2") in marked
     assert (LANDSCAPE, "s2") not in marked, \
-        "both shapes' trees draw the same folder keys, each over its own rows"
+        "both orientations' trees draw the same folder keys, each over its own rows"
 
 
 def test_only_the_last_few_folders_worked_in_are_marked():

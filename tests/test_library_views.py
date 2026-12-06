@@ -11,7 +11,7 @@ from origenerator.db import Database, NewGeneration
 from origenerator.gallery.collection import ALL_ITEMS_KEY, FAVORITES_KEY, TRASH_KEY
 from origenerator.gallery.custom import custom_collection_key
 from origenerator.gallery.tree import ALL_KEY
-from origenerator.item_shape import filter_rows, shaped_key
+from origenerator.item_orientation import filter_rows, orientation_key
 from origenerator.library_views import LibrarySnapshot, LibraryViews
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests.children import run_python
@@ -86,8 +86,8 @@ def test_a_settings_folder_is_looked_up_once_for_each_reading(tmp_path, monkeypa
     assert len(lookups) == 1
 
 
-def _listed(prompt_id, *, shape="landscape", source="generated", favorite=False, seed=1):
-    return {"prompt_id": prompt_id, "shape": shape, "source": source, "favorite": favorite,
+def _listed(prompt_id, *, orientation="landscape", source="generated", favorite=False, seed=1):
+    return {"prompt_id": prompt_id, "shape": orientation, "source": source, "favorite": favorite,
             "workflow_name": "sdxl_t2i", "status": "completed",
             "params_json": json.dumps({"positive_prompt": "scene one", "seed": seed}),
             "output_files": json.dumps([{"filename": f"{prompt_id}.png"}])}
@@ -102,9 +102,9 @@ def test_a_reading_finds_each_row_by_its_id():
     assert library.rows_by_id.get("nobody") is None
 
 
-def test_the_map_of_a_shape_holds_what_is_on_the_map_in_that_shape():
-    rows = [_listed("tall", shape="portrait"), _listed("wide", shape="landscape"),
-            _listed("left-out", shape="portrait", source="left_out")]
+def test_the_map_of_a_orientation_holds_what_is_on_the_map_in_that_orientation():
+    rows = [_listed("tall", orientation="portrait"), _listed("wide", orientation="landscape"),
+            _listed("left-out", orientation="portrait", source="left_out")]
     library = LibrarySnapshot(rows)
 
     assert [row["prompt_id"] for row in library.on_the_map("portrait")] == ["tall"]
@@ -118,8 +118,8 @@ def test_a_reading_knows_which_items_are_favorites():
         True, False, False]
 
 
-def test_a_readings_tree_of_a_shape_is_the_gallery_tree_of_that_shapes_rows():
-    rows = [_listed("tall", shape="portrait"), _listed("wide"), _listed("tall-too", shape="portrait")]
+def test_a_readings_tree_of_a_orientation_is_the_gallery_tree_of_that_orientations_rows():
+    rows = [_listed("tall", orientation="portrait"), _listed("wide"), _listed("tall-too", orientation="portrait")]
     meta = {"image": {"custom_name": "Stills", "favorite": True}}
 
     library = LibrarySnapshot(rows, folder_meta=meta, name_of=lambda prompt_id: prompt_id)
@@ -133,7 +133,7 @@ def test_a_readings_tree_of_a_shape_is_the_gallery_tree_of_that_shapes_rows():
 
 
 def test_a_reading_of_a_library_that_has_not_moved_keeps_the_trees_of_the_reading_before_it():
-    rows = [_listed("tall", shape="portrait"), _listed("wide")]
+    rows = [_listed("tall", orientation="portrait"), _listed("wide")]
     before = LibrarySnapshot(rows)
     before.tree("portrait")
 
@@ -158,8 +158,8 @@ def _in_workflow(prompt_id, workflow_name, **changes):
     return {**_listed(prompt_id), "workflow_name": workflow_name, **changes}
 
 
-def _workflows_in(library, shape="landscape"):
-    (images,) = library.tree(shape)
+def _workflows_in(library, orientation="landscape"):
+    (images,) = library.tree(orientation)
     return {workflow.workflow_name: workflow for workflow in gallery.child_groups(images)}
 
 
@@ -189,26 +189,26 @@ def test_a_folder_renamed_draws_every_workflows_folders_again():
     assert after.tree("landscape")[0].label == "Stills"
 
 
-def _models_in(library, shape):
-    (images,) = library.tree(shape)
+def _models_in(library, orientation):
+    (images,) = library.tree(orientation)
     (workflow,) = gallery.child_groups(images)
     return {model.label: model.key for model in gallery.child_groups(workflow)}
 
 
-def _made_with(prompt_id, checkpoint, *, shape="landscape", favorite=False, source="generated",
+def _made_with(prompt_id, checkpoint, *, orientation="landscape", favorite=False, source="generated",
                completed_at="2026-11-01 10:00:00"):
-    row = _listed(prompt_id, shape=shape, favorite=favorite, source=source)
+    row = _listed(prompt_id, orientation=orientation, favorite=favorite, source=source)
     row["params_json"] = json.dumps({"positive_prompt": "scene one", "seed": 1,
                                      "checkpoint": checkpoint})
     row["completed_at"] = completed_at
     return row
 
 
-def test_a_folders_latest_is_what_that_folder_holds_of_the_shape_newest_first():
+def test_a_folders_latest_is_what_that_folder_holds_of_the_orientation_newest_first():
     rows = [_made_with("a1", "alpha.safetensors", completed_at="2026-11-01 09:00:00"),
             _made_with("a2", "alpha.safetensors", completed_at="2026-11-01 11:00:00"),
             _made_with("b1", "beta.safetensors"),
-            _made_with("tall", "alpha.safetensors", shape="portrait"),
+            _made_with("tall", "alpha.safetensors", orientation="portrait"),
             _made_with("trial", "alpha.safetensors", source="experiment")]
     library = LibrarySnapshot(rows)
 
@@ -243,9 +243,9 @@ def test_favorites_are_the_items_that_are_favorites_themselves_whatever_their_fo
     assert [row["prompt_id"] for row in favorites] == ["a1"]
 
 
-def test_a_leaf_folder_holds_its_items_of_every_shape_shown():
+def test_a_leaf_folder_holds_its_items_of_every_orientation_shown():
     rows = [_made_with("wide", "alpha.safetensors"),
-            _made_with("tall", "alpha.safetensors", shape="portrait"),
+            _made_with("tall", "alpha.safetensors", orientation="portrait"),
             _made_with("other", "beta.safetensors")]
     library = LibrarySnapshot(rows)
     alpha_leaf = gallery.settings_folder_key(rows[0])
@@ -274,31 +274,31 @@ def test_the_trash_of_a_folder_holds_what_was_deleted_from_it():
     assert library.held_rows is held
 
 
-def test_a_collection_key_with_its_shape_names_what_a_reading_lists_there():
-    rows = [_made_with("a1", "alpha.safetensors"), _made_with("tall", "alpha.safetensors", shape="portrait")]
+def test_a_collection_key_with_its_orientation_names_what_a_reading_lists_there():
+    rows = [_made_with("a1", "alpha.safetensors"), _made_with("tall", "alpha.safetensors", orientation="portrait")]
     library = LibrarySnapshot(rows)
 
-    assert [row["prompt_id"] for row in library.rows_at(shaped_key(ALL_ITEMS_KEY, "portrait"))] == ["tall"]
+    assert [row["prompt_id"] for row in library.rows_at(orientation_key(ALL_ITEMS_KEY, "portrait"))] == ["tall"]
     assert library.rows_at("not/a/collection") == []
 
 
-def test_a_reading_deals_its_rows_to_a_shape_once_however_often_it_is_asked(monkeypatch):
+def test_a_reading_deals_its_rows_to_a_orientation_once_however_often_it_is_asked(monkeypatch):
     dealt = []
     filter_rows = library_views.filter_rows
     monkeypatch.setattr(library_views, "filter_rows",
-                        lambda rows, shape, *shape_of: dealt.append(shape)
-                        or filter_rows(rows, shape, *shape_of))
+                        lambda rows, orientation, *orientation_of: dealt.append(orientation)
+                        or filter_rows(rows, orientation, *orientation_of))
     library = LibrarySnapshot([_made_with("a1", "alpha.safetensors"), _made_with("b1", "beta.safetensors")])
 
-    library.on_shape("landscape")
+    library.on_orientation("landscape")
     library.in_collection(FAVORITES_KEY, "landscape", ALL_KEY)
     library.in_collection(ALL_ITEMS_KEY, "landscape", ALL_KEY)
     once = len(dealt)
-    library.on_shape("landscape")
+    library.on_orientation("landscape")
     library.in_collection(FAVORITES_KEY, "landscape", ALL_KEY)
     library.in_collection(ALL_ITEMS_KEY, "landscape", ALL_KEY)
 
-    assert library.on_shape("landscape") == filter_rows(library.rows, "landscape")
+    assert library.on_orientation("landscape") == filter_rows(library.rows, "landscape")
     assert len(dealt) == once
 
 
@@ -312,22 +312,22 @@ def test_a_favorite_given_after_the_reading_was_taken_still_counts_since_the_gal
     assert library.is_favorite("pic-1") is True
 
 
-def test_a_folder_key_with_its_shape_names_what_a_reading_holds_under_that_folder():
+def test_a_folder_key_with_its_orientation_names_what_a_reading_holds_under_that_folder():
     rows = [_made_with("a1", "alpha.safetensors"), _made_with("a2", "alpha.safetensors"),
             _made_with("b1", "beta.safetensors")]
     library = LibrarySnapshot(rows)
     alpha = _models_in(library, "landscape")["alpha"]
 
-    assert [row["prompt_id"] for row in library.rows_at(shaped_key(alpha, "landscape"))] == ["a1", "a2"]
-    assert [row["prompt_id"] for row in library.rows_at(shaped_key(ALL_KEY, "landscape"))] == ["a1", "a2", "b1"]
-    assert library.rows_at(shaped_key("nobody/knows", "landscape")) == []
-    assert library.ids_at(shaped_key(alpha, "landscape")) == frozenset({"a1", "a2"})
-    assert library.ids_at(shaped_key(alpha, "landscape")) is library.ids_at(shaped_key(alpha, "landscape"))
+    assert [row["prompt_id"] for row in library.rows_at(orientation_key(alpha, "landscape"))] == ["a1", "a2"]
+    assert [row["prompt_id"] for row in library.rows_at(orientation_key(ALL_KEY, "landscape"))] == ["a1", "a2", "b1"]
+    assert library.rows_at(orientation_key("nobody/knows", "landscape")) == []
+    assert library.ids_at(orientation_key(alpha, "landscape")) == frozenset({"a1", "a2"})
+    assert library.ids_at(orientation_key(alpha, "landscape")) is library.ids_at(orientation_key(alpha, "landscape"))
 
 
-def test_a_custom_collection_of_a_shape_gathers_the_folders_and_items_its_record_names():
+def test_a_custom_collection_of_a_orientation_gathers_the_folders_and_items_its_record_names():
     rows = [_made_with("a1", "alpha.safetensors"), _made_with("b1", "beta.safetensors"),
-            _made_with("tall", "alpha.safetensors", shape="portrait")]
+            _made_with("tall", "alpha.safetensors", orientation="portrait")]
     alpha = _models_in(LibrarySnapshot(rows), "landscape")["alpha"]
     records = [{"id": 3, "name": "Picks", "side": "landscape", "folders": [alpha], "items": ["b1"]}]
 
@@ -335,7 +335,7 @@ def test_a_custom_collection_of_a_shape_gathers_the_folders_and_items_its_record
 
     (picks,) = library.custom_collections("landscape")
     assert (picks.key, picks.label) == (custom_collection_key(3), "Picks")
-    assert sorted(row["prompt_id"] for row in library.rows_at(shaped_key(picks.key, "landscape"))) == ["a1", "b1"]
+    assert sorted(row["prompt_id"] for row in library.rows_at(orientation_key(picks.key, "landscape"))) == ["a1", "b1"]
     assert library.custom_collections("portrait") == []
 
 
@@ -436,20 +436,20 @@ def test_another_sites_upscale_whose_original_is_gone_has_no_other_version(tmp_p
     assert LibrarySnapshot([row], evolvers_folder=tmp_path / "AI").versions_of([row]) == {}
 
 
-def test_a_reading_after_another_works_out_only_the_changed_rows_shape(monkeypatch):
+def test_a_reading_after_another_works_out_only_the_changed_rows_orientation(monkeypatch):
     asked = []
-    real = library_views.row_shape
-    monkeypatch.setattr(library_views, "row_shape", lambda row: asked.append(row["prompt_id"])
+    real = library_views.row_orientation
+    monkeypatch.setattr(library_views, "row_orientation", lambda row: asked.append(row["prompt_id"])
                         or real(row))
-    before = LibrarySnapshot([_listed("tall", shape="portrait"), _listed("wide")])
+    before = LibrarySnapshot([_listed("tall", orientation="portrait"), _listed("wide")])
     before.tree("portrait")
     asked.clear()
 
-    after = LibrarySnapshot([_listed("tall", shape="landscape"), _listed("wide")], previous=before)
+    after = LibrarySnapshot([_listed("tall", orientation="landscape"), _listed("wide")], previous=before)
 
     assert [row["prompt_id"] for row in gallery.rows_under(after.tree("landscape")[0])] == [
         "tall", "wide"]
-    assert after.on_shape("portrait") == []
+    assert after.on_orientation("portrait") == []
     assert asked == ["tall"]
 
 

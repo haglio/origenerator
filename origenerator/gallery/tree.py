@@ -322,19 +322,19 @@ def recently_worked_folders(
             return freshest_row_in(leaf, bumped)
     ranked: list[tuple[tuple[datetime, int], tuple[str, str]]] = []
 
-    def walk(group, shape: str) -> None:
+    def walk(group, orientation: str) -> None:
         children = child_groups(group)
         if children:
             for child in children:
-                walk(child, shape)
+                walk(child, orientation)
             return
         freshest = freshest_in(group)
         if freshest is not None:
-            ranked.append((freshest, (shape, group.key)))
+            ranked.append((freshest, (orientation, group.key)))
 
-    for shape, model in trees.items():
+    for orientation, model in trees.items():
         for group in model:
-            walk(group, shape)
+            walk(group, orientation)
     ranked.sort(key=lambda entry: entry[0], reverse=True)
     return {folder for _freshest, folder in ranked[:limit]}
 

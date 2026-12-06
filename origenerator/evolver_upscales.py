@@ -11,7 +11,7 @@ from origenerator.media import MediaType, media_type_from_filename
 from origenerator.one_look import is_file, stat_of
 from origenerator.reorganized_homes import enhanced_and_made_by_a_model
 
-SHAPES = ("landscape", "portrait")
+ORIENTATIONS = ("landscape", "portrait")
 
 
 @dataclass(frozen=True)
@@ -45,8 +45,8 @@ class EvolverUpscales:
 
 def filed_upscales(upscaled_dir) -> list[tuple[str, Path]]:
     filed = []
-    for shape in SHAPES:
-        folder = Path(upscaled_dir) / shape
+    for orientation in ORIENTATIONS:
+        folder = Path(upscaled_dir) / orientation
         sources = sorted(p for p in folder.iterdir() if p.is_dir()) if folder.is_dir() else []
         for source in sources:
             filed.extend((source.name, path) for path in _filed_in(source))
@@ -55,10 +55,10 @@ def filed_upscales(upscaled_dir) -> list[tuple[str, Path]]:
 
 def filed_under(upscaled_dir, video) -> str | None:
     try:
-        shape, source, *_inside = Path(video).relative_to(upscaled_dir).parts
+        orientation, source, *_inside = Path(video).relative_to(upscaled_dir).parts
     except ValueError:
         return None
-    return source if shape in SHAPES and _inside else None
+    return source if orientation in ORIENTATIONS and _inside else None
 
 
 def _filed_in(source: Path) -> list[Path]:
@@ -77,7 +77,7 @@ def _is_filed_as_enhanced(path: Path) -> bool:
     filed = library_layout.place_filed_at(path)
     if filed is not None:
         return filed.stage == library_layout.ENHANCED
-    return path.parent.parent.name in SHAPES
+    return path.parent.parent.name in ORIENTATIONS
 
 
 def filed_at(upscale) -> datetime | None:

@@ -66,7 +66,7 @@ from origenerator.gui.pane_place import (
 from origenerator.gui.picking import Picking, Picks
 from origenerator.gui.tile_pane import TilePane
 from origenerator.gui.tiles_in_sight import TilesInSight
-from origenerator.item_shape import base_of, filter_rows, key_holds, split_key
+from origenerator.item_orientation import base_of, filter_rows, key_holds, split_key
 from origenerator.job_rows import JobRows
 from origenerator.kept_for_the_same_rows import KeptForTheSameRows
 from origenerator.library_views import LibrarySnapshot
@@ -325,7 +325,7 @@ class GalleryPane(QObject):
         self._drawn_again: Callable[[], None] | None = None
         self._search_rows: list[dict] = []
         self._showing_search = False
-        self._collection_shape: str | None = None
+        self._collection_orientation: str | None = None
         self._folders_below: tuple = ()
         self._collection_folder = gallery.ALL_KEY
         scroll.verticalScrollBar().valueChanged.connect(self.follow_the_scroll)
@@ -344,7 +344,7 @@ class GalleryPane(QObject):
             self._jobs_listed = None
 
     def _open_collection_rows(self, collection: str) -> list[dict]:
-        return self._model.in_collection(collection, self._collection_shape,
+        return self._model.in_collection(collection, self._collection_orientation,
                                          self._collection_folder)
 
     def show_enhancing(self, runs: dict):
@@ -592,14 +592,14 @@ class GalleryPane(QObject):
     def showing_search(self) -> bool:
         return self._showing_search
 
-    def show_collection(self, key: str, shape: str | None = None, under=()):
+    def show_collection(self, key: str, orientation: str | None = None, under=()):
         in_folder = folder_collection(key)
         if in_folder is None:
             return
-        self._collection_shape = shape
+        self._collection_orientation = orientation
         self._collection_folder = in_folder.folder
         self._folders_below = under
-        self._drawn_again = partial(self.show_collection, key, shape, under)
+        self._drawn_again = partial(self.show_collection, key, orientation, under)
         render = self._renders.get(in_folder.which)
         if render is not None:
             render()
@@ -608,7 +608,7 @@ class GalleryPane(QObject):
 
     def _show_gathered_collection(self, which: str):
         gathered = collection(which)
-        folders = (self._favorite_folders(self._collection_shape, self._collection_folder)
+        folders = (self._favorite_folders(self._collection_orientation, self._collection_folder)
                    if gathered.gathers_folders else ())
         self._show_gathered(self._open_collection_rows(which), folders,
                             show_favorites=False, empty=gathered.empty)
@@ -743,8 +743,8 @@ class GalleryPane(QObject):
                                   requests=None) -> list[InFlightItem]:
         if listed is None:
             listed = JobRows(self._db.list_generations())
-        in_progress = filter_rows(listed.in_progress, self._collection_shape)
-        held = {row["prompt_id"] for row in self._model.placement(self._collection_shape)
+        in_progress = filter_rows(listed.in_progress, self._collection_orientation)
+        held = {row["prompt_id"] for row in self._model.placement(self._collection_orientation)
                 .held_by(self._collection_folder, in_progress)}
         return _back_of_the_line_first(self._tile_items(listed, requests), held)
 
@@ -914,8 +914,8 @@ class GalleryPane(QObject):
     def showing_populating(self) -> bool:
         return base_of(self._tree.listed_key()) == POPULATING_KEY
 
-    def _favorite_folders(self, shape: str | None, folder: str) -> list:
-        group = self._model.placement(shape).folder(folder)
+    def _favorite_folders(self, orientation: str | None, folder: str) -> list:
+        group = self._model.placement(orientation).folder(folder)
         return gallery.favorite_folders(gallery.child_groups(group)) if group else []
 
     @staticmethod
@@ -932,18 +932,18 @@ class GalleryPane(QObject):
             return list(self._search_rows)
         return self.selected_collection_rows()
 
-    def collection_counts(self, shape: str) -> dict[str, int]:
-        return self._model.collection_counts(shape)
+    def collection_counts(self, orientation: str) -> dict[str, int]:
+        return self._model.collection_counts(orientation)
 
     def selected_collection_rows(self) -> list[dict] | None:
         return self.rows_for_collection(self._tree.listed_key())
 
     def rows_for_collection(self, key: str | None) -> list[dict] | None:
-        base, shape = split_key(key)
+        base, orientation = split_key(key)
         collection = folder_collection(base)
         if collection is None:
             return None
-        return self._model.in_collection(collection.which, shape, collection.folder)
+        return self._model.in_collection(collection.which, orientation, collection.folder)
 
     def redraw_in_the_new_order(self) -> None:
         if self._drawn_again is not None:

@@ -9,7 +9,7 @@ from PIL import Image
 from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtWidgets import QApplication, QFrame, QLabel
 
-from origenerator import gallery, item_shape
+from origenerator import gallery, item_orientation
 from origenerator.gallery.collection import (
     ALL_ITEMS_KEY,
     EXPERIMENTS_KEY,
@@ -17,32 +17,32 @@ from origenerator.gallery.collection import (
     TRASH_KEY,
     TRASH_LABEL,
 )
-from origenerator.gallery.shapes import (
+from origenerator.gallery.orientations import (
     BOTH,
     LANDSCAPE,
+    ORIENTATION_LABELS,
+    ORIENTATIONS_AND_BOTH,
     PORTRAIT,
-    SHAPE_LABELS,
-    SHAPES_AND_BOTH,
     TOGETHER,
-    shape_covers,
-    shape_holds,
+    orientation_covers,
+    orientation_holds,
 )
 from origenerator.gui.gallery_tree import GROUP_ROLE
 from origenerator.gui.gallery_view import GalleryView
 from origenerator.gui.split_folder_tree import SplitFolderTree
 from origenerator.gui.stylesheet import CHOSEN, build_stylesheet
 from origenerator.gui.thin_divider import THIN_DIVIDER_COLOR
-from origenerator.item_shape import (
+from origenerator.item_orientation import (
     base_of,
     filter_rows,
     key_holds,
-    row_shape,
-    shape_of,
-    shaped_key,
+    orientation_key,
+    orientation_of,
+    row_orientation,
     split_key,
 )
 from origenerator.output_places import OutputPlaces
-from tests.gallery_view_support import _image, _row, _shape_rows
+from tests.gallery_view_support import _image, _orientation_rows, _row
 from tests.real_db import database_of, put_rows
 from tests.test_folder_tree import _shown
 from tests.test_icons import (
@@ -57,38 +57,38 @@ def _thumbed(row: dict, tmp_path: Path, width: int, height: int) -> dict:
     return row
 
 
-def _shaped(row: dict, tmp_path: Path, width: int, height: int) -> dict:
+def _of_size(row: dict, tmp_path: Path, width: int, height: int) -> dict:
     params = gallery.parse_params(row["params_json"])
     row["params_json"] = json.dumps({**params, "width": width, "height": height})
     return _thumbed(row, tmp_path, width, height)
 
 
 def test_keys_split_and_join():
-    assert shaped_key(ALL_ITEMS_KEY, "portrait") == "__recents__::portrait"
+    assert orientation_key(ALL_ITEMS_KEY, "portrait") == "__recents__::portrait"
     assert split_key("__recents__::portrait") == (ALL_ITEMS_KEY, "portrait")
     assert split_key(ALL_ITEMS_KEY) == (ALL_ITEMS_KEY, None)
     assert split_key(None) == (None, None)
     assert split_key("__recents__::sideways") == ("__recents__::sideways", None)
     assert base_of("image/sdxl_t2i/m0011::portrait") == "image/sdxl_t2i/m0011"
-    assert shape_of("image/sdxl_t2i/m0011::portrait") == "portrait"
+    assert orientation_of("image/sdxl_t2i/m0011::portrait") == "portrait"
 
 
-def test_rows_are_dealt_to_the_side_their_folders_shape_names(tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
-    wide = _shaped(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
-    assert row_shape(tall) == "portrait"
-    assert row_shape(wide) == "landscape"
+def test_rows_are_dealt_to_the_side_their_folders_orientation_names(tmp_path):
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    wide = _of_size(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
+    assert row_orientation(tall) == "portrait"
+    assert row_orientation(wide) == "landscape"
     assert filter_rows([tall, wide], "portrait") == [tall]
     assert filter_rows([tall, wide], "landscape") == [wide]
     assert filter_rows([tall, wide], None) == [tall, wide]
 
 
-def test_an_image_goes_to_the_side_its_folder_names_whatever_its_own_shape(tmp_path):
+def test_an_image_goes_to_the_side_its_folder_names_whatever_its_own_orientation(tmp_path):
     wide = _row("w1", "sdxl_t2i",
                 {"positive_prompt": "scene one", "width": 720, "height": 1280},
                 "sdxl_t2i_w1.png")
     _thumbed(wide, tmp_path, 160, 90)
-    assert row_shape(wide) == "portrait", \
+    assert row_orientation(wide) == "portrait", \
         "an image that disagrees with its folder shows up there, not hidden on the other side"
 
 
@@ -96,17 +96,17 @@ def test_a_generation_with_no_image_yet_goes_by_the_size_it_asked_for():
     in_flight = _row("c1", "sdxl_t2i",
                    {"positive_prompt": "scene three", "width": 720, "height": 1280},
                    "sdxl_t2i_c1.png")
-    assert row_shape(in_flight) == "portrait"
+    assert row_orientation(in_flight) == "portrait"
 
 
-def test_a_video_being_made_from_an_image_goes_by_that_images_shape(tmp_path):
+def test_a_video_being_made_from_an_image_goes_by_that_images_orientation(tmp_path):
     absolute_frame = tmp_path / "frame.png"
     Image.new("RGB", (90, 160)).save(absolute_frame)
     in_flight = _row("v1", "wan22_i2v",
                    {"positive_prompt": "scene four", "input_image": str(absolute_frame)},
                    "wan22_i2v_v1.mp4", status="running", output_files="[]")
-    assert row_shape(in_flight) == "portrait", (
-        "by any other shape a running portrait video sat in Landscape's Latest "
+    assert row_orientation(in_flight) == "portrait", (
+        "by any other orientation a running portrait video sat in Landscape's Latest "
         "and changed sides the moment it landed")
 
 
@@ -117,7 +117,7 @@ def test_a_video_goes_by_its_folders_start_frame_whatever_size_its_row_stored(tm
                  {"positive_prompt": "scene five", "input_image": str(frame),
                   "width": 720, "height": 544},
                  "wan22_i2v_v2.mp4")
-    assert row_shape(video) == "portrait", \
+    assert row_orientation(video) == "portrait", \
         "the size an early video row stored was never the size its graph used"
 
 
@@ -129,35 +129,35 @@ def test_a_video_with_a_thumbnail_goes_by_its_thumbnail_before_its_start_frame(t
                  "wan22_i2v_v3.mp4")
     _thumbed(video, tmp_path, 160, 90)
 
-    assert row_shape(video) == "landscape"
+    assert row_orientation(video) == "landscape"
 
 
 def test_an_image_whose_thumbnail_and_file_disagree_goes_by_its_thumbnail(tmp_path, monkeypatch):
     places = OutputPlaces.in_one_folder(tmp_path / "output")
-    monkeypatch.setattr(item_shape, "OUTPUT_PLACES", places)
+    monkeypatch.setattr(item_orientation, "OUTPUT_PLACES", places)
     image = _row("i1", "image_enhance", {"positive_prompt": "scene seven"}, "image_enhance_i1.png")
     places.comfyui.mkdir()
     Image.new("RGB", (160, 90)).save(places.comfyui / "image_enhance_i1.png")
     _thumbed(image, tmp_path, 90, 160)
 
-    assert row_shape(image) == "portrait", (
+    assert row_orientation(image) == "portrait", (
         "the thumbnail is read before the file: a header read of a small file that keeps "
         "the item's aspect")
 
 
-def test_a_folder_holds_itself_and_the_folders_below_it_on_the_same_shape_only():
-    folder = shaped_key("image/sdxl_t2i", "portrait")
+def test_a_folder_holds_itself_and_the_folders_below_it_on_the_same_orientation_only():
+    folder = orientation_key("image/sdxl_t2i", "portrait")
 
     assert key_holds(folder, folder)
-    assert key_holds(folder, shaped_key("image/sdxl_t2i/m0011", "portrait"))
-    assert not key_holds(folder, shaped_key("image/sdxl_t2i/m0011", "landscape"))
-    assert not key_holds(folder, shaped_key("image/sdxl_t2i_other", "portrait"))
-    assert not key_holds(shaped_key("image/sdxl_t2i", "portrait"), "image/sdxl_t2i")
+    assert key_holds(folder, orientation_key("image/sdxl_t2i/m0011", "portrait"))
+    assert not key_holds(folder, orientation_key("image/sdxl_t2i/m0011", "landscape"))
+    assert not key_holds(folder, orientation_key("image/sdxl_t2i_other", "portrait"))
+    assert not key_holds(orientation_key("image/sdxl_t2i", "portrait"), "image/sdxl_t2i")
 
 
-def test_an_unreadable_shape_files_under_landscape():
+def test_an_unreadable_orientation_files_under_landscape():
     bare = _image("b1", "scene three", 50, 3)
-    assert row_shape(bare) == "landscape", \
+    assert row_orientation(bare) == "landscape", \
         "the same default a slideshow's routing uses for a set it cannot measure"
 
 
@@ -194,49 +194,49 @@ def test_a_queued_rows_click_opens_its_folder_across_the_split(qtbot, tmp_path):
         in_flight, gallery.build_image_config_index([image]))
     (row,) = view.job_queue.view.rows()
     qtbot.mouseDClick(row, Qt.MouseButton.LeftButton)
-    assert view.selected_folder_key() == shaped_key(folder, "portrait"), (
-        "each shape's tree keys a video's folder from the whole library's start frames; "
+    assert view.selected_folder_key() == orientation_key(folder, "portrait"), (
+        "each orientation's tree keys a video's folder from the whole library's start frames; "
         "from its own side's images alone the folder would get a key nothing else works out")
 
 
-def _rows(pane, shape) -> list[str]:
-    tree = pane._trees[shape]
+def _rows(pane, orientation) -> list[str]:
+    tree = pane._trees[orientation]
     return [tree.topLevelItem(i).text(0) for i in range(tree.topLevelItemCount())]
 
 
-def _under_all(pane, shape) -> list[str]:
-    all_row = pane._trees[shape].topLevelItem(0)
+def _under_all(pane, orientation) -> list[str]:
+    all_row = pane._trees[orientation].topLevelItem(0)
     return [all_row.child(i).text(0) for i in range(all_row.childCount())]
 
 
-def test_the_pane_is_one_table_of_contents_per_shape(qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
-    wide = _shaped(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
+def test_the_pane_is_one_table_of_contents_per_orientation(qtbot, tmp_path):
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    wide = _of_size(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
     view = GalleryView(database_of([tall, wide]))
     qtbot.addWidget(view)
     view.refresh()
 
-    for shape in ("portrait", "landscape"):
-        assert _rows(view._tree, shape) == ["All"], \
-            "a set mixing the shapes has no one screen to play on, so each shape has the whole tree"
-        assert _under_all(view._tree, shape)[:5] == [
+    for orientation in ("portrait", "landscape"):
+        assert _rows(view._tree, orientation) == ["All"], \
+            "a set mixing the orientations has no one screen to play on, so each orientation has the whole tree"
+        assert _under_all(view._tree, orientation)[:5] == [
             "Favorites", "Enhanced", "Populating", "Experiments", "Trash",
         ]
 
 
-def test_the_pane_puts_both_shapes_in_one_list_when_asked(qtbot, tmp_path):
+def test_the_pane_puts_both_orientations_in_one_list_when_asked(qtbot, tmp_path):
     tall = _thumbed(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
     wide = _thumbed(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
     view = GalleryView(database_of([tall, wide]))
     qtbot.addWidget(view)
     view.refresh()
-    assert view._tree.shapes == ("portrait", "landscape")
+    assert view._tree.orientations == ("portrait", "landscape")
 
     view._tree.together_button.click()
 
-    assert view._tree.shapes == (BOTH,)
+    assert view._tree.orientations == (BOTH,)
     assert _rows(view._tree, BOTH) == ["All"]
-    assert _shape_rows(view, BOTH) == ["t1", "w1"]
+    assert _orientation_rows(view, BOTH) == ["t1", "w1"]
 
 
 def _in_flight(prompt_id: str, width: int, height: int, status: str, seed: int = 1) -> dict:
@@ -257,56 +257,56 @@ def _view_of_runs(qtbot):
     return view
 
 
-def _drawing(view, shape: str) -> None:
-    (view._tree.together_button if shape == BOTH else view._tree.separate_button).click()
+def _drawing(view, orientation: str) -> None:
+    (view._tree.together_button if orientation == BOTH else view._tree.separate_button).click()
 
 
-@pytest.mark.parametrize("shape", SHAPES_AND_BOTH)
-def test_every_sides_latest_leads_with_the_runs_in_flight_it_holds(qtbot, shape):
+@pytest.mark.parametrize("orientation", ORIENTATIONS_AND_BOTH)
+def test_every_sides_latest_leads_with_the_runs_in_flight_it_holds(qtbot, orientation):
     view = _view_of_runs(qtbot)
-    _drawing(view, shape)
+    _drawing(view, orientation)
 
-    view._tree.setCurrentItem(view.toc.collection_item(ALL_ITEMS_KEY, shape))
+    view._tree.setCurrentItem(view.toc.collection_item(ALL_ITEMS_KEY, orientation))
 
     assert set(view._gallery_pane._inflight_tiles) == {
-        run for run, of_item in _RUNS.items() if shape_holds(shape, of_item)}
+        run for run, of_item in _RUNS.items() if orientation_holds(orientation, of_item)}
 
 
-@pytest.mark.parametrize("opened_first", SHAPES_AND_BOTH)
+@pytest.mark.parametrize("opened_first", ORIENTATIONS_AND_BOTH)
 def test_a_folder_shows_its_waiting_runs_whichever_latest_was_opened_before_it(
         qtbot, tmp_path, opened_first):
-    finished = _shaped(_image("t1", "scene six", 50, 1), tmp_path, 90, 160)
+    finished = _of_size(_image("t1", "scene six", 50, 1), tmp_path, 90, 160)
     view = GalleryView(database_of([
         finished,
         _in_flight("t2", 90, 160, "pending", seed=2),
         _in_flight("t3", 90, 160, "pending", seed=3),
-        _shaped(_image("w1", "scene seven", 50, 4), tmp_path, 160, 90),
+        _of_size(_image("w1", "scene seven", 50, 4), tmp_path, 160, 90),
     ]))
     qtbot.addWidget(view)
     view.refresh()
     _drawing(view, opened_first)
     view._tree.setCurrentItem(view.toc.collection_item(ALL_ITEMS_KEY, opened_first))
-    holding_the_folder = next(shape for shape in view._tree.shapes
-                              if shape_holds(shape, PORTRAIT))
+    holding_the_folder = next(orientation for orientation in view._tree.orientations
+                              if orientation_holds(orientation, PORTRAIT))
     folder = gallery.settings_folder_key(finished, gallery.build_image_config_index([finished]))
 
-    view._tree.setCurrentItem(view.toc.item_by_key[shaped_key(folder, holding_the_folder)])
+    view._tree.setCurrentItem(view.toc.item_by_key[orientation_key(folder, holding_the_folder)])
 
     assert set(view._gallery_pane._inflight_tiles) == {"t2", "t3"}
 
 
-@pytest.mark.parametrize("shape", SHAPES_AND_BOTH)
+@pytest.mark.parametrize("orientation", ORIENTATIONS_AND_BOTH)
 def test_a_folder_composed_on_one_side_is_drawn_on_each_side_covering_it(
-        qtbot, tmp_path, shape):
-    db = database_of([_shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)])
-    db.create_custom_collection("Keepers", shape=PORTRAIT)
+        qtbot, tmp_path, orientation):
+    db = database_of([_of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)])
+    db.create_custom_collection("Keepers", orientation=PORTRAIT)
     view = GalleryView(db)
     qtbot.addWidget(view)
     view.refresh()
 
-    _drawing(view, shape)
+    _drawing(view, orientation)
 
-    assert ("Keepers" in _rows(view._tree, shape)) == shape_covers(shape, PORTRAIT)
+    assert ("Keepers" in _rows(view._tree, orientation)) == orientation_covers(orientation, PORTRAIT)
 
 
 def _counting_builds(monkeypatch):
@@ -350,8 +350,8 @@ def test_the_radio_draws_the_toc_from_the_library_it_holds_without_reading_it_ag
     view._tree.separate_button.click()
 
     assert reads == []
-    assert shaped_key(gallery.ALL_KEY, PORTRAIT) in view.toc.item_by_key
-    assert shaped_key(gallery.ALL_KEY, LANDSCAPE) in view.toc.item_by_key
+    assert orientation_key(gallery.ALL_KEY, PORTRAIT) in view.toc.item_by_key
+    assert orientation_key(gallery.ALL_KEY, LANDSCAPE) in view.toc.item_by_key
 
 
 def test_a_side_shown_again_keeps_its_folders_rather_than_drawing_them_again(qtbot, tmp_path):
@@ -360,15 +360,15 @@ def test_a_side_shown_again_keeps_its_folders_rather_than_drawing_them_again(qtb
     view = GalleryView(database_of([tall, wide]))
     qtbot.addWidget(view)
     view.refresh()
-    drawn = {side: view.toc.item_by_key[shaped_key(gallery.ALL_KEY, side)]
+    drawn = {side: view.toc.item_by_key[orientation_key(gallery.ALL_KEY, side)]
              for side in (PORTRAIT, LANDSCAPE)}
 
     view._tree.together_button.click()
-    hidden = [key for key in view.toc.item_by_key if shape_of(key) != BOTH]
+    hidden = [key for key in view.toc.item_by_key if orientation_of(key) != BOTH]
     view._tree.separate_button.click()
 
     assert hidden == [], "the hidden sides' folders are not the ones a click or a search finds"
-    assert all(view.toc.item_by_key[shaped_key(gallery.ALL_KEY, side)] is item
+    assert all(view.toc.item_by_key[orientation_key(gallery.ALL_KEY, side)] is item
                for side, item in drawn.items()), (
         "drawing a side's folders again is most of what the radio waits on")
 
@@ -413,7 +413,7 @@ def test_the_radio_over_the_list_wears_each_word_beside_its_button(qtbot, tmp_pa
     view.refresh()
 
     assert _word_beside(view._tree.separate_button) == "Separate", \
-        "two marks alone left the user reading the shapes to work out which was which"
+        "two marks alone left the user reading the orientations to work out which was which"
     assert _word_beside(view._tree.together_button) == "Together"
     assert view._tree.separate_button.isChecked()
     assert not view._tree.together_button.isChecked()
@@ -460,7 +460,7 @@ def test_clicking_a_choice_s_word_picks_it(qtbot, tmp_path):
     qtbot.mouseClick(word, Qt.MouseButton.LeftButton)
 
     assert view._tree.together_button.isChecked()
-    assert view._tree.shapes == (BOTH,)
+    assert view._tree.orientations == (BOTH,)
 
 
 def test_a_folder_open_on_together_is_open_again_after_a_turn_on_separate(qtbot, tmp_path):
@@ -469,7 +469,7 @@ def test_a_folder_open_on_together_is_open_again_after_a_turn_on_separate(qtbot,
     qtbot.addWidget(view)
     view.refresh()
     view._tree.together_button.click()
-    folder = shaped_key("image/sdxl_t2i", BOTH)
+    folder = orientation_key("image/sdxl_t2i", BOTH)
     view.toc.item_for(folder).setExpanded(True)
 
     view._tree.separate_button.click()
@@ -479,26 +479,26 @@ def test_a_folder_open_on_together_is_open_again_after_a_turn_on_separate(qtbot,
 
 
 def test_each_half_is_labelled_where_the_label_cannot_scroll_away(qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
     view = GalleryView(database_of([tall]))
     qtbot.addWidget(view)
     view.refresh()
 
     assert [_heading_name(section).text() for section in _sections(view)] == [
-        SHAPE_LABELS["portrait"], SHAPE_LABELS["landscape"]]
-    for shape in ("portrait", "landscape"):
-        assert view._tree._trees[shape].findChildren(QLabel) == []
+        ORIENTATION_LABELS["portrait"], ORIENTATION_LABELS["landscape"]]
+    for orientation in ("portrait", "landscape"):
+        assert view._tree._trees[orientation].findChildren(QLabel) == []
 
 
-def test_each_heading_is_led_by_a_frame_of_its_own_shape(qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+def test_each_heading_is_led_by_a_frame_of_its_own_orientation(qtbot, tmp_path):
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
     view = GalleryView(database_of([tall]))
     qtbot.addWidget(view)
     view.refresh()
 
     marks = [_heading_mark(section).pixmap() for section in _sections(view)]
     assert [mark.isNull() for mark in marks] == [False, False], (
-        "a shape reads faster drawn than spelled")
+        "an orientation reads faster drawn than spelled")
     portrait, landscape = (_ink_bounds(mark) for mark in marks)
     assert portrait[1] > portrait[0]
     assert landscape[0] > landscape[1]
@@ -506,20 +506,20 @@ def test_each_heading_is_led_by_a_frame_of_its_own_shape(qtbot, tmp_path):
 
 
 def test_a_heading_describes_its_whole_side_wherever_the_cursor_lands(qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
     view = GalleryView(database_of([tall]))
     qtbot.addWidget(view)
     view.refresh()
 
-    for section, shape in zip(_sections(view), ("portrait", "landscape"), strict=True):
+    for section, orientation in zip(_sections(view), ("portrait", "landscape"), strict=True):
         heading = _heading(section)
-        assert shape in heading.toolTip()
+        assert orientation in heading.toolTip()
         assert [child.toolTip() for child in heading.findChildren(QLabel)] == ["", ""]
 
 
 def test_together_s_one_list_wears_no_heading_since_the_choice_over_it_names_it(
         qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
     view = GalleryView(database_of([tall]))
     qtbot.addWidget(view)
     view.refresh()
@@ -536,13 +536,13 @@ def test_together_s_list_is_ruled_off_above_as_each_of_separate_s_lists_is(qtbot
     app.setStyleSheet(build_stylesheet())
     try:
         pane = _laid_out(qtbot, 300)
-        separate = [_rows_from_the_line_to_the_list(pane, shape)
-                    for shape in pane.shapes]
-        pane.choose_shapes(TOGETHER)
+        separate = [_rows_from_the_line_to_the_list(pane, orientation)
+                    for orientation in pane.orientations]
+        pane.choose_orientations(TOGETHER)
         app.processEvents()
         pane.layout().activate()
-        together = [_rows_from_the_line_to_the_list(pane, shape)
-                    for shape in pane.shapes]
+        together = [_rows_from_the_line_to_the_list(pane, orientation)
+                    for orientation in pane.orientations]
     finally:
         app.setStyleSheet(prior)
 
@@ -559,7 +559,7 @@ def test_together_s_line_sits_as_far_under_its_choices_as_portrait_s_under_its_w
         pane = _laid_out(qtbot, 300)
         under_the_word = _clear_rows_over_the_line(
             pane, PORTRAIT, _heading_name(pane._sections[PORTRAIT]))
-        pane.choose_shapes(TOGETHER)
+        pane.choose_orientations(TOGETHER)
         app.processEvents()
         pane.layout().activate()
         under_the_choices = _clear_rows_over_the_line(pane, BOTH, pane._choices)
@@ -569,7 +569,7 @@ def test_together_s_line_sits_as_far_under_its_choices_as_portrait_s_under_its_w
     assert under_the_choices == under_the_word
 
 
-def test_a_headings_shape_icon_has_room_either_side_so_no_scale_cuts_its_edge(qtbot):
+def test_a_headings_orientation_icon_has_room_either_side_so_no_scale_cuts_its_edge(qtbot):
     pane = _laid_out(qtbot, 300)
     marks = [label for label in pane.findChildren(QLabel)
              if label.objectName() == "treeSectionMark"]
@@ -583,9 +583,9 @@ def test_a_headings_shape_icon_has_room_either_side_so_no_scale_cuts_its_edge(qt
             "pixmap loses its last column and the Landscape frame reads as a C")
 
 
-def _clear_rows_over_the_line(pane, shape, above) -> int:
+def _clear_rows_over_the_line(pane, orientation, above) -> int:
     image = pane.grab().toImage()
-    (rule,) = pane._sections[shape].findChildren(QFrame, "treeSectionRule")
+    (rule,) = pane._sections[orientation].findChildren(QFrame, "treeSectionRule")
     line = rule.mapTo(pane, QPoint()).y()
     ground = image.pixelColor(pane.width() - 2, line - 1)
     box = QRect(above.mapTo(pane, QPoint()), above.size())
@@ -595,8 +595,8 @@ def _clear_rows_over_the_line(pane, shape, above) -> int:
     return line - ink - 1
 
 
-def _rows_from_the_line_to_the_list(pane, shape) -> int | None:
-    section, tree = pane._sections[shape], pane._trees[shape]
+def _rows_from_the_line_to_the_list(pane, orientation) -> int | None:
+    section, tree = pane._sections[orientation], pane._trees[orientation]
     image = section.grab().toImage()
     top = tree.mapTo(section, QPoint()).y()
     across = section.width() // 2
@@ -605,7 +605,7 @@ def _rows_from_the_line_to_the_list(pane, shape) -> int | None:
 
 
 def _sections(view):
-    return [view._tree._sections[shape] for shape in view._tree.shapes]
+    return [view._tree._sections[orientation] for orientation in view._tree.orientations]
 
 
 def _headings(section) -> list[QFrame]:
@@ -626,47 +626,47 @@ def _heading_name(section) -> QLabel:
     return _heading(section).findChild(QLabel, "treeSectionName")
 
 
-def test_both_shapes_are_drawn_even_for_one_with_nothing_in_it(qtbot, tmp_path):
-    wide = _shaped(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
+def test_both_orientations_are_drawn_even_for_one_with_nothing_in_it(qtbot, tmp_path):
+    wide = _of_size(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
     view = GalleryView(database_of([wide]))
     qtbot.addWidget(view)
     view.refresh()
 
     assert _rows(view._tree, "portrait") == ["All"], \
-        ("the split is what tells a slideshow which screen it is for, so a shape nothing has "
+        ("the split is what tells a slideshow which screen it is for, so an orientation nothing has "
          "been made for yet is still somewhere to stand and to start a slideshow from")
     assert _under_all(view._tree, "portrait") == ["Experiments", "Trash"], \
-        "the collections a first generation of that shape would land in"
+        "the collections a first generation of that orientation would land in"
     assert "Favorites" in _under_all(view._tree, "landscape")
 
 
 def test_picking_in_one_half_lets_the_other_go(qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
-    wide = _shaped(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    wide = _of_size(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
     view = GalleryView(database_of([tall, wide]))
     qtbot.addWidget(view)
     view.refresh()
 
-    portrait_all = view.toc.item_by_key[shaped_key("__all__", "portrait")]
-    landscape_all = view.toc.item_by_key[shaped_key("__all__", "landscape")]
+    portrait_all = view.toc.item_by_key[orientation_key("__all__", "portrait")]
+    landscape_all = view.toc.item_by_key[orientation_key("__all__", "landscape")]
     view._tree.setCurrentItem(portrait_all)
-    assert view.selected_folder_key() == shaped_key("__all__", "portrait")
+    assert view.selected_folder_key() == orientation_key("__all__", "portrait")
 
     view._tree.setCurrentItem(landscape_all)
 
-    assert view.selected_folder_key() == shaped_key("__all__", "landscape")
-    assert view._tree.selected_folder_keys() == [shaped_key("__all__", "landscape")]
+    assert view.selected_folder_key() == orientation_key("__all__", "landscape")
+    assert view._tree.selected_folder_keys() == [orientation_key("__all__", "landscape")]
     assert view._tree._trees["portrait"].selectedItems() == []
 
 
 def _view_with_a_row_on_each_side(qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
-    wide = _shaped(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    wide = _of_size(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
     view = GalleryView(database_of([tall, wide]))
     qtbot.addWidget(view)
     view.refresh()
-    return (view, view.toc.item_by_key[shaped_key("__all__", "portrait")],
-            view.toc.item_by_key[shaped_key("__all__", "landscape")])
+    return (view, view.toc.item_by_key[orientation_key("__all__", "portrait")],
+            view.toc.item_by_key[orientation_key("__all__", "landscape")])
 
 
 def test_the_half_that_lets_go_when_the_other_is_picked_reports_no_change_of_its_own(qtbot, tmp_path):
@@ -698,20 +698,20 @@ def test_silencing_the_folder_list_silences_both_halves(qtbot, tmp_path):
     assert view._tree.is_current(landscape_all)
 
 
-def test_each_side_holds_only_its_own_shape(qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
-    wide = _shaped(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
+def test_each_side_holds_only_its_own_orientation(qtbot, tmp_path):
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    wide = _of_size(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
     view = GalleryView(database_of([tall, wide]))
     qtbot.addWidget(view)
     view.refresh()
 
-    assert _shape_rows(view, "portrait") == ["t1"]
-    assert _shape_rows(view, "landscape") == ["w1"]
+    assert _orientation_rows(view, "portrait") == ["t1"]
+    assert _orientation_rows(view, "landscape") == ["w1"]
 
 
 def test_a_collection_belongs_to_one_side(qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
-    wide = _shaped(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    wide = _of_size(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
     view = GalleryView(database_of([tall, wide]))
     qtbot.addWidget(view)
     view.refresh()
@@ -720,12 +720,12 @@ def test_a_collection_belongs_to_one_side(qtbot, tmp_path):
 
     assert view._gallery_pane.listed_prompt_ids() == ["t1"]
     assert [row["prompt_id"] for row in view.rows_to_play()] == ["t1"]
-    assert view._current_collection_key() == shaped_key(ALL_ITEMS_KEY, "portrait")
+    assert view._current_collection_key() == orientation_key(ALL_ITEMS_KEY, "portrait")
 
 
 def test_favorites_collects_the_favorites_of_its_own_side(qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
-    wide = _shaped(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    wide = _of_size(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
     db = database_of([tall, wide])
     db.set_generation_favorite("t1", True)
     db.set_generation_favorite("w1", True)
@@ -733,15 +733,15 @@ def test_favorites_collects_the_favorites_of_its_own_side(qtbot, tmp_path):
     qtbot.addWidget(view)
     view.refresh()
 
-    view._tree.setCurrentItem(view.toc.item_by_key[shaped_key(FAVORITES_KEY, "landscape")])
+    view._tree.setCurrentItem(view.toc.item_by_key[orientation_key(FAVORITES_KEY, "landscape")])
 
     assert view._gallery_pane.listed_prompt_ids() == ["w1"]
     assert [row["prompt_id"] for row in view.rows_to_play()] == ["w1"]
 
 
 def test_the_trash_collection_splits_too(qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
-    wide = _shaped(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    wide = _of_size(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
     view = GalleryView(database_of([tall, wide]))
     qtbot.addWidget(view)
     view.refresh()
@@ -750,32 +750,32 @@ def test_the_trash_collection_splits_too(qtbot, tmp_path):
     view.refresh()
 
     assert sorted(held["prompt_id"] for held in view.library.reading.held_rows) == ["t1", "w1"]
-    for shape in ("portrait", "landscape"):
-        assert _shown(view.toc.item_by_key[shaped_key(TRASH_KEY, shape)]) == f"(1) {TRASH_LABEL}"
+    for orientation in ("portrait", "landscape"):
+        assert _shown(view.toc.item_by_key[orientation_key(TRASH_KEY, orientation)]) == f"(1) {TRASH_LABEL}"
 
-    view._tree.setCurrentItem(view.toc.item_by_key[shaped_key(TRASH_KEY, "portrait")])
-    assert view._current_collection_key() == shaped_key(TRASH_KEY, "portrait")
+    view._tree.setCurrentItem(view.toc.item_by_key[orientation_key(TRASH_KEY, "portrait")])
+    assert view._current_collection_key() == orientation_key(TRASH_KEY, "portrait")
     assert view.listed_prompt_ids() == ["t1"]
 
 
 def test_a_side_counts_only_its_own_waiting_work(qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
     tall["source"] = "experiment"
-    wide = _shaped(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
+    wide = _of_size(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
     wide["source"] = "experiment"
-    other = _shaped(_image("w2", "scene four", 50, 3), tmp_path, 160, 90)
+    other = _of_size(_image("w2", "scene four", 50, 3), tmp_path, 160, 90)
     other["source"] = "experiment"
     view = GalleryView(database_of([tall, wide, other]))
     qtbot.addWidget(view)
     view.refresh()
 
-    assert _shown(view.toc.item_by_key[shaped_key(EXPERIMENTS_KEY, "portrait")]) == "(1) Experiments"
-    assert _shown(view.toc.item_by_key[shaped_key(EXPERIMENTS_KEY, "landscape")]) == "(2) Experiments"
+    assert _shown(view.toc.item_by_key[orientation_key(EXPERIMENTS_KEY, "portrait")]) == "(1) Experiments"
+    assert _shown(view.toc.item_by_key[orientation_key(EXPERIMENTS_KEY, "landscape")]) == "(2) Experiments"
 
 
 def test_each_half_scrolls_on_its_own(qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
-    wide = _shaped(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    wide = _of_size(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
     view = GalleryView(database_of([tall, wide]))
     qtbot.addWidget(view)
     view.refresh()
@@ -784,23 +784,23 @@ def test_each_half_scrolls_on_its_own(qtbot, tmp_path):
     assert bars[0] is not bars[1]
 
 
-def test_a_folder_holding_both_shapes_is_drawn_on_both_sides(qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
-    wide = _shaped(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
+def test_a_folder_holding_both_orientations_is_drawn_on_both_sides(qtbot, tmp_path):
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    wide = _of_size(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
     view = GalleryView(database_of([tall, wide]))
     qtbot.addWidget(view)
     view.refresh()
 
     drawn = view.toc.keys_for_folder("image/sdxl_t2i")
-    assert drawn == [shaped_key("image/sdxl_t2i", "portrait"),
-                     shaped_key("image/sdxl_t2i", "landscape")]
+    assert drawn == [orientation_key("image/sdxl_t2i", "portrait"),
+                     orientation_key("image/sdxl_t2i", "landscape")]
     for key, expected in zip(drawn, (["t1"], ["w1"]), strict=True):
         assert [row["prompt_id"] for row in view.slideshows.rows_at(key)] == expected
         assert view.group_for_key(key).key == "image/sdxl_t2i"
 
 
 def test_a_slideshow_goes_to_the_region_its_side_names(qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
     view = GalleryView(database_of([tall]))
     qtbot.addWidget(view)
     view.refresh()
@@ -817,18 +817,18 @@ def test_a_slideshow_goes_to_the_region_its_side_names(qtbot, tmp_path):
     view.slideshows.start()
 
     assert opened
-    assert opened[0]["shape"] == "portrait"
-    assert opened[0]["location"] == shaped_key(ALL_ITEMS_KEY, "portrait")
+    assert opened[0]["orientation"] == "portrait"
+    assert opened[0]["location"] == orientation_key(ALL_ITEMS_KEY, "portrait")
 
 
 def test_a_regions_base_state_is_its_side_of_the_library(qtbot, tmp_path):
-    tall = _shaped(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
-    wide = _shaped(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
+    tall = _of_size(_image("t1", "scene one", 50, 1), tmp_path, 90, 160)
+    wide = _of_size(_image("w1", "scene two", 50, 2), tmp_path, 160, 90)
     view = GalleryView(database_of([tall, wide]))
     qtbot.addWidget(view)
     view.refresh()
 
-    for shape, expected in (("portrait", ["t1"]), ("landscape", ["w1"])):
-        key = view.slideshows.base_location(shape)
+    for orientation, expected in (("portrait", ["t1"]), ("landscape", ["w1"])):
+        key = view.slideshows.base_location(orientation)
         assert key in view.toc.item_by_key
         assert [row["prompt_id"] for row in view.slideshows.rows_at(key)] == expected

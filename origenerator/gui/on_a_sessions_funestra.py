@@ -18,21 +18,21 @@ _LEVELS = {INFO: MessageLevel.NORMAL, WARNING: MessageLevel.WARNING,
 
 
 class HudOnFile:
-    def __init__(self, hud_file, shape: str, foot: QueueFoot) -> None:
+    def __init__(self, hud_file, orientation: str, foot: QueueFoot) -> None:
         self._hud_file = hud_file
-        self._shape = shape
+        self._orientation = orientation
         self._foot = foot
         self._published = ""
-        self._painted = JobQueueFile(hud_file, shape)
+        self._painted = JobQueueFile(hud_file, orientation)
 
-    def wear(self, shape: str) -> None:
-        if shape != self._shape:
+    def wear(self, orientation: str) -> None:
+        if orientation != self._orientation:
             self._painted.forget()
-            self._shape, self._painted = shape, JobQueueFile(self._hud_file, shape)
+            self._orientation, self._painted = orientation, JobQueueFile(self._hud_file, orientation)
 
     def publish(self, slideshow, placement: HudPlacement = USUAL_PLACEMENT, **placed) -> None:
         self.publish_built(
-            lambda foot: slideshow_hud_model(self._shape, slideshow, placement, foot=foot), **placed)
+            lambda foot: slideshow_hud_model(self._orientation, slideshow, placement, foot=foot), **placed)
 
     def publish_built(self, build, **placed) -> None:
         model = build(self._painted.of(self._foot.section()))
@@ -54,11 +54,11 @@ class OnASessionsFunestra:
 
     player = None
 
-    def __init__(self, slideshow, shape: str, channel, messages=None, *, actions) -> None:
+    def __init__(self, slideshow, orientation: str, channel, messages=None, *, actions) -> None:
         self._slideshow = slideshow
         self._messages = messages if messages is not None else MessageWriter(channel.message_file)
         self.queue_foot = QueueFoot(actions)
-        self._hud = HudOnFile(channel.hud_file, shape, self.queue_foot)
+        self._hud = HudOnFile(channel.hud_file, orientation, self.queue_foot)
 
     def hud_changed(self) -> None:
         self._hud.publish(self._slideshow)

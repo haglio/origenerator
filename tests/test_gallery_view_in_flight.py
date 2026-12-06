@@ -41,7 +41,7 @@ from origenerator.gui.gallery_view import _GROUP_ROLE, GalleryView
 from origenerator.gui.hud_queue import queue_section
 from origenerator.gui.inflight import InFlightItem, RunReading, cancel_tooltip
 from origenerator.gui.inflight_tile import InFlightTile
-from origenerator.item_shape import base_of
+from origenerator.item_orientation import base_of
 from origenerator.media import ItemType
 from origenerator.output_places import OutputPlaces
 from origenerator.pressed_combine import PressedCombine

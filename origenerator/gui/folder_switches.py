@@ -7,7 +7,7 @@ from origenerator.branch_session import is_branch_session
 from origenerator.folder_arrivals import arrivals_in
 from origenerator.gui.enhance_controller import NO_VIDEO_ENHANCER, all_video
 from origenerator.gui.gallery_pane_buttons import Button
-from origenerator.item_shape import split_key
+from origenerator.item_orientation import split_key
 
 ONLY_A_LEAF_IS_FAVORITED = "Only a leaf folder can be favorited"
 ONLY_A_LEAF_IS_ENHANCED = "Only a leaf folder can be enhanced as a whole"

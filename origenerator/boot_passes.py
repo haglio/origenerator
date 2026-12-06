@@ -155,10 +155,10 @@ def _read_which_commit_this_copy_runs(_library: Library):
     read_which_commit_this_copy_runs()
 
 
-def _record_shapes(library: Library):
-    from origenerator.item_shape import record_shapes
+def _record_orientations(library: Library):
+    from origenerator.item_orientation import record_orientations
 
-    return record_shapes(library.db)
+    return record_orientations(library.db)
 
 
 def _record_video_lengths(library: Library):
@@ -264,9 +264,9 @@ MAINTENANCE = (
     BootPass("Recording workflow versions...", _record_workflow_versions,
              counted="Recorded the workflow version of %d generation(s)",
              failure="Recording workflow versions failed: %s"),
-    BootPass(None, _record_shapes,
-             counted="Recorded the shape of %d item(s)",
-             failure="Recording shapes failed: %s"),
+    BootPass(None, _record_orientations,
+             counted="Recorded the orientation of %d item(s)",
+             failure="Recording orientations failed: %s"),
     BootPass(None, _record_video_lengths,
              counted="Recorded how long %d video(s) run",
              failure="Recording how long videos run failed: %s"),

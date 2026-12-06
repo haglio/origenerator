@@ -90,13 +90,13 @@ class _Entry:
 
 
 def _block(cursor: QTextCursor, *, indent: int = 0, above: int = 0) -> None:
-    shape = QTextBlockFormat()
-    shape.setLeftMargin(indent)
-    shape.setTopMargin(above)
+    orientation = QTextBlockFormat()
+    orientation.setLeftMargin(indent)
+    orientation.setTopMargin(above)
     if cursor.document().isEmpty():
-        cursor.setBlockFormat(shape)
+        cursor.setBlockFormat(orientation)
     else:
-        cursor.insertBlock(shape)
+        cursor.insertBlock(orientation)
 
 
 def _paragraph(cursor: QTextCursor, words: str, color, *, indent: int = 0, above: int = 0) -> None:

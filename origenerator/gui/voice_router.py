@@ -63,9 +63,9 @@ from origenerator.voice.commands import (
     CollectionCommand,
     SlideshowControl,
     SurfaceCommand,
+    app_command_with_orientation,
     match_voice_command,
-    shaped_app_command,
-    split_shape,
+    split_orientation,
     spoken_phrases,
 )
 from origenerator.voice.dictation import (
@@ -243,7 +243,7 @@ class VoiceRouter(QObject):
         self._slideshows.note_voice_command(message, kind=ERROR)
 
     def _bare_command(self, text: str):
-        return ForTheSetter(text) if self._setters.knows(text) else shaped_app_command(text)
+        return ForTheSetter(text) if self._setters.knows(text) else app_command_with_orientation(text)
 
     def run_spoken_command(self, text: str, said_at: float | None = None) -> bool:
         self._words = as_he_reads_it(app_command_spelling(text) or text)
@@ -251,10 +251,10 @@ class VoiceRouter(QObject):
             return self._run_what_he_said(text, said_at)
 
     def _run_what_he_said(self, text: str, said_at: float | None) -> bool:
-        shape, rest = split_shape(text)
+        orientation, rest = split_orientation(text)
         spoken = self.listener.push_dictation(rest, spoken_at=said_at)
         if spoken is not None:
-            self.on_spoken_request(spoken, shape=shape)
+            self.on_spoken_request(spoken, orientation=orientation)
             return True
         if self._setters.hear(text):
             return True
@@ -283,10 +283,10 @@ class VoiceRouter(QObject):
         elif isinstance(matched, CollectionCommand):
             self._slideshows.play_collection(matched)
         elif isinstance(matched, SlideshowControl):
-            self._slideshows.run_slideshow_command(matched.command, matched.shape)
+            self._slideshows.run_slideshow_command(matched.command, matched.orientation)
         elif isinstance(matched, SurfaceCommand):
             if isinstance(matched.command, (AppCommand, GoToCollection)):
-                self._run_app_command(matched.command, matched.shape, said_at)
+                self._run_app_command(matched.command, matched.orientation, said_at)
             else:
                 self._on_image_command(matched, said_at)
         elif isinstance(matched, (AppCommand, GoToCollection)):
@@ -298,16 +298,16 @@ class VoiceRouter(QObject):
         else:
             logger.warning("Voice: no arm for a matched %s", type(matched).__name__)
 
-    def _run_app_command(self, command: AppCommand | GoToCollection, shape: str | None = None,
+    def _run_app_command(self, command: AppCommand | GoToCollection, orientation: str | None = None,
                          said_at: float | None = None) -> None:
         if isinstance(command, GoToCollection):
-            self._go_to_collection(command.key, shape)
+            self._go_to_collection(command.key, orientation)
         elif command in _ENHANCED_SAID:
-            self._slideshows.set_enhanced_filter(shape, _ENHANCED_SAID[command])
+            self._slideshows.set_enhanced_filter(orientation, _ENHANCED_SAID[command])
         elif command is AppCommand.FAVORITES_OFF:
-            self._slideshows.set_favorites_filter(shape, False)
+            self._slideshows.set_favorites_filter(orientation, False)
         elif command is AppCommand.FILTER_OFF:
-            self._slideshows.clear_action_filter(shape)
+            self._slideshows.clear_action_filter(orientation)
         elif command in _SWITCHES:
             self._flip_switch(command)
         elif (answer := self._answer_for_the_whole_app(command)) is not None:
@@ -340,14 +340,14 @@ class VoiceRouter(QObject):
         self._picks_named[name] = picks
         self._picks_over_time.observe(name, now=now, playing_for=0.0)
 
-    def _go_to_collection(self, key: str, shape: str | None = None) -> None:
-        if not self._toc.stand_in_collection(key, shape):
+    def _go_to_collection(self, key: str, orientation: str | None = None) -> None:
+        if not self._toc.stand_in_collection(key, orientation):
             self._slideshows.note_voice_command(f"no {collection(key).label} collection yet",
                                                 kind=WARNING)
 
     def _say_to_the_slideshow(self, said: ToTheSlideshow, said_at: float | None) -> None:
-        if not self._slideshows.press_on_the_slideshow(said.verb, said.shape, said_at):
-            showing = f"{said.shape} slideshow" if said.shape else "slideshow"
+        if not self._slideshows.press_on_the_slideshow(said.verb, said.orientation, said_at):
+            showing = f"{said.orientation} slideshow" if said.orientation else "slideshow"
             self._slideshows.note_voice_command(f"No {showing} showing", kind=WARNING)
 
     def _flip_switch(self, command: AppCommand) -> None:
@@ -415,7 +415,7 @@ class VoiceRouter(QObject):
         press()
 
     def _on_image_command(self, command, said_at: float | None = None) -> None:
-        slideshow = self._slideshows.surface_for(command.shape)
+        slideshow = self._slideshows.surface_for(command.orientation)
         if slideshow is None:
             if command.command == gallery.ENHANCE_COMMAND:
                 self._press_gallery_pane_button(*self._enhance)
@@ -429,8 +429,8 @@ class VoiceRouter(QObject):
             prompt_id, message, kind = self._enhancing.fix_parts(target, command.command)
         slideshow.note_voice_run(prompt_id, message, kind=kind)
 
-    def on_spoken_request(self, spoken, shape: str | None = None) -> None:
-        slideshow = self._slideshows.surface_for(shape)
+    def on_spoken_request(self, spoken, orientation: str | None = None) -> None:
+        slideshow = self._slideshows.surface_for(orientation)
         if self._request_target is None:
             self._request_target = self._target_of(slideshow, spoken.opened_at)
         if spoken.listening:
@@ -446,7 +446,7 @@ class VoiceRouter(QObject):
             self._answer_request(slideshow, f"request dropped — never heard “{SUBMIT_WORD}”",
                                  spoken)
             return
-        self._begin_request(target, spoken, shape)
+        self._begin_request(target, spoken, orientation)
 
     def drop_the_request(self) -> None:
         self.listener.drop_the_request()
@@ -476,9 +476,9 @@ class VoiceRouter(QObject):
             self._begin_request(asked["prompt_id"], spoken, asked.get("shape"), kept=kept)
 
     def _begin_request(self, prompt_id: str | None, spoken,
-                       shape: str | None = None, *, kept: int | None = None) -> None:
+                       orientation: str | None = None, *, kept: int | None = None) -> None:
         row = self._db.get_generation(prompt_id) if prompt_id else None
-        slideshow = self._slideshows.surface_for(shape)
+        slideshow = self._slideshows.surface_for(orientation)
         if row is None:
             self._answer_request(
                 slideshow, "nothing on screen to request a change to", spoken)
@@ -493,7 +493,7 @@ class VoiceRouter(QObject):
         if kept is None:
             kept = self._db.record_unstarted(REQUEST_KIND, {
                 "prompt_id": row["prompt_id"], "text": spoken.text,
-                "heard": spoken.heard, "shape": shape})
+                "heard": spoken.heard, "shape": orientation})
         self._answer_request(slideshow, f"working out “{spoken.text}”…", spoken,
                              working=True)
         standing = self._starting.show(**requested_of(row, workflow, params))
@@ -505,20 +505,20 @@ class VoiceRouter(QObject):
             owner=self,
             loading=lambda: self._answer_request(
                 slideshow, f"loading the model to work out “{spoken.text}”…", spoken, working=True),
-            then=lambda revision, context=(row, workflow, params, spoken, shape, standing):
+            then=lambda revision, context=(row, workflow, params, spoken, orientation, standing):
                 self._on_revised(context, revision, kept=kept))
 
     def _on_revised(self, context, revision, *, kept: int | None = None) -> None:
-        row, workflow, params, spoken, shape, standing = context
+        row, workflow, params, spoken, orientation, standing = context
         try:
-            self._answer_the_revision((row, workflow, params), spoken, shape, revision)
+            self._answer_the_revision((row, workflow, params), spoken, orientation, revision)
         finally:
             self._starting.drop(standing)
             if kept is not None:
                 self._db.forget_unstarted(kept)
 
-    def _answer_the_revision(self, asked: tuple, spoken, shape, revision) -> None:
-        slideshow = self._slideshows.surface_for(shape)
+    def _answer_the_revision(self, asked: tuple, spoken, orientation, revision) -> None:
+        slideshow = self._slideshows.surface_for(orientation)
         if revision is None:
             self._answer_request(
                 slideshow, f"didn't catch what to change in “{spoken.text}”", spoken,

@@ -66,8 +66,8 @@ def scene_speech(params: dict, *, version: int = SPEECH_VERSION) -> list[SceneSp
         if not text:
             spoken.append(None)
             continue
-        shape = json.dumps([version, text, voice, seed, count], sort_keys=True)
-        digest = hashlib.sha1(shape.encode("utf-8")).hexdigest()[:20]
+        orientation = json.dumps([version, text, voice, seed, count], sort_keys=True)
+        digest = hashlib.sha1(orientation.encode("utf-8")).hexdigest()[:20]
         spoken.append(SceneSpeech(text, count, f"{SPEECH_DIR}/{digest}.wav"))
     return spoken
 

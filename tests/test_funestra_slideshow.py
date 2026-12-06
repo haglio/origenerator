@@ -40,8 +40,8 @@ from origenerator.gui.hud_nav_map import NavMapNeighbors, NavMapRow
 from origenerator.gui.hud_queue import OPEN
 from origenerator.gui.on_its_own_funestra import OnItsOwnFunestra
 from origenerator.gui.region_openings import RegionOpening
+from origenerator.gui.slideshow_clip_seconds import DEFAULT_S, SlideshowClipSeconds
 from origenerator.gui.slideshow_hud import slideshow_hud_model
-from origenerator.gui.slideshow_pace import DEFAULT_S, SlideshowPace
 from origenerator.gui.slideshow_wiring import HudFacts, SlideshowActions
 from origenerator.one_look import one_look
 from origenerator.output_places import OutputPlaces
@@ -227,7 +227,7 @@ def test_a_file_the_funestra_would_not_open_is_stepped_past(qtbot, tmp_path):
     slideshow.tick()
 
     assert _sent(slideshow) == ["LOCK_OFF", "NEXT"], (
-        "a video carries no pace of its own, its length is its pace, so a file the Funestra "
+        "a video carries no clip seconds of its own, its length is its clip seconds, so a file the Funestra "
         "cannot open would be a black screen for the rest of the slideshow")
 
 
@@ -430,7 +430,7 @@ def test_a_pause_of_the_room_sends_a_session_s_funestra_nothing(qtbot, tmp_path)
 
 def test_the_funestra_is_told_how_long_an_image_holds_that_nothing_holds_it_and_to_read_the_list(
         qtbot, tmp_path):
-    slideshow = _slideshow(qtbot, tmp_path, hosting=Hosting(pace=SlideshowPace(seconds=6)))
+    slideshow = _slideshow(qtbot, tmp_path, hosting=Hosting(clip_seconds=SlideshowClipSeconds(seconds=6)))
 
     assert _sent(slideshow) == ["SET_PACE 6", "RELOAD_PLAYLIST", "LOCK_OFF"]
 
@@ -951,8 +951,8 @@ def test_the_hud_this_app_publishes_is_the_slideshows_own_band(qtbot, tmp_path):
     assert model.corner.path == "one.png"
     assert model.seed_count == 1, (
         "a set with no library under it maps the slide alone")
-    band, pace = ([button.command for button in row] for row in model.rows)
-    assert (sorted(band), pace) == (sorted([
+    band, clip_seconds = ([button.command for button in row] for row in model.rows)
+    assert (sorted(band), clip_seconds) == (sorted([
         "portrait_prev", "portrait_nudge_prev", "portrait_nudge_next", "portrait_next",
         "portrait_funscript_jump", "portrait_trash", "portrait_lock",
         "portrait_reset", "portrait_shuffle", "portrait_latest", "portrait_media_videos",
@@ -1200,34 +1200,34 @@ def test_a_slide_shown_locked_plays_and_locks_and_neither_favorites_nor_enhances
     assert (favorited, asked) == ([], [])
 
 
-def test_a_new_pace_reaches_the_funestra(qtbot, tmp_path):
+def test_new_clip_seconds_reaches_the_funestra(qtbot, tmp_path):
     slideshow = _slideshow(qtbot, tmp_path)
     _sent(slideshow)
 
-    slideshow.step_dwell(1)
+    slideshow.step_clip_seconds(1)
 
     assert _sent(slideshow) == [f"SET_PACE {DEFAULT_S + 1}"], (
-        "the pace is the Funestra's to keep: it holds an image that long and then ends the file, "
+        "the clip seconds are the Funestra's to keep: it holds an image that long and then ends the file, "
         "which is how a slide moves on at all")
 
 
 def test_a_slideshow_moved_to_the_other_orientation_plays_at_that_orientations_clip_seconds(
         qtbot, tmp_path):
     slideshow = _slideshow(qtbot, tmp_path)
-    left_behind, other = SlideshowPace(), SlideshowPace(seconds=9)
+    left_behind, other = SlideshowClipSeconds(), SlideshowClipSeconds(seconds=9)
     slideshow.wear_the_clip_seconds(left_behind)
     _sent(slideshow)
 
     slideshow.wear_the_clip_seconds(other)
     left_behind.step(3)
 
-    assert (_sent(slideshow), slideshow.dwell_s) == (["SET_PACE 9"], 9)
+    assert (_sent(slideshow), slideshow.clip_seconds) == (["SET_PACE 9"], 9)
 
 
-def test_a_new_pace_is_the_clip_seconds_the_satellites_hud_shows_at_once(qtbot, tmp_path):
+def test_new_clip_seconds_are_what_the_satellites_hud_shows_at_once(qtbot, tmp_path):
     slideshow = _slideshow(qtbot, tmp_path)
 
-    slideshow.step_dwell(2)
+    slideshow.step_clip_seconds(2)
 
     published = parse_hud(slideshow.channel.hud_file.read_text(encoding="utf-8"))
     row = next(row for row in published.rows
@@ -1309,7 +1309,7 @@ def test_a_side_reset_lands_the_funestra_on_the_top_of_its_base_set(qtbot, tmp_p
     slideshow.retune([("four.png", "image", "id-4"), ("five.png", "image", "id-5")])
 
     top = slideshow._set.playlist.current()
-    assert _sent(slideshow)[:4] == ["LOCK_OFF", f"SET_PACE {slideshow.dwell_s}",
+    assert _sent(slideshow)[:4] == ["LOCK_OFF", f"SET_PACE {slideshow.clip_seconds}",
                                     f"PLAY_FILE {top.path}", "RELOAD_PLAYLIST"]
     assert slideshow.hud_prompt_id == top.prompt_id
 
@@ -1329,7 +1329,7 @@ def test_a_slideshow_picked_back_up_lands_the_funestra_where_the_last_one_left_o
 
     assert slideshow.resume(SlideshowState(order=("id-1", "id-2", "id-3"), current="id-3"))
 
-    assert _sent(slideshow)[:2] == [f"SET_PACE {slideshow.dwell_s}", "PLAY_FILE three.png"]
+    assert _sent(slideshow)[:2] == [f"SET_PACE {slideshow.clip_seconds}", "PLAY_FILE three.png"]
 
 
 def test_a_slideshow_picked_back_up_locked_locks_the_funestra_on_its_slide(qtbot, tmp_path):
@@ -1460,7 +1460,7 @@ def test_a_slideshow_opened_on_a_slide_lands_the_funestra_on_it(qtbot, tmp_path)
 
     slideshow = _slideshow(qtbot, tmp_path, start=2)
 
-    assert _sent(slideshow)[:3] == [f"SET_PACE {slideshow.dwell_s}", "PLAY_FILE three.png", "RELOAD_PLAYLIST"]
+    assert _sent(slideshow)[:3] == [f"SET_PACE {slideshow.clip_seconds}", "PLAY_FILE three.png", "RELOAD_PLAYLIST"]
     assert slideshow.hud_prompt_id == "id-3"
 
 
@@ -1531,7 +1531,7 @@ def test_a_reorder_lets_go_and_hands_the_funestra_the_new_list_from_its_top(qtbo
     slideshow.reorder([("five.png", "image", "id-5"), ("four.png", "image", "id-4")],
                       order_label=LATEST_LABEL)
 
-    assert _sent(slideshow) == ["LOCK_OFF", f"SET_PACE {slideshow.dwell_s}",
+    assert _sent(slideshow) == ["LOCK_OFF", f"SET_PACE {slideshow.clip_seconds}",
                                 "PLAY_FILE five.png", "RELOAD_PLAYLIST"]
     played = [str(item.path) for item in read_playlist(slideshow.channel.playlist)]
     assert played == ["five.png", "four.png"]
@@ -1545,7 +1545,7 @@ def test_a_reorder_keeping_the_slide_leaves_the_funestra_on_the_image_it_has(qtb
     slideshow.reorder([("nine.png", "image", "id-9"), ("one.png", "image", "id-1")],
                       order_label=LATEST_LABEL, keep_slide=True)
 
-    assert _sent(slideshow) == ["LOCK_OFF", f"SET_PACE {slideshow.dwell_s}", "RELOAD_PLAYLIST"]
+    assert _sent(slideshow) == ["LOCK_OFF", f"SET_PACE {slideshow.clip_seconds}", "RELOAD_PLAYLIST"]
     played = [str(item.path) for item in read_playlist(slideshow.channel.playlist)]
     assert played == ["one.png", "nine.png"]
 
@@ -1597,7 +1597,7 @@ class TestVersions:
         (lambda slideshow: slideshow.release_media(["one.png"]), "TRASH one.png"),
     ], ids=["next", "previous", "a cull", "a click on the map", "a new order",
             "letting go of the file"])
-    def test_leaving_the_versions_forgets_them_and_hands_the_funestra_its_pace_before_the_next(
+    def test_leaving_the_versions_forgets_them_and_hands_the_funestra_its_clip_seconds_before_the_next(
             self, qtbot, tmp_path, move, verb):
         slideshow = _slideshow_with_the_funestra_on(qtbot, tmp_path, video="one.png")
         slideshow.set_versions(_VERSIONS)
@@ -1607,7 +1607,7 @@ class TestVersions:
         move(slideshow)
 
         sent = _sent(slideshow)
-        assert sent.index("FORGET_VERSIONS") < sent.index(f"SET_PACE {slideshow.dwell_s}") < sent.index(verb)
+        assert sent.index("FORGET_VERSIONS") < sent.index(f"SET_PACE {slideshow.clip_seconds}") < sent.index(verb)
 
     def test_reset_is_offered_while_the_versions_are_compared(self, qtbot, tmp_path):
         slideshow = _slideshow_with_the_funestra_on(qtbot, tmp_path, video="one.png")
@@ -1623,7 +1623,7 @@ class TestVersions:
         pytest.param(SlideshowActions(), id="standalone"),
         pytest.param(SlideshowActions(reset=lambda slideshow: None), id="in a session"),
     ])
-    def test_a_reset_forgets_the_versions_and_hands_the_funestra_its_pace(
+    def test_a_reset_forgets_the_versions_and_hands_the_funestra_its_clip_seconds(
             self, qtbot, tmp_path, actions):
         slideshow = _slideshow(qtbot, tmp_path, actions=actions)
         _says(slideshow, video="one.png")
@@ -1635,7 +1635,7 @@ class TestVersions:
         assert answer(slideshow, "reset")
 
         sent = _sent(slideshow)
-        assert sent.index("FORGET_VERSIONS") < sent.index(f"SET_PACE {slideshow.dwell_s}")
+        assert sent.index("FORGET_VERSIONS") < sent.index(f"SET_PACE {slideshow.clip_seconds}")
 
     def test_a_version_landing_while_they_are_compared_holds_the_funestra_on_the_new_one(
             self, qtbot, tmp_path):
@@ -1652,7 +1652,7 @@ class TestVersions:
         _says(slideshow, video="one_better.png")
         slideshow.tick()
 
-        assert f"SET_PACE {slideshow.dwell_s}" not in _sent(slideshow)
+        assert f"SET_PACE {slideshow.clip_seconds}" not in _sent(slideshow)
         assert _hud(slideshow).item_note == "Enhancement 2/2"
 
     def test_an_enhancement_about_to_be_deleted_hands_the_funestra_the_next_one_down(
@@ -2486,19 +2486,19 @@ def _being_enhanced_on_screen(qtbot, tmp_path) -> FunestraSlideshow:
     return slideshow
 
 
-def test_an_item_being_enhanced_is_held_for_half_the_pace_on_the_funestra(qtbot, tmp_path):
+def test_an_item_being_enhanced_is_held_for_half_the_clip_seconds_on_the_funestra(qtbot, tmp_path):
     slideshow = _being_enhanced_on_screen(qtbot, tmp_path)
 
     assert "HOLD_IMAGE 2" in _sent(slideshow)
 
 
-def test_an_item_being_made_makes_its_move_at_the_ordinary_pace(qtbot, tmp_path):
+def test_an_item_being_made_makes_its_move_at_the_ordinary_clip_seconds(qtbot, tmp_path):
     slideshow = _being_enhanced_on_screen(qtbot, tmp_path)
 
     assert [verb for verb in _sent(slideshow) if verb.startswith("SET_PACE")] == ["SET_PACE 4"]
 
 
-def test_an_item_nothing_is_being_made_of_holds_for_the_whole_pace(qtbot, tmp_path):
+def test_an_item_nothing_is_being_made_of_holds_for_the_whole_clip_seconds(qtbot, tmp_path):
     slideshow = _slideshow_with_the_funestra_on(qtbot, tmp_path, video="one.png")
 
     _says(slideshow, video="two.png")
@@ -2538,7 +2538,7 @@ def test_a_slideshow_closed_while_its_versions_are_compared_sets_the_funestra_go
 
     slideshow.close()
 
-    assert _sent(slideshow) == [f"SET_PACE {slideshow.dwell_s}"]
+    assert _sent(slideshow) == [f"SET_PACE {slideshow.clip_seconds}"]
 
 
 def test_a_slideshow_closed_on_a_slide_it_locked_leaves_the_funestra_locked(qtbot, tmp_path):
@@ -2610,10 +2610,10 @@ def test_a_run_the_slideshow_follows_is_held_on_the_funestra_while_it_is_made_st
 
     sent = _sent(slideshow)
 
-    assert (_holds(sent)[-1], set(_paces(sent))) == ("HOLD_ON", {f"SET_PACE {slideshow.dwell_s}"})
+    assert (_holds(sent)[-1], set(_clip_seconds_sent(sent))) == ("HOLD_ON", {f"SET_PACE {slideshow.clip_seconds}"})
 
 
-def _paces(sent: list[str]) -> list[str]:
+def _clip_seconds_sent(sent: list[str]) -> list[str]:
     return [verb for verb in sent if verb.startswith("SET_PACE")]
 
 
@@ -2625,7 +2625,7 @@ def _holds(sent: list[str]) -> list[str]:
     return [verb for verb in sent if verb in ("HOLD_ON", "HOLD_OFF")]
 
 
-def test_a_run_the_slideshow_follows_that_stops_leaves_it_paging_at_its_pace(qtbot, tmp_path):
+def test_a_run_the_slideshow_follows_that_stops_leaves_it_paging_at_its_clip_seconds(qtbot, tmp_path):
     slideshow = _slideshow_following_a_run(qtbot, tmp_path)
 
     slideshow.note_in_flight(set())
@@ -3170,7 +3170,7 @@ def test_a_new_list_reaches_the_funestra_in_one_append_with_its_verbs_in_order(
     slideshow.play(Playing(_ITEMS[1:], shuffle=in_order))
 
     assert len(appends) == 1
-    assert _sent(slideshow) == [f"SET_PACE {slideshow.dwell_s}", "PLAY_FILE two.png",
+    assert _sent(slideshow) == [f"SET_PACE {slideshow.clip_seconds}", "PLAY_FILE two.png",
                                 "RELOAD_PLAYLIST", "LOCK_OFF"]
 
 
@@ -3200,7 +3200,7 @@ def test_what_is_sent_while_a_write_is_under_way_follows_it_in_order(
         work, done = held.pop(0)
         done(work())
 
-    assert _sent(slideshow) == ["LOCK_OFF", "NEXT", f"SET_PACE {slideshow.dwell_s}",
+    assert _sent(slideshow) == ["LOCK_OFF", "NEXT", f"SET_PACE {slideshow.clip_seconds}",
                                 "PLAY_FILE two.png", "RELOAD_PLAYLIST", "LOCK_OFF"]
     assert [str(item.path) for item in read_playlist(slideshow.channel.playlist)] == [
         "two.png", "three.png"]

@@ -1116,17 +1116,17 @@
         "Both",
         "Separate",
         "Together",
-        "A list for each shape"
+        "A list for each orientation"
       ],
       "his_word": "orientation (2026-12-05; before that shape, 2026-10-30)",
       "code_today": [
-        "shape",
         "orientation"
       ],
       "code_word": "orientation",
       "status": "ruled",
       "ruled": "2026-12-05, his ruling: say orientation, never shape, for portrait or landscape",
       "retired": [
+        "shape",
         "oriented key",
         "side holds"
       ],
@@ -1137,7 +1137,59 @@
         "orientation: Qt.Orientation",
         "super().__init__(orientation)",
         "upscaled_by_orientation",
-        "import orientation_pair as shape_pair"
+        "tile_shape",
+        "CursorShape",
+        "message_shape",
+        "FrameShape",
+        "cycle_shape",
+        "tooltip_shape",
+        "graph_shape",
+        "NEXT_SHAPE",
+        "PREVIOUS_SHAPE",
+        "toc_shapes",
+        "cell_shape",
+        "WaveformShape",
+        " WaveformShape",
+        "VIDEO_LATENT_SHAPE",
+        "ANSWER_SHAPE",
+        "fixes_of_the_old_shape",
+        "new_files_forget_the_recorded_shape",
+        "SHAPES_BY_NAME",
+        "\"shape\"",
+        "\"shapes\"",
+        ".shape",
+        "shape TEXT",
+        "shape = NULL",
+        "waveform shape",
+        "shape: QSize",
+        "shape: float",
+        "shape=orientation_of",
+        "shape = QImageReader",
+        "surface, shape)",
+        "shape: list[int]",
+        "shapes: dict",
+        "in shapes",
+        "shape for key, shape",
+        "list(shapes)",
+        "(shapes, keys",
+        "_wan_kind(shapes)",
+        "ControlNet shape",
+        "_Tensor(shape=",
+        "shape = entry.get",
+        "shape = struct.unpack",
+        "shape: tuple[str",
+        "launch.graph == shape",
+        "bool(shape)",
+        "image's shape",
+        "write the shape into",
+        "another shape's word",
+        "the shape of a short word",
+        "smooth shape",
+        "draws no shapes",
+        "at its own shape",
+        "of another shape",
+        "into that shape",
+        "cell_shape / shape"
       ]
     },
     {
@@ -1387,13 +1439,33 @@
       ],
       "his_word": null,
       "code_today": [
-        "clip seconds",
-        "dwell",
-        "pace"
+        "clip seconds"
       ],
       "code_word": "clip seconds",
       "status": "ruled",
-      "ruled": "2026-12-05, his words: \"Clip seconds\" is correct, and the code is changed to match the screen"
+      "ruled": "2026-12-05, his words: \"Clip seconds\" is correct, and the code is changed to match the screen",
+      "retired": [
+        "dwell",
+        "pace"
+      ],
+      "keep": [
+        "SET_PACE",
+        "pace_s",
+        "videos_pace",
+        "wrong_pace",
+        "PACE_MIN_STEPS",
+        "run_at_this_pace",
+        "**pace",
+        "pace.get(",
+        "\"pace\"",
+        "model paces",
+        "always paces",
+        "pace = self._whole_run",
+        "if pace is None",
+        "max(pace -",
+        "settled * pace",
+        "wrong pace"
+      ]
     },
     {
       "id": "scene",

@@ -30,7 +30,7 @@ from origenerator.gallery.collection import (
     FAVORITES_KEY,
     TRASH_KEY,
 )
-from origenerator.gallery.shapes import BOTH, LANDSCAPE, PORTRAIT
+from origenerator.gallery.orientations import BOTH, LANDSCAPE, PORTRAIT
 from origenerator.gui import folder_icons, icons
 from origenerator.media import ItemType, MediaType
 from origenerator.workflows.non_ai import non_ai_workflow
@@ -209,8 +209,8 @@ def test_a_folder_lately_worked_in_wears_a_dot_in_the_familys_accent_color(qtbot
 
 
 def test_the_side_marks_are_one_frame_and_its_quarter_turn(qtbot):
-    portrait = folder_icons.shape_mark("portrait")
-    landscape = folder_icons.shape_mark("landscape")
+    portrait = folder_icons.orientation_mark("portrait")
+    landscape = folder_icons.orientation_mark("landscape")
     assert portrait.size() == landscape.size(), (
         "both marks are drawn on one square canvas, so the words beside them start at the same "
         "x")
@@ -225,23 +225,23 @@ def test_the_side_marks_are_one_frame_and_its_quarter_turn(qtbot):
 
 
 def test_a_side_mark_is_a_frame_and_not_a_filled_block(qtbot):
-    image = folder_icons.shape_mark("portrait").toImage()
+    image = folder_icons.orientation_mark("portrait").toImage()
     middle = image.pixelColor(image.width() // 2, image.height() // 2)
     assert middle.alpha() == 0, (
         "a frame stands for a region an image goes in; filled, it would read as a swatch")
-    assert _dominant_color(folder_icons.shape_mark("portrait")) == TEXT_PRIMARY.rgb()
+    assert _dominant_color(folder_icons.orientation_mark("portrait")) == TEXT_PRIMARY.rgb()
 
 
 def test_the_separate_mark_fits_the_square_it_is_drawn_on(qtbot):
     assert not _ink_at_the_edges(folder_icons.separate_mark(BUTTON_FILLING_ICON))
 
 
-def test_each_side_wears_the_familys_mark_of_its_shape_at_the_size_it_is_shown(qtbot):
+def test_each_side_wears_the_familys_mark_of_its_orientation_at_the_size_it_is_shown(qtbot):
     marks = {PORTRAIT: "portrait", LANDSCAPE: "landscape", BOTH: "portrait_and_landscape"}
 
     for side, mark in marks.items():
         for size in (folder_icons.MARK_BESIDE_A_WORD, BUTTON_FILLING_ICON):
-            assert (folder_icons.shape_mark(side, size).toImage()
+            assert (folder_icons.orientation_mark(side, size).toImage()
                     == icon_pixmap(mark, size, TEXT_PRIMARY).toImage()), (side, size)
     assert (folder_icons.separate_mark(BUTTON_FILLING_ICON).toImage()
             == icon_pixmap("portrait_beside_landscape", BUTTON_FILLING_ICON, TEXT_PRIMARY).toImage())

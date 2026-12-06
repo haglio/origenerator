@@ -4,9 +4,9 @@ import pytest
 from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA
 
 from origenerator.voice.commands import (
+    app_command_with_orientation,
     hosted_phrases,
     match_voice_command,
-    shaped_app_command,
     spoken_phrases,
 )
 from origenerator.voice.said_to_a_funestra import ToTheSlideshow, match_said_to_the_slideshow
@@ -30,7 +30,7 @@ def test_words_whisper_writes_as_one_mean_what_fun_time_hears_as_two(said, verb)
 
 def test_every_satellite_command_of_fun_times_is_one_standalone_knows():
     unknown = [phrase for phrase in SAID_TO_A_FUNESTRA
-               if shaped_app_command(phrase) is None and match_voice_command(phrase) is None]
+               if app_command_with_orientation(phrase) is None and match_voice_command(phrase) is None]
 
     assert unknown == []
 
@@ -43,5 +43,5 @@ def test_the_words_said_to_the_slideshow_are_listened_for_in_standalone_only():
 
 @pytest.mark.parametrize("said", ["trash", "portrait trash", "next"])
 def test_a_phrase_the_app_already_answers_has_no_second_meaning_on_the_slideshow(said):
-    assert shaped_app_command(said) is not None
+    assert app_command_with_orientation(said) is not None
     assert match_voice_command(said) is None

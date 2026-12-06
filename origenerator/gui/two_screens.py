@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QGuiApplication
-from shared_ui.orientation import LANDSCAPE, PORTRAIT
-from shared_ui.orientation import orientation_of_size as shape_of_size
+from shared_ui.orientation import LANDSCAPE, PORTRAIT, orientation_of_size
 
 from origenerator.gui.on_top import OnTop
 
@@ -16,16 +15,16 @@ def screens():
     return QGuiApplication.screens()
 
 
-def monitor_shaped(shape: str):
-    return _every_shapes_first_monitor().get(shape)
+def monitor_of_orientation(orientation: str):
+    return _every_orientations_first_monitor().get(orientation)
 
 
-def _every_shapes_first_monitor() -> dict:
-    by_shape: dict = {}
+def _every_orientations_first_monitor() -> dict:
+    by_orientation: dict = {}
     for screen in screens():
         area = screen.geometry()
-        by_shape.setdefault(shape_of_size(area.width(), area.height()), screen)
-    return by_shape
+        by_orientation.setdefault(orientation_of_size(area.width(), area.height()), screen)
+    return by_orientation
 
 
 class TwoScreens(QObject):
@@ -40,25 +39,25 @@ class TwoScreens(QObject):
     def core_on(self) -> str:
         return self._core_on
 
-    def put_core_on(self, shape) -> None:
-        if shape in _THE_OTHER and shape != self._core_on:
-            self._core_on = shape
+    def put_core_on(self, orientation) -> None:
+        if orientation in _THE_OTHER and orientation != self._core_on:
+            self._core_on = orientation
             self.switched.emit()
 
     def switch(self) -> None:
         self.put_core_on(_THE_OTHER[self._core_on])
 
-    def put_the_slideshow_on(self, shape: str) -> None:
-        self.put_core_on(_THE_OTHER.get(shape))
+    def put_the_slideshow_on(self, orientation: str) -> None:
+        self.put_core_on(_THE_OTHER.get(orientation))
 
     def slideshow_on(self) -> str:
         return _THE_OTHER[self._core_on]
 
     def cores_monitor(self):
-        return monitor_shaped(self._core_on)
+        return monitor_of_orientation(self._core_on)
 
     def slideshows_monitor(self):
-        return monitor_shaped(self.slideshow_on())
+        return monitor_of_orientation(self.slideshow_on())
 
     def core_would_move(self) -> str:
         here, there = self.cores_monitor(), self.slideshows_monitor()

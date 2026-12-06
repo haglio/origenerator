@@ -34,11 +34,11 @@ from origenerator.fun_time_bridge import (
 )
 from origenerator.fun_time_mode import FunestraChannel, FunTimeSession, Rect
 from origenerator.gallery.collection import FAVORITES_KEY
-from origenerator.gallery.shapes import LANDSCAPE, PORTRAIT
+from origenerator.gallery.orientations import LANDSCAPE, PORTRAIT
 from origenerator.gui import omnipause, slideshow_director
 from origenerator.gui.gallery_view import GalleryView
 from origenerator.gui.hud_queue import CANCEL, OPEN
-from origenerator.gui.slideshow_pace import DEFAULT_S
+from origenerator.gui.slideshow_clip_seconds import DEFAULT_S
 from origenerator.osr2_controls_commands import spelled_for
 from origenerator.slideshow_buttons import answer
 from tests.gallery_view_support import (
@@ -274,7 +274,7 @@ def test_a_word_about_the_slide_goes_back_to_the_slide_it_was_said_over_first(
         qtbot, tmp_path, monkeypatch, said, done):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     show = _SaidOverShow()
-    monkeypatch.setattr(view, "region_slideshow", lambda shape: show)
+    monkeypatch.setattr(view, "region_slideshow", lambda orientation: show)
     five_seconds_ago, on_this_clock = _five_seconds_ago()
 
     append_command(tmp_path / "origenerator_cmd.txt", f"portrait_{said} @{five_seconds_ago:.3f}")
@@ -297,7 +297,7 @@ def test_a_line_fun_time_says_he_said_aloud_is_answered_with_the_microphone(
         qtbot, tmp_path, monkeypatch):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     show = _AnsweringShow()
-    monkeypatch.setattr(view, "region_slideshow", lambda shape: show)
+    monkeypatch.setattr(view, "region_slideshow", lambda orientation: show)
 
     _press(bridge, tmp_path, "portrait_media_videos @100.000"
                              f"{contract.declaration()['heard_suffix']}")
@@ -309,7 +309,7 @@ def test_a_line_fun_time_says_he_said_aloud_with_no_time_is_answered_with_the_mi
         qtbot, tmp_path, monkeypatch):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     show = _AnsweringShow()
-    monkeypatch.setattr(view, "region_slideshow", lambda shape: show)
+    monkeypatch.setattr(view, "region_slideshow", lambda orientation: show)
 
     _press(bridge, tmp_path, f"portrait_media_videos{contract.declaration()['heard_suffix']}")
 
@@ -320,7 +320,7 @@ def test_a_line_fun_time_says_he_said_aloud_leaves_his_words_alone_on_the_screen
         qtbot, tmp_path, monkeypatch):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     show = _ShowingBesideHisWords()
-    monkeypatch.setattr(view, "region_slideshow", lambda shape: show)
+    monkeypatch.setattr(view, "region_slideshow", lambda orientation: show)
 
     _press(bridge, tmp_path, f"portrait_media_videos{contract.declaration()['heard_suffix']}")
 
@@ -331,7 +331,7 @@ def test_a_line_pressed_with_its_time_is_answered_without_the_microphone(
         qtbot, tmp_path, monkeypatch):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     show = _AnsweringShow()
-    monkeypatch.setattr(view, "region_slideshow", lambda shape: show)
+    monkeypatch.setattr(view, "region_slideshow", lambda orientation: show)
 
     _press(bridge, tmp_path, "portrait_media_videos @100.000")
 
@@ -343,7 +343,7 @@ def test_a_command_said_to_a_satellite_is_answered_with_the_microphone(
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     answered = []
     monkeypatch.setattr(view.slideshows, "set_enhanced_filter",
-                        lambda shape, on: answered.append(mark_of_a_message_said_now()))
+                        lambda orientation, on: answered.append(mark_of_a_message_said_now()))
 
     _press(bridge, tmp_path, "PORTRAIT_SAY:enhanced only @100.000")
 
@@ -368,7 +368,7 @@ def test_a_step_pressed_on_a_slide_the_show_has_since_left_by_itself_is_already_
         qtbot, tmp_path, monkeypatch, pressed, delta, moved_on_by_itself):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     show = _SaidOverShow(moved_on_by_itself=moved_on_by_itself)
-    monkeypatch.setattr(view, "region_slideshow", lambda shape: show)
+    monkeypatch.setattr(view, "region_slideshow", lambda orientation: show)
 
     append_command(tmp_path / "origenerator_cmd.txt", f"portrait_{pressed} @100.000")
     bridge._tick()
@@ -380,7 +380,7 @@ def test_a_lock_the_session_sends_is_taken_on_the_slide_it_brought_back(qtbot, t
                                                                         monkeypatch):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     show = _SaidOverShow()
-    monkeypatch.setattr(view, "region_slideshow", lambda shape: show)
+    monkeypatch.setattr(view, "region_slideshow", lambda orientation: show)
 
     append_command(tmp_path / "origenerator_cmd.txt", f"portrait_lock_on @{time.time() - 5.0:.3f}")
     bridge._tick()
@@ -396,12 +396,12 @@ def test_a_spoken_phrase_is_matched_by_this_apps_own_vocabulary(qtbot, tmp_path,
     append_command(tmp_path / "origenerator_cmd.txt", "LANDSCAPE_SAY:favorites")
     bridge._tick()
 
-    assert [(c.collection_key, c.shape) for c in played] == [(FAVORITES_KEY, "landscape")]
+    assert [(c.collection_key, c.orientation) for c in played] == [(FAVORITES_KEY, "landscape")]
 
 
 def test_a_side_handed_over_on_its_own_is_filled_on_its_own(qtbot, tmp_path, monkeypatch):
     filled = []
-    monkeypatch.setattr(GalleryView, "fill_the_region", lambda _view, shape: filled.append(shape))
+    monkeypatch.setattr(GalleryView, "fill_the_region", lambda _view, orientation: filled.append(orientation))
     _view, bridge = _view_with_bridge(qtbot, tmp_path)
 
     append_command(tmp_path / "origenerator_cmd.txt", "portrait_open_slideshow")
@@ -425,7 +425,7 @@ def test_release_asks_for_the_app_back_from_the_session(qtbot, tmp_path):
 
 def test_a_released_bridge_answers_the_session_no_further(qtbot, tmp_path, monkeypatch):
     paused = []
-    monkeypatch.setattr(GalleryView, "fill_the_region", lambda _view, shape: paused.append("filled"))
+    monkeypatch.setattr(GalleryView, "fill_the_region", lambda _view, orientation: paused.append("filled"))
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     monkeypatch.setattr(view, "set_room_paused", paused.append)
 
@@ -478,7 +478,7 @@ def test_a_region_that_cannot_be_filled_tells_the_session_why_in_the_status_file
     view = GalleryView(database_of([]), fun_time=_session(tmp_path))
     qtbot.addWidget(view)
 
-    def it_breaks(_shape):
+    def it_breaks(_orientation):
         raise TypeError("example_rows() got an unexpected keyword argument 'example'")
 
     monkeypatch.setattr(view, "fill_the_region", it_breaks)
@@ -548,7 +548,7 @@ def test_a_spoken_request_from_the_session_is_collected_here(qtbot, tmp_path, mo
     slideshow = _open_portrait_slideshow(qtbot, view, monkeypatch, tmp_path)
     begun = []
     monkeypatch.setattr(view._voice, "_begin_request",
-                        lambda target, spoken, shape=None: begun.append((spoken.text, shape)))
+                        lambda target, spoken, orientation=None: begun.append((spoken.text, orientation)))
 
     append_command(tmp_path / "origenerator_cmd.txt", "PORTRAIT_SAY:request no feet")
     bridge._tick()
@@ -638,16 +638,16 @@ def test_a_funestras_filter_presses_reach_the_slideshow_on_that_side(qtbot, tmp_
     assert slideshow.pass_size() == 1
 
 
-def test_a_press_on_a_funestras_clip_seconds_paces_the_slideshow_on_that_side(
+def test_a_press_on_a_funestras_clip_seconds_set_the_slideshow_on_that_side(
         qtbot, tmp_path, monkeypatch):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     slideshow = _open_portrait_slideshow(qtbot, view, monkeypatch, tmp_path)
 
     _press(bridge, tmp_path, "portrait_clip_seconds_up")
-    assert slideshow.dwell_s == DEFAULT_S + 1
+    assert slideshow.clip_seconds == DEFAULT_S + 1
 
     _press(bridge, tmp_path, "portrait_clip_seconds_down")
-    assert slideshow.dwell_s == DEFAULT_S
+    assert slideshow.clip_seconds == DEFAULT_S
 
 
 def test_a_thumbnail_press_carries_its_path_through_the_colon_in_it(qtbot, tmp_path, monkeypatch):
@@ -672,12 +672,12 @@ def test_a_press_no_slideshow_answers_is_dropped_on_the_log(qtbot, tmp_path, mon
 
 
 def _funestras_session(tmp_path):
-    def channel(shape):
+    def channel(orientation):
         return FunestraChannel(
-            playlist=tmp_path / f"{shape}.tsv",
-            command_file=tmp_path / f"{shape}_cmd.txt",
-            status_file=tmp_path / f"{shape}_status.txt",
-            hud_file=tmp_path / f"origenerator_{shape}_hud.json",
+            playlist=tmp_path / f"{orientation}.tsv",
+            command_file=tmp_path / f"{orientation}_cmd.txt",
+            status_file=tmp_path / f"{orientation}_status.txt",
+            hud_file=tmp_path / f"origenerator_{orientation}_hud.json",
         )
     session = _session(tmp_path)
     return FunTimeSession(
@@ -814,16 +814,16 @@ def _funestras_playing_their_libraries(qtbot, tmp_path, monkeypatch):
     monkeypatch.setattr(view.slideshows, "items_of", _items_of)
     _press(bridge, tmp_path, "portrait_open_slideshow")
     _press(bridge, tmp_path, "landscape_open_slideshow")
-    for shape in ("landscape", "portrait"):
-        _told(tmp_path, shape)
+    for orientation in ("landscape", "portrait"):
+        _told(tmp_path, orientation)
     return view
 
 
-def _told(tmp_path, shape):
-    return consume_command_file(tmp_path / f"{shape}_cmd.txt", uppercase=False)
+def _told(tmp_path, orientation):
+    return consume_command_file(tmp_path / f"{orientation}_cmd.txt", uppercase=False)
 
 
-def test_a_preview_double_click_takes_over_the_funestra_of_its_shape_for_good(
+def test_a_preview_double_click_takes_over_the_funestra_of_its_orientation_for_good(
         qtbot, tmp_path, monkeypatch):
     view = _funestras_playing_their_libraries(qtbot, tmp_path, monkeypatch)
     folder = _stills(tmp_path, "scene-wide", 2, (200, 100))
@@ -883,7 +883,7 @@ def _a_run_watched_on_a_funestra(qtbot, tmp_path, *, alone_in_its_folder=False, 
     return client, job
 
 
-def test_a_run_alone_in_its_folder_double_clicked_goes_to_the_funestra_of_its_shape(
+def test_a_run_alone_in_its_folder_double_clicked_goes_to_the_funestra_of_its_orientation(
         qtbot, tmp_path):
     _a_run_watched_on_a_funestra(qtbot, tmp_path, alone_in_its_folder=True, tall=True)
 
@@ -941,8 +941,8 @@ def test_the_maps_own_verbs_all_reach_the_slideshow(qtbot, tmp_path, monkeypatch
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     _open_portrait_slideshow(qtbot, view, monkeypatch, tmp_path)
     dropped = []
-    monkeypatch.setattr(bridge, "_apply_shape", lambda shape, action, argument, line, said_at:
-                        dropped.append(line) if not answer(view.region_slideshow(shape), action, argument)
+    monkeypatch.setattr(bridge, "_apply_orientation", lambda orientation, action, argument, line, said_at:
+                        dropped.append(line) if not answer(view.region_slideshow(orientation), action, argument)
                         else None)
 
     for verb in ("portrait_seed_loop", "portrait_action_loop", "portrait_no_loop",
@@ -1173,8 +1173,8 @@ def _view_with_funestras_and_bridge(qtbot, tmp_path):
 
 
 def _stations_dealt(tmp_path) -> list[int]:
-    return [len(read_radio(radio_file_for(tmp_path / f"{shape}.tsv")))
-            for shape in ("portrait", "landscape")]
+    return [len(read_radio(radio_file_for(tmp_path / f"{orientation}.tsv")))
+            for orientation in ("portrait", "landscape")]
 
 
 def test_the_moment_this_app_is_up_each_funestra_it_was_handed_is_dealt_its_radio(
@@ -1246,8 +1246,8 @@ class _GalleryAsked:
     def __init__(self) -> None:
         self.asked: list[tuple[str, str]] = []
 
-    def fill_the_region(self, shape: str) -> None:
-        self.asked.append(("fill", shape))
+    def fill_the_region(self, orientation: str) -> None:
+        self.asked.append(("fill", orientation))
 
     def run_spoken_command(self, text: str, said_at) -> None:
         self.asked.append(("say", text))
@@ -1255,15 +1255,15 @@ class _GalleryAsked:
     def taking_a_request(self) -> bool:
         return False
 
-    def region_slideshow(self, shape: str):
+    def region_slideshow(self, orientation: str):
         return None
 
     def set_room_paused(self, paused: bool) -> None:
         self.asked.append(("paused", str(paused)))
 
 
-def _fill(shape: str) -> str:
-    return spelled_for(shape, contract.OPEN_SLIDESHOW)
+def _fill(orientation: str) -> str:
+    return spelled_for(orientation, contract.OPEN_SLIDESHOW)
 
 
 def test_before_core_is_built_a_satellite_gets_its_list_and_what_needs_core_waits_in_order(

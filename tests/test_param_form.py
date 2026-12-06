@@ -28,7 +28,7 @@ from shared_ui.tooltip_shape import shaped
 
 import origenerator.gui.param_form as pf
 from origenerator.box_breaks import BOX_BREAK
-from origenerator.gallery.shapes import LANDSCAPE, PORTRAIT
+from origenerator.gallery.orientations import LANDSCAPE, PORTRAIT
 from origenerator.gui import (
     diff_text,
     file_pick,
@@ -510,7 +510,7 @@ def test_a_thumbnail_keeps_its_own_colors_on_the_row_under_the_mouse(qtbot, tmp_
     ((400, 800), lambda middle, edge: (edge, middle), lambda middle, edge: (middle, edge + 4)),
     ((800, 400), lambda middle, edge: (middle, edge), lambda middle, edge: (edge + 4, middle)),
 ])
-def test_a_seed_nothing_was_made_with_shows_a_blank_of_the_shape_it_would_make(
+def test_a_seed_nothing_was_made_with_shows_a_blank_of_the_orientation_it_would_make(
         qtbot, size, beside, within):
     _form, field = _seed_form(qtbot, [SeedUse(30, None, size)])
     field.showPopup()
@@ -619,7 +619,7 @@ def test_the_closed_seed_shows_the_thumbnail_of_the_item_its_seed_came_from(qtbo
     assert _middle_of(form._widgets["seed"]._thumbnail.pixmap()) == QColor("red")
 
 
-def test_the_closed_seed_shows_a_blank_of_the_tabs_shape_for_a_seed_nothing_made(qtbot):
+def test_the_closed_seed_shows_a_blank_of_the_tabs_orientation_for_a_seed_nothing_made(qtbot):
     form = ParamForm([ParamDef("seed", "Seed", "seed", 0),
                       ParamDef("width", "Width", "int", 400, max_val=4096),
                       ParamDef("height", "Height", "int", 800, max_val=4096)])
@@ -643,7 +643,7 @@ def test_the_derived_size_follows_the_field_the_workflow_sizes_itself_off(qtbot)
     assert form._unlock_btn.toolTip() == "Unlock to override the size derived from the video to perform"
 
 
-def test_the_closed_seed_takes_the_start_images_shape_the_moment_it_is_picked(qtbot):
+def test_the_closed_seed_takes_the_start_images_orientation_the_moment_it_is_picked(qtbot):
     form = ParamForm([ParamDef("input_image", "Start image", "image", ""),
                       ParamDef("seed", "Seed", "seed", 0)], WorkflowTraits(size_deriver=lambda values: (400, 800) if values.get("input_image") else None))
     qtbot.addWidget(form)
@@ -853,10 +853,10 @@ def _dimension_defs():
 
 def _size_heading_wears(form, orientation) -> bool:
     mark = form._sections["Size"]._header._mark
-    return mark is not None and mark.toImage() == folder_icons.shape_mark(orientation).toImage()
+    return mark is not None and mark.toImage() == folder_icons.orientation_mark(orientation).toImage()
 
 
-def test_the_size_heading_wears_the_frame_of_the_shape_the_size_makes(qtbot):
+def test_the_size_heading_wears_the_frame_of_the_orientation_the_size_makes(qtbot):
     form = ParamForm(_dimension_defs())
     qtbot.addWidget(form)
     assert _size_heading_wears(form, LANDSCAPE)
@@ -1063,7 +1063,7 @@ def test_unlock_toggle_sits_between_the_rows_and_clears_the_labels(qtbot):
     _assert_it_sits_in_the_labels_room_clear_of_their_words(form, btn)
 
 
-def test_a_size_read_off_the_start_image_puts_that_shape_on_the_size_heading(qtbot):
+def test_a_size_read_off_the_start_image_puts_that_orientation_on_the_size_heading(qtbot):
     form = _sized_form(qtbot, size=(464, 912))
     assert form._sections["Size"]._header._mark is None
 

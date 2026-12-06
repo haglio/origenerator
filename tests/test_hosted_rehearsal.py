@@ -18,13 +18,13 @@ def a_hosted_launch_in(folder: Path) -> list[str]:
     return [
         contract.MODE_FLAG,
         *rect(contract.MAIN_RECT_PREFIX, 0),
-        *(word for shape, prefix in contract.REGION_RECT_PREFIXES.items()
-          for word in rect(prefix, 2560 if shape == "portrait" else 4000)),
+        *(word for orientation, prefix in contract.REGION_RECT_PREFIXES.items()
+          for word in rect(prefix, 2560 if orientation == "portrait" else 4000)),
         contract.TASKBAR_IDENTITY_FLAG, "Invented.Session.Identity",
         *(word for name in contract.SESSION_FILES
           for word in (f"--{name}", str(folder / f"{name}.txt"))),
-        *(word for shape in contract.SHAPES
-          for flag in (*contract.funestra_flags(shape), *contract.message_flags(shape))
+        *(word for orientation in contract.ORIENTATIONS
+          for flag in (*contract.funestra_flags(orientation), *contract.message_flags(orientation))
           for word in (flag, str(folder / f"{flag.removeprefix('--')}.txt"))),
     ]
 
@@ -45,5 +45,5 @@ def test_a_rehearsal_that_meets_an_error_filling_a_satellite_fails_with_its_last
 
     said = capfd.readouterr().err
     assert failed != 0
-    assert any(f"TypeError: an invented fault filling the {shape} Satellite" in said
-               for shape in contract.SHAPES), said
+    assert any(f"TypeError: an invented fault filling the {orientation} Satellite" in said
+               for orientation in contract.ORIENTATIONS), said

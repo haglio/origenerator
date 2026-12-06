@@ -116,23 +116,23 @@ _SIZE = [ParamDef("width", "Width", ParamType.INT, 1024, min_val=512, max_val=20
          ParamDef("height", "Height", ParamType.INT, 1024, min_val=512, max_val=2048, step=16)]
 
 
-@pytest.mark.parametrize(("width", "height", "shape"), [
+@pytest.mark.parametrize(("width", "height", "orientation"), [
     (720, 1280, "portrait (taller than wide)"),
     (1280, 720, "landscape (wider than tall)"),
     (1024, 1024, "square"),
 ])
-def test_width_and_height_are_told_together_as_the_shape_they_make(width, height, shape):
+def test_width_and_height_are_told_together_as_the_orientation_they_make(width, height, orientation):
     text = request_settings.as_told(
         request_settings.settings_to_tell(_SIZE, {"width": width, "height": height}))
 
     assert text.endswith(
-        f"Width {width} and Height {height} together make the image {shape}. Portrait, "
+        f"Width {width} and Height {height} together make the image {orientation}. Portrait, "
         "landscape and square are a matter of Width and Height and never of the prompts: portrait "
         "means Height greater than Width, landscape means Width greater than Height, square means "
         "the two equal, so to make a landscape image portrait or the reverse, swap the two numbers.")
 
 
-def test_without_both_width_and_height_no_shape_is_told():
+def test_without_both_width_and_height_no_orientation_is_told():
     text = request_settings.as_told(request_settings.settings_to_tell(_SIZE[:1], {"width": 720}))
 
     assert "portrait" not in text

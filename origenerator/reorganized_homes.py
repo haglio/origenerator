@@ -7,14 +7,14 @@ from pathlib import Path
 
 from app_support import library_layout
 from app_support.json_store import locked_update, read_json_or_empty
-from shared_ui.orientation import orientation_of_size as shape_of_size
+from shared_ui.orientation import orientation_of_size
 
 from origenerator.media import MediaType, image_size, media_type_from_filename, video_frame_size
 from origenerator.output_places import IMAGES
 
 VIDEOS_KIND = "video"
 MADE_HERE = "origenerator"
-_SHAPE_OF_WHAT_CANNOT_BE_MEASURED = "landscape"
+_ORIENTATION_OF_WHAT_CANNOT_BE_MEASURED = "landscape"
 _NOT_ALLOWED_IN_A_FOLDER_NAME = re.compile(r'[\s<>:"/\|?*]')
 
 
@@ -44,14 +44,14 @@ def _folder_named(shown_as: str) -> str:
     return _NOT_ALLOWED_IN_A_FOLDER_NAME.sub("_", shown_as)
 
 
-def shape_of_a_saved_file(saved: Path) -> str | None:
+def orientation_of_a_saved_file(saved: Path) -> str | None:
     size = video_frame_size(saved) if media_type_from_filename(saved.name) == MediaType.VIDEO else image_size(saved)
-    return None if size is None else shape_of_size(*size)
+    return None if size is None else orientation_of_size(*size)
 
 
 def home_of_what_a_workflow_makes(*, workflow_name: str, shown_as: str, videos_are_kept_among: str,
                                   folders: WorkflowFolders,
-                                  shape_of: Callable[[Path], str | None],
+                                  orientation_of: Callable[[Path], str | None],
                                   stage: str = library_layout.ORIGINALS,
                                   enhanced_from: Path | None = None) -> Callable[[str, Path], str]:
     kept_among = {IMAGES: library_layout.IMAGES, VIDEOS_KIND: videos_are_kept_among}
@@ -60,22 +60,22 @@ def home_of_what_a_workflow_makes(*, workflow_name: str, shown_as: str, videos_a
         if kind not in kept_among:
             return kind
         return _as_a_subfolder(_enhanced_place_of(enhanced_from) or _made_by_a_model(
-            stage, kept_among[kind], shape_of(saved), MADE_HERE, folders.of(workflow_name, shown_as=shown_as)))
+            stage, kept_among[kind], orientation_of(saved), MADE_HERE, folders.of(workflow_name, shown_as=shown_as)))
     return home_of
 
 
-def home_of_a_sites_images(site: str, *, shape_of: Callable[[Path], str | None]) -> Callable[[str, Path], str]:
+def home_of_a_sites_images(site: str, *, orientation_of: Callable[[Path], str | None]) -> Callable[[str, Path], str]:
     def home_of(kind: str, saved: Path) -> str:
         if kind != IMAGES:
             return kind
         return _as_a_subfolder(_made_by_a_model(
-            library_layout.ORIGINALS, library_layout.IMAGES, shape_of(saved), library_layout.EXTERNAL_SITE, site))
+            library_layout.ORIGINALS, library_layout.IMAGES, orientation_of(saved), library_layout.EXTERNAL_SITE, site))
     return home_of
 
 
-def _made_by_a_model(stage: str, kept_among: str, shape: str | None, category: str,
+def _made_by_a_model(stage: str, kept_among: str, orientation: str | None, category: str,
                      subcategory: str) -> library_layout.Place:
-    return library_layout.Place(stage, kept_among, library_layout.FLAT, shape or _SHAPE_OF_WHAT_CANNOT_BE_MEASURED,
+    return library_layout.Place(stage, kept_among, library_layout.FLAT, orientation or _ORIENTATION_OF_WHAT_CANNOT_BE_MEASURED,
                                 library_layout.AI, category, subcategory)
 
 

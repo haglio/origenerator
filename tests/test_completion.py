@@ -177,7 +177,7 @@ def test_a_finished_run_is_filed_in_the_library_before_its_thumbnail_is_drawn(tm
     assert Path(thumb).is_file()
 
 
-def test_in_a_reorganized_library_a_finished_image_is_filed_among_the_originals_by_its_shape(tmp_path):
+def test_in_a_reorganized_library_a_finished_image_is_filed_among_the_originals_by_its_orientation(tmp_path):
     library = tmp_path / "library"
     places = OutputPlaces(comfyui=tmp_path / "comfyui saves", images=library / "images",
                           videos=library / "videos", scripts=library / "scripts",

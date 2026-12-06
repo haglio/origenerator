@@ -13,7 +13,7 @@ from tests.genau_support import FlicksLibrary, looping_row
 from tests.motion_doubles import FakeMotion
 from tests.own_funestra_support import EachTime, standalone
 
-SHAPE = "portrait"
+ORIENTATION = "portrait"
 
 
 class _Gallery:
@@ -39,14 +39,14 @@ def _shown(tmp_path, *, rows=("one", "two"), items=("a.mp4", "b.mp4", "c.mp4"), 
     for name in rows:
         library.file_of(name).write_bytes(b"made up")
     gallery = _Gallery()
-    up = standalone(_slides(tmp_path / "slides", items), shape=SHAPE, actions=actions,
+    up = standalone(_slides(tmp_path / "slides", items), orientation=ORIENTATION, actions=actions,
                     genau=GenauSources(library=lambda: library, is_favorite=lambda _id: False,
                                        unfavorite=lambda _id: None, trash=gallery.trash,
                                        flip=lambda _id, _flipped: None,
                                        name_of=lambda prompt_id: prompt_id,
                                        motion=FakeMotion(),
                                        flick_words=lambda: ("twirl", "twirls")))
-    up.shown.wear_the_hud(SHAPE)
+    up.shown.wear_the_hud(ORIENTATION)
     up.tick_the_funestra()
     return up, library, gallery
 
@@ -95,7 +95,7 @@ def test_back_in_kino_the_osr2_is_told_the_slideshows_video_plays_again(tmp_path
 
 def test_the_kino_selector_brings_the_slideshow_back_where_it_was(tmp_path):
     up, _library, _gallery = _shown(tmp_path)
-    up.shown.press(f"{SHAPE}_next")
+    up.shown.press(f"{ORIENTATION}_next")
     up.tick_the_funestra()
     before = up.funestra.playback.current_video
     up.shown.press("genau_activate")

@@ -27,12 +27,12 @@ from shared_ui.spacing import (
 )
 
 from origenerator import ui_scale
-from origenerator.gallery.shapes import (
+from origenerator.gallery.orientations import (
     BOTH,
     LANDSCAPE,
+    ORIENTATION_LABELS,
+    ORIENTATIONS_AND_BOTH,
     SEPARATE,
-    SHAPE_LABELS,
-    SHAPES_AND_BOTH,
     TOGETHER,
 )
 from origenerator.gallery.tree import ALL_KEY
@@ -50,9 +50,9 @@ _ROOM_BESIDE_A_MARK = 1  # Qt at Fun Time's 18/28 scale cuts the last column of 
 
 _SEPARATE_WORD = "Separate"
 _TOGETHER_WORD = "Together"
-_SEPARATE_TIP = ("A list for each shape — Portrait and Landscape apart, so a "
-                 "slideshow started in one plays that shape alone")
-_TOGETHER_TIP = ("One list of both shapes, for a slideshow that mixes portrait and "
+_SEPARATE_TIP = ("A list for each orientation — Portrait and Landscape apart, so a "
+                 "slideshow started in one plays that orientation alone")
+_TOGETHER_TIP = ("One list of both orientations, for a slideshow that mixes portrait and "
                  "landscape items")
 _CURRENT_FOLDER_TIP = "Scroll the current folder into view"
 _TOP_TIP = "Scroll to the top"
@@ -118,11 +118,11 @@ class _ScrollButtons(QHBoxLayout):
         self.up_arrow.setEnabled(tree.verticalScrollBar().value() > 0)
 
 
-def _heading(shape: str, scroll_buttons: _ScrollButtons | None) -> QFrame:
+def _heading(orientation: str, scroll_buttons: _ScrollButtons | None) -> QFrame:
     heading = QFrame()
     heading.setObjectName("treeSectionLabel")
-    heading.setToolTip(f"Everything {shape}-shaped — its own collections, folders and "
-                       f"library. A slideshow started here plays {shape} items alone.")
+    heading.setToolTip(f"Everything in {orientation} orientation — its own collections, folders and "
+                       f"library. A slideshow started here plays {orientation} items alone.")
 
     row = QHBoxLayout(heading)
     row.setContentsMargins(GAP_SMALL, 0, 0, 0)
@@ -135,12 +135,12 @@ def _heading(shape: str, scroll_buttons: _ScrollButtons | None) -> QFrame:
 
     mark = QLabel()
     mark.setObjectName("treeSectionMark")
-    mark.setPixmap(folder_icons.shape_mark(shape))
+    mark.setPixmap(folder_icons.orientation_mark(orientation))
     mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
     mark.setFixedWidth(mark.pixmap().width() + 2 * _ROOM_BESIDE_A_MARK)
     named.addWidget(mark)
 
-    name = QLabel(SHAPE_LABELS[shape])
+    name = QLabel(ORIENTATION_LABELS[orientation])
     name.setObjectName("treeSectionName")
     named.addWidget(name)
     row.addStretch(1)
@@ -158,7 +158,7 @@ def _rule() -> QFrame:
 
 
 class SplitFolderTree(QWidget):
-    shapes_changed = Signal()
+    orientations_changed = Signal()
     currentItemChanged = Signal(object, object)
     itemSelectionChanged = Signal()
     favorite_clicked = Signal(object)
@@ -173,17 +173,17 @@ class SplitFolderTree(QWidget):
         self._takes_folder = takes_folder
         self._trees: dict[str, FolderTree] = {}
         self._sections: dict[str, QWidget] = {}
-        self._shapes = SEPARATE
+        self._orientations = SEPARATE
         self._chosen = SEPARATE
         self._active = SEPARATE[0]
-        self.over_the_lists = _ScrollButtons(lambda: self._trees[self._shapes[0]])
+        self.over_the_lists = _ScrollButtons(lambda: self._trees[self._orientations[0]])
         self.over_landscape = _ScrollButtons(lambda: self._trees[LANDSCAPE], gap_under=GAP_MEDIUM)
 
         self._splitter = PaneSplitter(Qt.Orientation.Vertical, "side_sections")
-        for shape in SHAPES_AND_BOTH:
-            self._splitter.addWidget(self._build_section(group_role, shape))
+        for orientation in ORIENTATIONS_AND_BOTH:
+            self._splitter.addWidget(self._build_section(group_role, orientation))
             self._splitter.setStretchFactor(len(self._trees) - 1, 1)
-        self._splitter.setSizes([_AS_TALL_AS_ANY_SCREEN] * len(SHAPES_AND_BOTH))
+        self._splitter.setSizes([_AS_TALL_AS_ANY_SCREEN] * len(ORIENTATIONS_AND_BOTH))
 
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
@@ -217,59 +217,59 @@ class SplitFolderTree(QWidget):
 
     def _build_radio(self) -> QWidget:
         separate = _Choice(_SEPARATE_WORD, folder_icons.separate_mark, _SEPARATE_TIP)
-        together = _Choice(_TOGETHER_WORD, partial(folder_icons.shape_mark, BOTH), _TOGETHER_TIP)
+        together = _Choice(_TOGETHER_WORD, partial(folder_icons.orientation_mark, BOTH), _TOGETHER_TIP)
         self.separate_button = separate.button
         self.together_button = together.button
         radio = QButtonGroup(self)
         radio.setExclusive(True)
         choices = QWidget()
         FlowLayout(choices)
-        for choice, shapes in ((separate, SEPARATE), (together, TOGETHER)):
-            choice.button.clicked.connect(lambda _checked, s=shapes: self.choose_shapes(s))
+        for choice, orientations in ((separate, SEPARATE), (together, TOGETHER)):
+            choice.button.clicked.connect(lambda _checked, s=orientations: self.choose_orientations(s))
             radio.addButton(choice.button)
             choices.layout().addWidget(choice)
         return choices
 
     @property
-    def shapes(self) -> tuple[str, ...]:
-        return self._shapes
+    def orientations(self) -> tuple[str, ...]:
+        return self._orientations
 
     @property
     def chosen_sides(self) -> tuple[str, ...]:
         return self._chosen
 
-    def choose_shapes(self, shapes) -> None:
-        self._chosen = tuple(shapes)
+    def choose_orientations(self, orientations) -> None:
+        self._chosen = tuple(orientations)
         self._redraw()
 
     def _redraw(self) -> None:
-        if self._chosen == self._shapes:
+        if self._chosen == self._orientations:
             return
         self._show_sections(self._chosen)
-        self.shapes_changed.emit()
+        self.orientations_changed.emit()
 
-    def _show_sections(self, shapes) -> None:
-        self._shapes = tuple(shapes)
-        for shape, section in self._sections.items():
-            section.setVisible(shape in self._shapes)
-        if self._active not in self._shapes:
-            self._active = self._shapes[0]
-        self.separate_button.setChecked(self._shapes == SEPARATE)
-        self.together_button.setChecked(self._shapes == TOGETHER)
+    def _show_sections(self, orientations) -> None:
+        self._orientations = tuple(orientations)
+        for orientation, section in self._sections.items():
+            section.setVisible(orientation in self._orientations)
+        if self._active not in self._orientations:
+            self._active = self._orientations[0]
+        self.separate_button.setChecked(self._orientations == SEPARATE)
+        self.together_button.setChecked(self._orientations == TOGETHER)
         self._gray_the_scroll_buttons()
 
     def _gray_the_scroll_buttons(self) -> None:
         for pair in (self.over_the_lists, self.over_landscape):
             pair.gray_what_would_do_nothing()
 
-    def _build_section(self, group_role, shape: str) -> QWidget:
+    def _build_section(self, group_role, orientation: str) -> QWidget:
         section = QWidget()
         column = QVBoxLayout(section)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
-        if shape in SEPARATE:
+        if orientation in SEPARATE:
             column.addWidget(_heading(
-                shape, self.over_landscape if shape == LANDSCAPE else None))
+                orientation, self.over_landscape if orientation == LANDSCAPE else None))
         else:
             column.addSpacing(GAP_MEDIUM - _GAP_UNDER_THE_CHOICES)
         column.addWidget(_rule())
@@ -281,9 +281,9 @@ class SplitFolderTree(QWidget):
         tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         tree.setMinimumHeight(_MIN_SECTION_HEIGHT)
         tree.customContextMenuRequested.connect(
-            lambda pos, t=tree, s=shape: self._on_context_menu(t, pos, s))
+            lambda pos, t=tree, s=orientation: self._on_context_menu(t, pos, s))
         tree.currentItemChanged.connect(
-            lambda current, previous, s=shape: self._on_current(s, current, previous))
+            lambda current, previous, s=orientation: self._on_current(s, current, previous))
         tree.itemSelectionChanged.connect(self.itemSelectionChanged)
         tree.favorite_clicked.connect(self.favorite_clicked)
         tree.delete_clicked.connect(self.delete_clicked)
@@ -294,30 +294,30 @@ class SplitFolderTree(QWidget):
             moved.connect(self._gray_the_scroll_buttons)
         column.addWidget(tree, 1)
 
-        self._trees[shape] = tree
-        self._sections[shape] = section
+        self._trees[orientation] = tree
+        self._sections[orientation] = section
         return section
 
-    def root_for(self, shape: str):
-        return self._trees[shape].invisibleRootItem()
+    def root_for(self, orientation: str):
+        return self._trees[orientation].invisibleRootItem()
 
-    def shape_of_item(self, item) -> str | None:
+    def orientation_of_item(self, item) -> str | None:
         holder = item.treeWidget() if item is not None else None
-        return next((shape for shape, tree in self._trees.items() if tree is holder), None)
+        return next((orientation for orientation, tree in self._trees.items() if tree is holder), None)
 
     def landing_on(self, item, mime, source):
-        shape = self.shape_of_item(item)
-        return self._trees[shape].landing_on(item, mime, source) if shape is not None else None
+        orientation = self.orientation_of_item(item)
+        return self._trees[orientation].landing_on(item, mime, source) if orientation is not None else None
 
-    def _on_current(self, shape: str, current, previous) -> None:
-        if current is not None and shape != self._active:
-            self._active = shape
-            self._release_all_but(shape)
+    def _on_current(self, orientation: str, current, previous) -> None:
+        if current is not None and orientation != self._active:
+            self._active = orientation
+            self._release_all_but(orientation)
         self.currentItemChanged.emit(current, previous)
 
-    def _release_all_but(self, shape: str) -> None:
+    def _release_all_but(self, orientation: str) -> None:
         for other, tree in self._trees.items():
-            if other != shape:
+            if other != orientation:
                 self._release(tree)
 
     def _release(self, tree) -> None:
@@ -329,9 +329,9 @@ class SplitFolderTree(QWidget):
         finally:
             tree.blockSignals(blocked)
 
-    def _on_context_menu(self, tree, pos, shape: str) -> None:
+    def _on_context_menu(self, tree, pos, orientation: str) -> None:
         self.context_menu_requested.emit(tree.itemAt(pos), tree.viewport().mapToGlobal(pos),
-                                         shape)
+                                         orientation)
 
     def currentItem(self):
         current = self._trees[self._active].currentItem()
@@ -341,24 +341,24 @@ class SplitFolderTree(QWidget):
                      if tree.currentItem() is not None), None)
 
     def is_current(self, item) -> bool:
-        shape = self.shape_of_item(item)
-        return shape is not None and self._trees[shape].currentItem() is item
+        orientation = self.orientation_of_item(item)
+        return orientation is not None and self._trees[orientation].currentItem() is item
 
     def setCurrentItem(self, item, column=0, command=None) -> None:
-        shape = self.shape_of_item(item)
-        if shape is None:
+        orientation = self.orientation_of_item(item)
+        if orientation is None:
             return
-        self._release_all_but(shape)
-        self._active = shape
-        self._trees[shape].setCurrentItem(item, column, command)
+        self._release_all_but(orientation)
+        self._active = orientation
+        self._trees[orientation].setCurrentItem(item, column, command)
 
     def scroll_places(self) -> dict[str, int]:
-        return {shape: tree.verticalScrollBar().value() for shape, tree in self._trees.items()}
+        return {orientation: tree.verticalScrollBar().value() for orientation, tree in self._trees.items()}
 
     def scroll_back_to(self, places: dict[str, int]) -> None:
-        for shape, value in places.items():
-            if shape in self._trees:
-                self._trees[shape].verticalScrollBar().setValue(value)
+        for orientation, value in places.items():
+            if orientation in self._trees:
+                self._trees[orientation].verticalScrollBar().setValue(value)
 
     def selected_folder_keys(self) -> list[str]:
         return [key for tree in self._trees.values() for key in tree.selected_folder_keys()]

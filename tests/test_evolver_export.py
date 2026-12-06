@@ -191,7 +191,7 @@ def _an_original(library: Path, name: str = "made_00001.mp4") -> Path:
 
 
 class TestTheInboxOfAReorganizedLibrary:
-    def test_a_sent_video_is_copied_to_its_own_place_among_the_inbox_with_no_shape_named(self, tmp_path):
+    def test_a_sent_video_is_copied_to_its_own_place_among_the_inbox_with_no_orientation_named(self, tmp_path):
         video = _an_original(tmp_path)
 
         landed = evolver_export.InboxOfAReorganizedLibrary().hand_over(video, "any lane")

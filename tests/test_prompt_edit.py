@@ -401,14 +401,14 @@ def test_notes_still_being_taken_are_not_told_yet():
 def test_the_answer_asked_for_is_a_list_of_changes_each_naming_his_words():
     content = build_request_messages("a woman, tan", "", "no tan lines", WhatIsKnown(), "S")[1]["content"]
 
-    shape = content.rsplit("\n\n", 1)[1]
-    assert shape.startswith('Reply with only a JSON object: {"changes": [...]}.')
-    assert "note" not in shape
-    assert '"for": "<his words>"' in shape
-    assert "thrown away" in shape
-    assert '{"more": "<the part of the positive prompt' in shape
-    assert '{"gone": "<the thing he wants gone, bare>"' in shape
-    assert shape.endswith('When nothing should change, "changes" is an empty list and "why" '
+    orientation = content.rsplit("\n\n", 1)[1]
+    assert orientation.startswith('Reply with only a JSON object: {"changes": [...]}.')
+    assert "note" not in orientation
+    assert '"for": "<his words>"' in orientation
+    assert "thrown away" in orientation
+    assert '{"more": "<the part of the positive prompt' in orientation
+    assert '{"gone": "<the thing he wants gone, bare>"' in orientation
+    assert orientation.endswith('When nothing should change, "changes" is an empty list and "why" '
                           'says to him, in one sentence, why nothing should change.')
     assert "..." not in content.rsplit("\n\n", 1)[0]
 

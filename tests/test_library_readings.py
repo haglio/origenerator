@@ -12,7 +12,7 @@ from origenerator.library_readings import LibraryReadings, read_whole
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests.real_db import database_in, put_rows
 
-_SHAPES = ("landscape", "portrait")
+_ORIENTATIONS = ("landscape", "portrait")
 
 
 def _image(prompt_id: str) -> dict:
@@ -38,8 +38,8 @@ def test_taking_a_read_lists_its_rows_and_publishes_their_names_once(tmp_path):
     readings, _db, published = _readings(tmp_path, _image("a"), _image("b"))
     rows, meta = readings.read()
 
-    taken = readings.take(rows, meta, _SHAPES)
-    readings.take(rows, meta, _SHAPES)
+    taken = readings.take(rows, meta, _ORIENTATIONS)
+    readings.take(rows, meta, _ORIENTATIONS)
 
     assert sorted(row["prompt_id"] for row in taken.rows) == ["a", "b"]
     assert readings.live_ids == {"a", "b"}
@@ -51,7 +51,7 @@ def test_a_read_taken_before_the_gallery_redrew_is_no_news(tmp_path):
     readings, db, _published = _readings(tmp_path, _image("a"))
     stale = read_whole(db)
     read_at = readings.drawn_version
-    readings.take(*readings.read(), _SHAPES)
+    readings.take(*readings.read(), _ORIENTATIONS)
 
     assert readings.is_news(stale, read_at) is False
 
@@ -69,7 +69,7 @@ def test_a_read_that_differs_from_the_last_one_is_news_once(tmp_path):
 
 def test_an_edit_the_gallery_made_to_a_folders_record_is_no_news_when_read_back(tmp_path):
     readings, db, _published = _readings(tmp_path, _image("a"))
-    readings.take(*readings.read(), _SHAPES)
+    readings.take(*readings.read(), _ORIENTATIONS)
     readings.moved_to(*readings.read())
     db.set_folder_favorite("image/sdxl_t2i", True)
     readings.folder_meta["image/sdxl_t2i"] = {"custom_name": None, "favorite": True}
@@ -81,7 +81,7 @@ def test_an_edit_the_gallery_made_to_a_folders_record_is_no_news_when_read_back(
 
 def test_a_row_is_found_among_the_listed_and_then_among_those_held_in_trash(tmp_path):
     readings, _db, _published = _readings(tmp_path, _image("a"))
-    readings.take(*readings.read(), _SHAPES)
+    readings.take(*readings.read(), _ORIENTATIONS)
 
     assert readings.row_for("a")["prompt_id"] == "a"
     assert readings.row_for("nobody") is None
@@ -148,7 +148,7 @@ def test_the_leaf_folders_are_those_of_the_sides_the_last_read_was_taken_for(tmp
     readings, _db, _published = _readings(tmp_path, _image("a"), _image("b"))
     assert readings.leaf_folders({"any folder"}) == {}
 
-    readings.take(*readings.read(), _SHAPES)
+    readings.take(*readings.read(), _ORIENTATIONS)
 
     keys = {leaf.key for shape in _SHAPES for leaf in gallery.leaf_folders(readings.reading.tree(shape))}
     [in_the_one_leaf] = readings.leaf_folders(keys).values()
@@ -231,7 +231,7 @@ def test_rows_read_and_found_moved_are_not_fingerprinted_again_when_taken(tmp_pa
     rows, meta = readings.read()
 
     readings.moved_to(rows, meta)
-    readings.take(rows, meta, _SHAPES)
+    readings.take(rows, meta, _ORIENTATIONS)
 
     assert counted == [2], "the fingerprint walks every row, so a rebuild works it out once"
 
@@ -242,7 +242,7 @@ def test_rows_the_poll_fingerprinted_are_not_fingerprinted_again_when_taken(tmp_
     counted = _counting_fingerprints(monkeypatch)
 
     assert readings.is_news(read, readings.drawn_version) is True
-    readings.take(read.rows, read.meta, _SHAPES)
+    readings.take(read.rows, read.meta, _ORIENTATIONS)
 
     assert counted == []
 
@@ -277,7 +277,7 @@ def test_a_library_read_files_by_the_reading_it_holds_without_listing_again(
         tmp_path, monkeypatch):
     image, video = _a_start_frame_and_its_video()
     readings, db, _published = _readings(tmp_path, image, video)
-    readings.take(*readings.read(), _SHAPES)
+    readings.take(*readings.read(), _ORIENTATIONS)
     listed = []
     listing = db.list_generations
     monkeypatch.setattr(db, "list_generations", lambda: listed.append(1) or listing())
@@ -292,11 +292,11 @@ def test_a_reading_writes_its_new_item_numbers_where_it_is_worked_out_never_wher
         tmp_path, monkeypatch):
     readings, db, _published = _readings(tmp_path, _image("a"), _image("b"))
     rows, meta = readings.read()
-    prepared = readings.prepare(rows, meta, _SHAPES, readings._fingerprint_of(rows, meta))
+    prepared = readings.prepare(rows, meta, _ORIENTATIONS, readings._fingerprint_of(rows, meta))
     written = []
     monkeypatch.setattr(db, "record_item_numbers", written.append)
 
-    readings.take(rows, meta, _SHAPES, prepared)
+    readings.take(rows, meta, _ORIENTATIONS, prepared)
 
     assert (written, sorted(db.list_item_numbers())) == ([], ["a", "b"]), (
         "the window's thread takes the reading, and a write there waits for any other "
@@ -305,10 +305,10 @@ def test_a_reading_writes_its_new_item_numbers_where_it_is_worked_out_never_wher
 
 def test_a_row_the_library_already_holds_is_handed_on_by_a_read_instead_of_its_copy(tmp_path):
     readings, db, _published = _readings(tmp_path, _image("a"), _image("b"))
-    readings.take(*readings.read(), _SHAPES)
+    readings.take(*readings.read(), _ORIENTATIONS)
     db.set_generation_favorite("b", True)
 
-    read = readings.read_and_prepare(None, _SHAPES)
+    read = readings.read_and_prepare(None, _ORIENTATIONS)
 
     held = readings.reading
     assert [row is held.row_for(row["prompt_id"]) for row in sorted(
@@ -320,18 +320,18 @@ def test_a_row_the_library_already_holds_is_handed_on_by_a_read_instead_of_its_c
 def test_a_library_worked_out_where_it_is_read_leaves_nothing_to_work_out_where_it_is_drawn(
         tmp_path, monkeypatch):
     readings, db, published = _readings(tmp_path, _image("a"), _image("b"))
-    readings.take(*readings.read(), _SHAPES)
+    readings.take(*readings.read(), _ORIENTATIONS)
     put_rows(db, [_image("c")])
-    read = readings.read_and_prepare(None, _SHAPES)
+    read = readings.read_and_prepare(None, _ORIENTATIONS)
     worked_out = []
     for where, name in [(gallery, "recently_worked_folders"), (gallery, "enhancement_recency"),
                         (combine_runs, "rebuildable_videos"), (item_names, "stems_made_as"),
                         (library_views, "JobRows"), (library_readings, "_arrived")]:
         monkeypatch.setattr(where, name, lambda *_a, _name=name, **_kw: worked_out.append(_name))
 
-    library = readings.take(read.rows, read.meta, _SHAPES, read.prepared)
+    library = readings.take(read.rows, read.meta, _ORIENTATIONS, read.prepared)
 
-    drawn = (library.recently_worked(_SHAPES), library.recency, library.animations_made,
+    drawn = (library.recently_worked(_ORIENTATIONS), library.recency, library.animations_made,
              library.job_rows, [row["prompt_id"] for row in readings.just_arrived],
              readings.live_ids)
     assert (worked_out, drawn[-2:], len(published)) == ([], (["c"], {"a", "b", "c"}), 2)
@@ -340,18 +340,18 @@ def test_a_library_worked_out_where_it_is_read_leaves_nothing_to_work_out_where_
 def test_what_was_asked_about_the_map_of_one_reading_is_ready_in_the_next_where_it_is_drawn(
         tmp_path, monkeypatch):
     readings, db, _published = _readings(tmp_path, _image("a"), _image("b"))
-    readings.take(*readings.read(), _SHAPES)
+    readings.take(*readings.read(), _ORIENTATIONS)
     [a, _b] = sorted(readings.reading.rows, key=lambda row: row["prompt_id"])
     readings.reading.nav_index("landscape").seed_group(a)
     readings.reading.group_keys("landscape", by_seed_group=True)
     put_rows(db, [_image("c")])
-    read = readings.read_and_prepare(None, _SHAPES)
+    read = readings.read_and_prepare(None, _ORIENTATIONS)
     worked_out = []
     keyed = gallery.settings_folder_key
     monkeypatch.setattr(gallery, "settings_folder_key",
                         lambda row, index=None: worked_out.append(row) or keyed(row, index))
 
-    library = readings.take(read.rows, read.meta, _SHAPES, read.prepared)
+    library = readings.take(read.rows, read.meta, _ORIENTATIONS, read.prepared)
 
     group = library.nav_index("landscape").seed_group(library.row_for("c"))
     assert (sorted(row["prompt_id"] for row in group),
@@ -385,12 +385,12 @@ def test_a_superseded_reading_is_let_go_of_where_the_next_is_read_never_where_it
 def test_a_list_asked_of_one_reading_is_gathered_for_the_next_where_it_is_read(
         tmp_path, monkeypatch):
     readings, db, _published = _readings(tmp_path, _image("a"))
-    readings.take(*readings.read(), _SHAPES)
+    readings.take(*readings.read(), _ORIENTATIONS)
     readings.reading.in_collection(ALL_ITEMS_KEY, "both", gallery.ALL_KEY)
     _ = readings.reading.image_rows
     put_rows(db, [_image("b")])
-    read = readings.read_and_prepare(None, _SHAPES)
-    library = readings.take(read.rows, read.meta, _SHAPES, read.prepared)
+    read = readings.read_and_prepare(None, _ORIENTATIONS)
+    library = readings.take(read.rows, read.meta, _ORIENTATIONS, read.prepared)
     worked_out = []
     monkeypatch.setattr(Placement, "held_by", lambda *_: worked_out.append("list"))
     monkeypatch.setattr(gallery, "media_type_of_row", lambda _row: worked_out.append("images"))
@@ -403,11 +403,11 @@ def test_a_list_asked_of_one_reading_is_gathered_for_the_next_where_it_is_read(
 def test_the_settings_of_the_images_asked_of_one_reading_are_ready_in_the_next_where_it_is_read(
         tmp_path, monkeypatch):
     readings, db, _published = _readings(tmp_path, _image("a"))
-    readings.take(*readings.read(), _SHAPES)
+    readings.take(*readings.read(), _ORIENTATIONS)
     _ = readings.reading.image_config_index
     put_rows(db, [_image("b")])
-    read = readings.read_and_prepare(None, _SHAPES)
-    library = readings.take(read.rows, read.meta, _SHAPES, read.prepared)
+    read = readings.read_and_prepare(None, _ORIENTATIONS)
+    library = readings.take(read.rows, read.meta, _ORIENTATIONS, read.prepared)
     worked_out = []
     monkeypatch.setattr(gallery, "build_image_config_index", worked_out.append)
 
@@ -421,11 +421,11 @@ def test_the_settings_of_the_images_asked_of_one_reading_are_ready_in_the_next_w
 def test_the_slides_asked_of_one_reading_are_ready_in_the_next_where_a_slideshow_reads_them(
         tmp_path, monkeypatch):
     readings, db, _published = _readings(tmp_path, _image("a"))
-    readings.take(*readings.read(), _SHAPES)
+    readings.take(*readings.read(), _ORIENTATIONS)
     readings.reading.slides_of(readings.reading.rows)
     put_rows(db, [_image("b")])
-    read = readings.read_and_prepare(None, _SHAPES)
-    library = readings.take(read.rows, read.meta, _SHAPES, read.prepared)
+    read = readings.read_and_prepare(None, _ORIENTATIONS)
+    library = readings.take(read.rows, read.meta, _ORIENTATIONS, read.prepared)
     resolved = []
     monkeypatch.setattr(gallery, "resolve_preview", lambda row, _places: resolved.append(row))
 
@@ -439,11 +439,11 @@ def test_the_slides_asked_of_one_reading_are_ready_in_the_next_where_a_slideshow
 def test_the_versions_asked_of_one_reading_are_ready_in_the_next_where_a_slideshow_reads_them(
         tmp_path, monkeypatch):
     readings, db, _published = _readings(tmp_path, _image("a"))
-    readings.take(*readings.read(), _SHAPES)
+    readings.take(*readings.read(), _ORIENTATIONS)
     readings.reading.versions_of(readings.reading.rows)
     put_rows(db, [_image("b")])
-    read = readings.read_and_prepare(None, _SHAPES)
-    library = readings.take(read.rows, read.meta, _SHAPES, read.prepared)
+    read = readings.read_and_prepare(None, _ORIENTATIONS)
+    library = readings.take(read.rows, read.meta, _ORIENTATIONS, read.prepared)
     worked_out = []
     monkeypatch.setattr(gallery, "displayed_versions",
                         lambda row, _upscale: worked_out.append(row) or [])

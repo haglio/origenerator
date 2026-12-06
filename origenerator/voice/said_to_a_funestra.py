@@ -7,20 +7,20 @@ from typing import NamedTuple
 from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA, aimed_at
 from voice_core.spelling import run_together
 
-from origenerator.gallery.shapes import SHAPES
+from origenerator.gallery.orientations import ORIENTATIONS
 
 
 class ToTheSlideshow(NamedTuple):
     verb: str
-    shape: str | None = None
+    orientation: str | None = None
 
 
 def _meanings() -> Mapping[str, ToTheSlideshow]:
     meant: dict[str, ToTheSlideshow] = {}
     for phrase, verb in SAID_TO_A_FUNESTRA.items():
         meant[phrase] = ToTheSlideshow(verb)
-        for shape in SHAPES:
-            meant.update(dict.fromkeys(aimed_at(shape, phrase), ToTheSlideshow(verb, shape)))
+        for orientation in ORIENTATIONS:
+            meant.update(dict.fromkeys(aimed_at(orientation, phrase), ToTheSlideshow(verb, orientation)))
     return MappingProxyType(meant)
 
 

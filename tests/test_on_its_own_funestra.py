@@ -33,7 +33,7 @@ from origenerator.gui.funestra_slideshow import Playing
 from origenerator.gui.hud_nav_map import NavMapNeighbors, NavMapRow
 from origenerator.gui.inflight import InFlightItem, RunReading
 from origenerator.gui.on_its_own_funestra import HudWear, PlayerOnItsOwnFunestra
-from origenerator.gui.slideshow_pace import SlideshowPace
+from origenerator.gui.slideshow_clip_seconds import SlideshowClipSeconds
 from origenerator.gui.slideshow_wiring import HudFacts, SlideshowActions
 from origenerator.script_on_the_funestra import DriveScripts
 from origenerator.slideshow import LIVE, Slide, SlideshowFilters, in_order
@@ -1521,32 +1521,32 @@ def test_closing_announces_itself(qtbot):
 
 
 def test_the_osr2_controls_clip_seconds_are_the_app_wide_ones(qtbot):
-    pace = SlideshowPace(parent=None)
-    view = _view(qtbot, pace=pace)
+    clip_seconds = SlideshowClipSeconds(parent=None)
+    view = _view(qtbot, clip_seconds=clip_seconds)
 
-    view.slideshow.step_dwell(-2)
+    view.slideshow.step_clip_seconds(-2)
     _settle(view)
 
-    assert (view.slideshow.dwell_s, pace.seconds, _engine(view).pace_s) == (2, 2, 2)
+    assert (view.slideshow.clip_seconds, clip_seconds.seconds, _engine(view).clip_seconds) == (2, 2, 2)
 
 
 def test_the_clip_seconds_start_at_four():
-    assert SlideshowPace().seconds == 4
+    assert SlideshowClipSeconds().seconds == 4
 
 
 def test_the_clip_seconds_go_no_lower_than_one():
-    pace = SlideshowPace(seconds=0)
-    opened_at = pace.seconds
-    pace.step(-5)
-    assert (opened_at, pace.seconds) == (1, 1)
+    clip_seconds = SlideshowClipSeconds(seconds=0)
+    opened_at = clip_seconds.seconds
+    clip_seconds.step(-5)
+    assert (opened_at, clip_seconds.seconds) == (1, 1)
 
 
-def test_turning_the_pace_up_changes_a_running_slideshow(qtbot):
-    pace = SlideshowPace()
-    view = _view(qtbot, items=[("a.png", "image", "g1"), ("b.png", "image", "g2")], pace=pace)
-    pace.set_seconds(9)
-    assert _engine(view).pace_s == 9
-    assert view.slideshow.dwell_s == 9
+def test_turning_the_clip_seconds_up_changes_a_running_slideshow(qtbot):
+    clip_seconds = SlideshowClipSeconds()
+    view = _view(qtbot, items=[("a.png", "image", "g1"), ("b.png", "image", "g2")], clip_seconds=clip_seconds)
+    clip_seconds.set_seconds(9)
+    assert _engine(view).clip_seconds == 9
+    assert view.slideshow.clip_seconds == 9
 
 
 def test_a_slideshow_opens_on_the_item_it_was_asked_for(qtbot):
@@ -1555,12 +1555,12 @@ def test_a_slideshow_opens_on_the_item_it_was_asked_for(qtbot):
 
 
 
-def test_a_still_slide_is_handed_the_dwell_it_keeps_the_screen_for(qtbot):
+def test_a_still_slide_is_handed_the_clip_seconds_it_keeps_the_screen_for(qtbot):
     view = _view(qtbot, _KEYED)
 
     _press(view, Qt.Key.Key_Right)
 
-    assert _engine(view).pace_s == 4
+    assert _engine(view).clip_seconds == 4
 
 
 def test_locking_a_slide_leaves_it_where_it_is(qtbot):
@@ -1573,26 +1573,26 @@ def test_locking_a_slide_leaves_it_where_it_is(qtbot):
     assert not _will_move_on(view)
 
 
-def test_a_new_pace_reaches_a_locked_slide_without_opening_it_again(qtbot):
+def test_new_clip_seconds_reach_a_locked_slide_without_opening_it_again(qtbot):
     view = _view(qtbot, _KEYED)
     _press(view, Qt.Key.Key_Down)
     opened = list(_engine(view).opened)
 
-    view.slideshow.step_dwell(4)
+    view.slideshow.step_clip_seconds(4)
     _settle(view)
 
-    assert _engine(view).pace_s == 8
+    assert _engine(view).clip_seconds == 8
     assert _engine(view).opened == opened
 
 
-def test_a_new_pace_reaches_the_image_on_screen_without_opening_it_again(qtbot):
+def test_new_clip_seconds_reach_the_image_on_screen_without_opening_it_again(qtbot):
     view = _view(qtbot, _KEYED)
     opened = list(_engine(view).opened)
 
-    view.slideshow.step_dwell(4)
+    view.slideshow.step_clip_seconds(4)
     _settle(view)
 
-    assert _engine(view).pace_s == 8
+    assert _engine(view).clip_seconds == 8
     assert _engine(view).opened == opened
 
 
@@ -1604,7 +1604,7 @@ def test_a_slideshow_reopened_on_a_locked_slide_opens_it_locked(qtbot):
     reopened.slideshow.resume(closed.slideshow.state())
     _settle(reopened)
 
-    assert _engine(reopened).pace_s == 4
+    assert _engine(reopened).clip_seconds == 4
     assert not _will_move_on(reopened)
 
 
@@ -1613,7 +1613,7 @@ def test_a_request_keeps_the_image_on_screen_still_moving_and_its_release_lets_i
 
     view.slideshow.pause_for_request(True, "listening…")
     _settle(view)
-    while_said = (_engine(view).loop_file, _engine(view).pace_s)
+    while_said = (_engine(view).loop_file, _engine(view).clip_seconds)
     view.slideshow.pause_for_request(False)
     _settle(view)
 
@@ -1829,7 +1829,7 @@ def test_a_version_shift_stepped_to_comes_up_still_and_holds_the_slideshow(qtbot
     _shift(view, Qt.Key.Key_Up)
     _runs_out(view)
 
-    assert _engine(view).opened_at_pace[-1] == 0
+    assert _engine(view).opened_at_clip_seconds[-1] == 0
     assert _media_on_screen(view) == original
 
 
@@ -1845,11 +1845,11 @@ def test_a_plain_arrow_after_comparing_versions_sets_the_slideshow_going_again(
     _press(view, arrow)
 
     assert _media_on_screen(view) == other
-    assert _engine(view).opened_at_pace[-1] == 4
+    assert _engine(view).opened_at_clip_seconds[-1] == 4
     assert _will_move_on(view)
 
 
-def test_a_pace_set_while_versions_are_compared_waits_for_the_arrow_that_moves_on(
+def test_clip_seconds_set_while_versions_are_compared_waits_for_the_arrow_that_moves_on(
         qtbot, tmp_path):
     enhanced, original, other = (_png(tmp_path / n) for n in ("e1.png", "src.png", "b.png"))
     view = _view(qtbot, [(enhanced, "image", "id-a"), (other, "image", "id-b")])
@@ -1858,13 +1858,13 @@ def test_a_pace_set_while_versions_are_compared_waits_for_the_arrow_that_moves_o
     _shift(view, Qt.Key.Key_Up)
     opened = list(_engine(view).opened)
 
-    view.slideshow.step_dwell(5)
+    view.slideshow.step_clip_seconds(5)
     _settle(view)
-    held = (_engine(view).pace_s, list(_engine(view).opened))
+    held = (_engine(view).clip_seconds, list(_engine(view).opened))
     _press(view, Qt.Key.Key_Right)
 
     assert held == (0, opened)
-    assert _engine(view).opened_at_pace[-1] == 9
+    assert _engine(view).opened_at_clip_seconds[-1] == 9
 
 
 def test_a_version_landing_while_versions_are_compared_keeps_the_slideshow_held(
@@ -1879,7 +1879,7 @@ def test_a_version_landing_while_versions_are_compared_keeps_the_slideshow_held(
     _settle(view)
     _runs_out(view)
 
-    assert (_engine(view).pace_s, _media_on_screen(view)) == (0, better)
+    assert (_engine(view).clip_seconds, _media_on_screen(view)) == (0, better)
 
 
 def test_comparing_a_videos_versions_holds_the_slideshow_on_them_too(qtbot):
@@ -1916,7 +1916,7 @@ def test_shift_arrows_do_nothing_for_an_image_with_one_version(qtbot, tmp_path):
     _shift(view, Qt.Key.Key_Up)
 
     assert _media_on_screen(view) == lone
-    assert _engine(view).pace_s == view.slideshow.dwell_s
+    assert _engine(view).clip_seconds == view.slideshow.clip_seconds
 
 
 def test_stepping_to_another_image_starts_its_versions_from_the_top(qtbot, tmp_path):
@@ -2190,7 +2190,7 @@ def test_a_request_pauses_the_advance_and_says_so(qtbot):
     assert "Request" in words(view._note)
 
 
-def test_releasing_the_pause_resumes_the_dwell(qtbot):
+def test_releasing_the_pause_resumes_the_clip_seconds(qtbot):
     view = _view(qtbot, _KEYED)
     view.slideshow.pause_for_request(True, "Request…")
     _settle(view)
@@ -2254,7 +2254,7 @@ def test_a_clip_the_backend_cannot_open_does_not_park_the_slideshow(qtbot, tmp_p
     _settle(view)
 
     assert view.slideshow._set.playlist.current()[2] == "i-1", (
-        "a video carries no dwell timer, its own length is its dwell, so a video that never "
+        "a video carries no clip seconds timer, its own length is its clip seconds, so a video that never "
         "reports an end would be a black screen for the rest of the session; it is stepped past "
         "instead")
 
@@ -2623,7 +2623,7 @@ class TestMovingTheSlideshowsHud:
 
         assert moves == ["left", "right", "up", "down"], (
             "both sets of keys move the HUD, the ones a Fun Time session gives its portrait Funestra and its "
-            "landscape one, since a Standalone slideshow can be either shape")
+            "landscape one, since a Standalone slideshow can be either orientation")
 
     @_ARROW_KEYS_OR_WASD
     def test_an_arrow_with_no_ctrl_asks_for_no_move(self, qtbot, arrows):
@@ -2642,29 +2642,29 @@ def test_a_slideshow_opened_while_an_image_of_it_is_being_enhanced_opens_on_it(q
     assert _media_on_screen(view) == "c.png"
 
 
-def test_an_image_being_enhanced_holds_the_screen_for_half_the_pace(qtbot):
+def test_an_image_being_enhanced_holds_the_screen_for_half_the_clip_seconds(qtbot):
     view = _view(qtbot, _THREE, enhancing={"id-a": "running"})
 
     assert _engine(view).held_for == 2
 
 
-def test_an_image_being_made_makes_its_move_at_the_ordinary_pace(qtbot):
+def test_an_image_being_made_makes_its_move_at_the_ordinary_clip_seconds(qtbot):
     view = _view(qtbot, _THREE, enhancing={"id-a": "running"})
 
-    assert _engine(view).pace_s == 4
+    assert _engine(view).clip_seconds == 4
 
 
-def test_the_better_version_landing_on_screen_holds_for_the_whole_pace(qtbot):
+def test_the_better_version_landing_on_screen_holds_for_the_whole_clip_seconds(qtbot):
     view = _view(qtbot, _THREE, enhancing={"id-a": "running"})
 
     view.slideshow.note_enhanced("id-a", "a_enhanced.png")
     _settle(view)
 
     assert _media_on_screen(view) == "a_enhanced.png"
-    assert (_engine(view).pace_s, _engine(view).held_for) == (4, None)
+    assert (_engine(view).clip_seconds, _engine(view).held_for) == (4, None)
 
 
-def test_an_image_still_being_generated_holds_the_screen_for_half_the_pace(qtbot):
+def test_an_image_still_being_generated_holds_the_screen_for_half_the_clip_seconds(qtbot):
     view = _view(qtbot, _THREE)
     view.slideshow.note_generating("id-run", _png_bytes())
     _settle(view)
@@ -2821,7 +2821,7 @@ def test_an_image_come_to_while_it_is_enhanced_opens_on_its_newest_frame(qtbot):
     assert _frame_up(view) == frame_of_b
 
 
-def test_a_slideshow_following_a_run_stays_on_it_when_its_pace_runs_out(qtbot, tmp_path):
+def test_a_slideshow_following_a_run_stays_on_it_when_its_clip_seconds_run_out(qtbot, tmp_path):
     a, b, c = (_png(tmp_path / n) for n in ("a.png", "b.png", "c.png"))
     view = _following(qtbot, [(a, "image", "id-a"), (b, "image", "id-b"), (c, "image", "id-c")], shuffle=in_order)
 
@@ -2843,7 +2843,7 @@ def test_a_locked_image_being_enhanced_is_held_by_the_lock_not_moved_on_early(qt
     _runs_out(view)
     _time_passes(view, 10)
 
-    assert (_engine(view).pace_s, _engine(view).loop_file) == (4, True)
+    assert (_engine(view).clip_seconds, _engine(view).loop_file) == (4, True)
     assert view.slideshow._set.playlist.current()[2] == "id-a"
 
 
@@ -2873,7 +2873,7 @@ def test_an_image_whose_enhancement_stops_comes_back_on_the_move_it_was_on(qtbot
     assert engine.swapped[-1] == Path("a.png")
 
 
-def test_an_image_whose_enhancement_stops_takes_the_whole_pace_again(qtbot):
+def test_an_image_whose_enhancement_stops_takes_the_whole_clip_seconds_again(qtbot):
     view = _view(qtbot, _THREE, enhancing={"id-a": "running"})
     view.slideshow.note_enhancing({"id-a": "running"}, frames={"id-a": _png_bytes()})
     _settle(view)
@@ -3012,10 +3012,10 @@ def test_an_enhancement_landing_on_an_older_version_stepped_to_counts_from_the_n
     assert view.slideshow.hud_item_note == "Enhancement 2/2"
 
 
-def test_the_funestra_takes_the_pace_with_the_pass_it_is_handed(qtbot):
+def test_the_funestra_takes_the_clip_seconds_with_the_pass_it_is_handed(qtbot):
     view = _standalone(_ITEMS, shuffle=lambda order: None)
 
-    assert view.engine.pace_s == 4
+    assert view.engine.clip_seconds == 4
 
 
 def test_a_name_that_cannot_be_worked_out_leaves_the_item_line_blank(qtbot):

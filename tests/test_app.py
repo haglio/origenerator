@@ -1240,7 +1240,7 @@ _MAINTENANCE_PASSES = (
     ("origenerator.importer", "backfill_shared_thumbnails"),
     ("origenerator.log_backfill", "backfill_durations_from_logs"),
     ("origenerator.provenance", "stamp_unstamped"),
-    ("origenerator.item_shape", "record_shapes"),
+    ("origenerator.item_orientation", "record_orientations"),
     ("origenerator.video_lengths", "record_video_lengths"),
     ("origenerator.starting_frames", "give_starting_frames"),
     ("origenerator.former_actions", "fill_in_actions"),

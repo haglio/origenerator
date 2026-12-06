@@ -14,13 +14,13 @@ from origenerator.gallery.collection import (
     POPULATING_KEY,
     POPULATING_LABEL,
 )
-from origenerator.gallery.shapes import LANDSCAPE
+from origenerator.gallery.orientations import LANDSCAPE
 from origenerator.gui import gallery_view as gallery_view_module
 from origenerator.gui.gallery_pane_buttons import POPULATE_TIP
 from origenerator.gui.gallery_tree import TREE_KEY_ROLE
 from origenerator.gui.gallery_view import _GROUP_ROLE, GalleryView
 from origenerator.gui.slideshow_director import _plays_newest_first
-from origenerator.item_shape import shaped_key
+from origenerator.item_orientation import orientation_key
 from tests.gallery_view_support import (
     _SDXL,
     _alls,
@@ -192,7 +192,7 @@ def test_in_the_populating_folder_the_switch_stops_populate_everywhere_then_gray
 
 
 def test_a_slideshow_of_populating_plays_in_order_as_one_of_an_all_folder_does():
-    played_newest_first = [_plays_newest_first(shaped_key(key, LANDSCAPE))
+    played_newest_first = [_plays_newest_first(orientation_key(key, LANDSCAPE))
                            for key in (ALL_ITEMS_KEY, POPULATING_KEY, ENHANCED_KEY)]
 
     assert played_newest_first == [True, True, False]
@@ -211,7 +211,7 @@ def test_with_populate_running_elsewhere_the_switchs_tip_takes_you_to_populating
             "Populate is running in another folder" in told[1]) == ("", True, True), (
         "the tip still says what a press does here, then where else Populate is running")
     assert view.selected_folder_key() == view.toc.collection_item(
-        POPULATING_KEY, view.toc.shape_in_view()).data(0, TREE_KEY_ROLE)
+        POPULATING_KEY, view.toc.orientation_in_view()).data(0, TREE_KEY_ROLE)
 
 
 

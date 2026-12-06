@@ -25,7 +25,7 @@ from origenerator import gallery
 from origenerator.db import Database
 from origenerator.fun_time_mode import FunestraChannel, FunTimeSession, Rect
 from origenerator.gallery.collection import ALL_ITEMS_KEY, ENHANCED_KEY, FAVORITES_KEY
-from origenerator.gallery.shapes import TOGETHER
+from origenerator.gallery.orientations import TOGETHER
 from origenerator.generation_state import GenerationSource
 from origenerator.gui.collapsible_section import FoldHeader
 from origenerator.gui.gallery_view import GalleryView, Shared
@@ -33,8 +33,8 @@ from origenerator.gui.generate_pane import GeneratePane
 from origenerator.gui.generate_tab import GenerateTab
 from origenerator.gui.pane_arrangement import SESSION_TOC_OPENING_WIDTH, TOC_OPENING_WIDTH
 from origenerator.gui.panes import PaneSplitter
+from origenerator.gui.slideshow_clip_seconds import STEP_S as CLIP_SECONDS_STEP_S
 from origenerator.gui.slideshow_hud import slideshow_hud_model
-from origenerator.gui.slideshow_pace import STEP_S as PACE_STEP_S
 from origenerator.slideshow_buttons import answer
 from origenerator.trash import Genau
 from origenerator.voice.app_commands import AppCommand
@@ -59,7 +59,7 @@ from tests.gallery_view_support import (
 from tests.own_funestra_support import a_folder
 from tests.real_db import database_of, keep_rows_on_disk
 from tests.slideshow_hud_support import (
-    open_both_shapes,
+    open_both_orientations,
     program_of,
 )
 
@@ -72,10 +72,10 @@ class _NoOsr2Word:
 def _funestras() -> dict:
     folder = a_folder()
     folder.mkdir(parents=True, exist_ok=True)
-    return {f"{shape}_funestra": FunestraChannel(
-        playlist=folder / f"{shape}.tsv", command_file=folder / f"{shape}_cmd.txt",
-        status_file=folder / f"{shape}_status.txt", hud_file=folder / f"{shape}_hud.json",
-        message_file=folder / f"{shape}_said.txt") for shape in ("portrait", "landscape")}
+    return {f"{orientation}_funestra": FunestraChannel(
+        playlist=folder / f"{orientation}.tsv", command_file=folder / f"{orientation}_cmd.txt",
+        status_file=folder / f"{orientation}_status.txt", hud_file=folder / f"{orientation}_hud.json",
+        message_file=folder / f"{orientation}_said.txt") for orientation in ("portrait", "landscape")}
 
 
 def _session(tmp_path=None):
@@ -350,12 +350,12 @@ def _both_regions_playing(view, qtbot, monkeypatch, tmp_path):
 def test_each_regions_clip_seconds_step_without_the_others(qtbot, tmp_path, monkeypatch):
     view = _fun_time_view(qtbot)
     portrait, landscape = _both_regions_playing(view, qtbot, monkeypatch, tmp_path)
-    before = landscape.dwell_s
+    before = landscape.clip_seconds
 
-    portrait.step_dwell(2)
+    portrait.step_clip_seconds(2)
 
-    assert portrait.dwell_s == before + 2 * PACE_STEP_S
-    assert landscape.dwell_s == before
+    assert portrait.clip_seconds == before + 2 * CLIP_SECONDS_STEP_S
+    assert landscape.clip_seconds == before
 
 
 def test_each_satellite_opens_at_the_clip_seconds_of_its_orientation(
@@ -366,7 +366,7 @@ def test_each_satellite_opens_at_the_clip_seconds_of_its_orientation(
 
     portrait, landscape = _both_regions_playing(view, qtbot, monkeypatch, tmp_path)
 
-    assert (portrait.dwell_s, landscape.dwell_s) == (9, 5)
+    assert (portrait.clip_seconds, landscape.clip_seconds) == (9, 5)
 
 
 def test_the_next_slideshow_on_a_region_opens_at_the_clip_seconds_set_there(
@@ -374,12 +374,12 @@ def test_the_next_slideshow_on_a_region_opens_at_the_clip_seconds_set_there(
     view = _fun_time_view(qtbot)
     _open_slideshow(view, monkeypatch, tmp_path, _Slides("first", 100, 200))
     first = view.slideshows._region_slideshows["portrait"]
-    first.step_dwell(3)
+    first.step_clip_seconds(3)
 
     _open_slideshow(view, monkeypatch, tmp_path, _Slides("second", 90, 200))
 
     second = view.slideshows._region_slideshows["portrait"]
-    assert second.dwell_s == first.dwell_s
+    assert second.clip_seconds == first.clip_seconds
 
 
 def test_a_slideshow_in_a_session_begins_on_the_one_item_picked(qtbot, tmp_path, monkeypatch):
@@ -952,7 +952,7 @@ def test_the_base_state_is_not_a_loop_and_says_so(qtbot, tmp_path, monkeypatch):
                                      if key == "__all__::portrait" else []))
     monkeypatch.setattr(view.slideshows, "items_of", _items_of)
 
-    open_both_shapes(view)
+    open_both_orientations(view)
 
     slideshow = view.region_slideshow("portrait")
     model = slideshow_hud_model("portrait", slideshow)
@@ -973,7 +973,7 @@ def test_a_region_the_session_wants_never_stays_empty(qtbot, tmp_path, monkeypat
                                      if key == "__all__::portrait" else []))
     monkeypatch.setattr(view.slideshows, "items_of", _items_of)
 
-    open_both_shapes(view)
+    open_both_orientations(view)
     assert view.region_slideshow("portrait") is None
 
     library["rows"] = base
@@ -1034,7 +1034,7 @@ def test_a_spoken_fix_names_which_region_it_means(qtbot, tmp_path, monkeypatch):
     view._voice.on_command(SurfaceCommand([teeth], "landscape"))
 
     assert [entry[0] for entry in fixed] == [landscape], (
-        "hosted, two slideshows run and neither is the active window, so the shape word is the "
+        "hosted, two slideshows run and neither is the active window, so the orientation word is the "
         "only thing that says which image")
     assert fixed[0][2] == "fixing teeth"
 
@@ -1157,7 +1157,7 @@ def test_reset_on_a_slideshow_puts_the_side_back_how_it_started(qtbot, tmp_path,
     assert slideshow.locked is False
 
 
-def _a_library_of_each_shape(view, tmp_path, monkeypatch) -> dict:
+def _a_library_of_each_orientation(view, tmp_path, monkeypatch) -> dict:
     tall, wide = tmp_path / "tall.png", tmp_path / "wide.png"
     Image.new("RGB", (100, 200)).save(tall)
     Image.new("RGB", (200, 100)).save(wide)
@@ -1170,20 +1170,20 @@ def _a_library_of_each_shape(view, tmp_path, monkeypatch) -> dict:
     return library
 
 
-def test_the_regions_open_on_the_whole_library_of_their_own_shape(
+def test_the_regions_open_on_the_whole_library_of_their_own_orientation(
         qtbot, tmp_path, monkeypatch):
     view = _fun_time_view(qtbot)
-    library = _a_library_of_each_shape(view, tmp_path, monkeypatch)
+    library = _a_library_of_each_orientation(view, tmp_path, monkeypatch)
 
-    open_both_shapes(view)
+    open_both_orientations(view)
 
-    for shape in ("portrait", "landscape"):
-        slideshow = view.region_slideshow(shape)
+    for orientation in ("portrait", "landscape"):
+        slideshow = view.region_slideshow(orientation)
         assert slideshow is not None
         assert slideshow.is_showing()
         assert slideshow.hud_order_label == "Shuffle"
         assert [str(item.path) for item in slideshow._set.playlist.items] == \
-            [library[f"__all__::{shape}"][0]["thumbnail_path"]]
+            [library[f"__all__::{orientation}"][0]["thumbnail_path"]]
     assert sorted(where for _slideshow, where in view.slideshows._live_slideshows) == [
         "__all__::landscape", "__all__::portrait"]
 
@@ -1193,8 +1193,8 @@ def test_a_video_asked_for_in_origenerator_mode_is_made_while_both_regions_play(
     client = _reroll_client()
     view = GalleryView(Database(tmp_path / "test.db"), fun_time=_session(), client=client)
     qtbot.addWidget(view)
-    _a_library_of_each_shape(view, tmp_path, monkeypatch)
-    open_both_shapes(view)
+    _a_library_of_each_orientation(view, tmp_path, monkeypatch)
+    open_both_orientations(view)
 
     i2v = WORKFLOW_REGISTRY["wan22_i2v"]
     video = view._jobs.start_prepared("k", i2v, i2v.default_params())
@@ -1244,7 +1244,7 @@ def test_the_gallery_goes_on_showing_what_other_sites_made(qtbot, tmp_path):
     assert sorted(row["prompt_id"] for row in everything) == ["mine", "theirs"]
 
 
-def test_a_key_can_name_a_place_and_a_shape_at_once(qtbot, tmp_path):
+def test_a_key_can_name_a_place_and_a_orientation_at_once(qtbot, tmp_path):
     tall, wide = tmp_path / "tall.png", tmp_path / "wide.png"
     Image.new("RGB", (100, 200)).save(tall)
     Image.new("RGB", (200, 100)).save(wide)
@@ -1374,7 +1374,7 @@ def test_omnipause_reaches_a_slideshow_the_region_map_does_not_answer_for(
     qtbot.addWidget(view)
     _open_slideshow(view, monkeypatch, tmp_path, _Slides("tall", 100, 200, count=3))
     slideshow = view.slideshows._live_slideshows[0][0]
-    monkeypatch.setattr(view, "region_slideshow", lambda shape: None)
+    monkeypatch.setattr(view, "region_slideshow", lambda orientation: None)
 
     view.set_room_paused(True)
 
@@ -1608,13 +1608,13 @@ def test_a_gallery_taken_into_fun_time_goes_on_offering_separate_and_together(qt
     assert [button.isVisibleTo(view) for button in buttons] == [True, True]
 
 
-def test_a_slideshow_of_both_shapes_started_in_fun_time_plays_each_shape_on_its_satellite(
+def test_a_slideshow_of_both_orientations_started_in_fun_time_plays_each_orientation_on_its_satellite(
         qtbot, tmp_path, monkeypatch):
-    shapes = {"tall": ({"width": 832, "height": 1216}, (100, 200)),
+    orientations = {"tall": ({"width": 832, "height": 1216}, (100, 200)),
               "wide": ({"width": 1216, "height": 832}, (200, 100))}
     rows, items = [], []
     for n, name in enumerate(("tall", "wide", "tall")):
-        params, size = shapes[name]
+        params, size = orientations[name]
         still = tmp_path / f"{name}{n}.png"
         Image.new("RGB", size).save(still)
         rows.append(_row(f"id-{name}-{n}", "sdxl_t2i", params, f"{name}{n}.png"))
@@ -1624,15 +1624,15 @@ def test_a_slideshow_of_both_shapes_started_in_fun_time_plays_each_shape_on_its_
 
     monkeypatch.setattr(view, "rows_to_play", lambda: rows)
     monkeypatch.setattr(view.slideshows, "items_of", lambda rows: list(items))
-    monkeypatch.setattr(view, "slideshow_subject", lambda: "a list of both shapes")
+    monkeypatch.setattr(view, "slideshow_subject", lambda: "a list of both orientations")
     view.refresh()
     view._tree.together_button.click()
 
     view.slideshows.start()
     monkeypatch.setattr(view.slideshows, "items_of", lambda rows: [])
-    open_both_shapes(view.slideshows)
+    open_both_orientations(view.slideshows)
 
-    playing = {shape: view.region_slideshow(shape) for shape in ("portrait", "landscape")}
+    playing = {orientation: view.region_slideshow(orientation) for orientation in ("portrait", "landscape")}
     assert [slide.prompt_id for slide in playing["portrait"].whole_set()] == [
         "id-tall-0", "id-tall-2"]
     assert [slide.prompt_id for slide in playing["landscape"].whole_set()] == ["id-wide-1"]
@@ -1644,10 +1644,10 @@ def test_a_gallery_handed_back_from_a_session_draws_the_toc_as_it_was_left(qtbot
     view._tree.together_button.click()
 
     view.become_hosted(_session())
-    hosted = view._tree.shapes
+    hosted = view._tree.orientations
     view.become_standalone()
 
-    assert (hosted, view._tree.shapes) == (TOGETHER, TOGETHER)
+    assert (hosted, view._tree.orientations) == (TOGETHER, TOGETHER)
 
 
 def test_a_gallery_handed_back_from_a_session_drives_its_own_device_again(qtbot):
@@ -1735,7 +1735,7 @@ def test_a_gallery_taken_into_a_session_opens_its_next_slideshow_on_a_region(qtb
     assert slideshow.channel is view._fun_time.funestra("portrait")
 
 
-def test_a_slideshow_up_when_the_gallery_is_taken_into_a_session_goes_on_on_its_shapes_side(
+def test_a_slideshow_up_when_the_gallery_is_taken_into_a_session_goes_on_on_its_orientations_side(
         qtbot, tmp_path, monkeypatch):
     view = GalleryView(database_of([_row(f"id-tall-{n}", "sdxl_t2i", {"width": 832, "height": 1216},
                                     f"tall{n}.png") for n in range(2)]))
@@ -1745,7 +1745,7 @@ def test_a_slideshow_up_when_the_gallery_is_taken_into_a_session_goes_on_on_its_
 
     monkeypatch.setattr(view.slideshows, "items_of", lambda rows: [])
     view.become_hosted(_session())
-    open_both_shapes(view.slideshows)
+    open_both_orientations(view.slideshows)
 
     carried = view.region_slideshow("portrait")
     assert carried is not None
@@ -1753,7 +1753,7 @@ def test_a_slideshow_up_when_the_gallery_is_taken_into_a_session_goes_on_on_its_
     assert view.region_slideshow("landscape") is None
 
 
-def test_a_slideshow_moved_onto_a_set_of_the_other_shape_goes_on_as_that_set_in_a_session(
+def test_a_slideshow_moved_onto_a_set_of_the_other_orientation_goes_on_as_that_set_in_a_session(
         qtbot, tmp_path, monkeypatch):
     sizes = {"wide": {"width": 1216, "height": 832}, "tall": {"width": 832, "height": 1216}}
     view = GalleryView(database_of([_row(f"id-{name}-{n}", "sdxl_t2i", size, f"{name}{n}.png")
@@ -1764,7 +1764,7 @@ def test_a_slideshow_moved_onto_a_set_of_the_other_shape_goes_on_as_that_set_in_
 
     monkeypatch.setattr(view.slideshows, "items_of", lambda rows: [])
     view.become_hosted(_session())
-    open_both_shapes(view.slideshows)
+    open_both_orientations(view.slideshows)
 
     carried = view.region_slideshow("portrait")
     assert carried is not None
@@ -1773,13 +1773,13 @@ def test_a_slideshow_moved_onto_a_set_of_the_other_shape_goes_on_as_that_set_in_
     assert view.region_slideshow("landscape") is None
 
 
-def test_a_slideshow_of_both_shapes_taken_into_a_session_goes_on_on_both_satellites(
+def test_a_slideshow_of_both_orientations_taken_into_a_session_goes_on_on_both_satellites(
         qtbot, tmp_path, monkeypatch):
-    shapes = {"tall": ({"width": 832, "height": 1216}, (100, 200)),
+    orientations = {"tall": ({"width": 832, "height": 1216}, (100, 200)),
               "wide": ({"width": 1216, "height": 832}, (200, 100))}
     rows, items = [], []
     for n, name in enumerate(("tall", "wide", "tall")):
-        params, size = shapes[name]
+        params, size = orientations[name]
         still = tmp_path / f"{name}{n}.png"
         Image.new("RGB", size).save(still)
         rows.append(_row(f"id-{name}-{n}", "sdxl_t2i", params, f"{name}{n}.png"))
@@ -1788,15 +1788,15 @@ def test_a_slideshow_of_both_shapes_taken_into_a_session_goes_on_on_both_satelli
     qtbot.addWidget(view)
     monkeypatch.setattr(view, "rows_to_play", lambda: rows)
     monkeypatch.setattr(view.slideshows, "items_of", lambda rows: list(items))
-    monkeypatch.setattr(view, "slideshow_subject", lambda: "a list of both shapes")
+    monkeypatch.setattr(view, "slideshow_subject", lambda: "a list of both orientations")
     view.slideshows.start()
     assert view.slideshow_showing_on() == "both"
 
     monkeypatch.setattr(view.slideshows, "items_of", lambda rows: [])
     view.become_hosted(_session())
-    open_both_shapes(view.slideshows)
+    open_both_orientations(view.slideshows)
 
-    carried = {shape: view.region_slideshow(shape) for shape in ("portrait", "landscape")}
+    carried = {orientation: view.region_slideshow(orientation) for orientation in ("portrait", "landscape")}
     assert [slide.prompt_id for slide in carried["portrait"].whole_set()] == [
         "id-tall-0", "id-tall-2"]
     assert [slide.prompt_id for slide in carried["landscape"].whole_set()] == ["id-wide-1"]
@@ -1918,7 +1918,7 @@ def test_standalone_never_stands_them_side_by_side(qtbot):
     tab._reflow_for_the_media()
 
     assert tab._media_split.orientation() == Qt.Orientation.Vertical, (
-        "the pane is wide there, so stacking is right at any shape")
+        "the pane is wide there, so stacking is right at any orientation")
 
 
 def test_a_tab_coming_to_the_front_lays_out_for_its_own_image(qtbot):
@@ -1936,7 +1936,7 @@ def test_a_tab_coming_to_the_front_lays_out_for_its_own_image(qtbot):
     tabs.setCurrentWidget(landscape_tab)
 
     assert landscape_tab._media_split.orientation() == Qt.Orientation.Vertical, (
-        "the shape belongs to the tab, so switching to one holding a landscape image stands the "
+        "the orientation belongs to the tab, so switching to one holding a landscape image stands the "
         "panes back up")
 
 
@@ -1994,7 +1994,7 @@ def test_a_spoken_enhanced_only_narrows_the_named_regions_slideshow(qtbot, tmp_p
 
     assert view.run_spoken_command("portrait enhanced only")
     assert slideshow.hud_enhanced_filter is True, (
-        "hosted, a named shape takes that region's slideshow, since two run at once and neither "
+        "hosted, a named orientation takes that region's slideshow, since two run at once and neither "
         "is the active window")
     assert slideshow.pass_size() == 1
 

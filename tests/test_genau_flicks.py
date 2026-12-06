@@ -60,11 +60,11 @@ def test_enhanced_keeps_the_enhanced_alone():
     assert _ids(flicks_of(library, GenauFilters(enhanced=True))) == ["better"]
 
 
-def test_each_shape_left_out_takes_its_flicks_with_it():
-    library = _Library([_row("tall"), _row("wide", shape="landscape")])
+def test_each_orientation_left_out_takes_its_flicks_with_it():
+    library = _Library([_row("tall"), _row("wide", orientation="landscape")])
 
-    assert (_ids(flicks_of(library, GenauFilters(shapes=(True, False)))),
-            _ids(flicks_of(library, GenauFilters(shapes=(False, True))))) == (
+    assert (_ids(flicks_of(library, GenauFilters(orientations=(True, False)))),
+            _ids(flicks_of(library, GenauFilters(orientations=(False, True))))) == (
         ["tall"], ["wide"])
 
 
@@ -83,7 +83,7 @@ def test_the_files_of_every_flick_are_asked_for_in_one_go():
 
 
 def test_where_genau_was_left_comes_back_as_it_was_saved():
-    left = GenauLeft(filters=GenauFilters(favorites=True, enhanced=True, shapes=(False, True)),
+    left = GenauLeft(filters=GenauFilters(favorites=True, enhanced=True, orientations=(False, True)),
                      showing=True, latest=True, locked=False, seconds=9, flick="v7")
 
     assert restored(json.loads(json.dumps(saved(left)))) == left

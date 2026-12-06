@@ -9,7 +9,7 @@ from shared_ui.icons import icon_pixmap
 
 from origenerator import gallery
 from origenerator.gallery.collection import TRASH_KEY, FolderCollection
-from origenerator.gallery.shapes import LANDSCAPE, PORTRAIT, SHAPE_LABELS
+from origenerator.gallery.orientations import LANDSCAPE, ORIENTATION_LABELS, PORTRAIT
 from origenerator.gallery.tree import KeptFolders
 from origenerator.gui import icons
 from origenerator.gui.folder_tree import COUNT_ROLE, DROP_KEY_ROLE, RECENT_ROLE, TREE_KEY_ROLE
@@ -17,11 +17,11 @@ from origenerator.gui.gallery_tree import (
     GROUP_ROLE,
     PATH_SEPARATOR,
     GalleryTree,
+    OrientationModel,
     PathStep,
-    ShapeModel,
 )
 from origenerator.gui.split_folder_tree import SplitFolderTree
-from origenerator.item_shape import base_of, shape_of, shaped_key
+from origenerator.item_orientation import base_of, orientation_key, orientation_of
 
 
 def _row(prompt_id, workflow_name, params, filename):
@@ -67,8 +67,8 @@ def _gathered_tree(qtbot, rows, collections_of_your_own, folder_meta=None, recen
     qtbot.addWidget(pane)
     tree = GalleryTree(pane)
     tree.populate(
-        [ShapeModel(LANDSCAPE, model, custom_collections=list(collections_of_your_own(model))),
-         ShapeModel(PORTRAIT, [])],
+        [OrientationModel(LANDSCAPE, model, custom_collections=list(collections_of_your_own(model))),
+         OrientationModel(PORTRAIT, [])],
         folder_meta=folder_meta, recently_worked=recently_worked)
     return pane, tree, model
 
@@ -86,7 +86,7 @@ def test_no_section_of_the_toc_is_the_main_one(qtbot):
     shown = [size for size in pane._splitter.sizes() if size]
 
     no_main_one = (
-        "equal sections, and equal shares of anything the pane gains or loses: no shape is the "
+        "equal sections, and equal shares of anything the pane gains or loses: no orientation is the "
         "main one, and the sizes are the user's to drag")
     assert max(shown) - min(shown) <= 1, no_main_one
     assert shares == {1}, no_main_one
@@ -294,15 +294,15 @@ def test_a_rows_path_steps_from_its_side_down_through_every_row_holding_it(qtbot
         _keepers_holding_the_images)
 
     for key, row in tree.item_by_key.items():
-        shape, *steps = tree.path_steps(row)
-        assert shape == PathStep(SHAPE_LABELS[shape_of(key)], None), (
-            "the shape leads the path because a folder's label alone would not say which of the "
+        orientation, *steps = tree.path_steps(row)
+        assert orientation == PathStep(ORIENTATION_LABELS[orientation_of(key)], None), (
+            "the orientation leads the path because a folder's label alone would not say which of the "
             "two copies of it the user is standing in, and it comes from the row's own key, "
             "each half being a tree of its own")
         assert [step.key for step in steps] == [
             held.data(0, TREE_KEY_ROLE) for held in _rows_down_to(row)]
         assert tree.folder_path(row) == PATH_SEPARATOR.join(
-            step.name for step in (shape, *steps))
+            step.name for step in (orientation, *steps))
 
 
 def _drawn_down(row):
@@ -331,9 +331,9 @@ def test_every_row_inside_a_folder_of_your_own_has_a_key_of_its_own_naming_its_f
 
     assert len(set(keys)) == len(keys)
     assert all(tree.item_by_key[key] is row for key, row in zip(keys, rows, strict=True))
-    assert all(shape_of(key) == LANDSCAPE for key in keys), (
-        "the key rides the row itself and carries its shape, because no row above it names the "
-        "shape: each half is a tree of its own")
+    assert all(orientation_of(key) == LANDSCAPE for key in keys), (
+        "the key rides the row itself and carries its orientation, because no row above it names the "
+        "orientation: each half is a tree of its own")
     assert all(base_of(key) == row.data(0, GROUP_ROLE).key
                for key, row in zip(keys, rows, strict=True) if row.data(0, GROUP_ROLE) is not None)
 
@@ -388,8 +388,8 @@ def test_a_folder_left_open_inside_a_folder_of_your_own_is_open_again_after_a_re
     own, again = tree.keys_for_folder(model[0].key)
     tree.item_by_key[again].setExpanded(True)
 
-    tree.populate([ShapeModel(LANDSCAPE, model, custom_collections=_keepers_holding_the_images(model)),
-                   ShapeModel(PORTRAIT, [])])
+    tree.populate([OrientationModel(LANDSCAPE, model, custom_collections=_keepers_holding_the_images(model)),
+                   OrientationModel(PORTRAIT, [])])
 
     assert tree.item_by_key[again].isExpanded()
     assert not tree.item_by_key[own].isExpanded()
@@ -398,12 +398,12 @@ def test_a_folder_left_open_inside_a_folder_of_your_own_is_open_again_after_a_re
 def test_all_opens_on_the_first_build_and_stays_shut_once_the_user_shuts_it(qtbot):
     _pane, tree, model = _gathered_tree(qtbot, [_image("i1", "a cat")], lambda _model: ())
     [all_row] = [tree.item_by_key[key] for key in tree.keys_for_folder(gallery.ALL_KEY)
-                 if base_of(key) == gallery.ALL_KEY and shape_of(key) == LANDSCAPE]
+                 if base_of(key) == gallery.ALL_KEY and orientation_of(key) == LANDSCAPE]
     assert all_row.isExpanded()
 
     all_key = all_row.data(0, TREE_KEY_ROLE)
     all_row.setExpanded(False)
-    tree.populate([ShapeModel(LANDSCAPE, model), ShapeModel(PORTRAIT, [])])
+    tree.populate([OrientationModel(LANDSCAPE, model), OrientationModel(PORTRAIT, [])])
 
     assert not tree.item_by_key[all_key].isExpanded()
 
@@ -413,17 +413,17 @@ def _drawn_twice(qtbot, before_rows, after_rows, *, counts=None, recently_worked
     pane = SplitFolderTree(GROUP_ROLE)
     qtbot.addWidget(pane)
     tree = GalleryTree(pane)
-    tree.populate([ShapeModel(LANDSCAPE, gallery.build_gallery_tree(before_rows, kept=kept))])
+    tree.populate([OrientationModel(LANDSCAPE, gallery.build_gallery_tree(before_rows, kept=kept))])
     drawn = dict(tree.item_by_key)
     again = gallery.build_gallery_tree(after_rows, kept=KeptFolders(kept))
-    tree.populate([ShapeModel(LANDSCAPE, again,
+    tree.populate([OrientationModel(LANDSCAPE, again,
                               collection_counts=counts or {})],
                   recently_worked=recently_worked)
     return tree, drawn
 
 
-_STILLS = shaped_key("image/sdxl_t2i", LANDSCAPE)
-_CLIPS = shaped_key("video/wan22_i2v", LANDSCAPE)
+_STILLS = orientation_key("image/sdxl_t2i", LANDSCAPE)
+_CLIPS = orientation_key("video/wan22_i2v", LANDSCAPE)
 
 
 def test_a_redraw_keeps_the_rows_of_every_workflow_folder_the_change_did_not_touch(qtbot):
@@ -436,7 +436,7 @@ def test_a_redraw_keeps_the_rows_of_every_workflow_folder_the_change_did_not_tou
     assert tree.leaf_by_id["v1"].parent() is not None
     kept_inside = [key for key in drawn if key.startswith("image/sdxl_t2i")]
     assert all(tree.item_by_key[key] is drawn[key] for key in kept_inside)
-    assert tree.item_by_key[_STILLS].parent() is tree.item_by_key[shaped_key("image", LANDSCAPE)]
+    assert tree.item_by_key[_STILLS].parent() is tree.item_by_key[orientation_key("image", LANDSCAPE)]
     assert tree.leaf_by_id["i1"].treeWidget() is not None
 
 
@@ -449,26 +449,26 @@ def test_a_kept_folders_counts_and_recent_mark_are_brought_up_to_date(qtbot):
                                recently_worked=[(LANDSCAPE, "image/sdxl_t2i")])
 
     assert tree.item_by_key[_STILLS] is drawn[_STILLS]
-    assert tree.item_by_key[shaped_key(trash_here, LANDSCAPE)].data(0, COUNT_ROLE) == 3
+    assert tree.item_by_key[orientation_key(trash_here, LANDSCAPE)].data(0, COUNT_ROLE) == 3
     assert tree.item_by_key[_STILLS].data(0, RECENT_ROLE)
 
 
-def test_one_folder_picked_on_both_shapes_stays_two_folders(qtbot):
+def test_one_folder_picked_on_both_orientations_stays_two_folders(qtbot):
     model = gallery.build_gallery_tree([_image("g1", "a fox in the snow")])
     pane = SplitFolderTree(GROUP_ROLE)
     qtbot.addWidget(pane)
-    GalleryTree(pane).populate([ShapeModel(LANDSCAPE, model), ShapeModel(PORTRAIT, model)])
+    GalleryTree(pane).populate([OrientationModel(LANDSCAPE, model), OrientationModel(PORTRAIT, model)])
 
-    picked = [next(item for _depth, item in _rows_by_depth(pane._trees[shape])
+    picked = [next(item for _depth, item in _rows_by_depth(pane._trees[orientation])
                    if isinstance(item.data(0, GROUP_ROLE), gallery.SettingsGroup))
-              for shape in (LANDSCAPE, PORTRAIT)]
+              for orientation in (LANDSCAPE, PORTRAIT)]
     for row in picked:
         row.setSelected(True)
     folder = picked[0].data(0, GROUP_ROLE).key
 
     assert sorted(pane.selected_folder_keys()) == sorted(
-        shaped_key(folder, shape) for shape in (LANDSCAPE, PORTRAIT)), (
-        "a row's key carries the shape it is drawn on, so a pick across both shapes stays two "
+        orientation_key(folder, orientation) for orientation in (LANDSCAPE, PORTRAIT)), (
+        "a row's key carries the orientation it is drawn on, so a pick across both orientations stays two "
         "folders")
 
 
@@ -482,12 +482,12 @@ def test_a_redraw_keeps_the_rows_of_every_folder_inside_a_touched_workflow_it_di
     pane = SplitFolderTree(GROUP_ROLE)
     qtbot.addWidget(pane)
     tree = GalleryTree(pane)
-    tree.populate([ShapeModel(LANDSCAPE, gallery.build_gallery_tree([alpha, beta], kept=kept))])
+    tree.populate([OrientationModel(LANDSCAPE, gallery.build_gallery_tree([alpha, beta], kept=kept))])
     beta_before, alpha_before = tree.leaf_by_id["i2"], tree.leaf_by_id["i1"]
     beta_key = beta_before.data(0, TREE_KEY_ROLE)
 
     again = gallery.build_gallery_tree([alpha, beta, stepped("i3", 20)], kept=KeptFolders(kept))
-    tree.populate([ShapeModel(LANDSCAPE, again)])
+    tree.populate([OrientationModel(LANDSCAPE, again)])
 
     assert tree.leaf_by_id["i2"] is beta_before
     assert tree.item_by_key[beta_key] is beta_before
@@ -562,12 +562,12 @@ def test_a_redraw_changes_the_rows_of_the_folders_it_touched_in_place(qtbot):
     pane = SplitFolderTree(GROUP_ROLE)
     qtbot.addWidget(pane)
     tree = GalleryTree(pane)
-    tree.populate([ShapeModel(LANDSCAPE, gallery.build_gallery_tree([alpha, beta], kept=kept))])
+    tree.populate([OrientationModel(LANDSCAPE, gallery.build_gallery_tree([alpha, beta], kept=kept))])
     drawn = dict(tree.item_by_key)
     alpha_row = tree.leaf_by_id["i1"]
 
     again = gallery.build_gallery_tree([alpha, beta, stepped("i3", 20)], kept=KeptFolders(kept))
-    tree.populate([ShapeModel(LANDSCAPE, again)])
+    tree.populate([OrientationModel(LANDSCAPE, again)])
 
     assert all(tree.item_by_key[key] is item for key, item in drawn.items()), (
         "a row the change touched is brought up to date where it is, never drawn again")

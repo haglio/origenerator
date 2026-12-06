@@ -34,7 +34,7 @@ from shared_ui.colors import BLUE, TEXT_MUTED, TEXT_PRIMARY
 from shared_ui.testing import appending_to
 
 from origenerator.gallery.collection import ALL_ITEMS_KEY, FAVORITES_KEY, collection
-from origenerator.gallery.shapes import LANDSCAPE
+from origenerator.gallery.orientations import LANDSCAPE
 from origenerator.gallery.tree import ALL_KEY
 from origenerator.gui import folder_icons, folder_tree, icons
 from origenerator.gui.drags import under_way
@@ -51,7 +51,7 @@ from origenerator.gui.folder_tree import (
 from origenerator.gui.generation_drag import generation_mime
 from origenerator.gui.stylesheet import build_stylesheet
 from origenerator.gui.thin_divider import THIN_DIVIDER_COLOR
-from origenerator.item_shape import shaped_key
+from origenerator.item_orientation import orientation_key
 from tests.drop_style_seen import worn
 from tests.heard_drags import HeardDrags
 
@@ -67,7 +67,7 @@ class _Group:
 def _folder_row(label, key, favorite=False):
     item = QTreeWidgetItem([label])
     item.setData(0, _ROLE, _Group(key, favorite))
-    item.setData(0, TREE_KEY_ROLE, shaped_key(key, LANDSCAPE))
+    item.setData(0, TREE_KEY_ROLE, orientation_key(key, LANDSCAPE))
     return item
 
 
@@ -219,7 +219,7 @@ def test_a_row_dragged_away_leaves_the_open_folder_open(qtbot, monkeypatch):
     qtbot.mouseRelease(tree.viewport(), Qt.MouseButton.LeftButton, pos=at)
 
     assert [folder_tree.folder_keys_in(mime) for mime in carried] == [
-        [shaped_key("m/w/mo/key", LANDSCAPE)]]
+        [orientation_key("m/w/mo/key", LANDSCAPE)]]
     assert tree.currentItem() is leaf.parent()
 
 
@@ -237,7 +237,7 @@ def test_hovering_tracks_the_leaf_under_the_mouse(qtbot):
     tree, leaf = _tree_with_an_indented_leaf(qtbot)
 
     _hover_over(qtbot, tree, leaf)
-    assert tree._hover_key == shaped_key("m/w/mo/key", LANDSCAPE)
+    assert tree._hover_key == orientation_key("m/w/mo/key", LANDSCAPE)
 
     parent = leaf.parent()
     qtbot.mouseMove(tree.viewport(), pos=tree.visualRect(tree.indexFromItem(parent)).center())
@@ -417,7 +417,7 @@ def _collecting_tree(qtbot, takes_item=lambda _row_key, _prompt_id: False,
     qtbot.addWidget(tree)
     collection = QTreeWidgetItem(["Favorites"])
     collection.setData(0, DROP_KEY_ROLE, FAVORITES_KEY)
-    collection.setData(0, TREE_KEY_ROLE, shaped_key(FAVORITES_KEY, LANDSCAPE))
+    collection.setData(0, TREE_KEY_ROLE, orientation_key(FAVORITES_KEY, LANDSCAPE))
     a = _folder_row("A", "k/a")
     b = _folder_row("B", "k/b")
     for item in (collection, a, b):
@@ -457,8 +457,8 @@ def test_several_folders_can_be_picked_at_once(qtbot):
     a.setSelected(True)
     b.setSelected(True)
 
-    assert tree.selected_folder_keys() == [shaped_key("k/a", LANDSCAPE),
-                                           shaped_key("k/b", LANDSCAPE)]
+    assert tree.selected_folder_keys() == [orientation_key("k/a", LANDSCAPE),
+                                           orientation_key("k/b", LANDSCAPE)]
 
 
 def test_a_collection_row_holding_no_folder_contributes_no_key(qtbot):
@@ -467,7 +467,7 @@ def test_a_collection_row_holding_no_folder_contributes_no_key(qtbot):
     collection.setSelected(True)
     a.setSelected(True)
 
-    assert tree.selected_folder_keys() == [shaped_key("k/a", LANDSCAPE)]
+    assert tree.selected_folder_keys() == [orientation_key("k/a", LANDSCAPE)]
 
 
 def test_navigating_to_a_row_replaces_the_picked_set(qtbot):
@@ -477,7 +477,7 @@ def test_navigating_to_a_row_replaces_the_picked_set(qtbot):
 
     tree.setCurrentItem(a)
 
-    assert tree.selected_folder_keys() == [shaped_key("k/a", LANDSCAPE)]
+    assert tree.selected_folder_keys() == [orientation_key("k/a", LANDSCAPE)]
 
 
 def _started_drags(monkeypatch):
@@ -510,8 +510,8 @@ def test_a_drag_carries_the_picked_folders_in_the_words_the_drop_reads(qtbot, mo
     (drag,) = started
     _drop_at(tree, collection, drag.mime)
 
-    assert dropped == [(FAVORITES_KEY, [shaped_key("k/a", LANDSCAPE),
-                                        shaped_key("k/b", LANDSCAPE)])]
+    assert dropped == [(FAVORITES_KEY, [orientation_key("k/a", LANDSCAPE),
+                                        orientation_key("k/b", LANDSCAPE)])]
 
 
 def test_dragging_a_row_outside_the_pick_takes_that_row_alone(qtbot, monkeypatch):
@@ -527,7 +527,7 @@ def test_dragging_a_row_outside_the_pick_takes_that_row_alone(qtbot, monkeypatch
     (drag,) = started
     _drop_at(tree, collection, drag.mime)
 
-    assert dropped == [(FAVORITES_KEY, [shaped_key("k/a", LANDSCAPE)])], (
+    assert dropped == [(FAVORITES_KEY, [orientation_key("k/a", LANDSCAPE)])], (
         "dragging a row that is not in the selection drags that row alone: what a file manager "
         "does, and what keeps a stale selection of several from being dropped by accident")
 
@@ -561,7 +561,7 @@ def test_a_folder_of_your_own_drags_like_any_folder(qtbot, monkeypatch):
     (drag,) = started
     _drop_at(tree, collection, drag.mime)
 
-    assert dropped == [[shaped_key("__custom__/1", LANDSCAPE)]]
+    assert dropped == [[orientation_key("__custom__/1", LANDSCAPE)]]
 
 
 def test_a_picked_folder_of_your_own_goes_along_in_a_drag(qtbot, monkeypatch):
@@ -577,7 +577,7 @@ def test_a_picked_folder_of_your_own_goes_along_in_a_drag(qtbot, monkeypatch):
     (drag,) = started
     _drop_at(tree, collection, drag.mime)
 
-    assert dropped == [[shaped_key("k/a", LANDSCAPE), shaped_key("__custom__/1", LANDSCAPE)]]
+    assert dropped == [[orientation_key("k/a", LANDSCAPE), orientation_key("__custom__/1", LANDSCAPE)]]
 
 
 def test_a_collecting_row_refuses_a_folder_it_does_not_take(qtbot):
@@ -585,19 +585,19 @@ def test_a_collecting_row_refuses_a_folder_it_does_not_take(qtbot):
 
     def takes(row_key, folder_key):
         asked.append((row_key, folder_key))
-        return folder_key != shaped_key("k/b", LANDSCAPE)
+        return folder_key != orientation_key("k/b", LANDSCAPE)
 
     tree, collection, _a, _b = _collecting_tree(qtbot, takes_folder=takes)
     dropped = []
     tree.dropped.connect(lambda _key, keys, _items: dropped.append(keys))
-    refused, taken = _drag([shaped_key("k/b", LANDSCAPE)]), _drag(
-        [shaped_key("k/a", LANDSCAPE), shaped_key("k/b", LANDSCAPE)])
+    refused, taken = _drag([orientation_key("k/b", LANDSCAPE)]), _drag(
+        [orientation_key("k/a", LANDSCAPE), orientation_key("k/b", LANDSCAPE)])
 
     assert not _drag_move_at(tree, collection, refused).isAccepted()
     _drop_at(tree, collection, taken)
 
-    assert dropped == [[shaped_key("k/a", LANDSCAPE)]]
-    assert asked[-1] == (shaped_key(FAVORITES_KEY, LANDSCAPE), shaped_key("k/b", LANDSCAPE))
+    assert dropped == [[orientation_key("k/a", LANDSCAPE)]]
+    assert asked[-1] == (orientation_key(FAVORITES_KEY, LANDSCAPE), orientation_key("k/b", LANDSCAPE))
 
 
 def test_a_folder_of_your_own_dropped_on_itself_is_refused(qtbot):
@@ -622,7 +622,7 @@ def test_a_folder_dragged_out_tells_every_place_a_drop_can_land(qtbot, monkeypat
     tree.startDrag(Qt.DropAction.CopyAction)
 
     assert [(bytes(mime.data(FOLDER_KEYS_MIME)).decode("utf-8"), source)
-            for mime, source in heard.started] == [(shaped_key("k/a", LANDSCAPE), tree)]
+            for mime, source in heard.started] == [(orientation_key("k/a", LANDSCAPE), tree)]
     assert heard.ended == 1
 
 
@@ -635,7 +635,7 @@ def _style_of(tree, row):
 def _lit_for_a_folder(qtbot):
     tree, favorites, _a, b = _collecting_tree(qtbot)
     tree.setStyleSheet(build_stylesheet())
-    mime = _drag([shaped_key("k/a", LANDSCAPE)])
+    mime = _drag([orientation_key("k/a", LANDSCAPE)])
     under_way.started.emit(mime, tree)
     return tree, favorites, b, mime
 
@@ -761,7 +761,7 @@ def test_an_item_dropped_on_a_collecting_row_that_takes_it_is_reported(qtbot):
     _drop_at(tree, collection, mime)
 
     assert dropped == [(FAVORITES_KEY, [], ["p1"])]
-    assert asked[-1] == (shaped_key(FAVORITES_KEY, LANDSCAPE), "p1")
+    assert asked[-1] == (orientation_key(FAVORITES_KEY, LANDSCAPE), "p1")
 
 
 def test_an_item_a_collecting_row_does_not_take_is_refused(qtbot):

@@ -5,7 +5,7 @@ from PySide6.QtCore import QSize
 
 from origenerator.gallery import collection as collections
 from origenerator.gallery.collection import Collection, Glyph, Voice
-from origenerator.gallery.shapes import LANDSCAPE
+from origenerator.gallery.orientations import LANDSCAPE
 from origenerator.gui import folder_icons
 from origenerator.gui.folder_tree import DROP_KEY_ROLE
 from origenerator.gui.item_tile import ItemTile

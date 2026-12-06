@@ -4,7 +4,7 @@ from pathlib import Path
 
 from origenerator.fun_time_mode import (
     MODE_FLAG,
-    SHAPES,
+    ORIENTATIONS,
     FunTimeSession,
     funestra_flags,
     headset_flags,
@@ -23,8 +23,8 @@ def hosted_launch(
         if flag != MODE_FLAG:
             argv += [flag, named.get(flag, _ANYTHING)]
     if funestras:
-        for shape in SHAPES:
-            for flag in funestra_flags(shape):
+        for orientation in ORIENTATIONS:
+            for flag in funestra_flags(orientation):
                 argv += [flag, named.get(flag, _ANYTHING)]
     if headset:
         for flag in headset_flags():

@@ -51,8 +51,8 @@ from origenerator.gui.funestra_outbox import FunestraOutbox
 from origenerator.gui.funestra_transport import FunestraTransport
 from origenerator.gui.off_thread import run_off_thread
 from origenerator.gui.on_a_sessions_funestra import OnASessionsFunestra
-from origenerator.gui.slideshow_pace import STEP_S as PACE_STEP_S
-from origenerator.gui.slideshow_pace import SlideshowPace
+from origenerator.gui.slideshow_clip_seconds import STEP_S as CLIP_SECONDS_STEP_S
+from origenerator.gui.slideshow_clip_seconds import SlideshowClipSeconds
 from origenerator.gui.slideshow_pass import playlist_item, playlist_items, rotated_onto
 from origenerator.gui.slideshow_playing import NO_HOSTING, Hosting, Playing, Seat
 from origenerator.gui.slideshow_set import (
@@ -103,18 +103,18 @@ class FunestraSlideshow(QObject):
         start, versions, opening = playing.start, playing.versions, playing.opening
         self._clock = hosting.clock or time.monotonic
         self._on_screen = OnScreenHistory()
-        self._shape, self._frames, self.channel = seat.shape, seat.frames, seat.channel
+        self._orientation, self._frames, self.channel = seat.orientation, seat.frames, seat.channel
         self._outbox = FunestraOutbox(seat.channel, run=self._off_the_window,
                                       lost=self._dropped)
         self._actions = playing.actions if playing.actions is not None else SlideshowActions()
         self.shown = hosting.shown(self) if hosting.shown is not None else OnASessionsFunestra(
-            self, seat.shape, seat.channel, hosting.messages, actions=self._actions)
+            self, seat.orientation, seat.channel, hosting.messages, actions=self._actions)
         self._scripts_on_opening = opening.scripts if opening is not None else {}
         self._request_holds_it = False
         self._held_short = False
         self._frame_on_funestra: Path | None = None
-        self._pace = hosting.pace if hosting.pace is not None else SlideshowPace(parent=self)
-        self._pace.changed.connect(self._on_pace_changed)
+        self._clip_seconds = hosting.clip_seconds if hosting.clip_seconds is not None else SlideshowClipSeconds(parent=self)
+        self._clip_seconds.changed.connect(self._on_clip_seconds_changed)
         self._take_set(playing)
         self._open = True
         self._reading_the_status = False
@@ -190,18 +190,18 @@ class FunestraSlideshow(QObject):
         if lands and self._comparing:
             self._comparing = False
             self._send(FORGET_VERSIONS)
-        self._tell_the_pace()
+        self._tell_the_clip_seconds()
         self._tell_the_hold()
         if lands:
             self._send(play_file(self._funestra_item(current)))
         self._send(RELOAD_PLAYLIST)
 
-    def _tell_the_pace(self) -> None:
-        self._send(f"{SET_PACE} {self._funestra_pace()}")
+    def _tell_the_clip_seconds(self) -> None:
+        self._send(f"{SET_PACE} {self._clip_seconds_for_the_funestra()}")
         self._hold_what_is_being_made_for_half()
 
-    def _funestra_pace(self) -> int:
-        return 0 if self._comparing else self._pace.seconds
+    def _clip_seconds_for_the_funestra(self) -> int:
+        return 0 if self._comparing else self._clip_seconds.seconds
 
     def _tell_the_hold(self) -> None:
         holds = self._holds()
@@ -247,28 +247,28 @@ class FunestraSlideshow(QObject):
         self._outbox.send(verb)
 
     def _dropped(self, verb: str) -> None:
-        logger.warning("Dropped %s for the %s Funestra (command file locked)", verb, self._shape)
+        logger.warning("Dropped %s for the %s Funestra (command file locked)", verb, self._orientation)
 
     @property
-    def dwell_s(self) -> int:
-        return self._pace.seconds
+    def clip_seconds(self) -> int:
+        return self._clip_seconds.seconds
 
-    def step_dwell(self, steps: int) -> None:
-        self._pace.step(steps * PACE_STEP_S)
+    def step_clip_seconds(self, steps: int) -> None:
+        self._clip_seconds.step(steps * CLIP_SECONDS_STEP_S)
 
-    def wear_the_clip_seconds(self, clip_seconds: SlideshowPace) -> None:
-        if clip_seconds is self._pace:
+    def wear_the_clip_seconds(self, clip_seconds: SlideshowClipSeconds) -> None:
+        if clip_seconds is self._clip_seconds:
             return
-        self._pace.changed.disconnect(self._on_pace_changed)
-        self._pace = clip_seconds
-        clip_seconds.changed.connect(self._on_pace_changed)
-        self._on_pace_changed(clip_seconds.seconds)
+        self._clip_seconds.changed.disconnect(self._on_clip_seconds_changed)
+        self._clip_seconds = clip_seconds
+        clip_seconds.changed.connect(self._on_clip_seconds_changed)
+        self._on_clip_seconds_changed(clip_seconds.seconds)
 
     def press_the_queue(self, verb: str, payload: str) -> None:
         self.shown.press_the_queue(verb, payload)
 
-    def _on_pace_changed(self, _seconds: int) -> None:
-        self._tell_the_pace()
+    def _on_clip_seconds_changed(self, _seconds: int) -> None:
+        self._tell_the_clip_seconds()
         self._publish()
 
     def _pass_changed(self, kept: bool) -> None:
@@ -320,9 +320,9 @@ class FunestraSlideshow(QObject):
         self._give_the_lock_its_gesture(locked_on_before=locked_on_before)
 
     def _hold_what_is_being_made_for_half(self) -> None:
-        current, pace = self._set.playlist.current(), self._funestra_pace()
-        held_for = self._set.pace_for(current, pace) if current is not None else pace
-        if held_for < pace:
+        current, seconds = self._set.playlist.current(), self._clip_seconds_for_the_funestra()
+        held_for = self._set.clip_seconds_for(current, seconds) if current is not None else seconds
+        if held_for < seconds:
             self._send(f"{HOLD_IMAGE} {held_for:g}")
             self._held_short = True
         elif self._held_short:
@@ -336,7 +336,7 @@ class FunestraSlideshow(QObject):
             return
         self._refusal_checked = True
         logger.warning("The %s Funestra would not open a file; stepping past it: %s, which is %s",
-                       self._shape, status.video, _on_disk_or_not(status.video))
+                       self._orientation, status.video, _on_disk_or_not(status.video))
         self._lock(False)
         self._send(NEXT)
 
@@ -396,7 +396,7 @@ class FunestraSlideshow(QObject):
             return
         if not self._comparing:
             self._comparing = True
-            self._tell_the_pace()
+            self._tell_the_clip_seconds()
         self._send(step_version(delta, [self._version_item(version) for version in versions]))
         self.media_changed.emit()
 
@@ -421,7 +421,7 @@ class FunestraSlideshow(QObject):
         if self._comparing:
             self._comparing = False
             self._send(FORGET_VERSIONS)
-            self._tell_the_pace()
+            self._tell_the_clip_seconds()
 
     def _current_base(self) -> str:
         item = self._set.playlist.current()
@@ -547,7 +547,7 @@ class FunestraSlideshow(QObject):
         try:
             self._actions.delete(prompt_id)
         except OSError:
-            logger.exception("The %s Funestra kept a condemned generation open", self._shape)
+            logger.exception("The %s Funestra kept a condemned generation open", self._orientation)
             self._flash("couldn't delete that one — the Funestra still has it open",
                         kind=WARNING, mark="trash")
 
@@ -800,7 +800,7 @@ class FunestraSlideshow(QObject):
             if self._set.current_prompt_id() == prompt_id:
                 self._frame_on_funestra = None
                 self._send(f"{SHOW_FRAME} {path}")
-                self._take_the_whole_pace_unless_being_made()
+                self._take_the_whole_clip_seconds_unless_being_made()
             self._hand_over()
         elif upgraded is not None and self._set.passes(upgraded) and self._set.playlist.add(upgraded):
             self._hand_over()
@@ -857,10 +857,10 @@ class FunestraSlideshow(QObject):
     def note_enhancing(self, statuses: dict, frames=None) -> None:
         self._set.note_enhancing(statuses, frames)
         self._show_what_is_being_made()
-        self._take_the_whole_pace_unless_being_made()
+        self._take_the_whole_clip_seconds_unless_being_made()
         self._publish()
 
-    def _take_the_whole_pace_unless_being_made(self) -> None:
+    def _take_the_whole_clip_seconds_unless_being_made(self) -> None:
         current = self._set.playlist.current()
         if self._held_short and current is not None and not self._set.being_made(current):
             self._send(f"{HOLD_IMAGE} 0")
@@ -993,7 +993,7 @@ class FunestraSlideshow(QObject):
             return
         self._open = False
         if self._comparing:
-            self._send(f"{SET_PACE} {self._pace.seconds}")
+            self._send(f"{SET_PACE} {self._clip_seconds.seconds}")
         if self._hold_told:
             self._send(HOLD_OFF)
         slide = self._set.playlist.current()

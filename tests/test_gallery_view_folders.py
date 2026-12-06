@@ -23,7 +23,7 @@ from origenerator import (
 from origenerator.gallery.collection import (
     FAVORITES_KEY,
 )
-from origenerator.gallery.shapes import LANDSCAPE, PORTRAIT
+from origenerator.gallery.orientations import LANDSCAPE, PORTRAIT
 from origenerator.gui.drags import under_way
 from origenerator.gui.drop_style import LIT
 from origenerator.gui.folder_tile import FolderTile
@@ -32,7 +32,7 @@ from origenerator.gui.gallery_view import _GROUP_ROLE, GalleryView
 from origenerator.gui.generation_drag import generation_mime
 from origenerator.gui.item_tile import ItemTile
 from origenerator.gui.stylesheet import build_stylesheet
-from origenerator.item_shape import shaped_key
+from origenerator.item_orientation import orientation_key
 from tests import gestures
 from tests.drop_style_seen import worn
 from tests.gallery_view_support import (
@@ -46,9 +46,9 @@ from tests.gallery_view_support import (
     _key,
     _make_folder,
     _menu_labels,
+    _orientation,
     _pick,
     _row,
-    _shape,
     _subs,
     _tall_on_screen,
     _tile_kinds_in_order,
@@ -144,7 +144,7 @@ def test_declining_the_name_prompt_makes_no_folder(qtbot, monkeypatch):
 
 def test_a_folder_of_your_own_is_drawn_only_on_the_side_it_was_made_on(qtbot):
     view, _cat, _dog = _two_leaf_view(qtbot)
-    view._db.create_custom_collection("Keepers", shape=PORTRAIT)
+    view._db.create_custom_collection("Keepers", orientation=PORTRAIT)
 
     view.refresh()
 
@@ -230,7 +230,7 @@ def test_an_item_dropped_on_a_custom_folders_row_goes_in_and_the_folder_opens(qt
     assert view.current_group().key == gallery.custom_collection_key(folder_id)
 
 
-def test_a_folder_of_your_own_refuses_an_item_of_the_other_shape(qtbot):
+def test_a_folder_of_your_own_refuses_an_item_of_the_other_orientation(qtbot):
     view, _cat, _dog = _two_leaf_view(qtbot, extra=[_tall("t1", "a fish")])
     _make_folder(view, "Mine", [])
     with qtbot.waitExposed(view):
@@ -238,8 +238,8 @@ def test_a_folder_of_your_own_refuses_an_item_of_the_other_shape(qtbot):
     mime = generation_mime("t1")
 
     assert not _drop_on(_top_level(view._tree)["Mine"], mime), (
-        "a folder of the user's own takes only its own shape: an item dropped on it meets the rule a "
-        "folder dragged out of the other shape's list meets")
+        "a folder of the user's own takes only its own orientation: an item dropped on it meets the rule a "
+        "folder dragged out of the other orientation's list meets")
     assert view._db.list_custom_collections()[0]["items"] == []
 
 
@@ -294,18 +294,18 @@ def test_a_folder_dragged_from_the_toc_into_an_open_custom_folder_goes_in(qtbot)
     view._tree.setCurrentItem(_top_level(view._tree)["Mine"])
     mime = _folder_drag(view, cat)
 
-    assert _drop_in_the_middle_pane(view, mime, source=_shape(view._tree))
+    assert _drop_in_the_middle_pane(view, mime, source=_orientation(view._tree))
 
     assert view._db.list_custom_collections()[0]["folders"] == [dog, cat]
 
 
-def test_an_open_custom_folder_refuses_a_folder_from_the_other_shapes_list(qtbot):
+def test_an_open_custom_folder_refuses_a_folder_from_the_other_orientations_list(qtbot):
     view, cat, dog = _two_leaf_view(qtbot)
     _make_folder(view, "Mine", [dog])
     view._tree.setCurrentItem(_top_level(view._tree)["Mine"])
     mime = _folder_drag(view, cat)
 
-    assert not _drop_in_the_middle_pane(view, mime, source=_shape(view._tree, PORTRAIT))
+    assert not _drop_in_the_middle_pane(view, mime, source=_orientation(view._tree, PORTRAIT))
 
     assert view._db.list_custom_collections()[0]["folders"] == [dog]
 
@@ -359,7 +359,7 @@ def test_open_favorites_takes_no_drop_though_its_row_does(qtbot):
     view._tree.setCurrentItem(_alls(view._tree)["Favorites"])
     mime = _folder_drag(view, cat)
 
-    assert not _drop_in_the_middle_pane(view, mime, source=_shape(view._tree))
+    assert not _drop_in_the_middle_pane(view, mime, source=_orientation(view._tree))
 
 
 def _middle_pane_style(view, qtbot):
@@ -389,7 +389,7 @@ def test_open_favorites_stays_as_it_is_while_a_folder_is_dragged(qtbot):
     view._tree.setCurrentItem(_alls(view._tree)["Favorites"])
     mime = _folder_drag(view, cat)
 
-    under_way.started.emit(mime, _shape(view._tree))
+    under_way.started.emit(mime, _orientation(view._tree))
 
     assert _middle_pane_style(view, qtbot) is None
     under_way.ended.emit()
@@ -709,7 +709,7 @@ def test_a_folders_menu_lists_the_folders_of_your_own_it_could_join(qtbot, monke
 
 def test_a_folders_menu_offers_only_the_folders_of_your_own_on_its_side(qtbot, monkeypatch):
     view, _cat, dog = _two_leaf_view(qtbot)
-    view._db.create_custom_collection("Tall ones", shape=PORTRAIT)
+    view._db.create_custom_collection("Tall ones", orientation=PORTRAIT)
     view.refresh()
     labels = []
     _menu_labels(monkeypatch, labels)
@@ -852,7 +852,7 @@ def test_grouping_picked_folders_makes_a_folder_on_their_side(qtbot, monkeypatch
     view = GalleryView(database_of(rows))
     qtbot.addWidget(view)
     view.refresh()
-    _pick(view, *(shaped_key(gallery.settings_folder_key(row), PORTRAIT) for row in rows))
+    _pick(view, *(orientation_key(gallery.settings_folder_key(row), PORTRAIT) for row in rows))
     monkeypatch.setattr(QInputDialog, "getText",
                         staticmethod(lambda *a, **kw: ("Keepers", True)))
 
@@ -868,7 +868,7 @@ def test_a_folder_started_below_the_last_row_belongs_to_that_half(qtbot, monkeyp
     monkeypatch.setattr(QInputDialog, "getText",
                         staticmethod(lambda *a, **kw: ("Keepers", True)))
 
-    _tree_menu(view, shape=PORTRAIT)
+    _tree_menu(view, orientation=PORTRAIT)
 
     (record,) = view._db.list_custom_collections()
     assert record["side"] == PORTRAIT
@@ -1122,8 +1122,8 @@ def test_a_rebuild_puts_back_the_picked_folders_and_no_other(qtbot):
 
     view.refresh()
 
-    assert set(view._tree.selected_folder_keys()) == {shaped_key(cat, LANDSCAPE),
-                                                       shaped_key(dog, LANDSCAPE)}
+    assert set(view._tree.selected_folder_keys()) == {orientation_key(cat, LANDSCAPE),
+                                                       orientation_key(dog, LANDSCAPE)}
 
 
 def test_a_further_folder_picked_into_several_loads_nothing_of_its_own(qtbot):

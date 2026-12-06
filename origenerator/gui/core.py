@@ -98,7 +98,7 @@ def _sort_by(its_own) -> OwnedBy:
 SESSION_UI_STATE = (
     ("generate_tabs", _generate_pane(GeneratePane.capture_state),
      _generate_pane(GeneratePane.restore_state)),
-    ("toc_shapes", GalleryView.toc_shapes, GalleryView.set_toc_sides),
+    ("toc_shapes", GalleryView.toc_orientations, GalleryView.set_toc_sides),
     ("open_folders", GalleryView.open_folders, GalleryView.set_open_folders),
     ("gallery_sort", _sort_by(SortBy.chosen), _sort_by(SortBy.choose)),
     ("gallery_folder", GalleryView.selected_folder, GalleryView.select_folder),

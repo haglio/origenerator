@@ -10,8 +10,8 @@ from shared_ui.icons import icon_pixmap
 from origenerator.gallery.collection import Glyph, collection
 from origenerator.gallery.groups import MediaGroup, SettingsGroup, folder_level, rows_under
 from origenerator.gallery.labels import item_type_label
+from origenerator.gallery.orientations import BOTH, LANDSCAPE, PORTRAIT
 from origenerator.gallery.output import item_type_of
-from origenerator.gallery.shapes import BOTH, LANDSCAPE, PORTRAIT
 from origenerator.gui import icons
 from origenerator.workflows.non_ai import folder_kind
 
@@ -43,8 +43,8 @@ def collection_kind_icon(which: str) -> tuple[QIcon, str]:
 
 
 @cache
-def shape_mark(shape: str, size: int = MARK_BESIDE_A_WORD) -> QPixmap:
-    return icon_pixmap(_SIDE_MARKS[shape], size, TEXT_PRIMARY)
+def orientation_mark(orientation: str, size: int = MARK_BESIDE_A_WORD) -> QPixmap:
+    return icon_pixmap(_SIDE_MARKS[orientation], size, TEXT_PRIMARY)
 
 
 @cache

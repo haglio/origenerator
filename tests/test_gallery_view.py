@@ -47,7 +47,7 @@ from origenerator.gallery.collection import (
     collection,
 )
 from origenerator.gallery.labels import workflow_label
-from origenerator.gallery.shapes import LANDSCAPE, PORTRAIT, SHAPE_LABELS, TOGETHER
+from origenerator.gallery.orientations import LANDSCAPE, ORIENTATION_LABELS, PORTRAIT, TOGETHER
 from origenerator.gallery_edits import GalleryEdits
 from origenerator.generation_state import GenerationSource
 from origenerator.gui import (
@@ -64,7 +64,7 @@ from origenerator.gui.gallery_tree import _RECENT_TIP
 from origenerator.gui.gallery_view import _GROUP_ROLE, GalleryView, Shared
 from origenerator.gui.thin_divider import ThinDivider
 from origenerator.item_actions import actions_of
-from origenerator.item_shape import row_shape, shaped_key
+from origenerator.item_orientation import orientation_key, row_orientation
 from origenerator.media import MediaType
 from origenerator.one_look import once_a_look
 from origenerator.output_places import OutputPlaces
@@ -94,6 +94,7 @@ from tests.gallery_view_support import (
     _menu_labels,
     _of_both_kinds,
     _on_screen,
+    _orientation,
     _pane_holding,
     _pick,
     _pick_by_clicking,
@@ -105,7 +106,6 @@ from tests.gallery_view_support import (
     _search_for,
     _select_first_leaf,
     _selected_folder,
-    _shape,
     _SignalMotion,
     _single_i2v_db,
     _subs,
@@ -280,7 +280,7 @@ def test_every_tree_level_steps_by_one_caret_width(qtbot):
     rows = [_image("i1", "a cat", 50, 1), _i2v_video("v1", "styleA")]
     view = GalleryView(database_of(rows))
     _on_screen(qtbot, view, 1200, 800)
-    tree = _shape(view._tree)
+    tree = _orientation(view._tree)
     step = tree.indentation()
     assert step <= 16, (
         "the tree is six levels deep by the time it reaches a settings folder and lives in the "
@@ -717,7 +717,7 @@ def _long_list_view(qtbot):
 
 def test_making_a_folder_a_favorite_marks_its_row_where_it_stands(qtbot):
     view, folders = _long_list_view(qtbot)
-    half = _shape(view._tree)
+    half = _orientation(view._tree)
     view._tree.setCurrentItem(folders[0])
     half.scrollToItem(folders[-1])
     target, key = folders[-1], _key(folders[-1])
@@ -736,11 +736,11 @@ def test_making_a_folder_a_favorite_marks_its_row_where_it_stands(qtbot):
 
 
 def _a_folder_drawn_on_both_sides(qtbot, *, also=None, actions=None):
-    shapes = {"i1": (1280, 720, 50), "i2": (720, 1280, 50), **(also or {})}
+    orientations = {"i1": (1280, 720, 50), "i2": (720, 1280, 50), **(also or {})}
     view = GalleryView(database_of([
         _row(pid, "sdxl_t2i", {"positive_prompt": f"prompt {pid}", "steps": steps,
                                "width": width, "height": height}, f"sdxl_t2i_{pid}.png")
-        for pid, (width, height, steps) in shapes.items()]), actions=actions)
+        for pid, (width, height, steps) in orientations.items()]), actions=actions)
     qtbot.addWidget(view)
     view.refresh()
     key = _key(_image_workflow(view._tree))
@@ -751,8 +751,8 @@ def _a_folder_drawn_on_both_sides(qtbot, *, also=None, actions=None):
 
 
 def test_making_a_folder_a_favorite_marks_it_on_both_sides_of_the_list(qtbot):
-    view = GalleryView(database_of([{**_image(pid, "a cat", 50, seed), "shape": shape}
-                               for pid, seed, shape in (("i1", 1, LANDSCAPE),
+    view = GalleryView(database_of([{**_image(pid, "a cat", 50, seed), "shape": orientation}
+                               for pid, seed, orientation in (("i1", 1, LANDSCAPE),
                                                         ("i2", 2, PORTRAIT))]))
     qtbot.addWidget(view)
     view.refresh()
@@ -763,7 +763,7 @@ def test_making_a_folder_a_favorite_marks_it_on_both_sides_of_the_list(qtbot):
     view.toc_editing.toggle_favorite(key)
 
     assert [row.data(0, _GROUP_ROLE).favorite for row in rows] == [True, True], (
-        "each shape draws the folder from a copy of its own, so a favorite set through one row has "
+        "each orientation draws the folder from a copy of its own, so a favorite set through one row has "
         "to reach the other side's row too")
 
 
@@ -922,7 +922,7 @@ def test_a_right_click_on_a_folders_caret_leaves_it_open(qtbot, monkeypatch):
     _top_level(tree)["All"].setExpanded(True)
     images = _image_workflow(tree)
     images.setExpanded(True)
-    half = _shape(tree, LANDSCAPE)
+    half = _orientation(tree, LANDSCAPE)
     row = half.visualRect(half.indexFromItem(images))
     caret = QPoint(row.left() - half.indentation() // 2, row.center().y())
 
@@ -1320,7 +1320,7 @@ def test_a_folder_of_folders_lists_what_it_made_under_its_own_path(qtbot):
 
     assert view.listed_prompt_ids() == ["i2", "i1"]
     assert view._folder_path.display_text() == (
-        f"{SHAPE_LABELS[LANDSCAPE]}  \u203a  All  \u203a  Images  \u203a  {workflow.text(0)}")
+        f"{ORIENTATION_LABELS[LANDSCAPE]}  \u203a  All  \u203a  Images  \u203a  {workflow.text(0)}")
 
 
 def test_a_folder_of_folders_names_itself_by_its_path_to_the_slideshow_button(qtbot):
@@ -1332,7 +1332,7 @@ def test_a_folder_of_folders_names_itself_by_its_path_to_the_slideshow_button(qt
     view._tree.setCurrentItem(workflow)
 
     assert view.slideshow_subject() == (
-        f"{SHAPE_LABELS[LANDSCAPE]}  \u203a  All  \u203a  Images  \u203a  {workflow.text(0)}")
+        f"{ORIENTATION_LABELS[LANDSCAPE]}  \u203a  All  \u203a  Images  \u203a  {workflow.text(0)}")
 
 
 def test_all_lists_every_item_latest_first_and_then_its_folders(qtbot):
@@ -1520,7 +1520,7 @@ def test_alls_latest_lists_both_kinds(qtbot):
     assert set(view.listed_prompt_ids()) == {"i1", "v1"}
 
 
-def test_the_shapes_radio_wears_the_waiting_cursor_while_it_redraws(qtbot, monkeypatch):
+def test_the_orientations_radio_wears_the_waiting_cursor_while_it_redraws(qtbot, monkeypatch):
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _i2v_video("v1", "styleA")]))
     qtbot.addWidget(view)
     view.refresh()
@@ -1907,7 +1907,7 @@ def test_the_path_links_every_folder_above_the_one_open_and_not_its_side(qtbot):
     here = _first_leaf(view)
     view._tree.setCurrentItem(here)
 
-    _shape, *above, _here = view.toc.path_steps(here)
+    _orientation, *above, _here = view.toc.path_steps(here)
 
     assert list(_path_links(view)) == [step.name for step in above]
 
@@ -1923,7 +1923,7 @@ def test_a_collections_path_links_the_folders_above_it_and_wears_its_star(qtbot)
     assert list(_path_links(view)) == ["All"]
     assert icon_then_text("star", "Favorites", color=GREEN,
                           size=path.fontMetrics().height()) in path.text()
-    assert view._folder_path.display_text() == f"{SHAPE_LABELS[LANDSCAPE]}  \u203a  All  \u203a  Favorites"
+    assert view._folder_path.display_text() == f"{ORIENTATION_LABELS[LANDSCAPE]}  \u203a  All  \u203a  Favorites"
 
 
 def test_enhanceds_path_wears_the_plus_where_favorites_wears_its_star(qtbot):
@@ -2373,7 +2373,7 @@ def test_back_returns_to_the_side_of_the_list_the_folder_was_opened_on(qtbot):
     view._navigation.go_back()
 
     assert view._tree.currentItem() is second_side, (
-        "a folder's place in the TOC is where the user is standing, shape and all, so that and"
+        "a folder's place in the TOC is where the user is standing, orientation and all, so that and"
         " not the folder's own key is what Back records")
 
 
@@ -2644,8 +2644,8 @@ def test_the_folder_the_gallery_is_showing_is_the_one_it_reports(qtbot):
     view.refresh()
     workflow = _image_workflow(view._tree)
     view._tree.setCurrentItem(workflow)
-    assert view.selected_folder() == shaped_key(_key(workflow), LANDSCAPE), (
-        "the row, shape and all: reopening on the other side's copy of a folder is reopening "
+    assert view.selected_folder() == orientation_key(_key(workflow), LANDSCAPE), (
+        "the row, orientation and all: reopening on the other side's copy of a folder is reopening "
         "somewhere else")
 
 
@@ -3159,7 +3159,7 @@ def test_back_returns_to_where_the_gallery_first_landed(qtbot):
     assert view._tree.currentItem() is landed
 
 
-def test_the_shapes_chosen_before_the_first_draw_read_nothing(qtbot):
+def test_the_orientations_chosen_before_the_first_draw_read_nothing(qtbot):
     db = database_of([_image("i1", "a cat", 50, 1)])
     view = GalleryView(db)
     qtbot.addWidget(view)
@@ -3171,41 +3171,41 @@ def test_the_shapes_chosen_before_the_first_draw_read_nothing(qtbot):
     assert read == []
 
 
-def test_with_nothing_selected_the_shape_in_view_is_the_one_holding_landscape(qtbot):
+def test_with_nothing_selected_the_orientation_in_view_is_the_one_holding_landscape(qtbot):
     view = GalleryView(database_of([]))
     qtbot.addWidget(view)
 
-    assert view.toc.shape_in_view() == row_shape({"prompt_id": "of no known shape"}) == LANDSCAPE, (
-        "with nothing selected the gallery stands on the shape an item nobody could measure "
+    assert view.toc.orientation_in_view() == row_orientation({"prompt_id": "of no known orientation"}) == LANDSCAPE, (
+        "with nothing selected the gallery stands on the orientation an item nobody could measure "
         "files under everywhere else")
 
 
-def test_a_key_naming_a_drawn_shape_is_answered_by_that_shape_alone(qtbot):
+def test_a_key_naming_a_drawn_orientation_is_answered_by_that_orientation_alone(qtbot):
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]))
     qtbot.addWidget(view)
     view.refresh()
     key = _key(view.toc.leaf_by_id["i1"])
 
-    assert view.toc.item_for(shaped_key(key, LANDSCAPE)) is view.toc.leaf_by_id["i1"]
-    assert view.toc.item_for(shaped_key(key, PORTRAIT)) is None
+    assert view.toc.item_for(orientation_key(key, LANDSCAPE)) is view.toc.leaf_by_id["i1"]
+    assert view.toc.item_for(orientation_key(key, PORTRAIT)) is None
 
 
 def _a_folder_on_both_sides(qtbot):
-    shapes = {"i1": (1280, 720), "i2": (720, 1280)}
+    orientations = {"i1": (1280, 720), "i2": (720, 1280)}
     view = GalleryView(database_of([
         _row(pid, "sdxl_t2i", {"positive_prompt": f"prompt {pid}", "steps": 50,
                                "width": width, "height": height}, f"sdxl_t2i_{pid}.png")
-        for pid, (width, height) in shapes.items()]))
+        for pid, (width, height) in orientations.items()]))
     qtbot.addWidget(view)
     view.refresh()
     return view, _key(_image_workflow(view._tree))
 
 
-def test_a_folders_own_key_stays_on_the_shape_being_browsed(qtbot):
+def test_a_folders_own_key_stays_on_the_orientation_being_browsed(qtbot):
     view, key = _a_folder_on_both_sides(qtbot)
 
-    for shape in (LANDSCAPE, PORTRAIT):
-        row = view.toc.item_for(shaped_key(key, shape))
+    for orientation in (LANDSCAPE, PORTRAIT):
+        row = view.toc.item_for(orientation_key(key, orientation))
         view._tree.setCurrentItem(row)
         assert view.toc.item_for(key) is row
 
@@ -3223,7 +3223,7 @@ def test_a_folder_saved_under_its_own_key_alone_is_still_the_one_a_rebuild_reope
     view.refresh()
 
     assert _key(view._tree.currentItem()) == saved, (
-        "a session saved before the TOC grew shapes names a folder by its own key, and "
+        "a session saved before the TOC grew orientations names a folder by its own key, and "
         "reopening must still land on that folder")
 
 
@@ -3232,10 +3232,10 @@ def test_a_session_saved_on_a_collection_reopens_on_that_collection(qtbot, saved
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]))
     qtbot.addWidget(view)
 
-    view.select_folder(shaped_key(saved, LANDSCAPE))
+    view.select_folder(orientation_key(saved, LANDSCAPE))
     view.refresh()
 
-    assert view.toc.selected_folder_key() == shaped_key(saved, LANDSCAPE), (
+    assert view.toc.selected_folder_key() == orientation_key(saved, LANDSCAPE), (
         "a collection's key never changes, even when its label is renamed, because saved "
         "sessions name the folder they reopen on by it")
 
@@ -3244,10 +3244,10 @@ def test_a_session_saved_on_alls_old_list_reopens_on_all_itself(qtbot):
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]))
     qtbot.addWidget(view)
 
-    view.select_folder(shaped_key("__recents__", LANDSCAPE))
+    view.select_folder(orientation_key("__recents__", LANDSCAPE))
     view.refresh()
 
-    assert view.toc.selected_folder_key() == shaped_key(gallery.ALL_KEY, LANDSCAPE)
+    assert view.toc.selected_folder_key() == orientation_key(gallery.ALL_KEY, LANDSCAPE)
 
 
 def test_what_a_delete_takes_off_the_tree_is_a_folders_row_on_each_side_and_under_it(qtbot):
@@ -3256,7 +3256,7 @@ def test_what_a_delete_takes_off_the_tree_is_a_folders_row_on_each_side_and_unde
 
     keys = view.toc_editing._keys_under(group)
 
-    assert {shaped_key(key, LANDSCAPE), shaped_key(key, PORTRAIT)} <= keys
+    assert {orientation_key(key, LANDSCAPE), orientation_key(key, PORTRAIT)} <= keys
     assert len(keys) > 2
 
 

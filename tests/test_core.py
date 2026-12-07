@@ -14,7 +14,7 @@ from xml.etree import ElementTree
 import pytest
 import shiboken6
 from app_support import loading_screen as launchers_screen
-from app_support.file_channel import read_key_values, read_whole, write_whole
+from app_support.file_channel import read_key_values, write_whole
 from app_support.frame_channel import _HEADER
 from app_support.threading_utils import wait_until
 from funestra.file_channel import append_command
@@ -1733,14 +1733,20 @@ def test_a_crossing_takes_the_presses_the_room_writes(qtbot, tmp_path):
     wait_until(lambda: _frame_published(tmp_path / "frame.bin") != (0, 0))
     append_command(presses, "hover 10 10")
 
-    wait_until(lambda: not _presses_waiting_in(presses))
+    wait_until(lambda: not _presses_still_waiting_in(presses))
 
 
-def _presses_waiting_in(presses) -> str:
+def _presses_still_waiting_in(presses) -> bool:
     try:
-        return read_whole(presses).strip()
+        return bool(presses.read_text(encoding="utf-8").strip())
     except FileNotFoundError:
-        return ""
+        return False
+    except PermissionError:
+        return _a_file_windows_will_not_open_is_one_the_reader_is_still_taking()
+
+
+def _a_file_windows_will_not_open_is_one_the_reader_is_still_taking() -> bool:
+    return True
 
 
 def test_a_window_parked_on_the_monitors_is_up_again_once_it_crosses(qtbot, tmp_path):

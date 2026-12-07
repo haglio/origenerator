@@ -5,7 +5,6 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
 from PySide6.QtGui import (
     QColor,
     QEnterEvent,
-    QHelpEvent,
     QImage,
     QMouseEvent,
     QTextCursor,
@@ -14,7 +13,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QApplication, QToolTip
 from shared_ui.colors import BG_TERTIARY, BLUE_LIGHT, TEXT_MUTED, TEXT_PRIMARY, YELLOW
 from shared_ui.spacing import MARGIN_STANDARD
-from shared_ui.testing import appending_to
+from shared_ui.testing import appending_to, hover
 
 from origenerator.db_requests import Turn
 from origenerator.gui.cancel_bar import CancelBar
@@ -365,7 +364,7 @@ def _rest_on(widget, place=None):
     place = place or widget.rect().center()
     QToolTip.hideText()
     QApplication.sendPostedEvents()
-    QApplication.sendEvent(widget, QHelpEvent(QEvent.Type.ToolTip, place, widget.mapToGlobal(place)))
+    hover(widget, place)
     return QToolTip.text() if QToolTip.isVisible() else ""
 
 

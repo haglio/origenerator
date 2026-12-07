@@ -5,11 +5,11 @@ import json
 import pytest
 from app_support import haglio_settings
 from PIL import Image
-from PySide6.QtCore import QEvent, QPoint, Qt
-from PySide6.QtGui import QColor, QHelpEvent, QImage, QMouseEvent
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QColor, QImage, QMouseEvent
 from PySide6.QtWidgets import QApplication, QToolTip
 from shared_ui.spacing import GAP_DIALOG
-from shared_ui.testing import appending_to
+from shared_ui.testing import appending_to, hover
 
 from origenerator.generation_state import GenerationSource
 from origenerator.gui.looping_preview import what_plays_in
@@ -523,7 +523,7 @@ def _rest_on(widget):
     place = widget.rect().center()
     QToolTip.hideText()
     QApplication.sendPostedEvents()
-    QApplication.sendEvent(widget, QHelpEvent(QEvent.Type.ToolTip, place, widget.mapToGlobal(place)))
+    hover(widget, place)
     return QToolTip.text() if QToolTip.isVisible() else ""
 
 

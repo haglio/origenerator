@@ -8,8 +8,7 @@ from unittest.mock import MagicMock, call
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
-from PySide6.QtGui import QKeyEvent
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QWidget
 
 from origenerator import item_names, library_views, one_look, search
 from origenerator.comfyui_api import ForeignQueue
@@ -27,6 +26,7 @@ from tests.gallery_view_support import (
     _select_first_leaf,
     _selected_folder,
 )
+from tests.gestures import press_key
 from tests.real_db import database_of, put_rows
 
 
@@ -39,8 +39,8 @@ def _gallery(qtbot, db=None):
 def _press_escape_elsewhere(qtbot):
     elsewhere = QWidget()
     qtbot.addWidget(elsewhere)
-    QApplication.sendEvent(elsewhere, QKeyEvent(
-        QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier))
+    elsewhere.show()
+    press_key(elsewhere, Qt.Key.Key_Escape)
 
 
 def test_a_deleted_gallery_is_let_go_of_whole():

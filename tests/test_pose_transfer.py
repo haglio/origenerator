@@ -307,11 +307,18 @@ def _krea_posed(**changed) -> tuple[dict, dict]:
     return params, wf.build_api_payload(params)
 
 
+def test_t2i_krea_2_reads_the_pose_map_from_the_cache_its_pose_lora_was_trained_with():
+    _, payload = _krea_posed()
+
+    assert _find_node(payload, "Krea2OstrisEditModelPatch")["inputs"]["kv_cache"] is True, (
+        "the pose LoRA's own workflow turns the cache on; without it the pose is ignored")
+
+
 def test_t2i_krea_2_takes_the_pose_through_its_pose_lora_and_ostris_edit_nodes():
     params, payload = _krea_posed()
 
     patch_id = _node_id(payload, "Krea2OstrisEditModelPatch")
-    assert payload[patch_id]["inputs"] == {"model": ["1", 0], "kv_cache": False}
+    assert payload[patch_id]["inputs"]["model"] == ["1", 0]
     pose_lora = next(node["inputs"] for node in _nodes_of(payload, "LoraLoaderModelOnly")
                      if node["inputs"]["lora_name"] == params["controlnet"])
     assert (pose_lora["model"], pose_lora["strength_model"]) == ([patch_id, 0], 0.85)

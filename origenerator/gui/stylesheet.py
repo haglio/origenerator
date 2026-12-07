@@ -101,10 +101,11 @@ def build_stylesheet() -> str:
         border: 1px solid {_h(BORDER_SUBTLE)};
         border-radius: {BUTTON_RADIUS}px;
     }}
-    /* A prompt the run would ignore and its label (prompt_boxes.set_in_use marks
-       both "inert"): dim, so a field you cannot type into doesn't read as one
-       you simply haven't filled in yet. */
-    QPlainTextEdit[inert="true"], QLabel[inert="true"] {{
+    /* A field the run would ignore, and its label: dim, since a field's own color
+       rule outranks Qt's grayed look, and a field you cannot change would
+       otherwise read as one you simply haven't filled in yet. */
+    QPlainTextEdit[inert="true"], QLabel[inert="true"], QLineEdit:disabled, QSpinBox:disabled,
+    QDoubleSpinBox:disabled, QComboBox:disabled, DropZone QLabel:disabled {{
         color: {_h(TEXT_MUTED)};
     }}
     QLabel#mutedLabel {{

@@ -2,15 +2,22 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from PIL import Image
+from PySide6.QtGui import QPalette
+from PySide6.QtWidgets import QAbstractSpinBox, QApplication, QComboBox
+from shared_ui.colors import TEXT_MUTED
 
 import origenerator.workflows.derived_size as ds
 from origenerator.gallery.signatures import canonical_settings
 from origenerator.gui import param_sections
+from origenerator.gui.drop_zone import DropZone
 from origenerator.gui.param_form import POSE_TRANSFER_OFF_HELP, ParamForm
+from origenerator.gui.stylesheet import build_stylesheet
 from origenerator.setting_advice import structure_shape_advice
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.derived_size import scale_to_total_pixels
+from origenerator.workflows.pose_transfer import SWITCHED_ROWS
 from tests.real_db import database_of
 
 
@@ -149,6 +156,28 @@ def test_with_pose_transfer_off_its_other_rows_are_grayed_and_say_why(qtbot):
         assert form._widgets[key].toolTip() == POSE_TRANSFER_OFF_HELP
     form._widgets["pose_transfer"].setChecked(True)
     assert all(form._widgets[key].isEnabled() for key in ("structure_image", "controlnet_end"))
+
+
+def _drawn_text_color(widget):
+    widget.ensurePolished()
+    role = QPalette.ColorRole.Text if isinstance(widget, QAbstractSpinBox | QComboBox) \
+        else QPalette.ColorRole.WindowText
+    return widget.palette().color(QPalette.ColorGroup.Disabled, role)
+
+
+@pytest.mark.parametrize("name", ["sdxl_t2i", "krea2_t2i", "wan22_t2i"])
+def test_with_pose_transfer_off_its_rows_draw_their_text_in_the_muted_gray(qtbot, name):
+    app = QApplication.instance()
+    prior = app.styleSheet()
+    app.setStyleSheet(build_stylesheet())
+    try:
+        form = _form(qtbot, name)
+        rows = [form._widgets[key] for key in SWITCHED_ROWS if key in form._widgets]
+        texts = [zone._caption if isinstance(zone, DropZone) else zone for zone in rows]
+
+        assert {_drawn_text_color(text).name() for text in texts} == {TEXT_MUTED.name()}
+    finally:
+        app.setStyleSheet(prior)
 
 
 def _structure_image_of(tmp_path, monkeypatch, size):

@@ -44,6 +44,7 @@ from origenerator.gui import (
     off_the_machine,
     omnipause,
     region_openings,
+    slideshow_lock,
     square_buttons,
     two_screens,
     viewport,
@@ -340,6 +341,14 @@ def stand_on_his_two_monitors(setattr) -> None:
 @pytest.fixture(autouse=True)
 def _every_test_runs_on_his_two_monitors(monkeypatch):
     stand_on_his_two_monitors(monkeypatch.setattr)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _never_count_in_fun_times_own_watch_statistics(tmp_path_factory):
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(slideshow_lock, "WATCH_STATS",
+                      tmp_path_factory.mktemp("fun_time_state") / "watch_stats.json")
+        yield
 
 
 @pytest.fixture(autouse=True)

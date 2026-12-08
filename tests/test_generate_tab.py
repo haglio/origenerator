@@ -4835,7 +4835,7 @@ def test_a_structure_image_of_another_shape_shows_its_warning(tab, tmp_path, mon
                                 "width": 1280, "height": 720})
 
     assert not mark.isHidden()
-    assert "The Structure image is taller than the image you are making" in mark.toolTip()
+    assert "The Structure image is 1080 × 1920 and the image you are making is 1280 × 720" in mark.toolTip()
 
 
 def test_a_settings_tooltip_says_the_range_its_models_page_holds_it_to(blank_panel, recommended):

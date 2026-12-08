@@ -155,12 +155,20 @@ class StructureShape(NamedTuple):
 
     @property
     def said(self) -> str:
-        wider = self.structure[0] / self.structure[1] > self.size[0] / self.size[1]
         matched = ("the Structure image's own size" if self.fit == self.structure
                    else "the same shape as the Structure image")
-        return (f"The Structure image is {'wider' if wider else 'taller'} than the image you are "
-                f"making, so the pose will only fill part of it. Click to make the image "
-                f"{_size_shown(self.fit)}, {matched}.")
+        return (f"{self._the_two_sizes()}, so the pose will only fill part of it. Click to make "
+                f"the image {_size_shown(self.fit)}, {matched}.")
+
+    def _the_two_sizes(self) -> str:
+        structure, size = _size_shown(self.structure), _size_shown(self.size)
+        switched = self.structure == self.size[::-1]
+        if switched or not _shapes_far_apart(self.structure, self.size[::-1]):
+            return (f"The Structure image is {structure} and the image you are making is {size}, "
+                    f"the same {'size' if switched else 'shape'} with its width and height switched")
+        wider = self.structure[0] / self.structure[1] > self.size[0] / self.size[1]
+        return (f"The Structure image is {structure}, {'wider' if wider else 'taller'} than the "
+                f"image you are making, which is {size}")
 
     def fixed(self, _held) -> int:
         return self.fit[0]

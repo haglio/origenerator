@@ -15,6 +15,7 @@ from funestra.hud_placement import HudCorner
 from funestra.hud_title import LATEST_LABEL, SHUFFLE_LABEL
 from funestra.modes import MainMode
 from funestra.playlist import PlaylistItem
+from funestra.watch_stats import load_watch_stats
 from PIL import Image
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QKeyEvent
@@ -35,7 +36,7 @@ from origenerator.gallery.orientations import BOTH
 from origenerator.genau_flicks import GenauFilters, GenauLeft
 from origenerator.genau_flicks import saved as genau_saved
 from origenerator.generation_state import GenerationSource
-from origenerator.gui import region_openings
+from origenerator.gui import region_openings, slideshow_lock
 from origenerator.gui import slideshow_director as module
 from origenerator.gui.funestra_program import OwnFunestras
 from origenerator.gui.slideshow_clip_seconds import DEFAULT_S as DEFAULT_CLIP_SECONDS
@@ -2951,6 +2952,30 @@ def test_a_lock_on_a_video_made_here_is_left_to_the_session_so_core_shows_it_onl
 
     assert told == ["portrait_lock_held|v1.png"]
     assert host.shown == []
+
+
+def test_a_lock_held_on_a_video_in_standalone_is_counted_in_fun_times_watch_statistics(
+        slideshows, tmp_path, monkeypatch):
+    stats = tmp_path / "watch_stats.json"
+    monkeypatch.setattr(slideshow_lock, "WATCH_STATS", stats)
+    video = _animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path)
+    director, _host, made = slideshows(FakeHost(rows=[video]), db=_db_of([video]))
+    director.open(director.items_of([video]), location="a-folder", orientation="portrait")
+
+    made[0].actions.lock("v1")
+
+    assert [counts["locks"] for counts in load_watch_stats(stats).values()] == [1]
+
+
+def test_a_lock_the_session_is_told_of_is_left_to_the_session_to_count(
+        slideshows, tmp_path, monkeypatch):
+    stats = tmp_path / "watch_stats.json"
+    monkeypatch.setattr(slideshow_lock, "WATCH_STATS", stats)
+    video = _animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path)
+
+    _a_video_locked_in_a_session(slideshows, tmp_path, video)
+
+    assert not stats.exists()
 
 
 def test_a_lock_on_a_video_the_session_cannot_be_told_of_is_shown_in_core(

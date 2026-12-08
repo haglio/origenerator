@@ -900,6 +900,9 @@ class FunestraSlideshow(QObject):
             return None
         return self._set.current_prompt_id()
 
+    def video_file_on_screen(self) -> str | None:
+        return self._video_on_screen()
+
     def _video_on_screen(self) -> str | None:
         current = self._set.playlist.current()
         if current is None or current.is_live or self._frame_on_funestra is not None:

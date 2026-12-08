@@ -7,8 +7,10 @@ from typing import NamedTuple
 
 import pytest
 from app_support.funscript import read_actions
+from app_support.threading_utils import wait_until
 from funestra.hud_placement import HudCorner
 from funestra.hud_title import LATEST_LABEL
+from funestra.said_to_either_app import SAVE_FLICK
 from funestra.satellite_hud import parse_hud
 from funestra.session_quit import SESSION_QUIT
 from funestra.volume import VolumeHud
@@ -29,6 +31,7 @@ from shared_ui.message_window import MessageWindow
 from shared_ui.testing import appending_to
 
 from origenerator import script_on_the_funestra
+from origenerator.gui import on_its_own_funestra
 from origenerator.gui.funestra_slideshow import Playing
 from origenerator.gui.hud_nav_map import NavMapNeighbors, NavMapRow
 from origenerator.gui.inflight import InFlightItem, RunReading
@@ -3298,3 +3301,100 @@ def test_a_corner_said_to_the_slideshow_puts_its_hud_there(qtbot):
     assert view.press("portrait_hud_lower_right")
 
     assert put == [HudCorner.LOWER_RIGHT]
+
+
+def test_f_on_the_slideshow_narrows_it_to_favorites_as_it_does_in_fun_time(qtbot, tmp_path):
+    view = _view(qtbot, _named(tmp_path, "a", "b", "c"), library_favorites={"b"})
+
+    view.key("f")
+    _settle(view)
+
+    assert view.slideshow.hud_favorites_filter is True
+
+
+def test_f_pressed_in_core_narrows_the_slideshow_to_favorites(qtbot, tmp_path):
+    view = _view(qtbot, _named(tmp_path, "a", "b", "c"), library_favorites={"b"})
+
+    view.shown.take_key(QKeyEvent(QKeyEvent.Type.KeyPress, Qt.Key.Key_F,
+                                  Qt.KeyboardModifier.NoModifier))
+    _settle(view)
+
+    assert view.slideshow.hud_favorites_filter is True
+
+
+def test_the_lock_key_lights_the_huds_lock_at_the_press_as_fun_times_does(qtbot, tmp_path):
+    view = _view(qtbot, _named(tmp_path, "a", "b"))
+
+    view.key("down")
+
+    assert any(verb.startswith("LOCK_PRESSED ") for verb in view.program.sent)
+
+
+def test_every_key_the_slideshow_gets_leaves_one_line_naming_it_and_whether_it_was_answered(
+        qtbot, tmp_path, caplog):
+    view = _view(qtbot, _named(tmp_path, "a", "b"))
+    caplog.set_level("INFO", logger="origenerator.gui.on_its_own_funestra")
+    view.key("f")
+    view.key("z")
+    keys = [record.getMessage() for record in caplog.records
+            if record.getMessage().startswith("Key ")]
+    assert keys == ["Key f: answered", "Key z: not answered"]
+
+
+def _saving_a_stroke(monkeypatch, answer="Genaumacher: made up"):
+    asked = []
+
+    def save(video, position_ms, snippet_bounds=None):
+        asked.append((video, position_ms))
+        return answer
+
+    monkeypatch.setattr(on_its_own_funestra, "save_a_stroke", save)
+    return asked
+
+
+def test_semicolon_saves_the_playing_video_at_its_moment_to_genaumacher_as_in_fun_time(
+        qtbot, monkeypatch):
+    asked = _saving_a_stroke(monkeypatch)
+    view = _view(qtbot)
+    _press(view, Qt.Key.Key_Right)
+
+    _press(view, Qt.Key.Key_Semicolon)
+
+    wait_until(lambda: words(view._note) == "Genaumacher: made up", pump=QCoreApplication.processEvents)
+    assert [video for video, _ms in asked] == ["b.mp4"]
+
+
+def test_semicolon_over_an_image_saves_nothing(qtbot, monkeypatch):
+    asked = _saving_a_stroke(monkeypatch)
+    view = _view(qtbot)
+
+    _press(view, Qt.Key.Key_Semicolon)
+
+    assert asked == []
+
+
+def test_a_failed_save_flashes_no_empty_note(qtbot, monkeypatch):
+    asked = _saving_a_stroke(monkeypatch, answer="")
+    view = _view(qtbot)
+    _press(view, Qt.Key.Key_Right)
+    _fade(view)
+
+    _press(view, Qt.Key.Key_Semicolon)
+
+    wait_until(lambda: asked != [] and not any(
+        thread.name == "genaumacher save" for thread in threading.enumerate()),
+        pump=QCoreApplication.processEvents)
+    QCoreApplication.processEvents()
+    assert view._note.isHidden()
+
+
+def test_save_said_or_pressed_on_the_hud_saves_the_playing_video_as_the_semicolon_does(
+        qtbot, monkeypatch):
+    asked = _saving_a_stroke(monkeypatch)
+    view = _view(qtbot)
+    _press(view, Qt.Key.Key_Right)
+
+    assert view.shown.press(SAVE_FLICK)
+
+    wait_until(lambda: words(view._note) == "Genaumacher: made up", pump=QCoreApplication.processEvents)
+    assert [video for video, _ms in asked] == ["b.mp4"]

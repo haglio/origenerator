@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -8,6 +9,7 @@ from functools import partial
 
 from funestra.dashboard import ALREADY_DONE
 from funestra.funestra_verbs import (
+    LOCK_PRESSED,
     SET_MAX_INTENSITY,
     SET_TCODE_ENABLED,
     SHOW,
@@ -17,11 +19,13 @@ from funestra.funestra_verbs import (
     set_volume,
 )
 from funestra.genau_buttons import NEXT_FLICK, PREV_FLICK, TRASH_FLICK
+from funestra.genaumacher_save import LOGGED_ALREADY_WITH_NOTHING_TO_FLASH, save_a_stroke
 from funestra.hud_kinds import MODE_BUTTONS, minimize_funestra_button
 from funestra.hud_placement import HudCorner
 from funestra.modes import MainMode
 from funestra.pointer import OMNIPAUSE_TOGGLE
 from funestra.program.asks import FOCUSED, KEY
+from funestra.said_to_either_app import KINO, SAVE_FLICK
 from funestra.session_quit import SESSION_QUIT
 from funestra.status import parse_status
 from funestra.volume import SOUND_CHANGES, VolumeHud, changed_by, sound_message
@@ -49,8 +53,13 @@ from origenerator.slideshow_buttons import PRESSES_ON_THE_QUEUE, answer, answer_
 
 logger = logging.getLogger(__name__)
 
+
+def _log_the_key(name: str, answered: bool) -> None:
+    logger.info("Key %s: %s", name, "answered" if answered else "not answered")
+
+
 _CORNERS = {f"hud_{corner}": corner for corner in HudCorner}
-_MODES_PICKED = {command: mode for command, _label, mode in MODE_BUTTONS}
+_MODES_PICKED = {**{command: mode for command, _label, mode in MODE_BUTTONS}, KINO: MainMode.KINO}
 _GENAUS_STEPS = {"prev": PREV_FLICK, "next": NEXT_FLICK, "trash": TRASH_FLICK, "lock": "lock"}
 _ANSWERED_AS_SAID = frozenset({"prev_fix", "next_fix", "cycle_version", "cycle_version_back"})
 
@@ -144,6 +153,8 @@ class _WhereTheFunestraIs(QWidget):
 
 
 class OnItsOwnFunestra(QObject):
+    _stroke_saved = Signal(str)
+
     def __init__(self, program, orientation: str, actions, wiring: OwnWiring = USUAL_WIRING, *,
                  asks=None, message=None, genau=None, parent=None) -> None:
         super().__init__(parent)
@@ -178,6 +189,7 @@ class OnItsOwnFunestra(QObject):
         self._note_timer = QTimer(self)
         self._note_timer.setSingleShot(True)
         self._note_timer.timeout.connect(self._refresh_note)
+        self._stroke_saved.connect(self._say_the_stroke_saved)
         self._asks = asks
         if asks is not None:
             asks.asked.connect(self.asked)
@@ -307,7 +319,7 @@ class OnItsOwnFunestra(QObject):
             self.queue_foot.press(action, path)
         elif action in _MODES_PICKED:
             self._pick(_MODES_PICKED[action])
-        elif self._mode is MainMode.GENAU and self._genau.press(action):
+        elif self._answered_by_what_shows(action):
             pass
         elif verb == OMNIPAUSE_TOGGLE:
             self._toggle_pause()
@@ -327,6 +339,14 @@ class OnItsOwnFunestra(QObject):
         else:
             return answer_pressed_over(self._slideshow, action, "", said_at)
         return True
+
+    def _answered_by_what_shows(self, action: str) -> bool:
+        if self._mode is MainMode.GENAU:
+            return self._genau.press(action)
+        if action == SAVE_FLICK:
+            self._save_a_stroke()
+            return True
+        return False
 
     def _place_the_hud(self, action: str, corner: str) -> None:
         if action == OPENS_IN:
@@ -439,26 +459,29 @@ class OnItsOwnFunestra(QObject):
             self._note.hide()
 
     def take_key(self, event) -> None:
-        self._key(event.key(), shifted=bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier),
-                  ctrl=bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier),
-                  alt=bool(event.modifiers() & Qt.KeyboardModifier.AltModifier))
+        answered = self._key(
+            event.key(), shifted=bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier),
+            ctrl=bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier),
+            alt=bool(event.modifiers() & Qt.KeyboardModifier.AltModifier))
+        _log_the_key(QKeySequence(event.key()).toString().lower(), answered)
 
     def _key_by_name(self, name: str, held: list[str], at: float) -> None:
         key = KEYS_BY_THE_NAME_A_FUNESTRA_GIVES.get(name)
-        if key is None or not self._key(key, shifted="shift" in held, ctrl="ctrl" in held,
-                                        alt="alt" in held, said_at=at):
-            self._press_the_apps_own_shortcut(name, held)
+        answered = key is not None and self._key(key, shifted="shift" in held, ctrl="ctrl" in held,
+                                                 alt="alt" in held, said_at=at)
+        _log_the_key(name, answered or self._press_the_apps_own_shortcut(name, held))
 
-    def _press_the_apps_own_shortcut(self, name: str, held: list[str]) -> None:
+    def _press_the_apps_own_shortcut(self, name: str, held: list[str]) -> bool:
         core = self._actions.core_window() if self._actions.core_window is not None else None
         if core is None:
-            return
+            return False
         pressed = QKeySequence("+".join([*(part for part in held if part), name]))
         for shortcut in core.findChildren(QShortcut):
             if (shortcut.context() == Qt.ShortcutContext.ApplicationShortcut
                     and shortcut.isEnabled() and shortcut.key() == pressed):
                 shortcut.activated.emit()
-                return
+                return True
+        return False
 
     def _key(self, key, *, shifted: bool, ctrl: bool, alt: bool = False,
              said_at: float | None = None) -> bool:
@@ -482,6 +505,8 @@ class OnItsOwnFunestra(QObject):
     def _do(self, action: str | None, said_at: float | None) -> bool:
         if action is None:
             return False
+        if action == "lock":
+            self.channel.send(f"{LOCK_PRESSED} {self._clock() if said_at is None else said_at}")
         if action.startswith(("nav_", "hud_")):
             return self._moves(action)
         if self._mode is MainMode.GENAU:
@@ -515,9 +540,23 @@ class OnItsOwnFunestra(QObject):
             slideshow.slideshow_loop_cycle()
         elif action == "favorites_toggle":
             answer(slideshow, "favorites")
+        elif action == SAVE_FLICK:
+            self._save_a_stroke()
         else:
             return False
         return True
+
+    def _save_a_stroke(self) -> None:
+        video = self._slideshow.video_file_on_screen()
+        if video is None:
+            return
+        position_ms = self._player.position()
+        threading.Thread(target=lambda: self._stroke_saved.emit(save_a_stroke(video, position_ms)),
+                         name="genaumacher save", daemon=True).start()
+
+    def _say_the_stroke_saved(self, message: str) -> None:
+        if message != LOGGED_ALREADY_WITH_NOTHING_TO_FLASH and self._up:
+            self.flash(message)
 
     def _motions(self, action: str) -> bool:
         return apply_motion(self._motion, action,

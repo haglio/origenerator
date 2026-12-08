@@ -42,9 +42,7 @@ DURATION_OPTIONS = [1, 5, 10, 15, 30, 60]
 # The WAN models take a frame count of 4k+1.
 LONGEST_VIDEO_FRAMES = int(max(DURATION_OPTIONS) * NATIVE_FPS) + 1
 _SEAM_FRAME = 1
-# One window's activations grow with its length: 165 frames at the video pixel budget is 10.5 GB and
-# 481 is 31 GB on the 16 GB graphics card, which Windows pages through system RAM at a crawl.
-SINGLE_WINDOW_FRAMES = 161
+SINGLE_WINDOW_FRAMES = 81
 SCENE_BREAK = "---"
 FRAME_RATE_OPTIONS = rate_options()
 

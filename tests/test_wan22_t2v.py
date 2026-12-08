@@ -65,13 +65,13 @@ def test_its_lora_rows_offer_a_lora_made_for_text_to_video(installed_models, rec
 
 
 def test_a_video_longer_than_one_clip_goes_on_from_its_last_frame_with_the_image_to_video_models():
-    payload = _payload(frame_count=241)
+    payload = _payload(frame_count=121)
     ((_, latent),) = _all(payload, "EmptyHunyuanLatentVideo")
     continued = _all(payload, "WanImageToVideo")
-    assert latent["inputs"]["length"] == 161
-    assert [node["inputs"]["length"] for _, node in continued] == [81]
+    assert latent["inputs"]["length"] == 81
+    assert [node["inputs"]["length"] for _, node in continued] == [41]
     start = payload[continued[0][1]["inputs"]["start_image"][0]]
-    assert (start["class_type"], start["inputs"]["batch_index"]) == ("ImageFromBatch", 160)
+    assert (start["class_type"], start["inputs"]["batch_index"]) == ("ImageFromBatch", 80)
     loaders = {node["inputs"]["unet_name"] for _, node in _all(payload, "UNETLoader")}
     assert "wan2.2_i2v_high_noise_14B_fp16.safetensors" in str(loaders)
 

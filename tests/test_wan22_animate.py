@@ -162,16 +162,16 @@ def test_the_video_is_written_with_the_library_videos_own_sound_at_the_playback_
 
 
 def test_a_clip_longer_than_one_window_goes_on_from_the_seam_frame_further_into_the_same_video():
-    payload = _payload(frame_count=321)
+    payload = _payload(frame_count=161)
     _loader_id, loader = _node(payload, "VHS_LoadVideoPath")
-    assert loader["inputs"]["frame_load_cap"] == 321
+    assert loader["inputs"]["frame_load_cap"] == 161
     segments = dict(_nodes(payload, "WanAnimateToVideo"))
     assert set(segments) == {"19", "s1_animate"}
     first, second = segments["19"], segments["s1_animate"]
     assert "continue_motion" not in first["inputs"]
-    assert (first["inputs"]["length"], first["inputs"]["video_frame_offset"]) == (161, 0)
+    assert (first["inputs"]["length"], first["inputs"]["video_frame_offset"]) == (81, 0)
     assert second["inputs"]["continue_motion"] == ["s1_last", 0]
-    assert (second["inputs"]["length"], second["inputs"]["video_frame_offset"]) == (161, 161)
+    assert (second["inputs"]["length"], second["inputs"]["video_frame_offset"]) == (81, 81)
     for segment in (first, second):
         assert segment["inputs"]["pose_video"] == first["inputs"]["pose_video"]
         assert segment["inputs"]["face_video"] == first["inputs"]["face_video"]

@@ -30,7 +30,7 @@ class Wan22Flf2vLoopWorkflow(WorkflowTemplate):
     """mpv restarts a looped file's sound along with its frames, so only the frames loop without a seam."""
 
     name = "wan22_flf2v_loop"
-    version = "v009"
+    version = "v010"
     display_name = "I2V WAN 2.2 (Looping)"
     output_type = MediaType.VIDEO
     item_type = ItemType.FLICK

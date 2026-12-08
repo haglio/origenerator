@@ -589,6 +589,23 @@ before that.
 A copy of this app older than the first step never sees these items: every
 listing asks only for sources it knows.
 
+## An item keeps its name for good
+
+An item's name ("<folder code> <number>", as its tile shows it) is how the
+user finds it, pastes it into an image box and names it to an agent, so once
+`item_numbers` records a name, nothing renames it: not a retired workflow read
+as a current one, not a changed folder key, not a remake. An item that sits in
+another folder than its recorded name says keeps the whole recorded name
+(`item_numbers.number_items`). Retiring I2I SDXL (Pose Transfer) once renamed
+its 90 items in the preview, and the user's Paste of a name he knew found
+nothing.
+
+A preview writes to the production library's records, so a branch that
+changes how stored rows are read is checked against those records before the
+link goes out: count, on a copy of the database, the items whose name, folder
+or link the branch's reading would change, and every count above zero is the
+user's to rule on before the preview can write it.
+
 ## A video's filename is not the video
 
 A number once given is never given again (`numbers_given`), so no later video

@@ -38,14 +38,6 @@ def test_the_description_follows_the_videos_own_prompt():
         "non_diegetic_music: N/A")
 
 
-@pytest.mark.parametrize("prompt", [None, "", "   "])
-def test_a_video_with_no_prompt_gets_the_description_alone(prompt):
-    wording = Wording(description="The wind is heard.", soundscape="Wind.")
-
-    assert video_audio.described(prompt, wording).startswith(
-        "integrated_multimodal_description: The wind is heard.\n\n")
-
-
 class _Ran:
     def __init__(self, says: str = "", fails: bool = False):
         self.asked: list[list[str]] = []

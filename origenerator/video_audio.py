@@ -86,9 +86,8 @@ def size_for(width: int, height: int) -> tuple[int, int]:
             max(SIZE_STEPS, round(height * scale / SIZE_STEPS) * SIZE_STEPS))
 
 
-def described(prompt: str | None, wording: Wording) -> str:
-    said = " ".join(part for part in ((prompt or "").strip(), wording.description) if part)
-    return (f"integrated_multimodal_description: {said}\n\n"
+def described(prompt: str, wording: Wording) -> str:
+    return (f"integrated_multimodal_description: {prompt.strip()} {wording.description}\n\n"
             f"overall_soundscape: {wording.soundscape}\n\n"
             "non_diegetic_music: N/A")
 

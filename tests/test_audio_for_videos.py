@@ -57,9 +57,9 @@ def test_videos_made_here_and_sent_to_kino_come_first_and_favorites_lead_each_gr
 @pytest.mark.parametrize("left_out", [
     {"seconds": 2.9}, {"seconds": 15.1}, {"source": GenerationSource.NON_AI},
     {"source": GenerationSource.STARTING_FRAME}, {"workflow": "sdxl_t2i", "kept_as": ".png"},
-    {"workflow": "wan22_flf2v_loop"},
+    {"workflow": "wan22_flf2v_loop"}, {"prompt": ""}, {"prompt": "  "},
 ])
-def test_audio_is_owed_only_to_a_video_a_model_made_that_runs_three_to_fifteen_seconds(
+def test_audio_is_owed_only_to_a_video_with_a_prompt_that_a_model_made_three_to_fifteen_seconds_long(
         tmp_path, left_out):
     db = Database(tmp_path / "t.db")
     _video(db, tmp_path, "owed")

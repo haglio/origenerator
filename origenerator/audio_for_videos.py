@@ -28,13 +28,24 @@ def _of_a_length_audio_is_made_for(row: dict) -> bool:
     return seconds is None or SHORTEST_S <= seconds <= LONGEST_S
 
 
+def _has_a_prompt(row: dict) -> bool:
+    return bool((row.get("positive_prompt") or "").strip())
+
+
 def is_owed(row: dict) -> bool:
-    return _awaits_audio(row) and _of_a_length_audio_is_made_for(row)
+    return (_awaits_audio(row) and _has_a_prompt(row)
+            and _of_a_length_audio_is_made_for(row))
 
 
 def left_out_for_their_length(rows: list[dict]) -> list[dict]:
     return [row for row in rows
             if _awaits_audio(row) and not _of_a_length_audio_is_made_for(row)]
+
+
+def left_out_for_having_no_prompt(rows: list[dict]) -> list[dict]:
+    return [row for row in rows
+            if _awaits_audio(row) and _of_a_length_audio_is_made_for(row)
+            and not _has_a_prompt(row)]
 
 
 def made_here_and_sent_to_kino(row: dict) -> bool:

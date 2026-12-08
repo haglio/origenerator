@@ -847,7 +847,8 @@ before get theirs from `tools/give_videos_audio.py`, a process of its own
 outside the running app, and no job of it ever shows in the Job Queue (his
 rulings, 2026-12-06). Genau's flicks are not videos and get none.
 `audio_for_videos.owed` says which videos and in what order: a completed
-video from any source but `non_ai`, out of Trash, 3 to 15 seconds long, whose
+video from any source but `non_ai`, out of Trash, 3 to 15 seconds long, with
+a prompt (his ruling: audio made without one did not fit the video), whose
 `audio` column says nothing yet; made here and sent to Kino first, then the
 rest, favorites first within each, and a video that failed once last.
 
@@ -857,7 +858,7 @@ rest, favorites first within each, and a video that failed once last.
   shown one 17-frame step past the video's end where that fits, at the size
   the accepted trials used, with seed 1. Its description is the video's own
   prompt followed by the overlay's `audio_description`, which this repo
-  cannot carry; a video with no prompt gets the overlay's alone.
+  cannot carry.
 - The command asks ComfyUI itself (`giving_videos_audio.AskedOfComfyUI`): it
   waits as a LoRA training does until ComfyUI's queue has been empty and the
   graphics card is free, takes the card's claim, and gives way the moment

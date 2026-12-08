@@ -41,7 +41,7 @@ class DropZones(QWidget):
         self.setAcceptDrops(True)
 
     def reaches(self) -> tuple[DropZone, ...]:
-        return tuple(zone for zone in self._zones if not zone.isHidden())
+        return tuple(zone for zone in self._zones if not zone.isHidden() and zone.isEnabled())
 
     def catches(self) -> tuple[DropZone, ...]:
         return self.reaches()
@@ -221,19 +221,22 @@ class DropZone(DropZones):
         self._remove.setToolTip(f"Remove this {item_words(self._kind)[0]}")
         self._show_the_pointer()
 
+    def _answers_the_pointer(self) -> bool:
+        return self._pointer_over and self.isEnabled()
+
     def _show_the_pointer(self) -> None:
-        self._remove.setVisible(self._pointer_over and self._current_id is not None)
+        self._remove.setVisible(self._answers_the_pointer() and self._current_id is not None)
         browsing = self._offers_to_browse()
         set_style_property(self._label, BROWSING, browsing)
         if self._current_id is None:
             self._label.setText(BROWSE if browsing else placeholder_for(self._kind))
-        if browsing or self._leads_somewhere():
+        if browsing or (self.isEnabled() and self._leads_somewhere()):
             self.setCursor(Qt.CursorShape.PointingHandCursor)
         else:
             self.unsetCursor()
 
     def _offers_to_browse(self) -> bool:
-        return self._pointer_over and self._current_id is None and self._browse is not None
+        return self._answers_the_pointer() and self._current_id is None and self._browse is not None
 
     def eventFilter(self, watched, event):
         if watched is self._label and event.type() == QEvent.Type.Resize:
@@ -250,6 +253,11 @@ class DropZone(DropZones):
         size_a_corner_button(self._remove)
         self._remove.redraw()
         self._place_the_remove_button()
+
+    def changeEvent(self, event):
+        if event.type() == QEvent.Type.EnabledChange:
+            self._show_the_pointer()
+        super().changeEvent(event)
 
     def enterEvent(self, event):
         self._pointer_over = True
@@ -271,7 +279,7 @@ class DropZone(DropZones):
         return self.lent_by(prompt_id) is not None
 
     def _light_for(self, mime, _source):
-        set_style_property(self._label, LIT, bool(self._landing(mime)))
+        set_style_property(self._label, LIT, self.isEnabled() and bool(self._landing(mime)))
 
     def _put_out_for_the_drag(self):
         set_style_property(self._label, LIT, False)

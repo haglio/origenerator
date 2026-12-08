@@ -24,7 +24,7 @@ from origenerator.gui import drop_zone
 from origenerator.gui.corner_buttons import corner_inset
 from origenerator.gui.drags import under_way
 from origenerator.gui.drop_style import AIMED, EDGE, LIT
-from origenerator.gui.drop_zone import DropZone, ZoneLookups
+from origenerator.gui.drop_zone import DropZone, DropZones, ZoneLookups
 from origenerator.gui.generation_drag import generation_mime
 from origenerator.gui.item_type_icon import ItemTypeIcon, VideoLength
 from origenerator.gui.stylesheet import build_stylesheet
@@ -265,6 +265,21 @@ def test_a_zone_lights_while_a_drag_it_would_take_is_under_way(qtbot):
     under_way.ended.emit()
 
 
+def test_a_turned_off_zone_neither_lights_for_a_drag_nor_takes_a_drop_meant_for_its_section(qtbot):
+    zone = _zone(qtbot)
+    around = DropZones([zone])
+    qtbot.addWidget(around)
+    zone.setParent(around)
+    around.show()
+    zone.setEnabled(False)
+
+    under_way.started.emit(generation_mime("img1"), None)
+    lit = zone._label.property("dragActive")
+    under_way.ended.emit()
+
+    assert (lit, around.catches()) == (False, ())
+
+
 def test_a_drag_over_the_zone_lights_it_as_where_the_drop_lands(qtbot):
     zone = _zone(qtbot)
 
@@ -426,6 +441,16 @@ def test_an_empty_zone_offers_to_browse_while_the_pointer_is_over_it(qtbot):
     _pointer_off(zone)
 
     assert (over, zone._label.text()) == ("Browse...", "Drop an image")
+
+
+def test_a_turned_off_zone_does_not_answer_the_pointer(qtbot):
+    zone = _browsing(qtbot)
+    zone.setEnabled(False)
+
+    _pointer_over(zone)
+
+    assert (zone._label.text(), zone._label.property("offersBrowse")) == ("Drop an image", False)
+    assert zone.cursor().shape() == Qt.CursorShape.ArrowCursor
 
 
 def test_a_click_on_an_empty_zone_opens_the_file_picker(qtbot):

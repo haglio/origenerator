@@ -35,13 +35,25 @@ def _nodes_of(payload: dict, class_type: str) -> list[dict]:
     return [node for node in payload.values() if node["class_type"] == class_type]
 
 
+UNION = "xinsir_controlnet_union_sdxl_promax.safetensors"
+
+
 def _sdxl_posed(**changed) -> tuple[dict, dict]:
     wf = WORKFLOW_REGISTRY["sdxl_t2i"]
     params = {**wf.default_params(), "positive_prompt": "a figure in a sunlit atrium",
               "negative_prompt": "grainy", "seed": 77, "pose_transfer": True,
-              "structure_image": "pose_source.png", "controlnet_strength": 0.65,
+              "structure_image": "pose_source.png", "control_mode": "depth", "controlnet": UNION,
+              "controlnet_strength": 0.65,
               "controlnet_end": 0.9, **changed}
     return params, wf.build_api_payload(params)
+
+
+def test_t2i_sdxl_transfers_pose_by_default_with_xinsirs_openpose_controlnet():
+    defaults = WORKFLOW_REGISTRY["sdxl_t2i"].default_params()
+
+    assert (defaults["control_mode"], defaults["controlnet"]) == (
+        "pose", "xinsir_openpose_sdxl_1.0.safetensors"), (
+        "every pose image kept in the gallery was made with xinsir's OpenPose ControlNet reading a pose")
 
 
 def test_t2i_sdxl_with_pose_transfer_reads_depth_off_its_structure_image_and_controls_with_it():

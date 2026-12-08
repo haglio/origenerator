@@ -591,13 +591,15 @@ listing asks only for sources it knows.
 ## An item keeps its name for good
 
 An item's name ("<folder code> <number>", as its tile shows it) is how the
-user finds it, pastes it into an image box and names it to an agent, so once
-`item_numbers` records a name, nothing renames it: not a retired workflow read
-as a current one, not a changed folder key, not a remake. An item that sits in
-another folder than its recorded name says keeps the whole recorded name
-(`item_numbers.number_items`). Retiring I2I SDXL (Pose Transfer) once renamed
-its 90 items in the preview, and the user's Paste of a name he knew found
-nothing.
+user finds it, pastes it into an image box and names it to an agent, so a
+change to how stored items are read never renames one: an item a retired
+workflow made keeps the whole name `item_numbers` recorded for it, though it
+now sits in a folder of the workflow it is read as
+(`retired.made_by_a_retired_workflow`, `number_items`'s `named_for_good`).
+Retiring I2I SDXL (Pose Transfer) once renamed its 90 items in the preview,
+and the user's Paste of a name he knew found nothing. The one rename left is
+an item named before the image it was made from had landed, which takes its
+folder's code once it has.
 
 A preview writes to the production library's records, so a branch that
 changes how stored rows are read is checked against those records before the

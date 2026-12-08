@@ -10,6 +10,7 @@ from origenerator.gallery.output import stems_made_as
 from origenerator.gallery.tree import rows_with_a_folder
 from origenerator.row_readings import RowReadings
 from origenerator.trash_collection import trash_items
+from origenerator.workflows.retired import made_by_a_retired_workflow
 
 
 class Naming(NamedTuple):
@@ -55,7 +56,8 @@ class ItemNames:
             if row["prompt_id"] not in video_of_frame and recorded_title(row) is None:
                 folders[folder_of(row)].append(row["prompt_id"])
         recorded = self._numbers.list_item_numbers()
-        numbering = number_items(folders, recorded)
+        numbering = number_items(folders, recorded, {
+            row["prompt_id"] for row in rows if made_by_a_retired_workflow(row)})
         on_its_way = {row["prompt_id"] for row in rows if gallery.is_in_progress(row)}
         changed = {prompt_id: item for prompt_id, item in numbering.items()
                    if recorded.get(prompt_id) != item and prompt_id not in on_its_way}

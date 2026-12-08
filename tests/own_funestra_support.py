@@ -121,6 +121,7 @@ class FakeProgram:
         self.channel = _HandedStraightAcross(self, folder)
         self.asks_file = folder / "asks.txt"
         self.paused_file = folder / "paused.txt"
+        self.funestras_messages_file = folder / "funestras_messages.txt"
         self.genau = genau_beside(folder, beat_port=a_free_port())
         self.engine = FakeEngine()
         self.window = _Window()
@@ -146,9 +147,11 @@ class FakeProgram:
         if self.funestra is not None or not (self.items or read_playlist(self.genau.flicks)):
             return
         self.funestra = Funestra(self.engine, FunestraSetup(
-            channels=Channels(hud=self.channel.hud_file, dashboard_cmd=self.asks_file),
+            channels=Channels(hud=self.channel.hud_file, dashboard_cmd=self.asks_file,
+                              notice=self.funestras_messages_file),
             playlist=self.items, audible=True, clock=self._clock,
-            users=kino_and_genau(self.genau, notice=None, seams=GENAU_ON_A_FAKE_ENGINE)))
+            users=kino_and_genau(self.genau, notice=self.funestras_messages_file,
+                                 seams=GENAU_ON_A_FAKE_ENGINE)))
         self.funestra.playback.set_paused(self._paused)
         owed, self._owed = self._owed, []
         for verb in owed:

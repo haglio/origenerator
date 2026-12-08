@@ -77,6 +77,8 @@ STATUS_KEYS = (UP, CORE_READY, START_FAILED)
 
 TASKBAR_IDENTITY_FLAG = "--taskbar-identity"
 
+LOADING_PORT_FLAG = "--loading-port"
+
 CHECK_LAUNCH_FLAG = "--check-launch"
 
 REHEARSE_FLAG = "--rehearse-hosted-start"
@@ -113,6 +115,10 @@ def funestra_flags(shape: str) -> tuple[str, ...]:
 
 def message_flags(shape: str) -> tuple[str, ...]:
     return (f"--{shape}-{FUNESTRA_MESSAGE_FILE}",)
+
+
+def loading_flags() -> tuple[str, ...]:
+    return (LOADING_PORT_FLAG,)
 
 
 def headset_flags() -> tuple[str, ...]:
@@ -170,6 +176,7 @@ def declaration() -> dict:
         "player_flags": {shape: list(funestra_flags(shape)) for shape in SHAPES},
         "message_flags": {shape: list(message_flags(shape)) for shape in SHAPES},
         "headset_flags": list(headset_flags()),
+        "loading_flags": list(loading_flags()),
         "headset_words": list(HEADSET_WORDS),
         "command_case_blind": True,
         "command_lines": list(command_lines()),
@@ -244,6 +251,7 @@ class FunTimeSession:
     frames_file: Path | None = None
     input_file: Path | None = None
     taskbar_identity: str | None = None
+    loading_port: int | None = None
 
     @property
     def in_a_headset(self) -> bool:
@@ -282,6 +290,7 @@ def build_parser() -> argparse.ArgumentParser:
         for name in (*FUNESTRA_FILES, FUNESTRA_MESSAGE_FILE):
             parser.add_argument(f"--{shape}-{name}", type=Path, default=None)
     parser.add_argument(TASKBAR_IDENTITY_FLAG, default=None)
+    parser.add_argument(LOADING_PORT_FLAG, type=int, default=None)
     parser.add_argument(CHECK_LAUNCH_FLAG, action="store_true")
     parser.add_argument(REHEARSE_FLAG, action="store_true")
     return parser
@@ -364,6 +373,7 @@ def _session_of(args: argparse.Namespace) -> FunTimeSession | None:
         frames_file=args.frames_file,
         input_file=args.input_file,
         taskbar_identity=args.taskbar_identity,
+        loading_port=args.loading_port,
     )
 
 

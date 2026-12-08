@@ -52,6 +52,12 @@ def test_fun_time_launch_carries_rects_channels_and_identity():
     assert session.taskbar_identity == "FunTime.App"
 
 
+def test_a_session_is_told_where_to_show_fun_time_its_loading_panel():
+    args = parse_app_args([*hosted_launch(), "--loading-port", "4567"])
+
+    assert args.fun_time.loading_port == 4567
+
+
 def test_a_session_hands_over_each_funestras_own_channel():
     args = parse_app_args(hosted_launch(funestras=True, **{
         "--portrait-playlist": "st/portrait.tsv",

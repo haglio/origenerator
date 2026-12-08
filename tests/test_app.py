@@ -6,12 +6,13 @@ import json
 import logging
 import os
 import runpy
+import socket
 import sqlite3
 import subprocess
 import sys
 import textwrap
 import threading
-from contextlib import ExitStack, closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager, suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import DEFAULT, MagicMock, patch
@@ -34,6 +35,7 @@ from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication, QWidget
 from shared_ui.alert import Level
 from shared_ui.colors import BLUE
+from shared_ui.loading_relay import panel_said
 from shared_ui.preview import Preview
 from shared_ui.preview_taskbar import PREVIEW_LAUNCHER
 from shared_ui.testing import alert_shown, brought_to_front
@@ -62,6 +64,7 @@ from origenerator.boot_passes import (
     _merge_silent_copies,
     _tidy_video_previews,
 )
+from origenerator.boot_steps import hosted_boot_steps
 from origenerator.branch_session import ENV_FLAG
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.config import STATE_DIR
@@ -1460,6 +1463,32 @@ def test_a_hosted_boot_says_core_is_ready_only_once_comfyui_answered_and_the_lat
         starting.answer.set()
 
     assert ran[-2:] == ["reconcile_in_flight", "core is ready"]
+
+
+def test_a_hosted_boot_shows_fun_time_each_step_on_origenerators_own_loading_panel(qapp):
+    listener = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    listener.bind(("127.0.0.1", 0))
+    ready = []
+    window = _a_window_whose_satellites_are_served()
+    window.core_is_ready.side_effect = lambda: ready.append(True)
+
+    with closing(listener), _a_faked_boot([], **{
+            _CORE: _a_core_that_serves_the_satellites_at_once(window),
+            "origenerator.gui.job_queue.BRING_UP_COMFYUI": lambda: True}):
+        assert main([*hosted_launch(), "--loading-port", str(listener.getsockname()[1])]) == 0
+        wait_until(lambda: ready, pump=QApplication.processEvents)
+        listener.setblocking(False)
+        panels = []
+        with suppress(BlockingIOError):
+            while True:
+                panels.append(panel_said(listener.recv(65536).decode("utf-8")))
+
+    assert [panel.status for panel in panels] == [step for step, _ in hosted_boot_steps(MAINTENANCE)]
+    assert {panel.wordmark for panel in panels} == {"Origenerator"}
+    assert all(panel.icon is not None for panel in panels)
+    fractions = [panel.fraction for panel in panels]
+    assert fractions == sorted(fractions)
+    assert fractions[0] == 0.0
 
 
 _PASS_NAMES = [boot_pass.run.__name__ for boot_pass in MAINTENANCE]

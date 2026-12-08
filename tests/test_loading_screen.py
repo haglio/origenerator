@@ -8,16 +8,16 @@ from app_support.win32 import TaskbarApp
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
-from origenerator.app import (
+from origenerator.app import CHECKOUT
+from origenerator.boot_passes import (
+    MAINTENANCE,
+)
+from origenerator.boot_steps import (
     BUILDING_THE_INTERFACE,
-    CHECKOUT,
     CONNECTING,
     OPENING_THE_LIBRARY,
     STARTING_THE_SERVER,
     boot_steps,
-)
-from origenerator.boot_passes import (
-    MAINTENANCE,
 )
 from origenerator.fun_time_mode import WINDOW_TITLE
 from origenerator.gui.loading_screen import (

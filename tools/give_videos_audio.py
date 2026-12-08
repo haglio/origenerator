@@ -61,6 +61,8 @@ def _count(db_path: Path) -> None:
           f"{settled[audio_for_videos.FAILED]} could not be given any")
     print(f"{len(audio_for_videos.left_out_for_their_length(rows))} video(s) are shorter than "
           f"{SHORTEST_S:g} s or longer than {LONGEST_S:g} s and are given none")
+    print(f"{len(audio_for_videos.left_out_for_having_no_prompt(rows))} video(s) have no prompt "
+          "and are given none")
 
 
 def main(argv=None, *, db_path: Path = config.DB_PATH, give: Give | None = _give_on_this_computer) -> int:

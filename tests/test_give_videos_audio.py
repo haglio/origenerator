@@ -8,10 +8,10 @@ from origenerator.db import Database, NewGeneration
 from tools import give_videos_audio
 
 
-def _video(db, prompt_id, *, seconds=5.0, audio=None, sent=False):
+def _video(db, prompt_id, *, seconds=5.0, audio=None, sent=False, prompt="A red kite flies."):
     db.insert_generation(NewGeneration(
         prompt_id=prompt_id, workflow_name="wan22_i2v", workflow_version="v",
-        positive_prompt="A red kite flies.", params_json="{}", workflow_json="{}"))
+        positive_prompt=prompt, params_json="{}", workflow_json="{}"))
     db.update_generation(prompt_id, status="completed", output_files=json.dumps(
         [{"filename": f"{prompt_id}_00001_.mp4", "subfolder": "", "type": "output"}]))
     db.fill_in("video_seconds", {prompt_id: seconds})
@@ -31,6 +31,7 @@ def _a_library(tmp_path):
     _video(db, "tried twice", audio="failed")
     _video(db, "too long", seconds=30.0)
     _video(db, "too short", seconds=2.0)
+    _video(db, "no prompt", prompt="")
     return db_path
 
 
@@ -44,6 +45,7 @@ def test_without_apply_it_counts_the_videos_owed_audio_and_changes_nothing(tmp_p
         "3 video(s) are owed audio, 1 of them made here and sent to Kino",
         "1 video(s) have been given audio and 1 could not be given any",
         "2 video(s) are shorter than 3 s or longer than 15 s and are given none",
+        "1 video(s) have no prompt and are given none",
     ]
     assert db_path.read_bytes() == before
 

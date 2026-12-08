@@ -71,6 +71,9 @@ def _node_id(payload: dict, class_type: str) -> str | None:
 _VIDEO_WORKFLOWS = [
     n for n, wf in WORKFLOW_REGISTRY.items() if wf.output_type == "video"
 ]
+_VIDEO_WORKFLOWS_WITH_STEPS = [
+    n for n in _VIDEO_WORKFLOWS if "steps" in WORKFLOW_REGISTRY[n].default_params()
+]
 _SCORED_VIDEO_WORKFLOWS = [
     n for n in _VIDEO_WORKFLOWS if "audio_prompt" in WORKFLOW_REGISTRY[n].default_params()
 ]
@@ -209,7 +212,7 @@ def test_only_the_video_workflows_go_on_drawing_seeds_once_one_is_reused():
     pinning = {name for name, wf in WORKFLOW_REGISTRY.items() if wf.pins_reused_seed()}
     drawing = set(WORKFLOW_REGISTRY) - pinning
     assert drawing == {"wan22_i2v", "wan22_t2v", "wan22_flf2v_loop", "wan22_animate",
-                       "minimax_h3_i2v"}, (
+                       "minimax_h3_i2v", "ltx25_i2v"}, (
         "a video's seed is only one sample of its motion, and pinned it would ride every prompt "
         "edit out of that line of videos, so reusing its settings draws another")
     assert {"sdxl_t2i", "wan22_t2i", "flux_t2i_upscaled"} <= pinning, (
@@ -1703,6 +1706,7 @@ READS_AS = {
     "image_enhance": "sdxl_t2i",
     "wan22_animate": "wan22_animate",
     "minimax_h3_i2v": "minimax_h3_i2v",
+    "ltx25_i2v": "ltx25_i2v",
     "wan22_t2v": "wan22_t2v",
 }
 
@@ -1736,7 +1740,7 @@ def test_a_video_workflow_offers_its_length_in_seconds_and_reachable_frame_rates
     assert frames.options == [1, 5, 10, 15, 30, 60]
     assert frames.unit == "s"
     assert frames.min_val == 5, "the options are seconds, while the minimum, maximum and step stay frames"
-    assert frames.step in (4, 17)
+    assert frames.step in (4, 8, 17)
     assert seconds_for_frames(frames.max_val, native, frames) >= max(DURATION_OPTIONS)
     assert rate.options == rate_options(native)
     assert all(playback_rate(r, native) == r for r in rate.options)
@@ -1752,7 +1756,11 @@ def test_a_wan22_clip_reaches_the_longest_duration_the_form_offers(name):
     assert seconds_for_frames(frames.max_val, NATIVE_FPS, frames) == max(DURATION_OPTIONS)
 
 
-@pytest.mark.parametrize("name", _VIDEO_WORKFLOWS)
+def test_only_the_form_whose_model_is_made_to_fixed_noise_levels_has_no_steps_setting():
+    assert set(_VIDEO_WORKFLOWS) - set(_VIDEO_WORKFLOWS_WITH_STEPS) == {"ltx25_i2v"}
+
+
+@pytest.mark.parametrize("name", _VIDEO_WORKFLOWS_WITH_STEPS)
 def test_a_video_workflow_takes_up_to_a_hundred_steps(name):
     defs = {pd.key: pd for pd in WORKFLOW_REGISTRY[name].param_definitions()}
     assert defs["steps"].max_val == 100, (
@@ -1966,6 +1974,10 @@ def test_every_video_is_saved_as_h264_on_the_graphics_card_at_one_high_quality_s
 
 
 
+def _decoder_id(payload: dict) -> str:
+    return _node_id(payload, "VAEDecode") or _node_id(payload, "VAEDecodeTiled")
+
+
 @pytest.mark.parametrize("name", _VIDEO_WORKFLOWS)
 def test_a_clip_played_at_the_native_rate_carries_no_interpolation_at_all(name):
     wf = WORKFLOW_REGISTRY[name]
@@ -1973,7 +1985,7 @@ def test_a_clip_played_at_the_native_rate_carries_no_interpolation_at_all(name):
 
     assert _find_node(payload, "RIFE VFI") is None
     writer = payload[wf.output_node_id]["inputs"]
-    assert writer["images"] == [_node_id(payload, "VAEDecode"), 0]
+    assert writer["images"] == [_decoder_id(payload), 0]
     assert writer["frame_rate"] == wf.native_fps
 
 
@@ -1984,7 +1996,7 @@ def test_a_higher_rate_interpolates_the_decoded_frames_and_writes_at_that_rate(n
 
     rife_id = _node_id(payload, "RIFE VFI")
     rife = payload[rife_id]["inputs"]
-    assert rife["frames"] == [_node_id(payload, "VAEDecode"), 0]
+    assert rife["frames"] == [_decoder_id(payload), 0]
     assert rife["multiplier"] == 3
     assert rife["ckpt_name"] == RIFE_CHECKPOINT
 
@@ -2003,6 +2015,7 @@ def test_the_frames_a_clip_generates_dont_move_when_its_rate_does(name):
                         or _find_node(payload, "WanFirstLastFrameToVideo")
                         or _find_node(payload, "WanAnimateToVideo")
                         or _find_node(payload, "MiniMaxH3ImageToVideo")
+                        or _find_node(payload, "EmptyLTXVLatentVideo")
                         or _find_node(payload, "EmptyHunyuanLatentVideo"))
         lengths.add(conditioning["inputs"]["length"])
     assert lengths == {wf.default_params()["frame_count"]}
@@ -2286,9 +2299,9 @@ def test_enable_audio_is_a_switch_first_under_audio(workflow):
     assert section_title("enable_audio") == "Audio"
 
 
-def test_only_krea_2_says_its_prompts_take_no_weights():
-    assert [name for name, workflow in WORKFLOW_REGISTRY.items()
-            if not workflow.prompts_take_weights] == ["krea2_t2i"]
+def test_the_forms_whose_text_reader_reads_weight_marks_as_words_say_their_prompts_take_no_weights():
+    assert {name for name, workflow in WORKFLOW_REGISTRY.items()
+            if not workflow.prompts_take_weights} == {"krea2_t2i", "minimax_h3_i2v", "ltx25_i2v"}
 
 
 def test_each_fixs_detector_says_which_part_it_looks_for():

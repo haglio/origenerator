@@ -110,6 +110,7 @@ from origenerator.workflows.base import story_of
 from origenerator.workflows.derived_size import scale_to_total_pixels
 from origenerator.workflows.model_arch import KREA2, WAN
 from origenerator.workflows.model_files import NO_LORA
+from origenerator.workflows.prompt_readers import QWEN3VL
 from tests import drops
 from tests.comfyui_folders import SUITE_FOLDERS
 from tests.conftest import _widgets_something_still_holds
@@ -3748,7 +3749,7 @@ def test_a_typed_request_tells_the_model_whether_the_tabs_prompts_take_weights(
     told = []
     monkeypatch.setattr(prompt_edit, "ask_the_model",
                         lambda positive, negative, words, known: told.append(known.weights) or {})
-    monkeypatch.setattr(WORKFLOW_REGISTRY["sdxl_t2i"], "prompts_take_weights", False, raising=False)
+    monkeypatch.setattr(WORKFLOW_REGISTRY["sdxl_t2i"], "text_reader", QWEN3VL, raising=False)
     tab, db = saved_panel
     image = _image_row(db, "img1", prompt="a woman")
     tab.show_saved_generation(image, [image])

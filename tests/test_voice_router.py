@@ -21,6 +21,7 @@ from origenerator.gui.starting_rows import StartingRows
 from origenerator.gui.voice_router import REQUEST_KIND, VoiceRouter, VoiceSources, VoiceSwitches
 from origenerator.prompt_edit import TOO_BUSY, unanswered
 from origenerator.setter_voice import setter_phrases
+from origenerator.voice import said_actions
 from origenerator.voice.app_commands import (
     AppCommand,
     BarSetting,
@@ -35,6 +36,7 @@ from origenerator.voice.commands import (
     spoken_phrases,
 )
 from origenerator.voice.dictation import CANCELED, COMPLETED
+from origenerator.voice.said_actions import action_phrases
 from origenerator.voice.slideshow_commands import SlideshowCommand
 from tests.real_db import database_in
 
@@ -205,6 +207,9 @@ class FakeSlideshows:
     def clear_action_filter(self, orientation):
         self.filters.append(("action filter off", orientation))
 
+    def narrow_to_action(self, action):
+        self.filters.append(("action", action))
+
     def run_on_slide(self, command, said_at=None, *, words=""):
         self.slide_words.append((command, said_at))
 
@@ -361,7 +366,7 @@ def test_the_microphone_is_given_the_whole_vocabulary_to_listen_for(router):
 
     built_with = voice.listener.built_with
     phrases = built_with["phrases"]
-    assert phrases.heard == spoken_phrases() | setter_phrases()
+    assert phrases.heard == spoken_phrases() | setter_phrases() | action_phrases()
     assert phrases.never_repaired == phrases_heard_only_outright()
     assert phrases.said_in is said_in
     assert "transcribe_bias" not in built_with
@@ -397,6 +402,27 @@ def test_a_word_the_setter_tool_does_not_know_is_matched_as_before(router):
 
     assert voice.listener.built_with["bare_matcher"]("go to all") == app_command_with_orientation(
         "go to all")
+
+
+def test_an_actions_name_said_narrows_the_slideshow_to_that_action_as_in_fun_time(
+        router, monkeypatch):
+    monkeypatch.setattr(said_actions, "actions_heard_as",
+                        lambda: {"alpha": ("alpha", "the first one")})
+    voice, _host, slideshows = router()
+
+    voice.on_command(voice.listener.built_with["bare_matcher"]("The first one"))
+
+    assert slideshows.filters == [("action", "alpha")]
+
+
+def test_an_actions_name_goes_to_the_setter_tool_in_front_first(router, monkeypatch):
+    monkeypatch.setattr(said_actions, "actions_heard_as", lambda: {"alpha": ("alpha",)})
+    setters = FakeSetters(knows={"alpha"})
+    voice, _host, slideshows = router(setters=setters)
+
+    voice.on_command(voice.listener.built_with["bare_matcher"]("alpha"))
+
+    assert (setters.heard, slideshows.filters) == (["alpha"], [])
 
 
 def test_words_from_the_session_reach_the_setter_tool_in_front_first(router):

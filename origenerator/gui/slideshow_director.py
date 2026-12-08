@@ -1479,6 +1479,11 @@ class SlideshowDirector:
         if slideshow is not None:
             slideshow.action_presses.clear_filter()
 
+    def narrow_to_action(self, action: str) -> None:
+        slideshow = self.surface_for(None)
+        if slideshow is not None:
+            slideshow.action_presses.filter(action)
+
     def set_enhanced_filter(self, orientation: str | None, on: bool) -> None:
         slideshow = self.surface_for(orientation)
         if slideshow is None:

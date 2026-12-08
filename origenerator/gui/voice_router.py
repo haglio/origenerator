@@ -79,6 +79,7 @@ from origenerator.voice.dictation import (
     SpokenRequest,
 )
 from origenerator.voice.listener import CommandAndRequestListener, Phrases
+from origenerator.voice.said_actions import NarrowToAction, action_phrases, match_an_action
 from origenerator.voice.said_to_a_funestra import ToTheSlideshow
 from origenerator.voice.slideshow_commands import SlideshowCommand
 from origenerator.workflows import WORKFLOW_REGISTRY
@@ -148,7 +149,8 @@ class VoiceRouter(QObject):
             command_matcher=match_voice_command,
             bare_matcher=self._bare_command,
             dictation=RequestDictation(),
-            phrases=Phrases(spoken_phrases() | setter_phrases(), phrases_heard_only_outright(),
+            phrases=Phrases(spoken_phrases() | setter_phrases() | action_phrases(),
+                            phrases_heard_only_outright(),
                             said_in),
         )
         self.listener.heard.connect(self._on_heard)
@@ -244,7 +246,9 @@ class VoiceRouter(QObject):
         self._slideshows.note_voice_command(message, kind=ERROR)
 
     def _bare_command(self, text: str):
-        return ForTheSetter(text) if self._setters.knows(text) else app_command_with_orientation(text)
+        if self._setters.knows(text):
+            return ForTheSetter(text)
+        return app_command_with_orientation(text) or match_an_action(text)
 
     def run_spoken_command(self, text: str, said_at: float | None = None) -> bool:
         self._words = as_he_reads_it(app_command_spelling(text) or text)
@@ -296,6 +300,8 @@ class VoiceRouter(QObject):
             self._set_motion_bar(matched)
         elif isinstance(matched, ToTheSlideshow):
             self._say_to_the_slideshow(matched, said_at)
+        elif isinstance(matched, NarrowToAction):
+            self._slideshows.narrow_to_action(matched.action)
         else:
             logger.warning("Voice: no arm for a matched %s", type(matched).__name__)
 

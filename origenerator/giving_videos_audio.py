@@ -13,6 +13,7 @@ from pathlib import Path
 
 from app_support.comfy_file_refs import TEMP_TAG
 from app_support.file_channel import retried_while_held
+from app_support.video_probe import NoAnswer
 
 from origenerator import audio_for_videos, gallery, video_audio
 from origenerator.library_filing import copies_in_use_by_the_name_each_was_made_under
@@ -30,7 +31,7 @@ NOT_FOUND = "file not found"
 WRONG_LENGTH = "shorter or longer than audio is made for"
 COULD_NOT = "could not be given audio"
 _FRAMES_SHOWN = "origenerator/audio"
-_UNREADABLE = (DidNotRun, KeyError, ValueError)
+_UNREADABLE = (DidNotRun, NoAnswer)
 
 
 class CouldNotMake(RuntimeError):

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from app_support import flick_folder
+from app_support.video_probe import NoAnswer
 
 from origenerator import gallery, giving_videos_audio, library_filing
 from origenerator.db import Database, NewGeneration
@@ -231,12 +232,13 @@ def test_a_video_whose_audio_could_not_be_made_is_left_as_it_was_and_tried_once_
     assert not places.frames_shown("a video").exists()
 
 
-def test_a_video_ffmpeg_cannot_read_counts_as_a_failure(tmp_path):
+@pytest.mark.parametrize("error", [DidNotRun("ffmpeg"), NoAnswer("a video")])
+def test_a_video_ffmpeg_cannot_read_counts_as_a_failure(tmp_path, error):
     db = Database(tmp_path / "t.db")
     _video(db, tmp_path, "a video")
 
     def look(_video):
-        raise DidNotRun("ffprobe")
+        raise error
 
     done = _give(db, _places(tmp_path), _Made(tmp_path), tools=_tools(look=look))
 

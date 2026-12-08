@@ -40,6 +40,7 @@ Sub Report()
   WScript.Echo "log: " & logPath
   WScript.Echo "environment: " & "ORIGENERATOR_BRANCH_SESSION" & "=" & "1"
   WScript.Echo "command: " & Command()
+  WScript.Echo "asks first: " & AskFirst()
   WScript.Echo "update: " & Update()
   Dim gate
   For Each gate In gates
@@ -59,8 +60,12 @@ Sub Launch()
     Refuse "The primary checkout's virtual environment is missing:" & vbCrLf & interpreter
   End If
   ShowLoadingScreen
-  CatchUp
-  HoldGates
+  If AnotherCopyRuns() Then
+    ReDim held(-1)
+  Else
+    CatchUp
+    HoldGates
+  End If
   shell.Environment("Process").Item("ORIGENERATOR_BRANCH_SESSION") = "1"
   logPath = FreeLog(logPath)
   Note logPath, "===== " & Now & " launch: " & Command()
@@ -133,6 +138,17 @@ Sub Warn(message)
   End If
   WScript.Quit 1
 End Sub
+
+Function AskFirst()
+  AskFirst = Quote(interpreter) & " " & "-m origenerator.another_copy"
+End Function
+
+Function AnotherCopyRuns()
+  shell.CurrentDirectory = directory
+  shell.Environment("Process").Item("ORIGENERATOR_BRANCH_SESSION") = "1"
+  AnotherCopyRuns = (shell.Run(AskFirst(), 0, True) = 3)
+  shell.Environment("Process").Remove "ORIGENERATOR_BRANCH_SESSION"
+End Function
 
 Function Update()
   Update = Quote(updater) & " -m app_support.production_update --before-launch " & Quote(base)

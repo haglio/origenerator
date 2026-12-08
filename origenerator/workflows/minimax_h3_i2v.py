@@ -132,7 +132,7 @@ class MiniMaxH3I2vWorkflow(WorkflowTemplate):
             return nodes, [ids["decode"], 0]
 
         segments, decoded_ref, _frames = self.chain_segments(params, sized.image, segment)
-        sound_nodes, sound_ref = self._joined(sounds, params) if params["enable_audio"] else ({}, None)
+        sound_nodes, sound_ref = self.sounds_joined(sounds) if params["enable_audio"] else ({}, None)
         interpolate, frames_ref = self.interpolation_nodes("25", decoded_ref, params)
         return {
             **sized.nodes,
@@ -145,18 +145,9 @@ class MiniMaxH3I2vWorkflow(WorkflowTemplate):
             "2": {"class_type": "CLIPLoader",
                   "inputs": {"clip_name": params["clip_name"], "type": "minimax", "device": "default"}},
             "3": {"class_type": "VAELoader", "inputs": {"vae_name": params["vae_name"]}},
+            **({"5": {"class_type": "VAELoader", "inputs": {"vae_name": params["audio_vae_name"]}}}
+               if params["enable_audio"] else {}),
             "12": {"class_type": "LoadImage", "inputs": {"image": params["input_image"]}},
             "15": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": params["sampler_name"]}},
             self.output_node_id: video_writer(frames_ref, sound_ref, params, H3_FPS),
         }
-
-    @staticmethod
-    def _joined(sounds: list[list], params: dict) -> tuple[dict, list]:
-        nodes: dict = {"5": {"class_type": "VAELoader", "inputs": {"vae_name": params["audio_vae_name"]}}}
-        joined = sounds[0]
-        for index, sound in enumerate(sounds[1:], start=1):
-            node_id = f"s{index}_sound_join"
-            nodes[node_id] = {"class_type": "AudioConcat",
-                              "inputs": {"audio1": joined, "audio2": sound, "direction": "after"}}
-            joined = [node_id, 0]
-        return nodes, joined

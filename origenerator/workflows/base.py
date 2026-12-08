@@ -22,6 +22,7 @@ from origenerator.workflows.detail_parts import detail_fix_passes, fix_prompts
 from origenerator.workflows.fix_finding import before_save_node, finding_nodes, parts_found_by
 from origenerator.workflows.frame_rate import NATIVE_FPS, rate_multiplier, rate_options
 from origenerator.workflows.parts import NodeRefs, Segment
+from origenerator.workflows.prompt_readers import READING_WEIGHT_MARKS_AS_WORDS
 
 # ComfyUI's own KSampler names: it refuses a run that names one it has not got.
 SAMPLER_OPTIONS = [
@@ -229,7 +230,6 @@ class WorkflowTemplate(ABC):
     model_keys: tuple[str, ...] = ()
     lora_keys: tuple[str, ...] = ()
     text_reader: str | None = None
-    prompts_take_weights: bool = True
     loras_keyed_only_when_named: tuple[str, ...] = ()
     keyed_only_when_on: tuple[str, ...] = ()
     keyed_with_its_switch: Mapping[str, tuple[str, ...]] = MappingProxyType({})
@@ -242,6 +242,10 @@ class WorkflowTemplate(ABC):
     @property
     def item_type(self) -> ItemType:
         return ItemType(self.output_type)
+
+    @property
+    def prompts_take_weights(self) -> bool:
+        return self.text_reader not in READING_WEIGHT_MARKS_AS_WORDS
 
     def source_model_of(self, params: dict) -> dict | None:
         if not self.redraw_model_key or not params.get(self.redraw_model_key):
@@ -394,6 +398,17 @@ class WorkflowTemplate(ABC):
             }
             joined, previous, previous_length = [prefix + "join", 0], frames, length
         return nodes, joined, cls.video_frames(plan)
+
+    @staticmethod
+    def sounds_joined(sounds: list[list]) -> tuple[dict, list]:
+        nodes: dict = {}
+        joined = sounds[0]
+        for index, sound in enumerate(sounds[1:], start=1):
+            node_id = f"s{index}_sound_join"
+            nodes[node_id] = {"class_type": "AudioConcat",
+                              "inputs": {"audio1": joined, "audio2": sound, "direction": "after"}}
+            joined = [node_id, 0]
+        return nodes, joined
 
     @staticmethod
     def image_size_nodes(image_ref, params: dict, megapixels: float = TARGET_MEGAPIXELS,

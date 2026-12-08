@@ -72,7 +72,6 @@ class Krea2T2iWorkflow(WorkflowTemplate):
     model_keys = ("unet",)
     lora_keys = LORA_KEYS
     text_reader = QWEN3VL
-    prompts_take_weights = False
     loras_keyed_only_when_named = LORA_KEYS[1:]
     keyed_only_when_on = (POSE_TRANSFER,)
     keyed_with_its_switch = MappingProxyType({POSE_TRANSFER: SWITCHED_KEYS})

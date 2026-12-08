@@ -18,13 +18,21 @@ from voice_core.loaded_models import LoadedModels
 from origenerator import config
 from origenerator.box_breaks import BOX_BREAK, flowed, prompt_boxes, unboxed
 from origenerator.workflows import WORKFLOW_REGISTRY
-from origenerator.workflows.prompt_readers import AUDIO_PROMPT_KEYS, CLIP, QWEN3VL, T5, UMT5
+from origenerator.workflows.prompt_readers import (
+    AUDIO_PROMPT_KEYS,
+    CLAP,
+    CLIP,
+    GEMMA4,
+    QWEN3VL,
+    READING_WEIGHT_MARKS_AS_WORDS,
+    T5,
+    UMT5,
+)
 
 READ_IN_PIECES = "in pieces"
 READ_WHOLE = "whole"
 CUT_OFF = "cut off"
 
-_CLAP = "clap"
 _TEXT_ENCODER_PROMPTS = ("positive_prompt", "negative_prompt")
 _CLIP_PIECE = 75
 _CLIP_PHRASE_TOO_SHORT_TO_SPLIT = 8
@@ -45,7 +53,6 @@ class _Reader(NamedTuple):
     build: Callable[..., Tokenizer | None]
     reads_well: int
     past_it: str
-    weighted: bool
     reads: tuple[str, ...] = ()
 
 
@@ -118,11 +125,13 @@ class PromptReading:
 
 
 def prompt_reading(workflow_name: str, params: dict, key: str) -> PromptReading | None:
-    found = _reader_named(_reader_of(WORKFLOW_REGISTRY.get(workflow_name), key), params)
+    name = _reader_of(WORKFLOW_REGISTRY.get(workflow_name), key)
+    found = _reader_named(name, params)
     if found is None:
         return None
     reader, tokenizer = found
-    return PromptReading(reader.reads_well, reader.past_it, reader.weighted, tokenizer)
+    return PromptReading(reader.reads_well, reader.past_it,
+                         name not in READING_WEIGHT_MARKS_AS_WORDS, tokenizer)
 
 
 def boxed_as_typed(workflow_name: str, params: dict, key: str, text: str) -> str:
@@ -167,7 +176,7 @@ def _reader_of(workflow, key: str) -> str | None:
     if workflow is None or not workflow.generates_here:
         return None
     if key in AUDIO_PROMPT_KEYS:
-        return _CLAP
+        return CLAP
     return workflow.text_reader if key in _TEXT_ENCODER_PROMPTS else None
 
 
@@ -294,8 +303,13 @@ def _text_encoder_file(name) -> Path | None:
     return next((folder / relative for folder in folders if (folder / relative).is_file()), None)
 
 
+def _gemma4(encoder: Path) -> Tokenizer | None:
+    written = _kept_in(encoder, "tokenizer_json")
+    return None if written is None else Tokenizer.from_str(written.decode("utf-8"))
+
+
 def _umt5(encoder: Path) -> Tokenizer | None:
-    proto = _spiece_model(encoder)
+    proto = _kept_in(encoder, "spiece_model")
     if proto is None:
         return None
     pieces, unknown, charsmap = [], 0, b""
@@ -315,10 +329,10 @@ def _umt5(encoder: Path) -> Tokenizer | None:
     return tokenizer
 
 
-def _spiece_model(encoder: Path) -> bytes | None:
+def _kept_in(encoder: Path, tensor: str) -> bytes | None:
     with encoder.open("rb") as handle:
         (size,) = struct.unpack("<Q", handle.read(8))
-        entry = json.loads(handle.read(size)).get("spiece_model")
+        entry = json.loads(handle.read(size)).get(tensor)
         if entry is None:
             return None
         start, end = entry["data_offsets"]
@@ -373,15 +387,17 @@ def _hub_file(repo: str, name: str) -> Path | None:
 
 _READERS = {
     CLIP: _Reader(lambda _params: _vocab_and_merges(_shipped_with_comfyui("sd1_tokenizer")),
-                  _clip_tokenizer, _CLIP_PIECE, READ_IN_PIECES, weighted=True),
+                  _clip_tokenizer, _CLIP_PIECE, READ_IN_PIECES),
     T5: _Reader(lambda _params: (_shipped_with_comfyui("text_encoders", "t5_tokenizer",
                                                          "tokenizer.json"),),
-                _from_file, 511, READ_WHOLE, weighted=True),
+                _from_file, 511, READ_WHOLE),
     QWEN3VL: _Reader(lambda _params: _vocab_and_merges(
         _shipped_with_comfyui("text_encoders", "qwen25_tokenizer")),
-        _qwen, 507, READ_WHOLE, weighted=False),
+        _qwen, 507, READ_WHOLE),
     UMT5: _Reader(lambda params: (_text_encoder_file(params.get("clip_name")),),
-                  _umt5, 511, READ_WHOLE, weighted=True, reads=("clip_name",)),
-    _CLAP: _Reader(lambda _params: (_hub_file("laion/larger_clap_general", "tokenizer.json"),),
-                   _from_file, 76, CUT_OFF, weighted=False),
+                  _umt5, 511, READ_WHOLE, reads=("clip_name",)),
+    GEMMA4: _Reader(lambda params: (_text_encoder_file(params.get("clip_name")),),
+                    _gemma4, 1023, READ_WHOLE, reads=("clip_name",)),
+    CLAP: _Reader(lambda _params: (_hub_file("laion/larger_clap_general", "tokenizer.json"),),
+                   _from_file, 76, CUT_OFF),
 }

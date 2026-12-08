@@ -7,7 +7,7 @@ import threading
 
 import pytest
 from app_support.threading_utils import wait_until
-from tokenizers import pre_tokenizers
+from tokenizers import Tokenizer, models, pre_tokenizers
 
 from origenerator import config, prompt_tokens
 from origenerator.box_breaks import BOX_BREAK
@@ -147,6 +147,23 @@ def test_krea_2_reads_weight_marks_as_part_of_the_prompt(comfyui):
 
     assert reading.tokens("(ab:1.2)") == 8
     assert (reading.reads_well, reading.past_it) == (507, READ_WHOLE)
+
+
+def test_an_ltx_prompt_is_counted_by_the_reader_its_text_encoder_file_carries(comfyui):
+    words = Tokenizer(models.WordLevel({"[UNK]": 0}, unk_token="[UNK]"))
+    words.pre_tokenizer = pre_tokenizers.Whitespace()
+    written = words.to_str().encode()
+    header = json.dumps({"tokenizer_json": {"dtype": "U8", "shape": [len(written)],
+                                            "data_offsets": [0, len(written)]}}).encode()
+    path = comfyui / "models" / "text_encoders" / "example_gemma.safetensors"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(struct.pack("<Q", len(header)) + header + written)
+
+    reading = prompt_reading("ltx25_i2v", {"clip_name": "example_gemma.safetensors"},
+                             "positive_prompt")
+
+    assert reading.tokens("(cat dog:1.2)") == 8, "its weight marks are read as part of the prompt"
+    assert (reading.reads_well, reading.past_it) == (1023, READ_WHOLE)
 
 
 def test_a_wan_prompt_is_counted_by_its_own_text_reader_file(comfyui):

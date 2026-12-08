@@ -59,13 +59,10 @@ Sub Launch()
   If Not fso.FileExists(interpreter) Then
     Refuse "The primary checkout's virtual environment is missing:" & vbCrLf & interpreter
   End If
+  If HeKeptTheOtherCopy() Then Exit Sub
   ShowLoadingScreen
-  If AnotherCopyRuns() Then
-    ReDim held(-1)
-  Else
-    CatchUp
-    HoldGates
-  End If
+  CatchUp
+  HoldGates
   shell.Environment("Process").Item("ORIGENERATOR_BRANCH_SESSION") = "1"
   logPath = FreeLog(logPath)
   Note logPath, "===== " & Now & " launch: " & Command()
@@ -143,10 +140,10 @@ Function AskFirst()
   AskFirst = Quote(interpreter) & " " & "-m origenerator.another_copy"
 End Function
 
-Function AnotherCopyRuns()
+Function HeKeptTheOtherCopy()
   shell.CurrentDirectory = directory
   shell.Environment("Process").Item("ORIGENERATOR_BRANCH_SESSION") = "1"
-  AnotherCopyRuns = (shell.Run(AskFirst(), 0, True) = 3)
+  HeKeptTheOtherCopy = (shell.Run(AskFirst(), 0, True) = 3)
   shell.Environment("Process").Remove "ORIGENERATOR_BRANCH_SESSION"
 End Function
 

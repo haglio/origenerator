@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import logging
 import sys
 
 from app_support.one_copy import ANOTHER_COPY_RUNS
 
+from origenerator.app_link import made_for_a_click
 from origenerator.single_instance import Copies
+
+logger = logging.getLogger(__name__)
 
 
 def main(*, copies: Copies | None = None) -> int:
@@ -12,8 +16,22 @@ def main(*, copies: Copies | None = None) -> int:
         from origenerator.config import LIBRARY_STATE_DIR  # noqa: PLC0415
 
         copies = Copies(LIBRARY_STATE_DIR)
-    return ANOTHER_COPY_RUNS if copies.one_holds_the_library() else 0
+    if not copies.one_holds_the_library() or copies.one_is_closing() or made_for_a_click():
+        return 0
+    logger.warning("Another copy of Origenerator is already running")
+    claim = copies.claim_the_library_if_asked_to_end_the_other()
+    if claim is None:
+        logger.warning("Left the other copy of Origenerator running; not starting")
+        return ANOTHER_COPY_RUNS
+    logger.info("Ended the other copy of Origenerator; starting in its place")
+    claim.let_go()
+    return 0
 
 
 if __name__ == "__main__":
+    from app_support.logging_utils import configure_logging
+
+    from origenerator.config import STATE_DIR
+
+    configure_logging("", STATE_DIR / "origenerator.log")
     sys.exit(main())

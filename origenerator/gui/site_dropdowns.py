@@ -82,6 +82,7 @@ class SiteDropdowns:
         self._duration = dropdowns.get(DURATION)
         self._creativity = dropdowns.get(CREATIVITY)
         self._named_as_today = True
+        show_row(CREATIVITY, bool(options.creativities))
         self._model.activated.connect(self._on_model_picked)
         self._quality.activated.connect(lambda _row: self._follow_the_model_and_quality())
         self._width.activated.connect(self._height.setCurrentIndex)
@@ -140,11 +141,16 @@ class SiteDropdowns:
         self._show_row(STYLE, bool(styles))
         if styles:
             _offer_holding(self._style, styles, self._style.currentData() or "")
-        _offer_holding(self._quality, self._options.qualities_under(model),
-                       self._quality.currentData() or "")
+        self._offer_qualities(model)
         self._offer_durations(model)
         self._offer_sizes(self._width.currentData() or "", self._height.currentData() or "")
         self._show_shape()
+
+    def _offer_qualities(self, model: str) -> None:
+        held = self._quality.currentData() or ""
+        today = self._options.quality_named_today(model, held)
+        _offer_holding(self._quality, self._options.qualities_under(model), today,
+                       kept_as=lambda each: held if each == today else each)
 
     def _offer_durations(self, model: str) -> None:
         if self._duration is None:
@@ -182,7 +188,8 @@ class SiteDropdowns:
         if styles and (self._style.currentData() or "") not in styles:
             _offer(self._style, [(style, style) for style in styles], 0)
         qualities = self._options.qualities_under(model)
-        if qualities and (self._quality.currentData() or "") not in qualities:
+        if qualities and self._options.quality_named_today(
+                model, self._quality.currentData() or "") not in qualities:
             _offer(self._quality, [(quality, quality) for quality in qualities], 0)
         if self._duration is not None and (
                 self._duration.currentText() not in self._options.durations_under(model)):

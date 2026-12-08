@@ -110,8 +110,8 @@ class OutsideWorkflow(MadeElsewhereWorkflow):
                     ParamDef("quality", "Quality", ParamType.STR, ""))
         return (ParamDef("model", "Model", ParamType.DROPDOWN, "", options=list(options.models)),
                 ParamDef("style", "Style", ParamType.DROPDOWN, "", options=[]),
-                *((ParamDef("creativity", "Creativity", ParamType.DROPDOWN, "",
-                            options=list(options.creativities)),) if options.creativities else ()),
+                ParamDef("creativity", "Creativity", ParamType.DROPDOWN, "",
+                         options=list(options.creativities)),
                 ParamDef("resolution", "Width", ParamType.DROPDOWN, "", options=[]),
                 ParamDef("aspect_ratio", "Height", ParamType.DROPDOWN, "", options=[]),
                 ParamDef("quality", "Quality", ParamType.DROPDOWN, "",

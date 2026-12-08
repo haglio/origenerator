@@ -121,9 +121,15 @@ class SiteOptions:
             return params
         return {**params, "model": self.named_today(str(params["model"]))}
 
+    def quality_named_today(self, model: str, quality: str) -> str:
+        named = self.told.get("models", {}).get(model, {}).get("sizes")
+        return self.told.get("renamed_qualities", {}).get(named, {}).get(quality, quality)
+
     def as_its_form_takes(self, params: dict) -> dict:
         today = self.as_named_today(params)
         model = str(today.get("model") or "")
+        if "quality" in today:
+            today = {**today, "quality": self.quality_named_today(model, str(today["quality"] or ""))}
         if self.knows(model) and not self.styles_under(model):
             return {key: value for key, value in today.items() if key != "style"}
         return today

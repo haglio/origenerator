@@ -39,6 +39,7 @@ VIDEO_FROM_AN_IMAGE_OPTIONS = {
     "quality": ["Rough", "Fine", "Mid", "Big"],
     "renamed_models": {"First Video": "Swift"},
     "sizes": {"swift": {"Rough": {}, "Fine": {}}, "grand": {"Mid": {}, "Big": {}}},
+    "renamed_qualities": {"swift": {"Big": "Fine"}},
     "durations": {"Swift": ["5 seconds", "10 seconds"], "Grand": ["5 seconds", "10 seconds"]},
 }
 

@@ -60,11 +60,13 @@ def _highest_recorded(recorded: Mapping[str, tuple[str, int]]) -> dict[str, int]
 
 def _numbered(key: str, prompt_ids: Sequence[str],
               recorded: Mapping[str, tuple[str, int]], last: int) -> dict[str, ItemNumber]:
-    kept = [recorded[p][1] if p in recorded else None for p in prompt_ids]
+    numbering = {prompt_id: ItemNumber(*recorded[prompt_id]) for prompt_id in prompt_ids
+                 if prompt_id in recorded and recorded[prompt_id][0] != key}
+    staying = [prompt_id for prompt_id in prompt_ids if prompt_id not in numbering]
+    kept = [recorded[p][1] if p in recorded else None for p in staying]
     last = max([last, *(number for number in kept if number is not None)])
     taken: set[int] = set()
-    numbering = {}
-    for prompt_id, kept_number in zip(prompt_ids, kept, strict=True):
+    for prompt_id, kept_number in zip(staying, kept, strict=True):
         number = kept_number
         if number is None or number in taken:
             last = number = last + 1

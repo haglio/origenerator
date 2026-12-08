@@ -157,13 +157,14 @@ def test_names_taken_again_work_out_the_folder_of_only_the_rows_that_changed(db,
     names, index = ItemNames(db), {}
     readings = RowReadings()
     names.take([second, first], [], index, readings)
+    named = names.of("gen-two")
     asked.clear()
     changed = _image("gen-two", 2, prompt="a blue kite")
 
     names.take([changed, first], [], index, RowReadings(readings))
 
     assert asked == ["gen-two"]
-    assert names.of("gen-two").startswith(_code(changed))
+    assert names.of("gen-two") == named
 
 
 def test_each_name_is_found_by_the_name_of_the_file_its_item_was_made_as(db):

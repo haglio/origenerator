@@ -52,17 +52,17 @@ def test_a_new_item_never_takes_the_number_of_one_gone_for_good():
     assert numbering["newcomer"] == ItemNumber(FOLDER, 2)
 
 
-def test_an_item_that_moved_folders_keeps_its_number_and_the_count_goes_on_from_it():
+def test_an_item_that_moved_folders_keeps_its_whole_name():
     recorded = {"moved": (OTHER_FOLDER, 4)}
 
     numbering = number_items({FOLDER: ["moved", "newcomer"]}, recorded)
 
-    assert numbering == {"moved": ItemNumber(FOLDER, 4), "newcomer": ItemNumber(FOLDER, 5)}
+    assert numbering == {"moved": ItemNumber(OTHER_FOLDER, 4), "newcomer": ItemNumber(FOLDER, 0)}
 
 
 def test_two_items_claiming_one_number_leave_it_to_the_one_made_first():
-    recorded = {"older": (FOLDER, 0), "moved": (OTHER_FOLDER, 0)}
+    recorded = {"older": (FOLDER, 0), "younger": (FOLDER, 0)}
 
-    numbering = number_items({FOLDER: ["older", "moved"]}, recorded)
+    numbering = number_items({FOLDER: ["older", "younger"]}, recorded)
 
-    assert numbering == {"older": ItemNumber(FOLDER, 0), "moved": ItemNumber(FOLDER, 1)}
+    assert numbering == {"older": ItemNumber(FOLDER, 0), "younger": ItemNumber(FOLDER, 1)}

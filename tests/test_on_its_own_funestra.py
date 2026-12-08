@@ -465,15 +465,16 @@ def test_culling_releases_the_lock(qtbot):
     assert _will_move_on(view)
 
 
-def test_space_asks_the_room_to_pause_as_fun_time_does(qtbot):
+def test_space_does_nothing_as_in_fun_time(qtbot):
     motion = FakeMotion()
     asked = []
     view = _view(qtbot, motion=motion, on_omnipause=lambda: asked.append(True))
+    before = list(motion.calls)
 
     _press(view, Qt.Key.Key_Space)
 
-    assert asked == [True]
-    assert ("toggle", True) not in motion.calls
+    assert asked == []
+    assert motion.calls == before
     assert not view.slideshow.locked
 
 

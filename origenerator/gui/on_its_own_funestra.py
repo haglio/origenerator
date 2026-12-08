@@ -492,8 +492,6 @@ class OnItsOwnFunestra(QObject):
             self._relieve()
         elif self._paused:
             return not (ctrl and alt)
-        elif action == "enter_omnipause":
-            self._toggle_pause()
         elif action == "voice_accept":
             if self._actions.accept is None or not self._actions.accept():
                 return False

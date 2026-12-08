@@ -15,6 +15,7 @@ from pathlib import Path
 from app_support import origenerator_handoff
 from app_support.pcloud.running import bring_up_pcloud
 from app_support.process_identity import ProcessNamer
+from app_support.processes import seconds_since_this_process_started
 from shared_ui.preview import Preview, taskbar_identity
 
 from origenerator import alert
@@ -411,6 +412,8 @@ class Boot:
             self.loading.done()
 
     def claim_the_library(self, copies) -> int | None:
+        self.logger.info("Startup step: %s took %.1fs", "starting Python and loading Origenerator's code",
+                         seconds_since_this_process_started())
         self.claim = copies.claim_the_library()
         if self.fun_time is None:
             refused = None if self.claim is not None else self._claim_what_another_copy_holds(copies)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED
+from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED, OSR2_RETRACTED
 
 from origenerator.gui.osr2_control import Osr2Control
 
@@ -36,7 +36,7 @@ def test_each_state_is_asked_for_by_name():
     motion = FakeMotion()
     control = _control(motion)
 
-    for state in (OSR2_DRIVING, OSR2_PARKED):
+    for state in (OSR2_DRIVING, OSR2_PARKED, OSR2_RETRACTED, OSR2_DRIVING):
         control.set_state(state)
         assert control.state() == state, state
 
@@ -56,6 +56,16 @@ def test_on_drives_and_off_parks():
 
     control.set_state(OSR2_PARKED)
     assert (control.isChecked(), control.state()) == (False, OSR2_PARKED)
+
+
+def test_pulling_the_device_back_holds_it_at_the_far_end_as_fun_times_stop_does():
+    motion = FakeMotion()
+    control = _control(motion)
+
+    control.set_state(OSR2_RETRACTED)
+
+    assert motion.calls == [("hold", OSR2_RETRACTED)]
+    assert (control.isChecked(), control.state()) == (False, OSR2_RETRACTED)
 
 
 def test_off_stills_the_motion_at_home_and_on_lets_it_go():

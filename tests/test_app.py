@@ -33,7 +33,6 @@ from app_support.win32 import TaskbarApp
 from PIL import Image
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication, QWidget
-from shared_ui.alert import Level
 from shared_ui.colors import BLUE
 from shared_ui.loading_relay import panel_said
 from shared_ui.preview import Preview
@@ -244,6 +243,7 @@ def _the_copies(monkeypatch, claim, *, closing=False):
     copies = MagicMock()
     copies.claim_the_library.return_value = claim
     copies.one_is_closing.return_value = closing
+    copies.claim_the_library_if_asked_to_end_the_other.return_value = None
     monkeypatch.setattr("origenerator.single_instance.Copies", MagicMock(return_value=copies))
     return copies
 
@@ -1903,23 +1903,19 @@ class TestASecondCopy:
     def another_copy_holds_the_library(self, monkeypatch):
         _the_copies(monkeypatch, None)
 
-    def test_it_says_another_copy_is_running_in_a_box_like_the_close_question_and_starts_nothing(
-            self, qapp):
-        told = MagicMock()
+    def test_it_asks_whether_to_end_the_other_copy_and_left_running_starts_nothing(self, qapp, monkeypatch):
+        copies = _the_copies(monkeypatch, None)
         comfyui = MagicMock()
         window = MagicMock()
 
         with _a_faked_boot([], **{
-            "shared_ui.alert.show_alert": told,
             "origenerator.comfyui_launcher.ensure_comfyui_server": comfyui,
             "origenerator.gui.core.Core": window,
         }):
             code = main([])
 
         assert code == 1
-        assert told.call_args.args == (
-            "Origenerator", "Another copy of Origenerator is already running.")
-        assert told.call_args.kwargs["level"] is Level.WARNING
+        copies.claim_the_library_if_asked_to_end_the_other.assert_called_once_with()
         comfyui.assert_not_called()
         window.assert_not_called()
 
@@ -2013,12 +2009,10 @@ def test_a_launch_that_waited_in_vain_takes_its_loading_screen_down_before_sayin
     seen = []
     copies = _the_copies(monkeypatch, None, closing=True)
     copies.claim_the_library_once_the_closing_one_lets_go.return_value = None
-    told = MagicMock(side_effect=lambda *a, **_how: seen.append(
-        "screen up" if screens[0].isVisible() else "screen down"))
+    copies.claim_the_library_if_asked_to_end_the_other.side_effect = lambda: seen.append(
+        "screen up" if screens[0].isVisible() else "screen down")
 
-    with _a_faked_boot([], **_real_loading_screens(screens), **{
-        "shared_ui.alert.show_alert": told,
-    }):
+    with _a_faked_boot([], **_real_loading_screens(screens)):
         assert main([]) == 1
 
     assert seen == ["screen down"]
@@ -2029,12 +2023,11 @@ def test_a_click_that_waited_in_vain_for_a_closing_copy_is_told_why_nothing_open
     monkeypatch.setenv(app_link.CARRIED_IN, "alpha-1")
     copies = _the_copies(monkeypatch, None, closing=True)
     copies.claim_the_library_once_the_closing_one_lets_go.return_value = None
-    told = MagicMock()
 
-    with _a_faked_boot([], **{"shared_ui.alert.show_alert": told}):
+    with _a_faked_boot([]):
         assert main([]) == 1
 
-    told.assert_called_once()
+    copies.claim_the_library_if_asked_to_end_the_other.assert_called_once_with()
 
 
 def test_the_claim_is_on_the_library_a_preview_shares_with_the_production_copy(
@@ -2131,7 +2124,7 @@ with patch.object(app, "MAINTENANCE", ()), \\
         patch("origenerator.gui.core.Core", built), \\
         patch("origenerator.freeze_watch.watch_the_window",
               lambda app, crash_log: QTimer.singleShot(0, app.quit)), \\
-        patch("shared_ui.alert.show_alert",
+        patch("shared_ui.second_copy.warn_offering",
               lambda title, message, **_how: print("MARK refused", flush=True)
               if "already running" in message else None):
     app.main([])

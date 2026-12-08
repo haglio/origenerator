@@ -22,7 +22,7 @@ from pytestqt.qtbot import QtBot
 from shared_ui import alert as shared_alert
 from shared_ui.app_wide_events import kept_as_they_were
 from shared_ui.gui_thread_collection import collect_cycles_on_the_gui_thread
-from shared_ui.testing import alert_shown
+from shared_ui.testing import alert_shown, startup_watch_stood_in
 
 from origenerator import (
     card_claim,
@@ -374,6 +374,12 @@ class _NoDesktopWatch:
 
     def stop(self) -> None:
         pass
+
+
+@pytest.fixture(autouse=True)
+def _no_startup_watch_closes_the_test_run():
+    with startup_watch_stood_in():
+        yield
 
 
 @pytest.fixture(autouse=True)

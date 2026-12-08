@@ -306,6 +306,16 @@ def what_fun_time_is_shown(fun_time, preview: Preview | None) -> Callable[[str],
                                 steps=hosted_boot_steps(MAINTENANCE)).say
 
 
+def watch_the_startup(log, preview: Preview | None, state_dir: Path):
+    from shared_ui.preview_icon import icon_file
+    from shared_ui.startup_watch import StartupWatch
+
+    from origenerator.alert import ICON_FILE, WORK_ON_THIS
+
+    return StartupWatch("Origenerator", log=log, icon=icon_file(ICON_FILE, preview, state_dir),
+                        work_on_this=WORK_ON_THIS)
+
+
 @dataclass
 class Boot:
     app: object
@@ -323,6 +333,7 @@ class Boot:
     freeze_watch: object = None
     behind: object = None
     shows_fun_time: Callable[[str], None] = _nobody_shown
+    startup: object = None
 
     @property
     def waits_for_comfyui(self) -> bool:
@@ -387,6 +398,8 @@ class Boot:
         if self.loading is None:
             self.loading = _open_the_loading(self.fun_time, self.app, self.logger,
                                              self.preview, self.taskbar)
+            if self.startup is not None:
+                self.startup.reached()
         self.loading.say(step)
         self.shows_fun_time(step)
 
@@ -398,27 +411,42 @@ class Boot:
             self.loading.done()
 
     def claim_the_library(self, copies) -> int | None:
-        from origenerator.app_link import made_for_a_click
-        from origenerator.single_instance import say_another_copy_is_running
-
         self.claim = copies.claim_the_library()
-        if self.claim is None and self.fun_time is None:
-            if copies.one_is_closing():
-                self.logger.info("Another copy is closing; waiting for it to let go of the library")
-                self.say(WAITING_FOR_THE_OTHER_COPY)
-                self.claim = copies.claim_the_library_once_the_closing_one_lets_go()
-            elif made_for_a_click():
-                self.logger.info("Another copy of Origenerator is already running; "
-                                 "the click is left to it")
-                return 0
-        if self.claim is None and self.fun_time is None:
-            self.done()
-            self.logger.warning("Another copy of Origenerator is already running; not starting")
-            say_another_copy_is_running()
-            return 1
+        if self.fun_time is None:
+            refused = None if self.claim is not None else self._claim_what_another_copy_holds(copies)
+            if refused is not None:
+                return refused
+            self._watch_the_startup()
         if self.claim is not None:
             self.claim.closes_with(self.app)
         return None
+
+    def _claim_what_another_copy_holds(self, copies) -> int | None:
+        from origenerator.app_link import made_for_a_click
+
+        if copies.one_is_closing():
+            self.logger.info("Another copy is closing; waiting for it to let go of the library")
+            self.say(WAITING_FOR_THE_OTHER_COPY)
+            self.claim = copies.claim_the_library_once_the_closing_one_lets_go()
+            if self.claim is not None:
+                return None
+        elif made_for_a_click():
+            self.logger.info("Another copy of Origenerator is already running; the click is left to it")
+            return 0
+        self.done()
+        self.loading = None
+        self.logger.warning("Another copy of Origenerator is already running")
+        self.claim = copies.claim_the_library_if_asked_to_end_the_other()
+        if self.claim is None:
+            self.logger.warning("Left the other copy of Origenerator running; not starting")
+            return 1
+        self.logger.info("Ended the other copy of Origenerator; starting in its place")
+        return None
+
+    def _watch_the_startup(self) -> None:
+        self.startup = watch_the_startup(self.logger.error, self.preview, self.state_dir)
+        if self.loading is not None:
+            self.startup.reached()
 
     def offer_to_fun_time(self) -> None:
         if self.fun_time is None:

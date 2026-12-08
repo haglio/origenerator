@@ -217,6 +217,28 @@ def test_a_click_that_makes_the_structure_images_own_size_says_it_is_that_size(
     assert found.said.endswith("Click to make the image 768 × 1344, the Structure image's own size.")
 
 
+def test_the_warning_names_the_structure_images_size_and_the_images(tmp_path, monkeypatch):
+    image = _structure_image_of(tmp_path, monkeypatch, (1024, 1024))
+    params = {"pose_transfer": True, "structure_image": image, "width": 1280, "height": 720}
+
+    found = _shape_advice(params)["structure_image"]
+
+    assert found.said.startswith(
+        "The Structure image is 1024 × 1024, taller than the image you are making, which is "
+        "1280 × 720, so the pose will only fill part of it.")
+
+
+def test_the_warning_says_when_the_two_sizes_have_width_and_height_switched(tmp_path, monkeypatch):
+    image = _structure_image_of(tmp_path, monkeypatch, (768, 1344))
+    params = {"pose_transfer": True, "structure_image": image, "width": 1344, "height": 768}
+
+    found = _shape_advice(params)["structure_image"]
+
+    assert found.said.startswith(
+        "The Structure image is 768 × 1344 and the image you are making is 1344 × 768, the same "
+        "size with its width and height switched, so the pose will only fill part of it.")
+
+
 def test_a_structure_image_of_about_the_same_shape_raises_no_warning(tmp_path, monkeypatch):
     image = _structure_image_of(tmp_path, monkeypatch, (1200, 720))
 

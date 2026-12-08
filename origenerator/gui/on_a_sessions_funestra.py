@@ -9,6 +9,7 @@ from funestra.satellite_hud import hud_text
 from shared_ui.message_shape import ERROR, FAVORITE, HEARD_MARK, INFO, WARNING
 
 from origenerator.gui.hud_queue import JobQueueFile, QueueFoot
+from origenerator.gui.request_notes import RequestNotes
 from origenerator.gui.slideshow_hud import USUAL_PLACEMENT, HudPlacement, slideshow_hud_model
 
 READER_HOLD_BUDGET_S = 1.0
@@ -58,6 +59,8 @@ class OnASessionsFunestra:
         self._slideshow = slideshow
         self._messages = messages if messages is not None else MessageWriter(channel.message_file)
         self.queue_foot = QueueFoot(actions)
+        self._request_notes = RequestNotes()
+        self._staying = ""
         self._hud = HudOnFile(channel.hud_file, orientation, self.queue_foot)
 
     def hud_changed(self) -> None:
@@ -68,11 +71,27 @@ class OnASessionsFunestra:
 
     def request_message(self, message: str, request=None, *, working: bool = False,
                      kind: str = INFO) -> None:
+        if working:
+            self._request_notes.working(message, request)
+            self._say_what_stays()
+            return
+        self._request_notes.answered(request)
+        self._say_what_stays()
         self.flash(message, kind=kind, mark=HEARD_MARK)
 
     def dictating(self, note: str) -> None:
-        if note:
-            self.flash(note, mark=HEARD_MARK)
+        self._request_notes.dictating(note)
+        self._say_what_stays()
+
+    def _say_what_stays(self) -> None:
+        staying = self._request_notes.staying
+        if staying == self._staying:
+            return
+        self._staying = staying
+        if staying:
+            self._messages.say(staying, level=MessageLevel.NORMAL, mark=HEARD_MARK, stays=True)
+        else:
+            self._messages.stop_staying()
 
     def room_paused(self, paused: bool) -> None:
         pass

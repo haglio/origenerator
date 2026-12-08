@@ -68,9 +68,12 @@ class _Messages:
     def __init__(self, said: list) -> None:
         self._said = said
 
-    def say(self, message, *, level, mark=""):
+    def say(self, message, *, level, mark="", stays=False):
         assert isinstance(level, MessageLevel)
-        self._said.append(message)
+        self._said.append(f"{message} (stays up)" if stays else message)
+
+    def stop_staying(self):
+        self._said.append("(taken down)")
 
 
 def _into(said: list):
@@ -855,6 +858,28 @@ def test_a_request_message_and_a_dictation_cross_to_fun_time_with_the_microphone
     slideshow.shown.dictating("Request: no hat")
 
     assert (answered, _what_fun_time_reads(slideshow).mark) == (HEARD_MARK, HEARD_MARK)
+
+
+def test_a_request_being_said_stays_up_in_fun_time_as_it_does_standalone(qtbot, tmp_path):
+    slideshow = _on_a_sessions_satellite(tmp_path)
+
+    slideshow.pause_for_request(True, "Request: no hat")
+
+    assert _what_fun_time_reads(slideshow) == SaidMessage(
+        0.0, MessageLevel.NORMAL, "Request: no hat", HEARD_MARK, stays=True)
+
+
+def test_a_request_being_worked_out_stays_up_in_fun_time_until_it_is_answered(qtbot, tmp_path):
+    said = []
+    slideshow = _slideshow(qtbot, tmp_path, say=_into(said))
+    asked = object()
+
+    slideshow.note_request("working out no hat", asked, working=True)
+    slideshow.note_request("an answer to another request", object())
+    slideshow.note_request("Hat taken off", asked)
+
+    assert said == ["working out no hat (stays up)", "an answer to another request",
+                    "(taken down)", "Hat taken off"]
 
 
 def _the_hud_button(slideshow: FunestraSlideshow, tooltip: str):
@@ -3024,7 +3049,7 @@ def test_on_a_sessions_funestra_a_request_and_what_is_being_dictated_are_said_wh
     slideshow.shown.dictating("")
     slideshow.shown.room_paused(True)
 
-    assert said == ["a request", "some words"]
+    assert said == ["a request", "some words (stays up)", "(taken down)"]
 
 
 def test_a_press_on_the_job_queue_on_a_sessions_funestra_reaches_its_foot(qtbot, tmp_path):

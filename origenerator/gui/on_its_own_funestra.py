@@ -41,7 +41,7 @@ from origenerator.gui.hud_queue import QueueFoot
 from origenerator.gui.key_meaning import KEYS_BY_THE_NAME_A_FUNESTRA_GIVES, meaning_of
 from origenerator.gui.motion_hud import apply_motion
 from origenerator.gui.on_a_sessions_funestra import HudOnFile
-from origenerator.gui.request_promise import RequestPromise
+from origenerator.gui.request_notes import RequestNotes
 from origenerator.gui.slideshow_hud import (
     COLLAPSES,
     OPENS_IN,
@@ -184,8 +184,7 @@ class OnItsOwnFunestra(QObject):
         self._volume_heard: VolumeHud | None = None
         program.channel.send(set_volume(opens_at.volume, muted=opens_at.muted))
         self._note = message if message is not None else MessageWindow()
-        self._request_note = ""
-        self._promise = RequestPromise()
+        self._request_notes = RequestNotes()
         self._note_timer = QTimer(self)
         self._note_timer.setSingleShot(True)
         self._note_timer.timeout.connect(self._refresh_note)
@@ -431,7 +430,7 @@ class OnItsOwnFunestra(QObject):
     def dictating(self, note: str) -> None:
         if note:
             self._note_timer.stop()
-        self._request_note = note
+        self._request_notes.dictating(note)
         self._refresh_note()
 
     def request_message(self, message: str, request=None, *, working: bool = False,
@@ -439,11 +438,11 @@ class OnItsOwnFunestra(QObject):
         if not self._up:
             return
         if working:
-            self._promise.make(message, request)
+            self._request_notes.working(message, request)
             self._note_timer.stop()
             self._refresh_note()
             return
-        self._promise.keep(request)
+        self._request_notes.answered(request)
         self.flash(message, kind=kind, mark=HEARD_MARK)
 
     def _say(self, text: str, *, kind: str, mark: str) -> None:
@@ -451,10 +450,8 @@ class OnItsOwnFunestra(QObject):
             self._note.say_over(self._over, text, kind=kind, mark=mark)
 
     def _refresh_note(self) -> None:
-        if self._request_note:
-            self._say(self._request_note, kind=INFO, mark=HEARD_MARK)
-        elif self._promise.note:
-            self._say(self._promise.note, kind=INFO, mark=HEARD_MARK)
+        if self._request_notes.staying:
+            self._say(self._request_notes.staying, kind=INFO, mark=HEARD_MARK)
         else:
             self._note.hide()
 

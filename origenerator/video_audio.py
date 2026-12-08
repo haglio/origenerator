@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import math
 import os
 import subprocess
@@ -8,14 +7,16 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from app_support import video_probe
 from app_support.file_channel import retried_while_held
+from app_support.video_probe import NoAnswer, Prober
 
 from origenerator.content import load_content
+from origenerator.workflows.derived_size import scale_to_total_pixels
 from origenerator.workflows.minimax_h3_i2v import (
     FRAMES_PER_STEP,
     H3_FPS,
     LONGEST_IT_WAS_TRAINED_ON,
-    MEGAPIXELS,
     SIZE_STEPS,
     frames_on_the_models_steps,
 )
@@ -24,6 +25,8 @@ FPS = int(H3_FPS)
 FADE_S = 0.15
 SHORTEST_S = 3.0
 LONGEST_S = 15.0
+_THE_ACCEPTED_TRIALS_MEGAPIXELS = 600_000 / (1024 * 1024)
+_PROBER = video_probe.BEHIND_HIM.saying_no_answer()
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 Run = Callable[[list[str]], str]
@@ -81,9 +84,8 @@ def frames_for(seconds: float) -> int:
 
 
 def size_for(width: int, height: int) -> tuple[int, int]:
-    scale = math.sqrt(MEGAPIXELS * 1_000_000 / (width * height))
-    return (max(SIZE_STEPS, round(width * scale / SIZE_STEPS) * SIZE_STEPS),
-            max(SIZE_STEPS, round(height * scale / SIZE_STEPS) * SIZE_STEPS))
+    return scale_to_total_pixels(width, height, megapixels=_THE_ACCEPTED_TRIALS_MEGAPIXELS,
+                                 steps=SIZE_STEPS)
 
 
 def described(prompt: str, wording: Wording) -> str:
@@ -92,14 +94,12 @@ def described(prompt: str, wording: Wording) -> str:
             "non_diegetic_music: N/A")
 
 
-def look_at(video: Path, *, run: Run = _run) -> Look:
-    read = json.loads(run(["ffprobe", "-v", "error", "-show_entries",
-                           "format=duration:stream=codec_type,width,height", "-of", "json",
-                           str(video)]))
-    kinds = {stream["codec_type"]: stream for stream in reversed(read["streams"])}
-    frames = kinds["video"]
-    return Look(seconds=float(read["format"]["duration"]), width=int(frames["width"]),
-                height=int(frames["height"]), has_audio="audio" in kinds)
+def look_at(video: Path, *, prober: Prober = _PROBER) -> Look:
+    size, seconds = prober.geometry(video), prober.duration_seconds(video)
+    if size is None or seconds is None:
+        raise NoAnswer(str(video))
+    audio = prober.ffprobe(["-select_streams", "a", "-show_entries", "stream=codec_type", str(video)])
+    return Look(seconds=seconds, width=size.width, height=size.height, has_audio=bool(audio))
 
 
 def frames_to_show(video: Path, look: Look, written: Path, *, run: Run = _run) -> Shown:

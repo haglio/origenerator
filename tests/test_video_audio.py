@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 
 import pytest
+from app_support.video_probe import NoAnswer, Prober
 
 from origenerator import video_audio
 from origenerator.video_audio import Look, Wording
@@ -52,27 +52,38 @@ class _Ran:
         return self._says
 
 
-def _ffprobe_says(*kinds: str, seconds: float = 5.0) -> str:
-    streams = [{"codec_type": kind, **({"width": 480, "height": 832} if kind == "video" else {})}
-               for kind in kinds]
-    return json.dumps({"streams": streams, "format": {"duration": str(seconds)}})
+def _probed(asked: list, *, size: bytes = b"480,832\n", seconds: bytes = b"5.0\n",
+            audio: bytes = b"") -> Prober:
+    says = {"v:0": size, "format=duration": seconds, "a": audio}
+
+    class Recording(Prober):
+        def run(self, command):
+            asked.append(list(command))
+            return next(said for named, said in says.items() if named in command)
+
+    return Recording(0)
 
 
 def test_a_look_at_a_video_asks_only_for_named_fields_and_never_for_its_tags(tmp_path):
-    ran = _Ran(_ffprobe_says("video"))
+    asked: list = []
 
-    look = video_audio.look_at(tmp_path / "kite.mp4", run=ran)
+    look = video_audio.look_at(tmp_path / "kite.mp4", prober=_probed(asked))
 
-    assert ran.asked == [["ffprobe", "-v", "error", "-show_entries",
-                          "format=duration:stream=codec_type,width,height", "-of", "json",
-                          str(tmp_path / "kite.mp4")]]
+    assert [command[command.index("-show_entries") + 1] for command in asked] == [
+        "stream=width,height:stream_tags=rotate", "format=duration", "stream=codec_type"]
     assert look == Look(seconds=5.0, width=480, height=832, has_audio=False)
 
 
 def test_a_video_with_an_audio_stream_is_seen_to_have_audio(tmp_path):
-    look = video_audio.look_at(tmp_path / "kite.mp4", run=_Ran(_ffprobe_says("video", "audio")))
+    look = video_audio.look_at(tmp_path / "kite.mp4", prober=_probed([], audio=b"audio\n"))
 
     assert look.has_audio
+
+
+@pytest.mark.parametrize("unread", [{"size": b""}, {"seconds": b"N/A\n"}])
+def test_a_video_whose_size_or_length_cannot_be_read_gives_no_answer(tmp_path, unread):
+    with pytest.raises(NoAnswer):
+        video_audio.look_at(tmp_path / "kite.mp4", prober=_probed([], **unread))
 
 
 def test_the_frames_the_model_is_shown_are_the_videos_own_at_its_rate_and_size(tmp_path):

@@ -9,11 +9,13 @@ from PySide6.QtWidgets import QAbstractSpinBox, QApplication, QComboBox
 from shared_ui.colors import TEXT_MUTED
 
 import origenerator.workflows.derived_size as ds
+from origenerator.gallery.item_numbers import ItemNumber, item_name
 from origenerator.gallery.signatures import canonical_settings
 from origenerator.gui import param_sections
 from origenerator.gui.drop_zone import DropZone
 from origenerator.gui.param_form import POSE_TRANSFER_OFF_HELP, ParamForm
 from origenerator.gui.stylesheet import build_stylesheet
+from origenerator.item_names import ItemNames
 from origenerator.setting_advice import structure_shape_advice
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.derived_size import scale_to_total_pixels
@@ -281,6 +283,20 @@ def test_an_item_the_retired_pose_transfer_made_reads_as_t2i_sdxl_with_pose_tran
     assert (params["width"], params["height"]) == scale_to_total_pixels(1080, 1920, megapixels=1.0), (
         "the old workflow drew at its structure image's shape, a megapixel big")
     assert "sdxl_pose_transfer" not in WORKFLOW_REGISTRY
+
+
+def test_an_item_the_retired_pose_transfer_made_keeps_the_name_it_had(tmp_path, monkeypatch):
+    image = _structure_image_of(tmp_path, monkeypatch, (1080, 1920))
+    db = database_of([{"prompt_id": "old", "workflow_name": "sdxl_pose_transfer",
+                       "workflow_version": "v004", "status": "completed",
+                       "output_files": json.dumps([{"filename": "old.png", "subfolder": ""}]),
+                       "params_json": json.dumps({"input_image": image, "steps": 40})}])
+    its_old_folder = "image/sdxl_pose_transfer/0123456789ab"
+    db.record_item_numbers({"old": (its_old_folder, 3)})
+
+    names = ItemNames.from_rows(db, db.list_generations())
+
+    assert names.of("old") == item_name(ItemNumber(its_old_folder, 3))
 
 
 def _krea_posed(**changed) -> tuple[dict, dict]:

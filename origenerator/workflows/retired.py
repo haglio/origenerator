@@ -11,6 +11,7 @@ _POSE_TRANSFER_WORKFLOW = "sdxl_pose_transfer"
 _POSE_TRANSFER_READS_AS = ("sdxl_t2i", "v004")
 RETIRED_WORKFLOWS = MappingProxyType({_POSE_TRANSFER_WORKFLOW: _POSE_TRANSFER_READS_AS[0]})
 _POSE_TRANSFER_MEGAPIXELS = 1.0
+_MADE_BY = "made_by_retired_workflow"
 
 
 @lru_cache(maxsize=256)
@@ -36,5 +37,9 @@ def as_current(row: dict) -> dict:
     except (TypeError, ValueError):
         params = {}
     name, version = _POSE_TRANSFER_READS_AS
-    return {**row, "workflow_name": name, "workflow_version": version,
+    return {**row, "workflow_name": name, "workflow_version": version, _MADE_BY: _POSE_TRANSFER_WORKFLOW,
             "params_json": json.dumps(_as_posed_t2i(params if isinstance(params, dict) else {}))}
+
+
+def made_by_a_retired_workflow(row: dict) -> bool:
+    return _MADE_BY in row

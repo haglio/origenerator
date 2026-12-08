@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 import string
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence, Set
 from typing import NamedTuple
 
 from origenerator.gallery.keys import FOLDER_ID_CHARS, folder_id
@@ -43,12 +43,20 @@ def _named(code: str, number: int) -> str:
 
 
 def number_items(folders: Mapping[str, Sequence[str]],
-                 recorded: Mapping[str, tuple[str, int]]) -> dict[str, ItemNumber]:
+                 recorded: Mapping[str, tuple[str, int]],
+                 named_for_good: Set[str] = frozenset()) -> dict[str, ItemNumber]:
     highest = _highest_recorded(recorded)
+    kept = {prompt_id: ItemNumber(*recorded[prompt_id]) for prompt_id in named_for_good
+            if prompt_id in recorded}
     numbering: dict[str, ItemNumber] = {}
     for key, prompt_ids in folders.items():
-        numbering.update(_numbered(key, prompt_ids, recorded, highest.get(key, -1)))
-    return numbering
+        numbering.update(_numbered(key, [p for p in prompt_ids if p not in kept], recorded,
+                                   highest.get(key, -1)))
+    return {**numbering, **{p: item for p, item in kept.items() if _in_a_folder(p, folders)}}
+
+
+def _in_a_folder(prompt_id: str, folders: Mapping[str, Sequence[str]]) -> bool:
+    return any(prompt_id in prompt_ids for prompt_ids in folders.values())
 
 
 def _highest_recorded(recorded: Mapping[str, tuple[str, int]]) -> dict[str, int]:

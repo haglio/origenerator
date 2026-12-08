@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 import pytest
+from funestra.main_hud import OSR2_RETRACTED
 from funestra.missed_words import NOT_SURE_ENOUGH, Miss
 from funestra.osr2_visualizer import DRIVEN_BY_FUNSCRIPT, DRIVEN_BY_ROBOT_HAND
 from PySide6.QtWidgets import QWidget
@@ -120,6 +121,9 @@ class FakeButton:
     def setChecked(self, on):
         self._checked = on
         self.set_to.append(on)
+
+    def set_state(self, state):
+        self.set_to.append(state)
 
 
 class FakeSlideshow:
@@ -1313,14 +1317,14 @@ def test_words_the_mic_heard_that_mean_nothing_are_shown_in_yellow_as_fun_time_s
     assert slideshows.kinds == [WARNING]
 
 
-def test_stop_pauses_everything_and_turns_the_osr2_control_off_as_in_fun_time(router):
+def test_stop_pauses_everything_and_pulls_the_device_back_as_in_fun_time(router):
     drive = FakeButton(tip="Drive the OSR2", checked=True)
     voice, _host, slideshows = router(buttons={"drive": drive})
 
     voice.on_command(AppCommand.STOP)
 
     assert slideshows.room_asked == [True]
-    assert drive.set_to == [False]
+    assert drive.set_to == [OSR2_RETRACTED]
 
 
 @pytest.mark.parametrize(("command", "shown"), [

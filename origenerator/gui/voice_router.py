@@ -4,6 +4,7 @@ import logging
 from typing import Protocol
 
 from funestra.as_he_reads_it import as_he_reads_it
+from funestra.main_hud import OSR2_RETRACTED
 from funestra.missed_words import DID_NOT_CATCH_IT, Miss
 from funestra.omnipause import DURING_OMNIPAUSE, VoiceHolds, ignored
 from funestra.on_screen_history import OnScreenHistory
@@ -333,7 +334,9 @@ class VoiceRouter(QObject):
 
     def _stop_everything(self) -> None:
         self._slideshows.set_the_room_paused(True)
-        self._flip_switch(AppCommand.DRIVE_OFF)
+        drive = self._switches.get(_DRIVE)
+        if drive is not None and drive.isEnabled():
+            drive.set_state(OSR2_RETRACTED)
 
     def note_picks(self, picks: Picks, *, now: float) -> None:
         name = _named(picks)

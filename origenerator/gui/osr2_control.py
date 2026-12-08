@@ -59,14 +59,16 @@ class Osr2Control(QObject):
 
     def state(self) -> str:
         held = self._motion.held if self._motion is not None else None
-        return OSR2_DRIVING if self._engaged and held is None else OSR2_PARKED
+        if not self._engaged:
+            return OSR2_PARKED
+        return OSR2_DRIVING if held is None else held
 
     def set_state(self, state: str) -> None:
         if self._motion is not None:
             if state == OSR2_DRIVING:
                 self._motion.release()
             else:
-                self._motion.hold(OSR2_PARKED)
+                self._motion.hold(state)
         was = self._engaged
         self._engage(True)
         if self._engaged == was:

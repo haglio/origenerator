@@ -467,3 +467,8 @@ def test_t2i_wan_starts_on_the_installed_pose_models_of_each_pass(installed_mode
 
     assert (defaults["pose_unet_high"], defaults["pose_unet_low"]) == (
         "a_pose_high_noise.safetensors", "a_pose_low_noise.safetensors")
+
+
+@pytest.mark.parametrize("name", ["sdxl_t2i", "krea2_t2i", "wan22_t2i"])
+def test_every_pose_transfer_section_starts_on_the_structure_images_pose(name):
+    assert WORKFLOW_REGISTRY[name].default_params()["control_mode"] == "pose"

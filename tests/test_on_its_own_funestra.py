@@ -10,6 +10,8 @@ from app_support.funscript import read_actions
 from app_support.threading_utils import wait_until
 from funestra.hud_placement import HudCorner
 from funestra.hud_title import LATEST_LABEL
+from funestra.messages import MessageWriter
+from funestra.modes import MessageLevel
 from funestra.said_to_either_app import SAVE_FLICK
 from funestra.satellite_hud import parse_hud
 from funestra.session_quit import SESSION_QUIT
@@ -2235,6 +2237,16 @@ def test_a_request_targets_the_slide_on_screen(qtbot):
     assert view.slideshow.voice_target() == "id-a"
     _press(view, Qt.Key.Key_Right)
     assert view.slideshow.voice_target() == "id-b"
+
+
+def test_the_funestras_own_message_shows_over_it_as_in_fun_time(qtbot):
+    view = _view(qtbot, _KEYED)
+    MessageWriter(view.program.funestras_messages_file).say("no funscripting ahead",
+                                                level=MessageLevel.WARNING)
+
+    _settle(view)
+
+    assert "no funscripting ahead" in words(view._note)
 
 
 def test_a_finished_request_answers_in_the_corner(qtbot):

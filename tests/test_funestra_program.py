@@ -93,6 +93,17 @@ def test_the_program_is_handed_the_files_the_app_reaches_it_through(tmp_path):
                 args.paused}) == 6
 
 
+def test_the_program_says_its_own_messages_into_a_file_of_its_own(tmp_path):
+    program, started = _program(tmp_path)
+
+    program.start()
+
+    args = build_parser().parse_args(started.commands[0][3:])
+    assert args.notice == program.funestras_messages_file
+    assert program.funestras_messages_file not in {
+        args.playlist, args.command, args.status, args.hud, args.dashboard_cmd, args.paused}
+
+
 def test_the_program_drives_the_osr2_from_a_videos_funscript_through_the_brokers_slot(tmp_path):
     program, started = _program(tmp_path)
 

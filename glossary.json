@@ -831,7 +831,9 @@
         "notice"
       ],
       "keep": [
-        "notice_overlay"
+        "notice_overlay",
+        "notice=",
+        "args.notice"
       ]
     },
     {

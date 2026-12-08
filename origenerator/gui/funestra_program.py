@@ -36,7 +36,8 @@ from origenerator.gui.taskbar_identity import TaskbarIdentity
 logger = logging.getLogger(__name__)
 
 SLIDESHOW_SENDER = "origenerator slideshow"
-_FILES = ("playlist.tsv", "cmd.txt", "status.txt", "hud.json", "asks.txt", "paused.txt")
+_FILES = ("playlist.tsv", "cmd.txt", "status.txt", "hud.json", "asks.txt", "paused.txt",
+          "funestras_messages.txt")
 _GENAUS_FILES = ("genau_cmd.txt", "genau_paused.txt", "genau_status.txt", "genau_drive.txt",
                  "genau_flicks.tsv")
 _ANY_PROGRAM = 0xFFFFFFFF
@@ -92,10 +93,12 @@ class FunestraProgram:
         self._let_it_take_the_keyboard = let_it_take_the_keyboard
         self.place: Rect | None = None
         self.minimized = False
-        playlist, command, status, hud, asks, paused = (self._folder / name for name in _FILES)
+        playlist, command, status, hud, asks, paused, funestras_messages = (
+            self._folder / name for name in _FILES)
         self.channel = FunestraChannel(playlist, command, status, hud)
         self.asks_file = asks
         self.paused_file = paused
+        self.funestras_messages_file = funestras_messages
         self.genau = genau_beside(self._folder, beat_port=free_port())
 
     @property
@@ -111,6 +114,7 @@ class FunestraProgram:
             Channels(playlist=channel.playlist, command=channel.command_file,
                      status=channel.status_file, hud=channel.hud_file,
                      dashboard_cmd=self.asks_file, paused=self.paused_file,
+                     notice=self.funestras_messages_file,
                      osr2_sender=SLIDESHOW_SENDER, osr2_port=ports.OSR2_SLOT),
             WindowPlacement(title=self.wearing.title, icon=self.wearing.icon,
                             taskbar_identity=self.wearing.taskbar_identity),

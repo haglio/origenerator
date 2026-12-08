@@ -22,6 +22,7 @@ from funestra.genau_buttons import NEXT_FLICK, PREV_FLICK, TRASH_FLICK
 from funestra.genaumacher_save import LOGGED_ALREADY_WITH_NOTHING_TO_FLASH, save_a_stroke
 from funestra.hud_kinds import MODE_BUTTONS, minimize_funestra_button
 from funestra.hud_placement import HudCorner
+from funestra.messages import MessageReader
 from funestra.modes import MainMode
 from funestra.pointer import OMNIPAUSE_TOGGLE
 from funestra.program.asks import FOCUSED, KEY
@@ -178,6 +179,7 @@ class OnItsOwnFunestra(QObject):
         self._player = PlayerOnItsOwnFunestra(wiring.clock, send=program.channel.send)
         self.channel = _FollowedChannel(program.channel, self, genau)
         self.channel.heard.connect(self._heard_from_the_funestra)
+        self._funestras_own = MessageReader(program.funestras_messages_file)
         self._tuner = None if wiring.radio is None else wiring.radio.held_by_a_slideshow()
         opens_at = wiring.volume if wiring.volume is not None else VolumeHud()
         self._volume_told: VolumeHud | None = opens_at
@@ -363,6 +365,8 @@ class OnItsOwnFunestra(QObject):
         self.hud_changed()
 
     def _heard_from_the_funestra(self, fields: dict, genaus: dict) -> None:
+        if (said := self._funestras_own.take_new()) is not None and said.message:
+            self.flash(said.message, kind=said.kind, mark=said.mark)
         if self._genau is not None:
             self._hear_genau(genaus)
         if not fields:

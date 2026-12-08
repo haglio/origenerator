@@ -3,6 +3,7 @@ from __future__ import annotations
 import http.client
 import json
 import logging
+import socket
 import time
 import urllib.error
 import urllib.request
@@ -133,6 +134,14 @@ def comfyui_responding(host: str, port: int, timeout: float = 2.0) -> bool:
     except (OSError, ValueError, http.client.HTTPException):
         return False
     return isinstance(data, dict) and "system" in data
+
+
+def listening(host: str, port: int) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=0.4):
+            return True
+    except OSError:
+        return False
 
 
 class _RealClock:
@@ -277,6 +286,9 @@ class ComfyUIApi:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
             data = json.loads(resp.read())
             return data.get(prompt_id, {})
+
+    def listening(self) -> bool:
+        return listening(self.host, self.port)
 
     def fetch_queue(self) -> set[str]:
         return self._queue_ids("queue_running", "queue_pending")

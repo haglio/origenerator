@@ -6,12 +6,11 @@ path out of the ComfyUIApp checkout ComfyUI sits in, never imported.
 from __future__ import annotations
 
 import importlib.util
-import socket
 import time
 from pathlib import Path
 from typing import NamedTuple
 
-from origenerator.comfyui_api import comfyui_responding
+from origenerator.comfyui_api import comfyui_responding, listening
 
 POLL_SECONDS = 1.0
 
@@ -38,7 +37,7 @@ def ensure_comfyui_server(logger, address, comfyui_dir, on_status=None, pump_eve
         logger.info("ComfyUI server already running on %s:%d", host, port)
         return
 
-    if _port_open(host, port):
+    if listening(host, port):
         logger.warning(
             "Port %d is occupied by a non-ComfyUI server; ComfyUI cannot start there. "
             "Stop that process (or change COMFYUI_PORT) and relaunch Origenerator.",
@@ -76,11 +75,3 @@ def bring_up(logger, host, port, comfyui_dir, *, sleep=time.sleep) -> bool:
             return False
         sleep(POLL_SECONDS)
     return True
-
-
-def _port_open(host, port) -> bool:
-    try:
-        with socket.create_connection((host, port), timeout=0.4):
-            return True
-    except OSError:
-        return False

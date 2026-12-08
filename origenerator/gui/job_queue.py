@@ -671,8 +671,11 @@ class JobQueue(QObject):
         try:
             return set(self._client.executing_prompts())
         except Exception as e:
-            logger.warning("Left ComfyUI's queue as it was: could not read what it is making: %s",
-                           e)
+            if self._client.listening():
+                logger.warning("Left ComfyUI's queue as it was: could not read what it is making: %s",
+                               e)
+            else:
+                logger.info("ComfyUI is not running yet, so it holds no job to take back")
             return None
 
     def _reconnect(self, row: dict, folder_key_of: Callable[[dict], str]):

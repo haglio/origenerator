@@ -31,7 +31,7 @@ _SEAM_FRAMES = 1
 class Wan22AnimateWorkflow(WorkflowTemplate):
     """ComfyUI's own video_wan2_2_14B_animate template, in its animation mode."""
     name = "wan22_animate"
-    version = "v001"
+    version = "v002"
     display_name = "I2V WAN 2.2 (Motion Transfer)"
     output_type = MediaType.VIDEO
     derives_size_from_input = True

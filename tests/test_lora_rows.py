@@ -72,15 +72,15 @@ _FOLDERS_RUNS_WERE_FILED_IN = [
     ("krea2_t2i", _A_LORA, ("m079c29540fbf", "l1c55b892b7ca", "05d71e5d1076")),
     ("flux_t2i_upscaled", {}, ("m079c29540fbf", "l407c4a0fc6ad", "a42f1ed61f35")),
     ("flux_t2i_upscaled", _A_LORA, ("m079c29540fbf", "l1c55b892b7ca", "88bd90ef3961")),
-    ("wan22_animate", {}, ("m079c29540fbf", "l407c4a0fc6ad", "i3eddda01f4bb", "8b10c7077f3e")),
+    ("wan22_animate", {}, ("m079c29540fbf", "l407c4a0fc6ad", "i3eddda01f4bb", "c830aa4a220b")),
     ("wan22_animate", _A_LORA, ("m079c29540fbf", "l1c55b892b7ca", "i263e65277a11",
-                                "ff6197a55233")),
-    ("wan22_i2v", {}, ("mfad46dc0b66b", "lbd6e1133c40f", "i7d8c5568cc8d", "9dbccbe18525")),
-    ("wan22_i2v", _A_PAIR, ("mfad46dc0b66b", "l435b811b4bf1", "i093d2cb243b9", "d858c1afa73b")),
+                                "de9369be3ad4")),
+    ("wan22_i2v", {}, ("mfad46dc0b66b", "lbd6e1133c40f", "i7d8c5568cc8d", "a099642d2942")),
+    ("wan22_i2v", _A_PAIR, ("mfad46dc0b66b", "l435b811b4bf1", "i093d2cb243b9", "d9d369ffbc4e")),
     ("wan22_flf2v_loop", {}, ("mfad46dc0b66b", "lbd6e1133c40f", "i7d8c5568cc8d",
-                              "f058c1ce72c6")),
+                              "87722ee221bd")),
     ("wan22_flf2v_loop", _A_PAIR, ("mfad46dc0b66b", "l435b811b4bf1", "i093d2cb243b9",
-                                   "b04f0bae7e7c")),
+                                   "ecfe2839f7d8")),
 ]
 
 

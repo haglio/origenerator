@@ -8,7 +8,7 @@ from origenerator.workflows.wan22_i2v import Wan22I2vWorkflow
 
 
 def _spoken_params(**overrides):
-    params = dict(Wan22I2vWorkflow().default_params(), frame_count=401, scene_frames=[161, 81, 161],
+    params = dict(Wan22I2vWorkflow().default_params(), frame_count=201, scene_frames=[81, 41, 81],
                   positive_prompt="she waves\n---\nshe turns\n---\nshe speaks",
                   scene_lines=["Come in.", "", "Sit."], audio_seed=5, noise_seed=100, enable_audio=True)
     params.update(overrides)
@@ -38,8 +38,8 @@ def test_a_scene_with_a_line_renders_on_the_speech_model_hearing_that_line():
     params = _spoken_params()
     payload = Wan22I2vWorkflow().build_api_payload(params)
     spoken = _nodes(payload, "WanSoundImageToVideo")
-    assert [seg["inputs"]["length"] for seg in spoken] == [161, 161]
-    assert [seg["inputs"]["length"] for seg in _nodes(payload, "WanImageToVideo")] == [81]
+    assert [seg["inputs"]["length"] for seg in spoken] == [81, 81]
+    assert [seg["inputs"]["length"] for seg in _nodes(payload, "WanImageToVideo")] == [41]
     files = [scene.file for scene in scene_speech(params) if scene is not None]
     for seg, file in zip(spoken, files, strict=True):
         heard = payload[seg["inputs"]["audio_encoder_output"][0]]
@@ -48,7 +48,7 @@ def test_a_scene_with_a_line_renders_on_the_speech_model_hearing_that_line():
         assert encoder["inputs"]["audio_encoder_name"] == params["audio_encoder_name"]
         cut = payload[heard["inputs"]["audio"][0]]
         assert cut["class_type"] == "TrimAudioDuration"
-        assert (cut["inputs"]["start_index"], cut["inputs"]["duration"]) == (0.0, pytest.approx(161 / 16))
+        assert (cut["inputs"]["start_index"], cut["inputs"]["duration"]) == (0.0, pytest.approx(81 / 16))
         line = payload[cut["inputs"]["audio"][0]]
         assert (line["class_type"], line["inputs"]["audio"]) == ("LoadAudio", file)
     assert payload[spoken[1]["inputs"]["positive"][0]]["inputs"]["text"] == "she speaks"
@@ -81,20 +81,20 @@ def test_a_speaking_segment_starts_on_the_frame_before_it_and_carries_its_motion
     assert first["inputs"]["ref_image"] == [scaled, 0]
     assert "ref_motion" not in first["inputs"]
     last = payload[third["inputs"]["ref_image"][0]]
-    assert (last["class_type"], last["inputs"]["batch_index"]) == ("ImageFromBatch", 80)
+    assert (last["class_type"], last["inputs"]["batch_index"]) == ("ImageFromBatch", 40)
     assert third["inputs"]["ref_motion"] == last["inputs"]["image"]
     assert payload[third["inputs"]["ref_motion"][0]]["class_type"] == "VAEDecode"
 
 
 def test_a_spoken_scene_longer_than_one_window_hears_its_line_window_by_window():
-    params = _spoken_params(frame_count=241, scene_frames=[241], scene_lines=["A long line."])
+    params = _spoken_params(frame_count=121, scene_frames=[121], scene_lines=["A long line."])
     payload = Wan22I2vWorkflow().build_api_payload(params)
     spoken = _nodes(payload, "WanSoundImageToVideo")
-    assert [seg["inputs"]["length"] for seg in spoken] == [161, 81]
+    assert [seg["inputs"]["length"] for seg in spoken] == [81, 41]
     windows = [payload[payload[seg["inputs"]["audio_encoder_output"][0]]["inputs"]["audio"][0]]["inputs"]
                for seg in spoken]
     assert [(w["start_index"], w["duration"]) for w in windows] == [
-        (0.0, pytest.approx(161 / 16)), (pytest.approx(160 / 16), pytest.approx(81 / 16))]
+        (0.0, pytest.approx(81 / 16)), (pytest.approx(80 / 16), pytest.approx(41 / 16))]
     assert len({payload[w["audio"][0]]["inputs"]["audio"] for w in windows}) == 1
     assert spoken[1]["inputs"]["ref_motion"] == payload[spoken[1]["inputs"]["ref_image"][0]]["inputs"]["image"]
 
@@ -110,11 +110,11 @@ def test_the_writer_hears_her_line_where_she_speaks_and_the_foley_where_she_does
     ambience = payload[earlier["inputs"]["audio2"][0]]
     assert ambience["class_type"] == "TrimAudioDuration"
     assert (ambience["inputs"]["start_index"], ambience["inputs"]["duration"]) == (
-        pytest.approx(160 / 16), pytest.approx(80 / 16)), (
+        pytest.approx(80 / 16), pytest.approx(40 / 16)), (
         "each scene but the last is cut to the frames it adds, its seam frame being the next scene's")
     assert payload[ambience["inputs"]["audio"][0]]["class_type"] == "HunyuanFoleySampler"
     first = payload[earlier["inputs"]["audio1"][0]]
-    assert (first["class_type"], first["inputs"]["duration"]) == ("TrimAudioDuration", pytest.approx(160 / 16))
+    assert (first["class_type"], first["inputs"]["duration"]) == ("TrimAudioDuration", pytest.approx(80 / 16))
     assert payload[first["inputs"]["audio"][0]]["class_type"] == "LoadAudio"
     assert "AudioMerge" not in {node["class_type"] for node in payload.values()}, (
         "the foley scores what it sees, and shown her talking it lays a garbled voice under hers, "
@@ -124,7 +124,7 @@ def test_the_writer_hears_her_line_where_she_speaks_and_the_foley_where_she_does
 def test_a_story_without_lines_keeps_the_graph_it_always_had():
     wf = Wan22I2vWorkflow()
     payload = wf.build_api_payload(dict(
-        wf.default_params(), frame_count=401, scene_frames=[161, 81, 161],
+        wf.default_params(), frame_count=201, scene_frames=[81, 41, 81],
         positive_prompt="a\n---\nb\n---\nc", scene_lines=["", " ", ""], enable_audio=True))
     kinds = {node["class_type"] for node in payload.values()}
     assert not kinds & {"WanSoundImageToVideo", "LoadAudio", "AudioMerge", "AudioEncoderLoader", "KSampler"}

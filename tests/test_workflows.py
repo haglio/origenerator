@@ -1817,13 +1817,13 @@ def test_a_wan22_i2v_clip_longer_than_one_window_is_chained_from_its_last_frame(
     wf = Wan22I2vWorkflow()
     payload = wf.build_api_payload(dict(wf.default_params(), frame_count=481))
     segments = _segments(payload, "WanImageToVideo")
-    assert [seg["inputs"]["length"] for seg in segments] == [161, 161, 161]
+    assert [seg["inputs"]["length"] for seg in segments] == [81] * 6
     for segment in segments[1:]:
         last = payload[segment["inputs"]["start_image"][0]]
         assert last["class_type"] == "ImageFromBatch", (
             "each segment starts from the last frame the one before it decoded, "
             "since windows blended over each other crossfade and drift")
-        assert (last["inputs"]["batch_index"], last["inputs"]["length"]) == (160, 1)
+        assert (last["inputs"]["batch_index"], last["inputs"]["length"]) == (80, 1)
         clip_vision = payload[segment["inputs"]["clip_vision_output"][0]]
         assert clip_vision["inputs"]["image"] == segment["inputs"]["start_image"]
 
@@ -1832,15 +1832,15 @@ def test_a_wan22_loop_longer_than_one_window_is_chained_and_closes_on_its_start_
     wf = Wan22Flf2vLoopWorkflow()
     payload = wf.build_api_payload(dict(wf.default_params(), frame_count=481))
     segments = _segments(payload, "WanFirstLastFrameToVideo")
-    assert [seg["inputs"]["length"] for seg in segments] == [161, 161, 161]
+    assert [seg["inputs"]["length"] for seg in segments] == [81] * 6
     start = segments[0]["inputs"]["start_image"]
     assert "end_image" not in segments[0]["inputs"], (
         "an earlier segment ending on the start image would close the loop early and have to leave it again")
-    assert "end_image" not in segments[1]["inputs"]
-    assert segments[2]["inputs"]["end_image"] == start
+    assert all("end_image" not in segment["inputs"] for segment in segments[1:-1])
+    assert segments[-1]["inputs"]["end_image"] == start
     for segment in segments[1:]:
         last = payload[segment["inputs"]["start_image"][0]]
-        assert (last["class_type"], last["inputs"]["batch_index"], last["inputs"]["length"]) == ("ImageFromBatch", 160, 1)
+        assert (last["class_type"], last["inputs"]["batch_index"], last["inputs"]["length"]) == ("ImageFromBatch", 80, 1)
 
 
 def test_a_chained_clip_hands_the_writer_every_frame_once_in_order():
@@ -1856,7 +1856,7 @@ def test_a_chained_clip_hands_the_writer_every_frame_once_in_order():
         joined = payload[joined["inputs"]["image1"][0]]
     assert joined["class_type"] == "VAEDecode"
     first = payload[payload[payload[joined["inputs"]["samples"][0]]["inputs"]["latent_image"][0]]["inputs"]["latent_image"][0]]
-    assert [first["inputs"]["length"], *pieces] == [161, 160, 160]
+    assert [first["inputs"]["length"], *pieces] == [81, 80, 80, 80, 80, 80]
     assert _find_node(payload, "HunyuanFoleySampler")["inputs"]["image"] == written
 
 
@@ -1868,23 +1868,28 @@ def test_each_chained_segment_draws_its_own_noise():
                    if n["class_type"] == "KSamplerAdvanced" and n["inputs"]["add_noise"] == "enable")
     lows = sorted(n["inputs"]["noise_seed"] for n in payload.values()
                   if n["class_type"] == "KSamplerAdvanced" and n["inputs"]["add_noise"] == "disable")
-    assert highs == [1000, 1001, 1002], (
+    assert highs == list(range(1000, 1006)), (
         "one seed on every segment would replay the same motion from each new start frame, "
         "and stepping the stored seed still reproduces the run from the pair its row records")
-    assert lows == [2000, 2001, 2002]
+    assert lows == list(range(2000, 2006))
 
 
 def test_segment_lengths_stay_on_the_models_frame_grid():
     lengths = WorkflowTemplate.segment_lengths
     assert lengths(21) == [21]
-    assert lengths(161) == [161]
-    assert lengths(165) == [161, 5]
-    assert lengths(241) == [161, 81]
-    assert lengths(481) == [161, 161, 161]
+    assert lengths(81) == [81]
+    assert lengths(85) == [81, 5]
+    assert lengths(161) == [81, 81]
+    assert lengths(481) == [81, 81, 81, 81, 81, 81]
     for count in range(5, 482, 4):
         parts = lengths(count)
         assert parts[0] + sum(n - 1 for n in parts[1:]) == count
-        assert all(n % 4 == 1 and 5 <= n <= 161 for n in parts), count
+        assert all(n % 4 == 1 and 5 <= n <= 81 for n in parts), count
+
+
+def test_no_pass_runs_past_the_five_seconds_wan_was_trained_on():
+    assert (SINGLE_WINDOW_FRAMES - 1) / NATIVE_FPS == 5, (
+        "WAN 2.2 was trained on 81-frame clips and loops its motion past them in one pass")
 
 
 def test_a_story_its_last_scene_cannot_shorten_enough_shortens_the_scene_before_it():
@@ -1900,7 +1905,7 @@ def test_the_last_scene_carries_on_through_the_scenes_after_it():
     payload = wf.build_api_payload(dict(
         wf.default_params(), frame_count=481, scene_frames=[161, 161, 161],
         positive_prompt="she waves\n---\nshe turns away"))
-    assert _scene_texts(payload, "WanImageToVideo") == ["she waves", "she turns away", "she turns away"]
+    assert _scene_texts(payload, "WanImageToVideo") == ["she waves"] * 2 + ["she turns away"] * 4
 
 
 def test_a_prompt_without_a_scene_break_is_encoded_once_for_every_segment():
@@ -1930,11 +1935,11 @@ def test_each_scene_keeps_out_its_own_negative(name, conditioning):
     params = dict(wf.default_params(), frame_count=401, scene_frames=[161, 81, 161],
                   positive_prompt="a\n---\nb\n---\nc")
     payload = wf.build_api_payload(dict(params, negative_prompt="no hats\n---\nno hands"))
-    assert _scene_negatives(payload, conditioning) == ["no hats", "no hands", "no hands"]
+    assert _scene_negatives(payload, conditioning) == ["no hats"] * 2 + ["no hands"] * 3
     payload = wf.build_api_payload(dict(params, negative_prompt="blurry"))
     refs = [seg["inputs"]["negative"] for seg in _segments(payload, conditioning)]
-    assert refs[0] == refs[1] == refs[2]
-    assert _scene_negatives(payload, conditioning) == ["blurry"] * 3
+    assert len({tuple(ref) for ref in refs}) == 1
+    assert _scene_negatives(payload, conditioning) == ["blurry"] * 5
 
 
 @pytest.mark.parametrize(("name", "conditioning"), [
@@ -1946,24 +1951,25 @@ def test_each_scene_runs_for_its_own_frames_and_reads_its_own_prompt(name, condi
         wf.default_params(), frame_count=401, scene_frames=[161, 81, 161],
         positive_prompt="she waves\n---\nshe turns\n---\nshe walks off", enable_audio=True))
     segments = _segments(payload, conditioning)
-    assert [seg["inputs"]["length"] for seg in segments] == [161, 81, 161]
-    assert _scene_texts(payload, conditioning) == ["she waves", "she turns", "she walks off"]
+    assert [seg["inputs"]["length"] for seg in segments] == [81] * 5
+    assert _scene_texts(payload, conditioning) == [
+        "she waves", "she waves", "she turns", "she walks off", "she walks off"]
     assert _find_node(payload, "HunyuanFoleySampler")["inputs"]["duration"] == pytest.approx(401 / 16)
 
 
 def test_a_scene_longer_than_one_window_is_two_segments_of_the_same_scene():
     wf = Wan22I2vWorkflow()
     payload = wf.build_api_payload(dict(
-        wf.default_params(), frame_count=321, scene_frames=[241, 81],
+        wf.default_params(), frame_count=161, scene_frames=[121, 41],
         positive_prompt="she waves\n---\nshe turns"))
-    assert [seg["inputs"]["length"] for seg in _segments(payload, "WanImageToVideo")] == [161, 81, 81]
+    assert [seg["inputs"]["length"] for seg in _segments(payload, "WanImageToVideo")] == [81, 41, 41]
     assert _scene_texts(payload, "WanImageToVideo") == ["she waves", "she waves", "she turns"]
 
 
 def test_a_lone_scene_runs_for_the_clip_length_whatever_its_own_entry_says():
     wf = Wan22I2vWorkflow()
-    payload = wf.build_api_payload(dict(wf.default_params(), frame_count=121, scene_frames=[81]))
-    assert [seg["inputs"]["length"] for seg in _segments(payload, "WanImageToVideo")] == [121], (
+    payload = wf.build_api_payload(dict(wf.default_params(), frame_count=61, scene_frames=[81]))
+    assert [seg["inputs"]["length"] for seg in _segments(payload, "WanImageToVideo")] == [61], (
         "every other reader of the settings goes by the video's length, "
         "and settings carried in from the overlay hold nothing else")
 

@@ -3,6 +3,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from funestra import said_to_either_app as either
+from funestra.funestra_verbs import LOCK_OFF, LOCK_ON, NEXT
+from funestra.genau_controls import FLICK_SECONDS
 from funestra.hud_kinds import HudKind, hud_rows
 from funestra.modes import MainMode
 from funestra.satellite_hud import parse_hud
@@ -221,3 +224,26 @@ def test_the_kino_selector_on_a_slideshow_with_nothing_in_it_starts_one(tmp_path
     up.shown.press("main_kino_activate")
 
     assert started == ["started"]
+
+
+@pytest.mark.parametrize(("said", "verb"), [
+    (either.NEXT_FLICK, NEXT), (either.LOCK_FLICK, LOCK_ON), (either.UNLOCK_FLICK, LOCK_OFF),
+    (either.flick_seconds_verb(12), f"{FLICK_SECONDS} 12"),
+])
+def test_genaus_spoken_words_reach_genau_as_in_fun_time(tmp_path, said, verb):
+    up, _library, _gallery = _shown(tmp_path)
+    up.shown.show_genau()
+
+    assert up.shown.press(said)
+
+    assert up.program.genau.command.read_text(encoding="utf-8").splitlines()[-1] == verb
+
+
+def test_kino_said_in_genau_brings_the_slideshow_back(tmp_path):
+    up, _library, _gallery = _shown(tmp_path)
+    up.shown.show_genau()
+
+    up.shown.press(either.KINO)
+    up.tick_the_funestra()
+
+    assert up.funestra.showing == MainMode.KINO

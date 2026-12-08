@@ -585,8 +585,9 @@ the images one after another off the window's thread.
   address when the page shows it, minutes later (`site_generation.
   ANSWERS_WITHIN_S`). Its tab has Model, Quality, Width, Height and Duration:
   Quality and Duration follow the Model, and the video form has no Style,
-  Creativity, seed or negative prompt. Duration is kept only when it is not
-  the site's shortest (`keyed_only_when_on`), so no older video changes its
+  Creativity, seed or negative prompt; its Creativity row is built and
+  hidden, since a video's folder key has always held that setting.
+  Duration is kept only when it is not the site's shortest (`keyed_only_when_on`), so no older video changes its
   folder, and an older video's Duration is read from how long the video is
   (`OutsideWorkflow.what_only_its_file_says`).
 
@@ -604,7 +605,10 @@ the images one after another off the window's thread.
   (a frame taken from the video) is not asked for. Such a video's tab takes
   its dropdowns from the entry's `video_from_image_options`: the form that
   starts from an image names its qualities differently under each model and
-  sizes the video by the image, so the tab has no Width, Height or Shape.
+  sizes the video by the image, so the tab has no Width, Height or
+  Orientation. An older video's Quality starts on the name that form gives
+  it today (the options' `renamed_qualities`, per model's sizes), kept in
+  its record under its old name until another is picked.
 
 ## The gallery holds the videos no model made, where they are kept
 

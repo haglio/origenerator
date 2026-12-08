@@ -165,6 +165,13 @@ def test_a_video_from_an_image_has_qualities_of_its_own_and_a_size_that_follows_
     assert not video_options.sizes_follow_the_image
 
 
+def test_a_site_is_asked_for_a_quality_under_the_name_its_form_gives_it_today(from_an_image):
+    _address, asked = sites.asking_for_a_video_from(
+        "a-site", MADE_AT, {**FROM_AN_IMAGE, "quality": "Big"})
+
+    assert ["Quality", "Fine"] in _asked("#" + asked)["settings"]
+
+
 def test_a_video_from_an_image_is_asked_for_on_the_page_that_starts_from_the_image_made(from_an_image):
     address, asked = sites.asking_for_a_video_from("a-site", MADE_AT, FROM_AN_IMAGE)
 

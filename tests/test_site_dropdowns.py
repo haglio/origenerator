@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 from PySide6.QtWidgets import QRadioButton
 
+from origenerator.gallery.signatures import settings_signature
 from origenerator.gui.param_fields import WorkflowTraits
 from origenerator.gui.param_form import ParamForm
 from origenerator.media import MediaType
@@ -287,8 +290,20 @@ def test_a_site_that_lists_no_creativity_shows_no_creativity_row(video_form):
 
     video_form.show()
 
-    assert "creativity" not in video_form._widgets
+    assert not _row(video_form, "creativity").isVisibleTo(video_form)
     assert not video_form._sections["Calibration"].isVisibleTo(video_form)
+
+
+def test_a_sites_video_stays_in_the_folder_its_settings_put_it_in_before_the_site_had_dropdowns(
+        monkeypatch, tmp_path):
+    write_a_site_that_makes_videos(monkeypatch, tmp_path)
+    name = OutsideWorkflow("a-site", MediaType.VIDEO, VideoKind.TEXT_TO_VIDEO).name
+
+    keyed_by = json.loads(settings_signature(name, json.dumps(A_VIDEO_FROM_BEFORE)))
+
+    assert sorted(keyed_by) == [
+        "aspect_ratio", "creativity", "input_image", "model", "positive_prompt", "quality",
+        "resolution", "style", "workflow_version"]
 
 
 def test_an_older_images_dropdowns_offer_no_blank_and_no_model_under_its_old_name(form):
@@ -391,4 +406,21 @@ def test_a_video_from_an_image_offers_the_qualities_of_its_model_beside_the_one_
     form_of_a_video_from_an_image.set_values(A_VIDEO_FROM_AN_IMAGE)
 
     assert _offered(form_of_a_video_from_an_image, "model") == ["Swift", "Grand"]
-    assert _offered(form_of_a_video_from_an_image, "quality") == ["Rough", "Fine", "Big"]
+    assert _offered(form_of_a_video_from_an_image, "quality") == ["Rough", "Fine"]
+
+
+def test_an_older_video_from_an_image_starts_on_todays_name_for_its_quality_and_keeps_its_record(
+        form_of_a_video_from_an_image):
+    form_of_a_video_from_an_image.set_values(A_VIDEO_FROM_AN_IMAGE)
+
+    assert _shown(form_of_a_video_from_an_image, "quality") == ["Fine"]
+    assert form_of_a_video_from_an_image.get_values()["quality"] == "Big"
+
+
+def test_picking_its_model_again_leaves_an_older_video_from_an_image_on_its_quality(
+        form_of_a_video_from_an_image):
+    form_of_a_video_from_an_image.set_values(A_VIDEO_FROM_AN_IMAGE)
+
+    _pick(form_of_a_video_from_an_image, "model", "Swift")
+
+    assert _shown(form_of_a_video_from_an_image, "quality") == ["Fine"]

@@ -297,6 +297,7 @@ class ParamForm(QWidget):
         if key in keys:
             self._sections[title].content_form().setRowVisible(
                 self._rows_above_keys(title) + keys.index(key), visible)
+            self._show_the_sections_with_a_row_showing()
 
     def _build(self) -> Iterator[None]:
         outer = QVBoxLayout(self)
@@ -476,9 +477,14 @@ class ParamForm(QWidget):
         return int(self._hosts_the_workflow_row and title == param_sections.WORKFLOW_TITLE)
 
     def _refresh_section_visibility(self):
-        for title, section in self._sections.items():
-            section.setVisible(bool(self._present_keys[title]) or bool(self._rows_above_keys(title)))
+        self._show_the_sections_with_a_row_showing()
         self._position_dimension_controls()
+
+    def _show_the_sections_with_a_row_showing(self) -> None:
+        for title, section in self._sections.items():
+            rows = self._rows_above_keys(title) + len(self._present_keys[title])
+            form = section.content_form()
+            section.setVisible(any(form.isRowVisible(row) for row in range(rows)))
 
     @staticmethod
     def _field_cell(field: QWidget, extras: Sequence[QWidget], copy: CopyButton | None,
@@ -764,7 +770,7 @@ class ParamForm(QWidget):
             return None
         self._shape = ShapeRadios()
         form = self._sections["Size"].content_form()
-        label_cell = LabelCell(WarningMark(), ElidingLabel("Shape"), form.label_column)
+        label_cell = LabelCell(WarningMark(), ElidingLabel("Orientation"), form.label_column)
         form.addRow(label_cell, self._field_cell(self._shape, (), None, label_cell))
         return self._shape
 

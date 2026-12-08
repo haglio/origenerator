@@ -12,6 +12,8 @@ from origenerator.comfyui_inputs import ComfyFolders
 
 logger = logging.getLogger(__name__)
 
+RECONNECT_S = 3
+
 # ComfyUI binary frames: 4-byte big-endian event type, then (preview) a 4-byte image-format tag, then the image.
 _PREVIEW_IMAGE_EVENT = 1
 _PREVIEW_IMAGE_OFFSET = 8
@@ -68,6 +70,9 @@ class ComfyUIClient(QThread):
     def fetch_queue(self) -> set[str]:
         return self.api.fetch_queue()
 
+    def listening(self) -> bool:
+        return self.api.listening()
+
     def executing_prompts(self) -> set[str]:
         return self.api.executing_prompts()
 
@@ -99,10 +104,12 @@ class ComfyUIClient(QThread):
     async def _ws_loop(self):
         import websockets  # noqa: PLC0415 (optional: only a live server needs it)
         self._task = asyncio.current_task()
+        not_answering_said = False
         try:
             while self._running:
                 try:
                     async with websockets.connect(self.ws_url) as ws:
+                        not_answering_said = False
                         self.connected.emit()
                         logger.info("WebSocket connected to %s", self.ws_url)
                         async for message in ws:
@@ -112,13 +119,22 @@ class ComfyUIClient(QThread):
                                 self._handle_ws_message(message)
                             elif isinstance(message, (bytes, bytearray)):
                                 self._handle_ws_binary(bytes(message))
+                except OSError as e:
+                    if not not_answering_said:
+                        logger.info("ComfyUI is not answering on %s yet (%s); trying again every %gs",
+                                    self.ws_url, e, RECONNECT_S)
+                        not_answering_said = True
+                    await self._lost_until_the_next_try()
                 except Exception as e:
-                    logger.warning("WebSocket error: %s, reconnecting in 3s", e)
-                    self.disconnected.emit()
-                    if self._running:
-                        await asyncio.sleep(3)
+                    logger.warning("WebSocket error: %s, reconnecting in %gs", e, RECONNECT_S)
+                    await self._lost_until_the_next_try()
         except asyncio.CancelledError:
             pass
+
+    async def _lost_until_the_next_try(self):
+        self.disconnected.emit()
+        if self._running:
+            await asyncio.sleep(RECONNECT_S)
 
     def stop(self):
         self._running = False

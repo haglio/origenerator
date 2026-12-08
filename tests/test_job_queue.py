@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import gc
 import json
+import logging
 import threading
 import time
 import urllib.error
@@ -1051,6 +1052,35 @@ def test_what_was_running_is_read_off_the_window_thread_and_taken_up_back_on_it(
     done(work())
     assert client.executing_prompts.call_count == 1
     assert queue.queue_order == ["held-1"]
+
+
+def _a_queue_that_cannot_read_comfyui(tmp_path, *, listening):
+    client = _client()
+    client.executing_prompts = MagicMock(side_effect=urllib.error.URLError("timed out"))
+    client.listening = MagicMock(return_value=listening)
+    return JobQueue(Database(tmp_path / "test.db"), client)
+
+
+def _what_the_queue_logged(caplog):
+    return [r.levelno for r in caplog.records if r.name == job_queue_module.__name__]
+
+
+def test_a_comfyui_not_running_yet_at_opening_is_no_warning(qtbot, tmp_path, caplog):
+    queue = _a_queue_that_cannot_read_comfyui(tmp_path, listening=False)
+
+    with caplog.at_level(logging.INFO, logger=job_queue_module.__name__):
+        queue.reconnect_running(folder_key_of=gallery.settings_folder_key)
+
+    assert _what_the_queue_logged(caplog) == [logging.INFO]
+
+
+def test_a_running_comfyui_whose_queue_cannot_be_read_is_warned_of(qtbot, tmp_path, caplog):
+    queue = _a_queue_that_cannot_read_comfyui(tmp_path, listening=True)
+
+    with caplog.at_level(logging.INFO, logger=job_queue_module.__name__):
+        queue.reconnect_running(folder_key_of=gallery.settings_folder_key)
+
+    assert _what_the_queue_logged(caplog) == [logging.WARNING]
 
 
 def test_a_close_before_the_running_jobs_were_read_still_hands_comfyui_the_waiting_line(

@@ -1,11 +1,17 @@
 from __future__ import annotations
 
 import json
+import logging
 import struct
 
+from app_support.threading_utils import wait_until
+from PySide6.QtWidgets import QApplication
+
+from origenerator import comfyui_client
 from origenerator.comfyui_api import ComfyUIApi
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.comfyui_inputs import ComfyFolders
+from origenerator.gui.funestra_program import a_free_port
 from origenerator.output_places import OutputPlaces
 from tests.comfyui_folders import SUITE_FOLDERS
 
@@ -18,6 +24,22 @@ def test_stop_interrupts_reconnect_sleep_promptly(qtbot):
     client.stop()
     # Windows swallows a quick relaunch while the closing instance still owns the taskbar identity.
     assert client.wait(1000), "stop() did not end the thread within 1s"
+
+
+def test_a_comfyui_not_up_yet_is_said_once_and_never_warned_of(qtbot, caplog, monkeypatch):
+    monkeypatch.setattr(comfyui_client, "RECONNECT_S", 0.01)
+    client = ComfyUIClient(host="127.0.0.1", port=a_free_port(), folders=SUITE_FOLDERS)
+    refusals = []
+    client.disconnected.connect(lambda: refusals.append(1))
+    with caplog.at_level(logging.INFO, logger=comfyui_client.__name__):
+        client.start()
+        wait_until(lambda: len(refusals) >= 2, pump=QApplication.processEvents)
+        client.stop()
+        client.wait()
+
+    said = [(r.levelno, r.getMessage()) for r in caplog.records if r.name == comfyui_client.__name__]
+    assert [level for level, _ in said] == [logging.INFO]
+    assert "not answering" in said[0][1]
 
 def test_parse_ws_executing_none_signals_completion():
     client = ComfyUIClient.__new__(ComfyUIClient)

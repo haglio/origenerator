@@ -514,7 +514,9 @@ class JobQueueView(QWidget):
         foot = head.mapTo(self, head.rect().bottomRight())
         if foot.y() < self._scroll.y():
             return [up, QPoint(x, self._scroll.y())]
-        return [up, QPoint(x, foot.y()), foot]
+        viewport = self._scroll.viewport()
+        rows_cut_off_at = viewport.mapTo(self, viewport.rect().topRight()).x()
+        return [up, QPoint(x, foot.y()), QPoint(min(foot.x(), rows_cut_off_at), foot.y())]
 
     def _drop_rule(self) -> list[QPoint]:
         rows = self.rows()

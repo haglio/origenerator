@@ -356,6 +356,19 @@ def test_a_rule_runs_up_beside_the_live_half_and_along_the_foot_of_its_row(queue
     assert (corner.y(), along.y(), along.x()) == (foot.y(), foot.y(), foot.x())
 
 
+def test_a_narrow_job_queue_ends_the_rule_where_the_rows_are_cut_off(queue):
+    _four(queue)
+    queue.resize(300, 60)
+    QApplication.processEvents()
+    viewport = queue._scroll.viewport()
+    rows_cut_off_at = viewport.mapTo(queue, viewport.rect().topRight()).x()
+
+    along = queue.head_rule()[-1]
+
+    assert along.x() <= rows_cut_off_at, (
+        "the rule stops before the scroll bar and Shield All rather than running under them")
+
+
 def test_the_rule_stands_midway_between_the_bar_and_the_arrows_leading_the_rows(queue):
     queue.set_items([_item(key="a", cancel=lambda: None),
                      _item(key="b", status="queued", cancel=lambda: None)])

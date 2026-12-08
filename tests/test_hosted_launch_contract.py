@@ -47,6 +47,7 @@ def test_the_parser_accepts_exactly_the_flags_the_document_names():
         *(flag for group in ("region_flags", "player_flags", "message_flags")
           for side in document[group] for flag in document[group][side]),
         *document["headset_flags"],
+        *document["loading_flags"],
         document["check_launch_flag"],
         document["hosted_rehearsal_flag"],
     }

@@ -7,6 +7,7 @@ import os
 import sys
 import threading
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -17,6 +18,14 @@ from shared_ui.preview import Preview, taskbar_identity
 
 from origenerator import alert
 from origenerator.boot_passes import MAINTENANCE, Library, run_maintenance
+from origenerator.boot_steps import (
+    BUILDING_THE_INTERFACE,
+    CONNECTING,
+    OPENING_THE_LIBRARY,
+    STARTING_THE_SERVER,
+    boot_steps,
+    hosted_boot_steps,
+)
 from origenerator.branch_session import shown_as
 
 _CLIENT_ID_KEY = "comfyui_client_id"
@@ -138,22 +147,6 @@ def _arm_the_crash_log(state_dir: Path, logger):
 
 
 WAITING_FOR_THE_OTHER_COPY = "Waiting for the other copy to finish closing..."
-STARTING_THE_SERVER = "Starting ComfyUI server..."
-OPENING_THE_LIBRARY = "Opening the image library..."
-CONNECTING = "Connecting to ComfyUI..."
-BUILDING_THE_INTERFACE = "Building the interface..."
-
-
-def boot_steps(maintenance) -> tuple[tuple[str, float], ...]:
-    return (
-        (STARTING_THE_SERVER, 4.0),
-        (OPENING_THE_LIBRARY, 1.0),
-        *((boot_pass.status, 0.3) for boot_pass in maintenance if boot_pass.status),
-        (CONNECTING, 0.5),
-        (BUILDING_THE_INTERFACE, 3.0),
-    )
-
-
 def _say_where_the_window_comes_up(fun_time, ui_state_path: Path):
     from app_support.loading_screen import meeting_place
 
@@ -297,6 +290,20 @@ def _say_what_evolver_no_longer_agrees_with(fun_time) -> None:
         alert.error("Origenerator: Evolver has moved", message, a_session_can_work_on=True)
 
 
+def _nobody_shown(_step: str) -> None:
+    pass
+
+
+def what_fun_time_is_shown(fun_time, preview: Preview | None) -> Callable[[str], None]:
+    if fun_time is None or fun_time.loading_port is None:
+        return _nobody_shown
+    from shared_ui.loading_relay import LoadingRelay
+
+    return LoadingRelay.to_port(fun_time.loading_port, wordmark="Origenerator",
+                                icon=CHECKOUT / "icon.ico", preview=preview,
+                                steps=hosted_boot_steps(MAINTENANCE)).say
+
+
 @dataclass
 class Boot:
     app: object
@@ -313,6 +320,7 @@ class Boot:
     watch: object = None
     freeze_watch: object = None
     behind: object = None
+    shows_fun_time: Callable[[str], None] = _nobody_shown
 
     @property
     def waits_for_comfyui(self) -> bool:
@@ -344,13 +352,19 @@ class Boot:
         self.behind = WorkBehindTheWindow()
         window.once_the_satellites_are_served(partial(
             finish_core_behind_the_window, library, self.logger, owner=self.app, behind=self.behind,
+            say=self._say_behind_the_window,
             tidied=window.restore_what_only_core_shows, then=window.core_is_ready))
+
+    def _say_behind_the_window(self, step: str) -> None:
+        self.logger.info(step)
+        self.shows_fun_time(step)
 
     def say(self, step: str) -> None:
         if self.loading is None:
             self.loading = _open_the_loading(self.fun_time, self.app, self.logger,
                                              self.preview, self.taskbar)
         self.loading.say(step)
+        self.shows_fun_time(step)
 
     def stop_if_canceled(self) -> None:
         self.loading.stop_if_canceled()
@@ -519,7 +533,8 @@ def _boot_and_run(app, app_args, preview) -> int:
 
     next_launch = _say_where_the_window_comes_up(fun_time, UI_STATE_PATH)
     from origenerator.single_instance import Copies
-    boot = Boot(app, fun_time, preview, taskbar, logger, STATE_DIR, LIBRARY_STATE_DIR)
+    boot = Boot(app, fun_time, preview, taskbar, logger, STATE_DIR, LIBRARY_STATE_DIR,
+                shows_fun_time=what_fun_time_is_shown(fun_time, preview))
     refused = boot.claim_the_library(Copies(LIBRARY_STATE_DIR))
     if refused is not None:
         return refused

@@ -443,7 +443,7 @@ def test_start_slideshow_is_heard_with_no_slideshow_and_no_populate(qtbot, tmp_p
 def _speak_request(view, qtbot, *utterances):
     for text in utterances:
         view._voice.listener.speak(text)
-    qtbot.waitUntil(lambda: view.slideshows.showing.shown._promise.note == "", timeout=5000)
+    qtbot.waitUntil(lambda: view.slideshows.showing.shown._request_notes.staying == "", timeout=5000)
     until(lambda: _every_job_is_with_comfyui(view))
 
 
@@ -469,7 +469,7 @@ def test_a_finished_request_stands_in_every_job_queue_until_its_job_does(
     assert standing.starting
     assert standing.requested
     assert [item.key for item in shown.queue_foot.hud_queue[0]] == [standing.key]
-    qtbot.waitUntil(lambda: shown._promise.note == "", timeout=5000)
+    qtbot.waitUntil(lambda: shown._request_notes.staying == "", timeout=5000)
     (queued,) = view.job_queue.view._items
     assert queued.requested
     assert not queued.starting

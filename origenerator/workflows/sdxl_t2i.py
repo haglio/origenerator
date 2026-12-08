@@ -17,6 +17,7 @@ from origenerator.workflows.model_dropdowns import model_dropdown
 from origenerator.workflows.model_files import WORKS_ON_PIXELS
 from origenerator.workflows.parts import NodeRefs
 from origenerator.workflows.pose_transfer import (
+    POSE,
     POSE_TRANSFER,
     SWITCHED_KEYS,
     StructureModel,
@@ -57,7 +58,7 @@ class SdxlT2iWorkflow(WorkflowTemplate):
             "denoise": 1.0,
             "checkpoint": "reapony_v80.safetensors",
             **lora_defaults(LORA_KEYS),
-            **pose_transfer_defaults({"controlnet": "xinsir_controlnet_union_sdxl_promax.safetensors"}),
+            **pose_transfer_defaults({"controlnet": "xinsir_openpose_sdxl_1.0.safetensors"}, control_mode=POSE),
             "vae": "sdxl_vae.safetensors",
             "enhance": False,
             "upscale_model": "4xUltrasharp_4xUltrasharpV10.pt",

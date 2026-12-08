@@ -1096,8 +1096,9 @@ green run of it cannot see what such a launcher loads.
 copy runs on a library at a time, the way Fun Time runs one session (his call,
 2026-09-25): a copy started while another holds the library -- the production one,
 another preview, or the one a Fun Time session opened -- says "Another copy of
-Origenerator is already running." and stops before its splash
-(`origenerator/single_instance.py`). A preview he reports as not opening has
+Origenerator is already running." before its splash, with End other and retry,
+which ends that copy and opens this one in its place, beside Dismiss, which
+stops (`origenerator/single_instance.py`). A preview he reports as not opening has
 most likely met a copy already running, which that message names. A standalone
 copy offers itself to Fun Time the moment it has the library, marked as still
 starting until its window is up, so a session opened during its splash takes it

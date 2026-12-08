@@ -5,11 +5,14 @@ import os
 import subprocess
 import sys
 import textwrap
+import threading
 from pathlib import Path
 
 import pytest
+from shared_ui.second_copy import END_OTHER_AND_RETRY
+from shared_ui.testing import asked_to_end_the_other_copy
 
-from origenerator.single_instance import Copies
+from origenerator.single_instance import ALREADY_RUNNING, Copies
 from tests.children import a_child_no_run_can_starve
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -198,3 +201,31 @@ def test_a_copy_quitting_says_it_is_closing_until_it_lets_go_while_its_process_l
         assert claims[0]
     finally:
         copy.communicate("\n\n", timeout=60)
+
+
+def test_a_second_copy_is_asked_whether_to_end_the_first_in_its_own_words(tmp_path, claims):
+    claims.append(Copies(tmp_path / "state").claim_the_library())
+
+    with asked_to_end_the_other_copy(return_value=False) as asked:
+        assert Copies(tmp_path / "state").claim_the_library_if_asked_to_end_the_other() is None
+
+    (title, message), how = asked.call_args
+    assert (title, message, how["action"]) == ("Origenerator", ALREADY_RUNNING, END_OTHER_AND_RETRY)
+    assert ALREADY_RUNNING == "Another copy of Origenerator is already running."
+
+
+def test_a_copy_asked_to_end_the_other_never_ends_its_own_process(tmp_path, claims):
+    claims.append(_claimed_on_a_thread_of_its_own(Copies(tmp_path / "state")))
+
+    with asked_to_end_the_other_copy(side_effect=[True, False]) as asked:
+        assert Copies(tmp_path / "state").claim_the_library_if_asked_to_end_the_other() is None
+
+    assert asked.call_count == 2
+
+
+def _claimed_on_a_thread_of_its_own(copies):
+    claimed = []
+    thread = threading.Thread(target=lambda: claimed.append(copies.claim_the_library()))
+    thread.start()
+    thread.join()
+    return claimed[0]

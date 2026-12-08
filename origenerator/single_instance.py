@@ -7,12 +7,14 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from app_support.one_copy import OneCopy
 from app_support.win32 import is_mutex_held, mutex_name, try_acquire_mutex
 
 logger = logging.getLogger(__name__)
 
 LOOK_EVERY_S = 0.1
 GIVE_UP_AFTER_S = 60.0
+ALREADY_RUNNING = "Another copy of Origenerator is already running."
 
 
 class LibraryClaim:
@@ -44,9 +46,21 @@ class Copies:
         identity = os.path.normcase(os.path.realpath(state_dir))
         self._holding = mutex_name("Global\\Origenerator", identity)
         self._closing = mutex_name("Global\\Origenerator.closing", identity)
+        self._the_copy = OneCopy(self._holding)
 
     def claim_the_library(self) -> LibraryClaim | None:
-        handle = try_acquire_mutex(self._holding)
+        return self._held(self._the_copy.claim())
+
+    def claim_the_library_if_asked_to_end_the_other(self) -> LibraryClaim | None:
+        from shared_ui.second_copy import end_the_other_while_asked  # noqa: PLC0415
+
+        from origenerator.alert import window_icon  # noqa: PLC0415
+        from origenerator.branch_session import titled  # noqa: PLC0415
+
+        return self._held(end_the_other_while_asked(self._the_copy, title=titled("Origenerator"),
+                                                    message=ALREADY_RUNNING, icon=window_icon()))
+
+    def _held(self, handle: int | None) -> LibraryClaim | None:
         return None if handle is None else LibraryClaim(handle, self._closing)
 
     def one_holds_the_library(self) -> bool:
@@ -66,8 +80,3 @@ class Copies:
                 return claim
             sleep(LOOK_EVERY_S)
 
-
-def say_another_copy_is_running() -> None:
-    from origenerator import alert  # noqa: PLC0415
-
-    alert.warning("Origenerator", "Another copy of Origenerator is already running.")

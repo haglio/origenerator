@@ -7,9 +7,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from app_support import origenerator_handoff as handoff
-from shared_ui.testing import alert_shown
 
 from origenerator import app_link
+from origenerator.alert import ICON_FILE, WORK_ON_THIS
 from origenerator.app import WAITING_FOR_THE_OTHER_COPY, Boot
 from origenerator.boot_steps import STARTING_PCLOUD
 from origenerator.config import NON_AI_DIR
@@ -44,11 +44,12 @@ def screens():
 
 
 
-def _copies(claim, *, closing=False, after_the_closing_one=None):
+def _copies(claim, *, closing=False, after_the_closing_one=None, after_ending_the_other=None):
     copies = MagicMock()
     copies.claim_the_library.return_value = claim
     copies.one_is_closing.return_value = closing
     copies.claim_the_library_once_the_closing_one_lets_go.return_value = after_the_closing_one
+    copies.claim_the_library_if_asked_to_end_the_other.return_value = after_ending_the_other
     return copies
 
 
@@ -80,13 +81,50 @@ def test_a_launch_while_another_copy_closes_waits_for_it_on_its_loading_screen(b
     claim.closes_with.assert_called_once_with(boot.app)
 
 
-def test_a_launch_that_finds_the_library_held_says_so_once_its_screen_is_down_and_stops(boot):
+def test_a_launch_that_finds_the_library_held_asks_once_its_screen_is_down_and_stops_when_told(boot):
     events = []
     _a_loading_screen_saying_when_it_goes_down(boot, events)
-    with alert_shown(side_effect=lambda *said, **_how: events.append(said[-1])):
-        assert boot.claim_the_library(_copies(None)) == 1
+    copies = _copies(None)
+    copies.claim_the_library_if_asked_to_end_the_other.side_effect = lambda: events.append("asked")
 
-    assert events == ["loading screen down", "Another copy of Origenerator is already running."]
+    assert boot.claim_the_library(copies) == 1
+
+    assert events == ["loading screen down", "asked"]
+    assert boot.startup is None
+
+
+def test_a_launch_told_to_end_the_other_copy_starts_in_its_place(boot):
+    claim = MagicMock()
+
+    assert boot.claim_the_library(_copies(None, after_ending_the_other=claim)) is None
+
+    assert boot.claim is claim
+    claim.closes_with.assert_called_once_with(boot.app)
+
+
+def test_the_startup_is_watched_from_the_claim_until_its_loading_screen_opens(boot, screens):
+    boot.claim_the_library(_copies(MagicMock()))
+    assert not boot.startup.was_reached
+
+    boot.say("Starting ComfyUI server...")
+
+    assert boot.startup.was_reached
+
+
+def test_a_launch_whose_loading_screen_opened_while_it_waited_has_already_reached_it(boot):
+    _a_loading_screen_saying_when_it_goes_down(boot, [])
+
+    boot.claim_the_library(_copies(None, closing=True, after_the_closing_one=MagicMock()))
+
+    assert boot.startup.was_reached
+
+
+def test_origenerators_startup_watch_logs_to_its_log_under_its_icon_with_work_on_this(boot):
+    boot.claim_the_library(_copies(MagicMock()))
+
+    watch = boot.startup
+    assert (watch.app, watch.log, watch.icon, watch.work_on_this) == (
+        "Origenerator", boot.logger.error, ICON_FILE, WORK_ON_THIS)
 
 
 def test_a_click_on_a_toast_while_another_copy_runs_is_left_to_that_copy_without_a_word(
@@ -98,10 +136,10 @@ def test_a_click_on_a_toast_while_another_copy_runs_is_left_to_that_copy_without
     assert alerts == []
 
 
-def test_the_copy_fun_time_opens_goes_on_without_the_library(hosted, alerts):
+def test_the_copy_fun_time_opens_goes_on_without_the_library_or_a_startup_watch(hosted, alerts):
     assert hosted.claim_the_library(_copies(None)) is None
 
-    assert hosted.claim is None
+    assert (hosted.claim, hosted.startup) == (None, None)
     assert alerts == []
 
 

@@ -292,7 +292,6 @@ def _an_image_on_its_way(row: dict) -> bool:
 class GalleryView(QWidget):
     run_ended = Signal(object)
     quit_asked = Signal()
-    quit_said = Signal()
 
     def __init__(self, db: Database, *,
                  client: ComfyUIClient | None = None,
@@ -435,7 +434,7 @@ class GalleryView(QWidget):
                 AppCommand.REDO: (self._buttons.redo, self._redo),
                 AppCommand.GROUP: (self._buttons.group, self.toc_editing.group_the_picked),
             },
-            quit=self.quit_said.emit,
+            quit=self.quit_asked.emit,
         )
         self._re_aim_every_button()
         self.keys = AppKeys(

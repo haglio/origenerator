@@ -182,12 +182,33 @@ def test_quit_shortcut_fires_from_anywhere_in_the_app(qtbot, tmp_path):
     assert _quit_shortcut(win).context() == Qt.ShortcutContext.ApplicationShortcut
 
 
-def test_saying_quit_closes_it_without_asking_as_ctrl_alt_q_does(qtbot, tmp_path, monkeypatch):
+def test_saying_quit_asks_first_since_it_may_be_misheard(qtbot, tmp_path, monkeypatch):
     asked = _answer_the_close_question(monkeypatch, QMessageBox.StandardButton.No)
     win = _window(qtbot, tmp_path)
     win.show()
 
     win._gallery_view._voice.on_command(AppCommand.QUIT)
+
+    assert [question.text for question in asked] == ["Are you sure you want to quit Origenerator?"]
+    assert win.isVisible()
+
+
+def test_saying_quit_and_answering_yes_closes_it(qtbot, tmp_path, monkeypatch):
+    _answer_the_close_question(monkeypatch, QMessageBox.StandardButton.Yes)
+    win = _window(qtbot, tmp_path)
+    win.show()
+
+    win._gallery_view._voice.on_command(AppCommand.QUIT)
+
+    assert not win.isVisible()
+
+
+def test_ctrl_alt_q_closes_it_without_asking(qtbot, tmp_path, monkeypatch):
+    asked = _answer_the_close_question(monkeypatch, QMessageBox.StandardButton.No)
+    win = _window(qtbot, tmp_path)
+    win.show()
+
+    _quit_shortcut(win).activated.emit()
 
     assert asked == []
     assert not win.isVisible()
@@ -224,7 +245,7 @@ def test_the_question_names_origenerator_in_full_since_its_title_is_cut_short(
 
     _close_from_the_title_bar(win)
 
-    assert asked[0].text == "Are you sure you want to close Origenerator?"
+    assert asked[0].text == "Are you sure you want to quit Origenerator?"
 
 
 def test_the_close_question_sounds_the_alert(qtbot, tmp_path, monkeypatch, alert_sounds):

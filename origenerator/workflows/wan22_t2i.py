@@ -16,6 +16,7 @@ from origenerator.workflows.model_dropdowns import model_dropdown
 from origenerator.workflows.model_files import list_model_files
 from origenerator.workflows.parts import NodeRefs
 from origenerator.workflows.pose_transfer import (
+    POSE,
     POSE_TRANSFER,
     SWITCHED_KEYS,
     StructureModel,
@@ -77,7 +78,7 @@ class Wan22T2iWorkflow(WorkflowTemplate):
             **pose_transfer_defaults({
                 "pose_unet_high": _installed_pose_model("high"),
                 "pose_unet_low": _installed_pose_model("low"),
-            }),
+            }, control_mode=POSE),
         }
 
     def param_definitions(self) -> list[ParamDef]:

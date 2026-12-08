@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from origenerator.media import ItemType
 from origenerator.workflows import WORKFLOW_REGISTRY
-from origenerator.workflows.minimax_h3_i2v import frames_on_the_models_steps
+from origenerator.workflows.minimax_h3_i2v import H3_FPS, frames_on_the_models_steps
 from origenerator.workflows.minimax_h3_loop import MiniMaxH3LoopWorkflow
 
 
@@ -45,6 +45,16 @@ def test_its_files_are_named_for_the_looping_form():
     assert MiniMaxH3LoopWorkflow().default_params()["filename_prefix"] == "video/minimax_h3_loop"
 
 
-def test_a_flick_starts_at_the_shortest_length_minimax_h3_was_trained_on():
+def _duration():
     duration, = (pd for pd in MiniMaxH3LoopWorkflow().param_definitions() if pd.key == "frame_count")
-    assert duration.default == duration.good[0]
+    return duration
+
+
+def test_a_flick_starts_about_as_long_as_one_from_the_looping_wan_form():
+    wan = WORKFLOW_REGISTRY["wan22_flf2v_loop"].default_params()
+    wan_seconds = wan["frame_count"] / wan["frame_rate"]
+    assert _duration().default == frames_on_the_models_steps(int(wan_seconds * H3_FPS))
+
+
+def test_a_flick_shows_no_warning_mark_for_being_shorter_than_minimax_h3_was_trained_on():
+    assert _duration().good is None

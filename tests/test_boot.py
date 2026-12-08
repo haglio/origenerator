@@ -53,6 +53,15 @@ def _copies(claim, *, closing=False, after_the_closing_one=None, after_ending_th
     return copies
 
 
+def test_claiming_the_library_first_logs_how_long_the_start_took_until_then(boot, monkeypatch):
+    monkeypatch.setattr("origenerator.app.seconds_since_this_process_started", lambda: 5.04)
+
+    boot.claim_the_library(_copies(MagicMock()))
+
+    boot.logger.info.assert_any_call(
+        "Startup step: %s took %.1fs", "starting Python and loading Origenerator's code", 5.04)
+
+
 def _a_loading_screen_saying_when_it_goes_down(boot, events):
     boot.loading = MagicMock()
     boot.loading.done.side_effect = lambda: events.append("loading screen down")

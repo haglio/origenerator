@@ -17,6 +17,7 @@ from funestra.inclusion_pair import orientation_pair
 from funestra.main_hud import ModeHud
 from funestra.modes import MainMode
 from funestra.playlist import PlaylistItem
+from funestra.said_to_either_app import LOCK_FLICK, UNLOCK_FLICK, flick_seconds_said
 from funestra.satellite_hud import HudModel
 
 from origenerator.content import genau_flick_words
@@ -51,6 +52,9 @@ class GenauSources:
     motion: object = None
     starts_with: GenauLeft = AS_GENAU_STARTS
     flick_words: Callable[[], tuple[str, str]] = genau_flick_words
+
+
+_LOCKS_SAID = {LOCK_FLICK: LOCK_ON, UNLOCK_FLICK: LOCK_OFF}
 
 
 class StandaloneGenau:
@@ -103,6 +107,10 @@ class StandaloneGenau:
             self._trash()
         elif action == "lock":
             self._tell(TOGGLE_LOCK)
+        elif action in _LOCKS_SAID:
+            self._tell(_LOCKS_SAID[action])
+        elif flick_seconds_said(action) is not None:
+            self._tell(f"{FLICK_SECONDS} {flick_seconds_said(action)}")
         elif action == GENAU_RESET:
             self._reset()
         elif action in _ORDERS:

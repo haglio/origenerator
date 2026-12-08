@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app_support import library_layout
+from app_support.free_names import first_free_path
 from app_support.mirrored_tree import PCLOUDS_MARK_ON_A_CONFLICTED_COPY
 
 from origenerator import config
@@ -48,7 +49,7 @@ def default_inbox() -> EvolverInbox | InboxOfAReorganizedLibrary:
 
 
 def export_video(src: Path, dest_dir: Path, *, funscript: Path | None = None) -> Path:
-    final = _unique_path(Path(dest_dir) / Path(src).name)
+    final = first_free_path(Path(dest_dir) / Path(src).name, taken=_taken_by_a_video_or_its_funscript)
     copies = [(Path(src), final)]
     if funscript is not None:
         copies.append((Path(funscript), final.with_suffix(FUNSCRIPT_SUFFIX)))
@@ -84,16 +85,8 @@ def partial_name(final: Path) -> Path:
 FUNSCRIPT_SUFFIX = ".funscript"
 
 
-def _unique_path(path: Path) -> Path:
-    def taken(candidate: Path) -> bool:
-        return candidate.exists() or candidate.with_suffix(FUNSCRIPT_SUFFIX).exists()
-
-    n = 2
-    candidate = path
-    while taken(candidate):
-        candidate = path.with_name(f"{path.stem} ({n}){path.suffix}")
-        n += 1
-    return candidate
+def _taken_by_a_video_or_its_funscript(candidate: Path) -> bool:
+    return candidate.exists() or candidate.with_suffix(FUNSCRIPT_SUFFIX).exists()
 
 
 def _a_copy_of(video: Path, name: str) -> bool:

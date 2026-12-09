@@ -24,14 +24,15 @@ class StructureModel:
     left_off: tuple[str, ...] = ()
 
 
-def pose_transfer_defaults(structure_models: dict[str, str], *, control_mode: str = DEPTH) -> dict:
+def pose_transfer_defaults(structure_models: dict[str, str], *, control_mode: str = DEPTH,
+                           strength: float = 0.8, hold: float = 1.0) -> dict:
     return {
         POSE_TRANSFER: False,
         STRUCTURE_IMAGE: "",
         "control_mode": control_mode,
         **structure_models,
-        "controlnet_strength": 0.8,
-        "controlnet_end": 1.0,
+        "controlnet_strength": strength,
+        "controlnet_end": hold,
         "depth_model": "depth_anything_v2_vitl_fp32.safetensors",
         "pose_bbox_detector": "yolox_l.onnx",
         "pose_estimator": "dw-ll_ucoco_384_bs5.torchscript.pt",

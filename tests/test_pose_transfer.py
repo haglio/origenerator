@@ -48,12 +48,13 @@ def _sdxl_posed(**changed) -> tuple[dict, dict]:
     return params, wf.build_api_payload(params)
 
 
-def test_t2i_sdxl_transfers_pose_by_default_with_xinsirs_openpose_controlnet():
+def test_t2i_sdxl_starts_on_depth_read_by_union_promax_at_the_low_end_of_its_ranges():
     defaults = WORKFLOW_REGISTRY["sdxl_t2i"].default_params()
 
-    assert (defaults["control_mode"], defaults["controlnet"]) == (
-        "pose", "xinsir_openpose_sdxl_1.0.safetensors"), (
-        "every pose image kept in the gallery was made with xinsir's OpenPose ControlNet reading a pose")
+    assert {key: defaults[key] for key in ("control_mode", "controlnet", "controlnet_strength",
+                                           "controlnet_end")} == {
+        "control_mode": "depth", "controlnet": UNION, "controlnet_strength": 0.5,
+        "controlnet_end": 0.6}
 
 
 def test_t2i_sdxl_with_pose_transfer_reads_depth_off_its_structure_image_and_controls_with_it():
@@ -469,6 +470,6 @@ def test_t2i_wan_starts_on_the_installed_pose_models_of_each_pass(installed_mode
         "a_pose_high_noise.safetensors", "a_pose_low_noise.safetensors")
 
 
-@pytest.mark.parametrize("name", ["sdxl_t2i", "krea2_t2i", "wan22_t2i"])
-def test_every_pose_transfer_section_starts_on_the_structure_images_pose(name):
+@pytest.mark.parametrize("name", ["krea2_t2i", "wan22_t2i"])
+def test_t2i_krea_2_and_wan_2_2_pose_transfer_start_on_the_structure_images_pose(name):
     assert WORKFLOW_REGISTRY[name].default_params()["control_mode"] == "pose"

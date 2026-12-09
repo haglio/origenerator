@@ -18,12 +18,9 @@ def main(*, copies: Copies | None = None) -> int:
         copies = Copies(LIBRARY_STATE_DIR)
     if not copies.one_holds_the_library() or copies.one_is_closing() or made_for_a_click():
         return 0
-    logger.warning("Another copy of Origenerator is already running")
     claim = copies.claim_the_library_if_asked_to_end_the_other()
     if claim is None:
-        logger.warning("Left the other copy of Origenerator running; not starting")
         return ANOTHER_COPY_RUNS
-    logger.info("Ended the other copy of Origenerator; starting in its place")
     claim.let_go()
     return 0
 

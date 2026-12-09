@@ -57,8 +57,14 @@ class Copies:
         from origenerator.alert import window_icon  # noqa: PLC0415
         from origenerator.branch_session import titled  # noqa: PLC0415
 
-        return self._held(end_the_other_while_asked(self._the_copy, title=titled("Origenerator"),
-                                                    message=ALREADY_RUNNING, icon=window_icon()))
+        logger.warning("Another copy of Origenerator is already running")
+        claim = self._held(end_the_other_while_asked(self._the_copy, title=titled("Origenerator"),
+                                                     message=ALREADY_RUNNING, icon=window_icon()))
+        if claim is None:
+            logger.warning("Left the other copy of Origenerator running; not starting")
+        else:
+            logger.info("Ended the other copy of Origenerator; starting in its place")
+        return claim
 
     def _held(self, handle: int | None) -> LibraryClaim | None:
         return None if handle is None else LibraryClaim(handle, self._closing)

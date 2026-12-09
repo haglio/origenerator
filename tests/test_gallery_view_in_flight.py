@@ -3028,6 +3028,30 @@ def test_at_launch_a_request_image_that_took_the_wrong_seed_is_made_again_with_t
     assert (run["source"], json.loads(run["params_json"])["seed"]) == ("remake", 7)
 
 
+def test_at_launch_the_requests_are_read_for_the_wrong_seed_off_the_window_thread(
+        qtbot, tmp_path, monkeypatch):
+    db = _seeded_db(tmp_path, seed=7)
+    _asked_with_the_wrong_seed(db)
+    view = GalleryView(db, client=_reroll_client())
+    qtbot.addWidget(view)
+    working = []
+    read_while_working = []
+
+    def off_thread(work, done):
+        working.append(True)
+        answer = work()
+        working.pop()
+        done(answer)
+    monkeypatch.setattr(view, "off_thread", off_thread)
+    every_request = db.list_requests
+    monkeypatch.setattr(db, "list_requests",
+                        lambda: read_while_working.append(bool(working)) or every_request())
+
+    view.reconnect_running_jobs()
+
+    assert read_while_working == [True]
+
+
 def test_a_remake_that_lands_is_never_an_item_of_its_own_in_the_gallery(qtbot, tmp_path):
     db = _seeded_db(tmp_path, seed=7)
     _asked_with_the_wrong_seed(db)

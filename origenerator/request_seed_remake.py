@@ -47,8 +47,10 @@ def wrong_seed_request_images(rows: list[dict], requests: list[dict]) -> list[Re
         if not _a_finished_image(row):
             continue
         chain = _the_chain_up_from(row, by_id, asked_of)
+        if len(chain) == 1:
+            continue
         right = _seeds_of(chain[-1])
-        if len(chain) > 1 and right and _seeds_of(row) != right:
+        if right and _seeds_of(row) != right:
             found.append((len(chain), Remake(row, right)))
     return [remake for _depth, remake in sorted(found, key=lambda each: each[0])]
 
@@ -88,6 +90,21 @@ class Tally:
         self.left.setdefault(why, []).append(prompt_id)
 
 
+@dataclass(frozen=True)
+class WrongSeeds:
+    rows: list[dict]
+    remakes: list[Remake]
+
+
+def what_took_the_wrong_seed(db, environ=os.environ) -> WrongSeeds | None:
+    return None if is_branch_session(environ) else _found_in(db)
+
+
+def _found_in(db) -> WrongSeeds:
+    rows = db.list_generations()
+    return WrongSeeds(rows, wrong_seed_request_images(rows, db.list_requests()))
+
+
 class RemakesInTheQueue:
     def __init__(self, db, jobs, *, client, places: OutputPlaces, why_not=None):
         self._db = db
@@ -97,11 +114,13 @@ class RemakesInTheQueue:
         self._why_not = why_not or (lambda item: why_it_cannot_be_made_again(item, client.folders))
         jobs.finished.connect(self._landed)
 
-    def start(self) -> Tally:
-        if self._client is None:
-            return Tally()
-        return remake_what_took_the_wrong_seed(self._db, queue=self._queue, places=self._places,
-                                               trash=self._trash, why_not=self._why_not)
+    def start(self, run) -> None:
+        if self._client is not None:
+            run(lambda: what_took_the_wrong_seed(self._db), self._remake)
+
+    def _remake(self, found: WrongSeeds | None) -> None:
+        remake_what_was_found(self._db, found, queue=self._queue, places=self._places,
+                              trash=self._trash, why_not=self._why_not)
 
     def _queue(self, item: dict, workflow, params: dict) -> str | None:
         return self._jobs.start_prepared(f"remake/{item['prompt_id']}", workflow, params,
@@ -116,26 +135,35 @@ class RemakesInTheQueue:
         GalleryEdits(self._db, self._places, Trash.of(self._places)).delete_rows(rows)
 
 
-def remake_what_took_the_wrong_seed(db, *, queue, places: OutputPlaces, trash, why_not,
-                                    environ=os.environ) -> Tally:
+def remake_what_was_found(db, found: WrongSeeds | None, *, queue, places: OutputPlaces, trash,
+                          why_not) -> Tally:
     tally = Tally()
-    if is_branch_session(environ):
+    if found is None:
         return tally
-    for run in [row for row in db.list_generations() if source_of(row) == GenerationSource.REMAKE]:
-        if run.get("status") == GenerationStatus.COMPLETED:
-            tally.remade += put_in_place(db, run, places=places, trash=trash)
-        elif run.get("status") == GenerationStatus.ERROR:
-            db.delete_generation(run["prompt_id"])
-            tally.leave(REMAKE_FAILED, run.get("backfill_of") or run["prompt_id"])
-    rows = db.list_generations()
+    if _settle_the_remakes_that_ended(db, found.rows, tally, places=places, trash=trash):
+        found = _found_in(db)
+    rows = found.rows
     waiting = {row.get("backfill_of") for row in rows if source_of(row) == GenerationSource.REMAKE}
     queued: list[ConfigSnapshot] = []
-    for remake in wrong_seed_request_images(rows, db.list_requests()):
+    for remake in found.remakes:
         tally.found += 1
         _queue_one(remake, rows, tally, waiting=waiting, queued=queued, queue=queue,
                    why_not=why_not, db=db)
     _log(tally)
     return tally
+
+
+def _settle_the_remakes_that_ended(db, rows: list[dict], tally: Tally, *, places: OutputPlaces,
+                                   trash) -> bool:
+    ended = [row for row in rows if source_of(row) == GenerationSource.REMAKE
+             and row.get("status") in (GenerationStatus.COMPLETED, GenerationStatus.ERROR)]
+    for run in ended:
+        if run.get("status") == GenerationStatus.COMPLETED:
+            tally.remade += put_in_place(db, run, places=places, trash=trash)
+        else:
+            db.delete_generation(run["prompt_id"])
+            tally.leave(REMAKE_FAILED, run.get("backfill_of") or run["prompt_id"])
+    return bool(ended)
 
 
 def _queue_one(remake: Remake, rows: list[dict], tally: Tally, *, waiting, queued, queue,

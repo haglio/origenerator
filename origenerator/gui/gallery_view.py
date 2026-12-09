@@ -2081,7 +2081,7 @@ class GalleryView(QWidget):
     def _after_the_running_jobs(self):
         self.combine.carry_out_the_presses_a_close_cut_off()
         self._voice.ask_again_what_a_close_cut_off()
-        self._remakes.start()
+        self._remakes.start(run=self.off_thread)
 
     def _cancel_job(self, prompt_id: str):
         key = self._job_folder_key(self._jobs.job_for_prompt(prompt_id))

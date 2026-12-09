@@ -349,6 +349,61 @@ def test_the_column_follows_a_siblings_count_as_it_changes(qtbot):
     assert len(_text_of(leaf)) < len(wide)
 
 
+def _counting_the_recounts(monkeypatch):
+    recounted = []
+    recount = folder_tree._widest_count_among
+
+    def counted(model, parent):
+        recounted.append(parent)
+        return recount(model, parent)
+
+    monkeypatch.setattr(folder_tree, "_widest_count_among", counted)
+    return recounted
+
+
+def test_a_change_to_a_sibling_that_leaves_its_count_alone_keeps_the_column(qtbot, monkeypatch):
+    _tree, (leaf, sibling) = _siblings_counting(qtbot, 3, 12000)
+    _text_of(leaf)
+    recounted = _counting_the_recounts(monkeypatch)
+
+    sibling.setToolTip(0, "made-up tip")
+    sibling.setText(0, "Folder renamed")
+
+    assert (_text_of(leaf), recounted) == (_text_of(leaf), [])
+
+
+def test_a_count_changing_in_another_folder_keeps_this_folders_column(qtbot, monkeypatch):
+    _tree, (leaf, _sibling) = _siblings_counting(qtbot, 3, 12000)
+    _text_of(leaf)
+    elsewhere = leaf.parent().parent()
+    recounted = _counting_the_recounts(monkeypatch)
+
+    elsewhere.setData(0, COUNT_ROLE, 7)
+    _text_of(leaf)
+
+    assert recounted == []
+
+
+def test_a_folder_added_beside_a_row_widens_its_column(qtbot):
+    _tree, (leaf,) = _siblings_counting(qtbot, 3)
+    narrow = _text_of(leaf)
+    wider = _folder_row("Folder wide", "m/w/mo/wide")
+    wider.setData(0, COUNT_ROLE, 12000)
+
+    leaf.parent().addChild(wider)
+
+    assert len(_text_of(leaf)) > len(narrow)
+
+
+def test_the_widest_sibling_taken_away_narrows_the_column(qtbot):
+    _tree, (leaf, sibling) = _siblings_counting(qtbot, 3, 12000)
+    wide = _text_of(leaf)
+
+    leaf.parent().removeChild(sibling)
+
+    assert len(_text_of(leaf)) < len(wide)
+
+
 def test_a_row_holding_nothing_shows_its_name_alone(qtbot):
     _tree, leaf = _tree_with_an_indented_leaf(qtbot)
     leaf.setData(0, COUNT_ROLE, 0)

@@ -246,8 +246,9 @@ def favorite_folders(tree: list[MediaGroup]) -> list:
     return _folders_where(tree, lambda group: group.favorite)
 
 
-def leaf_folders(tree: list[MediaGroup]) -> list[SettingsGroup]:
-    return _folders_where(tree, lambda group: isinstance(group, SettingsGroup))
+def leaf_folders(tree: list[MediaGroup], keys=None) -> list[SettingsGroup]:
+    return _folders_where(tree, lambda group: isinstance(group, SettingsGroup)
+                          and (keys is None or group.key in keys))
 
 
 _HOLDING_EVERYTHING = (AllGroup, MediaGroup)

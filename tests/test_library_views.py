@@ -248,12 +248,19 @@ def test_a_leaf_folder_holds_its_items_of_every_shape_shown():
             _made_with("tall", "alpha.safetensors", shape="portrait"),
             _made_with("other", "beta.safetensors")]
     library = LibrarySnapshot(rows)
-    (alpha_leaf,) = [key for key, held in library.leaf_folders(("landscape", "portrait")).items()
-                     if "wide" in {row["prompt_id"] for row in held}]
+    alpha_leaf = gallery.settings_folder_key(rows[0])
 
-    held = library.leaf_folders(("landscape", "portrait"))[alpha_leaf]
+    held = library.leaf_folders(("landscape", "portrait"), {alpha_leaf})[alpha_leaf]
 
     assert sorted(row["prompt_id"] for row in held) == ["tall", "wide"]
+
+
+def test_only_the_leaf_folders_asked_for_are_gathered():
+    rows = [_made_with("wide", "alpha.safetensors"), _made_with("other", "beta.safetensors")]
+    library = LibrarySnapshot(rows)
+    alpha_leaf = gallery.settings_folder_key(rows[0])
+
+    assert list(library.leaf_folders(("landscape", "portrait"), {alpha_leaf})) == [alpha_leaf]
 
 
 def test_the_trash_of_a_folder_holds_what_was_deleted_from_it():

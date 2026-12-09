@@ -21,7 +21,7 @@ from origenerator.workflows.derived_size import (
 from origenerator.workflows.detail_parts import detail_fix_passes, fix_prompts
 from origenerator.workflows.fix_finding import before_save_node, finding_nodes, parts_found_by
 from origenerator.workflows.frame_rate import NATIVE_FPS, rate_multiplier, rate_options
-from origenerator.workflows.parts import NodeRefs, Segment
+from origenerator.workflows.parts import NodeRefs, Segment, lengths_of_parts
 from origenerator.workflows.prompt_readers import READING_WEIGHT_MARKS_AS_WORDS
 
 # ComfyUI's own KSampler names: it refuses a run that names one it has not got.
@@ -365,13 +365,7 @@ class WorkflowTemplate(ABC):
 
     @staticmethod
     def segment_lengths(frame_count: int) -> list[int]:
-        lengths = [min(frame_count, SINGLE_WINDOW_FRAMES)]
-        remaining = frame_count - lengths[0]
-        while remaining > 0:
-            length = min(SINGLE_WINDOW_FRAMES, remaining + 1)
-            lengths.append(length)
-            remaining -= length - 1
-        return lengths
+        return lengths_of_parts(frame_count, SINGLE_WINDOW_FRAMES)
 
     @classmethod
     def chain_segments(cls, params: dict, start_ref, render):

@@ -1586,7 +1586,8 @@ def test_hidden_params_stay_at_the_workflow_default_whatever_is_loaded(qtbot):
 
 
 def test_a_section_with_no_fields_stays_hidden_whatever_a_config_carries_for_it(qtbot):
-    form = ParamForm(WORKFLOW_REGISTRY["wan22_t2i"].param_definitions())
+    form = ParamForm([ParamDef("positive_prompt", "Positive prompt", "str", "", multiline=True),
+                      ParamDef("steps", "Steps", "int", 20, min_val=1, max_val=50)])
     qtbot.addWidget(form)
     with qtbot.waitExposed(form):
         form.show()

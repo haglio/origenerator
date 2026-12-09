@@ -236,7 +236,7 @@ GRAPH_FINGERPRINTS = {
     ("wan22_animate", "v001"): "060cdcc6579e94dd",
     ("wan22_flf2v_loop", "v009"): "409f895e9a0ff82c",
     ("wan22_i2v", "v007"): "d1090ab87aa806ae",
-    ("wan22_t2i", "v002"): "057ff74cd6ae705f",
+    ("wan22_t2i", "v003"): "51d57ffe2b7de0fc",
 }
 
 

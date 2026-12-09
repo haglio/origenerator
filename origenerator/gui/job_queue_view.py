@@ -158,6 +158,9 @@ class RunningPreview(OpensAFolder, QWidget):
     def show_foreign(self, text: str):
         self._caption.setText(text)
         self._under_the_bar.setVisible(bool(text) or self._item is None)
+        if self._item is None:
+            self._progress.show_progress("", None)
+            self._progress.setVisible(bool(text))
 
     def status_text(self) -> str:
         return self._caption.text() or (
@@ -478,7 +481,7 @@ class JobQueueView(QWidget):
         return [row.key for row in self.rows()]
 
     def set_items(self, items: list, foreign_queued: int = 0):
-        leader = items[0] if items else None
+        leader = items[0] if items and not items[0].foreign_ahead else None
         self._running.show_item(leader)
         self._clear.setVisible(bool(foreign_queued))
         self._clear.setToolTip(clear_queue_tooltip(foreign_queued))

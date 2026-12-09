@@ -270,19 +270,19 @@ class QueueSection:
             room = max(0, room - _GAP - self._paint_word(
                 canvas, column + room, y,
                 Button(CLEAR, CLEAR_TEXT, clear_queue_tooltip(self.foreign))))
-        if self.leader is not None:
-            self._paint_bar(draw, column, y, room)
-            if self.leader.wait:
-                middle = y + _BAR_H + BLOCK_GAP + _line_height() / 2
-                said = self._say(draw, column, middle, room, self.leader.wait)
-                if self.leader.start_now:
-                    word = _word_width(START_NOW_TEXT)
-                    self._paint_word(canvas, column + said + _GAP + word,
-                                     round(middle - CTRL_BTN / 2),
-                                     Button(START_NOW, START_NOW_TEXT, START_NOW_TOOLTIP))
+        leader = self.leader
+        under_the_bar = leader.wait if leader is not None else self.idle_note
+        if leader is None and not under_the_bar:
             return
-        if self.idle_note:
-            self._say(draw, column, y + CTRL_BTN / 2, room, self.idle_note)
+        self._paint_bar(draw, column, y, room)
+        if under_the_bar:
+            middle = y + _BAR_H + BLOCK_GAP + _line_height() / 2
+            said = self._say(draw, column, middle, room, under_the_bar)
+            if leader is not None and leader.start_now:
+                word = _word_width(START_NOW_TEXT)
+                self._paint_word(canvas, column + said + _GAP + word,
+                                 round(middle - CTRL_BTN / 2),
+                                 Button(START_NOW, START_NOW_TEXT, START_NOW_TOOLTIP))
 
     def _paint_word(self, canvas, right, y, button) -> int:
         word = _word_width(button.icon)
@@ -295,9 +295,11 @@ class QueueSection:
         return text_width(_tiny(), fitted)
 
     def _paint_bar(self, draw, x, y, width) -> None:
-        leader = self.leader
         draw.rounded_rectangle([x, y, x + width - 1, y + _BAR_H - 1], radius=BUTTON_RADIUS_HUD,
                                fill=(*BORDER_SUBTLE, 90), outline=(*BORDER_SUBTLE, 255))
+        leader = self.leader
+        if leader is None:
+            return
         done = _fraction(leader.progress)
         if done:
             draw.rounded_rectangle([x, y, x + max(BUTTON_RADIUS_HUD, int(width * done)) - 1,
@@ -513,7 +515,7 @@ def queue_section(items, foreign: int = 0, *, first: int = 0,
     first = max(0, min(first, len(items) - ROWS))
     return QueueSection(drawn=tuple(_line(item) for item in items[first:first + ROWS]),
                         count=len(items),
-                        leader=_leader(items[0]) if items else None,
+                        leader=_leader(items[0]) if items and not items[0].foreign_ahead else None,
                         foreign=foreign,
                         any_to_shield=bool(jobs_to_shield(items)),
                         any_to_cancel=bool(jobs_to_cancel(items)),

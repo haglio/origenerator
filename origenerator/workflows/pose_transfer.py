@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 
 from origenerator.config import CUSTOM_POSES_DIR
@@ -55,6 +56,14 @@ def pose_transfer_rows(defaults: dict, model: StructureModel) -> list[ParamDef]:
                  min_val=0.0, max_val=1.0, step=0.05, good=(0.6, 1.0)),
     ]
     return [row for row in rows if row.key not in model.left_off]
+
+
+def made_with_it_on(row: dict) -> bool:
+    try:
+        params = json.loads(row.get("params_json") or "{}")
+    except (TypeError, ValueError):
+        return False
+    return isinstance(params, dict) and bool(params.get(POSE_TRANSFER))
 
 
 def is_on(params: dict) -> bool:

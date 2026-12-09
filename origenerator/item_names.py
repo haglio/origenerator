@@ -10,6 +10,7 @@ from origenerator.gallery.output import stems_made_as
 from origenerator.gallery.tree import rows_with_a_folder
 from origenerator.row_readings import RowReadings
 from origenerator.trash_collection import trash_items
+from origenerator.workflows.pose_transfer import made_with_it_on as made_with_pose_transfer_on
 from origenerator.workflows.retired import made_by_a_retired_workflow
 
 
@@ -57,7 +58,8 @@ class ItemNames:
                 folders[folder_of(row)].append(row["prompt_id"])
         recorded = self._numbers.list_item_numbers()
         numbering = number_items(folders, recorded, {
-            row["prompt_id"] for row in rows if made_by_a_retired_workflow(row)})
+            row["prompt_id"] for row in (*rows, *held_rows)
+            if made_by_a_retired_workflow(row) or made_with_pose_transfer_on(row)})
         on_its_way = {row["prompt_id"] for row in rows if gallery.is_in_progress(row)}
         changed = {prompt_id: item for prompt_id, item in numbering.items()
                    if recorded.get(prompt_id) != item and prompt_id not in on_its_way}

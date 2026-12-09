@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 
 from origenerator.config import CUSTOM_POSES_DIR
+from origenerator.stored_params import parse_params
 from origenerator.workflows.base import ParamDef, ParamType
 
 POSE_TRANSFER = "pose_transfer"
@@ -59,11 +59,7 @@ def pose_transfer_rows(defaults: dict, model: StructureModel) -> list[ParamDef]:
 
 
 def made_with_it_on(row: dict) -> bool:
-    try:
-        params = json.loads(row.get("params_json") or "{}")
-    except (TypeError, ValueError):
-        return False
-    return isinstance(params, dict) and bool(params.get(POSE_TRANSFER))
+    return bool(parse_params(row.get("params_json")).get(POSE_TRANSFER))
 
 
 def is_on(params: dict) -> bool:

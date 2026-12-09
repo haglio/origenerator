@@ -9,7 +9,7 @@ from origenerator.gallery.signatures import settings_signature
 from origenerator.gui.param_fields import WorkflowTraits
 from origenerator.gui.param_form import ParamForm
 from origenerator.media import MediaType
-from origenerator.sites import DURATION, NAMED_AS_TODAY
+from origenerator.sites import DURATION, LANDSCAPE, NAMED_AS_TODAY, PORTRAIT
 from origenerator.workflows.outside import OutsideWorkflow, VideoKind
 from tests.site_support import (
     write_a_site,
@@ -45,15 +45,24 @@ def _offered(form, key) -> list[str]:
 
 def _pick(form, key, shown: str) -> None:
     row = _row(form, key)
-    index = row.findText(shown)
+    index = next((each for each in range(row.count())
+                  if row.itemText(each) == shown or row.itemText(each).startswith(f"{shown} (")), -1)
     assert index >= 0, f"{key} offers {_offered(form, key)}, not {shown}"
     row.setCurrentIndex(index)
     row.activated.emit(index)
 
 
-def _size_shown(form, *, lying: bool) -> str:
+def _size_shown(form, shape: str) -> str:
     return next(radio.toolTip() for radio in form._shape.findChildren(QRadioButton)
-                if radio.text() == ("Landscape" if lying else "Portrait"))
+                if radio.text() == shape)
+
+
+def _shape_picked(form) -> str:
+    return next(radio.text() for radio in form._shape.findChildren(QRadioButton) if radio.isChecked())
+
+
+def _shapes_offered(form) -> list[str]:
+    return [radio.text() for radio in form._shape.findChildren(QRadioButton)]
 
 
 def _shown(form, *keys) -> list[str]:
@@ -68,31 +77,43 @@ def test_a_site_images_rows_are_named_as_the_other_workflows_name_them(form):
     assert _offered(form, "model")[:3] == ["Alpha", "Beta", "Gamma"]
 
 
-def test_width_and_height_list_the_sizes_the_model_and_quality_allow(form):
+def test_an_image_picks_portrait_square_or_landscape_in_the_place_of_a_width_and_a_height(form):
     form.set_values(AS_TODAY)
+    form._sections["Size"].fold_as_if_pressed(False)
+    form.show()
 
-    assert _offered(form, "resolution") == ["700", "800", "900"]
-    assert _offered(form, "aspect_ratio") == ["900", "800", "700"]
-    assert _shown(form, "resolution", "aspect_ratio") == ["700", "900"]
+    assert not _row(form, "resolution").isVisibleTo(form)
+    assert not _row(form, "aspect_ratio").isVisibleTo(form)
+    assert form._swap_dimensions_btn is None
+    assert _shapes_offered(form) == ["Portrait", "Square", "Landscape"]
+    assert _shape_picked(form) == "Portrait"
     assert form.output_size() == (700, 900)
 
 
-def test_picking_a_width_picks_the_height_that_goes_with_it(form):
+def test_picking_landscape_asks_for_the_images_size_lying_down(form):
     form.set_values(AS_TODAY)
 
-    _pick(form, "resolution", "900")
+    form._shape.press(LANDSCAPE)
 
-    assert _shown(form, "resolution", "aspect_ratio") == ["900", "700"]
     values = form.get_values()
     assert (values["resolution"], values["aspect_ratio"]) == ("900x700", "9:7")
 
 
-def test_picking_a_height_picks_the_width_that_goes_with_it(form):
+def test_a_square_image_shows_square_picked(form):
+    form.set_values({**AS_TODAY, "aspect_ratio": "1:1", "resolution": "800x800"})
+
+    assert _shape_picked(form) == "Square"
+
+
+def test_each_quality_says_its_size_in_the_shape_picked(form):
     form.set_values(AS_TODAY)
 
-    _pick(form, "aspect_ratio", "800")
+    assert _offered(form, "quality") == ["Low (70 × 90)", "Top (700 × 900)"]
 
-    assert form.get_values()["resolution"] == "800x800"
+    form._shape.press(LANDSCAPE)
+
+    assert _offered(form, "quality") == ["Low (90 × 70)", "Top (900 × 700)"]
+    assert form.get_values()["quality"] == "Top"
 
 
 def test_picking_a_quality_keeps_the_shape_at_that_qualitys_size(form):
@@ -100,7 +121,6 @@ def test_picking_a_quality_keeps_the_shape_at_that_qualitys_size(form):
 
     _pick(form, "quality", "Low")
 
-    assert _offered(form, "resolution") == ["70", "80", "90"]
     values = form.get_values()
     assert (values["resolution"], values["aspect_ratio"]) == ("70x90", "7:9")
 
@@ -112,36 +132,6 @@ def test_picking_a_model_of_other_shapes_keeps_the_size_standing_or_lying_as_it_
 
     values = form.get_values()
     assert (values["resolution"], values["aspect_ratio"]) == ("480x270", "16:9")
-
-
-def test_the_swap_button_picks_the_shape_lying_the_other_way(form):
-    form.set_values(AS_TODAY)
-
-    form.swap_dimensions()
-
-    assert form.get_values()["aspect_ratio"] == "9:7"
-    assert _shown(form, "resolution", "aspect_ratio") == ["900", "700"]
-
-
-def test_the_swap_button_sits_between_the_width_and_height_rows_of_an_open_size_section(form):
-    form._sections["Size"].fold_as_if_pressed(False)
-    form.resize(500, 900)
-    form.show()
-
-    button = form._swap_dimensions_btn.geometry()
-    content = form._sections["Size"].content()
-    rows = [_row(form, key).mapTo(content, _row(form, key).rect().center()).y()
-            for key in ("resolution", "aspect_ratio")]
-
-    assert rows[0] < button.center().y() < rows[1]
-
-
-def test_swapping_a_square_leaves_it_square(form):
-    form.set_values({**AS_TODAY, "aspect_ratio": "1:1", "resolution": "800x800"})
-
-    form.swap_dimensions()
-
-    assert form.get_values()["resolution"] == "800x800"
 
 
 def test_style_lists_the_styles_of_the_model_picked(form):
@@ -238,8 +228,7 @@ A_VIDEO_FROM_BEFORE = {"model": "First Video", "quality": "Big", "aspect_ratio":
 def test_a_videos_quality_lists_what_its_model_offers(video_form):
     video_form.set_values(A_GRAND_VIDEO)
 
-    assert _offered(video_form, "quality") == ["Mid", "Big"]
-    assert _offered(video_form, "resolution") == ["360", "640"]
+    assert _offered(video_form, "quality") == ["Mid (180 × 320)", "Big (360 × 640)"]
 
 
 def test_a_videos_duration_lists_what_its_model_offers(video_form):
@@ -327,19 +316,19 @@ def test_a_video_picks_portrait_or_landscape_in_the_place_of_a_width_and_a_heigh
     assert not _row(video_form, "resolution").isVisibleTo(video_form)
     assert not _row(video_form, "aspect_ratio").isVisibleTo(video_form)
     assert video_form._shape.isVisibleTo(video_form)
-    assert video_form._shape.lies_down() is False
+    assert _shape_picked(video_form) == "Portrait"
     assert video_form._swap_dimensions_btn is None
 
 
 def test_each_shape_says_its_size_at_the_quality_picked(video_form):
     video_form.set_values(A_GRAND_VIDEO)
 
-    assert (_size_shown(video_form, lying=False), _size_shown(video_form, lying=True)) == (
+    assert (_size_shown(video_form, "Portrait"), _size_shown(video_form, "Landscape")) == (
         "360 × 640", "640 × 360")
 
     _pick(video_form, "quality", "Mid")
 
-    assert _size_shown(video_form, lying=True) == "320 × 180"
+    assert _size_shown(video_form, "Landscape") == "320 × 180"
 
 
 def test_picking_landscape_asks_for_the_size_lying_down(video_form):
@@ -347,31 +336,23 @@ def test_picking_landscape_asks_for_the_size_lying_down(video_form):
     told = []
     video_form.changed.connect(lambda: told.append(video_form.get_values()["resolution"]))
 
-    video_form._shape.press(True)
+    video_form._shape.press(LANDSCAPE)
 
     values = video_form.get_values()
     assert (values["resolution"], values["aspect_ratio"]) == ("640x360", "16:9")
     assert told[-1] == "640x360"
-    assert video_form._shape.lies_down() is True
+    assert _shape_picked(video_form) == "Landscape"
 
 
 def test_an_older_video_shows_its_shape_and_keeps_its_record_until_the_other_is_picked(video_form):
     video_form.set_values(A_VIDEO_FROM_BEFORE)
 
-    assert video_form._shape.lies_down() is False
+    assert _shape_picked(video_form) == "Portrait"
 
-    video_form._shape.press(False)
+    video_form._shape.press(PORTRAIT)
 
     values = video_form.get_values()
     assert (values["resolution"], values["aspect_ratio"]) == ("720x1280", "2:3")
-
-
-def test_an_image_keeps_its_width_and_height_rows(form):
-    form._sections["Size"].fold_as_if_pressed(False)
-    form.show()
-
-    assert form._shape is None
-    assert _row(form, "resolution").isVisibleTo(form)
 
 
 @pytest.fixture

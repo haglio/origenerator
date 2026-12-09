@@ -55,7 +55,7 @@ from origenerator.gui.preset_dropdown import PresetDropdown
 from origenerator.gui.prompt_boxes import PromptBoxes, mark_in_use, set_in_use
 from origenerator.gui.request_exchange import RequestExchange
 from origenerator.gui.scenes_editor import SPOKEN_OVER, ScenesEditor
-from origenerator.gui.site_dropdowns import HEIGHT_ROW, WIDTH_ROW, ShapeRadios, SiteDropdowns
+from origenerator.gui.site_dropdowns import ShapeRadios, SiteDropdowns
 from origenerator.gui.stylesheet import CHOSEN
 from origenerator.gui.training_controls import TrainingRows
 from origenerator.gui.warning_mark import WarningMark
@@ -663,8 +663,7 @@ class ParamForm(QWidget):
         return key in self._defs
 
     def _build_swap_button(self):
-        if not all(self._has_param(key) for key in self._dimension_rows()) or (
-                self._site_options is not None and not self._site_options.shows_width_and_height):
+        if not all(self._has_param(key) for key in _DIMENSION_KEYS):
             return
         content = self._sections["Size"].content()
         btn = QPushButton(content)
@@ -680,7 +679,7 @@ class ParamForm(QWidget):
             return
         btn.adjustSize()
         content = self._sections["Size"].content()
-        words = [self._labels[key] for key in self._dimension_rows()]
+        words = [self._labels[key] for key in _DIMENSION_KEYS]
         cells = [word.parentWidget() for word in words]
         for cell in cells:
             cell.make_room_for(btn.width() + 2 * GAP_SMALL)
@@ -694,7 +693,7 @@ class ParamForm(QWidget):
     def _position_swap_button(self):
         if self._swap_dimensions_btn is None:
             return
-        top, lower = self._dimension_rows()
+        top, lower = _DIMENSION_KEYS
         self._center_between_dimension_rows(
             self._swap_dimensions_btn, self._widgets[top], self._widgets[lower])
 
@@ -754,9 +753,6 @@ class ParamForm(QWidget):
         copy.move(room.mapTo(content, QPoint(0, 0)).x(), middle - copy.height() // 2)
         copy.raise_()
 
-    def _dimension_rows(self) -> tuple[str, str]:
-        return ("width", "height") if self._site_options is None else (WIDTH_ROW, HEIGHT_ROW)
-
     def _site_dropdowns(self) -> SiteDropdowns | None:
         if self._site_options is None:
             return None
@@ -766,18 +762,15 @@ class ParamForm(QWidget):
         return site
 
     def _shape_row(self) -> ShapeRadios | None:
-        if not self._site_options.one_size_each_way:
+        if not self._site_options.shapes:
             return None
-        self._shape = ShapeRadios()
+        self._shape = ShapeRadios(self._site_options.shapes)
         form = self._sections["Size"].content_form()
         label_cell = LabelCell(WarningMark(), ElidingLabel("Orientation"), form.label_column)
         form.addRow(label_cell, self._field_cell(self._shape, (), None, label_cell))
         return self._shape
 
     def swap_dimensions(self):
-        if self._site is not None:
-            self._site.swap()
-            return
         width, height = self._widgets["width"], self._widgets["height"]
         w, h = width.value(), height.value()
         width.setValue(h)

@@ -6,12 +6,15 @@ from dataclasses import dataclass
 from app_support import haglio_settings
 from app_support.gallery_records import IMAGE, VIDEO, recorded_block
 from app_support.site_pages import page_address
+from shared_ui.orientation import LANDSCAPE, PORTRAIT
 
 from origenerator.media import MediaType
 
 SETTING = "site_pages"
 NAMED_AS_TODAY = "site_names_as_of_today"
 DURATION = "duration"
+SQUARE = "square"
+SHAPES_AND_SQUARE = (PORTRAIT, SQUARE, LANDSCAPE)
 VIDEO_FROM_AN_IMAGE = "video_from_image"
 _NAME_OF_WHAT_A_SITE_MADE = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
 
@@ -26,9 +29,11 @@ def seconds_of(duration: str) -> float:
     return float(number) if number.replace(".", "", 1).isdigit() else 0.0
 
 
-def lies_down(resolution: str) -> bool | None:
+def shape_of(resolution: str) -> str | None:
     size = size_of(resolution)
-    return None if size is None or size[0] == size[1] else size[0] > size[1]
+    if size is None:
+        return None
+    return SQUARE if size[0] == size[1] else LANDSCAPE if size[0] > size[1] else PORTRAIT
 
 
 def _pages_of(site: str) -> dict:
@@ -97,21 +102,15 @@ class SiteOptions:
         named = self.told.get("models", {}).get(model, {}).get("sizes")
         return dict(self.told.get("sizes", {}).get(named, {}).get(quality, {}))
 
-    @property
-    def one_size_each_way(self) -> bool:
-        offered = [sizes for named in self.told.get("sizes", {}).values() for sizes in named.values()]
-        return bool(offered) and all(
-            sorted(lies_down(size) is True for size in sizes.values()) == [False, True]
-            and None not in map(lies_down, sizes.values()) for sizes in offered)
+    def size_under(self, model: str, quality: str, shape: str | None) -> str:
+        return next((size for size in self.sizes_under(model, quality).values()
+                     if shape_of(size) == shape), "")
 
     @property
-    def sizes_follow_the_image(self) -> bool:
-        return not any(sizes for named in self.told.get("sizes", {}).values()
-                       for sizes in named.values())
-
-    @property
-    def shows_width_and_height(self) -> bool:
-        return not (self.one_size_each_way or self.sizes_follow_the_image)
+    def shapes(self) -> tuple[str, ...]:
+        offered = {shape_of(size) for named in self.told.get("sizes", {}).values()
+                   for sizes in named.values() for size in sizes.values()}
+        return tuple(shape for shape in SHAPES_AND_SQUARE if shape in offered)
 
     def named_today(self, model: str) -> str:
         return self.told.get("renamed_models", {}).get(model, model)
@@ -139,7 +138,7 @@ class SiteOptions:
         offered = self.sizes_under(str(params.get("model") or ""), str(params.get("quality") or ""))
         if not offered or shape in offered:
             return shape
-        return next((each for each, size in offered.items() if lies_down(size) == lies_down(resolution)),
+        return next((each for each, size in offered.items() if shape_of(size) == shape_of(resolution)),
                     shape)
 
     def duration_asked(self, params: dict) -> str:

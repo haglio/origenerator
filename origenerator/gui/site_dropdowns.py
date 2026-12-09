@@ -6,10 +6,20 @@ from PySide6.QtCore import QSignalBlocker, Signal
 from PySide6.QtWidgets import QButtonGroup, QComboBox, QHBoxLayout, QRadioButton, QWidget
 from shared_ui.spacing import BUTTON_GROUP_GAP
 
-from origenerator.sites import DURATION, NAMED_AS_TODAY, SiteOptions, lies_down, size_of
+from origenerator.sites import (
+    DURATION,
+    LANDSCAPE,
+    NAMED_AS_TODAY,
+    PORTRAIT,
+    SQUARE,
+    SiteOptions,
+    shape_of,
+    size_of,
+)
 
 MODEL, STYLE, QUALITY, CREATIVITY = "model", "style", "quality", "creativity"
 WIDTH_ROW, HEIGHT_ROW = "resolution", "aspect_ratio"
+_SHAPE_WORDS = {PORTRAIT: "Portrait", SQUARE: "Square", LANDSCAPE: "Landscape"}
 
 
 def _offer(dropdown: QComboBox, shown_and_kept: list[tuple[str, str]], chosen: int) -> None:
@@ -24,9 +34,13 @@ def _offer(dropdown: QComboBox, shown_and_kept: list[tuple[str, str]], chosen: i
 
 
 def _offer_holding(dropdown: QComboBox, allowed: tuple[str, ...], held: str, *,
-                   kept_as: Callable[[str], str] = str) -> None:
+                   kept_as: Callable[[str], str] = str, shown_as: Callable[[str], str] = str) -> None:
     offered = [*allowed, *([] if held in allowed else [held])]
-    _offer(dropdown, [(each, kept_as(each)) for each in offered], offered.index(held))
+    _offer(dropdown, [(shown_as(each), kept_as(each)) for each in offered], offered.index(held))
+
+
+def _words_of(size: tuple[int, int] | None) -> str:
+    return f"{size[0]} × {size[1]}" if size else ""
 
 
 def _offer_only_the_sites_and_the_one_held(dropdown: QComboBox, the_sites: tuple[str, ...]) -> None:
@@ -37,38 +51,31 @@ def _offer_only_the_sites_and_the_one_held(dropdown: QComboBox, the_sites: tuple
 
 
 class ShapeRadios(QWidget):
-    picked = Signal(bool)
+    picked = Signal(str)
 
-    def __init__(self, parent=None):
+    def __init__(self, shapes: tuple[str, ...], parent=None):
         super().__init__(parent)
-        self._standing, self._lying = QRadioButton("Portrait"), QRadioButton("Landscape")
-        self._either = QButtonGroup(self)
+        self._radios = {shape: QRadioButton(_SHAPE_WORDS[shape]) for shape in shapes}
+        self._any = QButtonGroup(self)
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(BUTTON_GROUP_GAP)
-        for lying, radio in self._by_lying().items():
-            self._either.addButton(radio)
+        for shape, radio in self._radios.items():
+            self._any.addButton(radio)
             row.addWidget(radio)
-            radio.clicked.connect(lambda _checked, lying=lying: self.picked.emit(lying))
+            radio.clicked.connect(lambda _checked, shape=shape: self.picked.emit(shape))
         row.addStretch(1)
 
-    def _by_lying(self) -> dict[bool, QRadioButton]:
-        return {False: self._standing, True: self._lying}
+    def show_shape(self, held: str | None, sizes: dict[str, str]) -> None:
+        self._any.setExclusive(False)
+        for shape, radio in self._radios.items():
+            radio.setChecked(shape == held)
+            radio.setEnabled(shape in sizes or shape == held)
+            radio.setToolTip(_words_of(size_of(sizes.get(shape, ""))))
+        self._any.setExclusive(True)
 
-    def show_shape(self, lying: bool | None, sizes: dict[bool, str]) -> None:
-        self._either.setExclusive(False)
-        for way, radio in self._by_lying().items():
-            radio.setChecked(way is lying)
-            radio.setEnabled(way in sizes or way is lying)
-            size = size_of(sizes.get(way, ""))
-            radio.setToolTip(f"{size[0]} × {size[1]}" if size else "")
-        self._either.setExclusive(True)
-
-    def lies_down(self) -> bool | None:
-        return next((way for way, radio in self._by_lying().items() if radio.isChecked()), None)
-
-    def press(self, lying: bool) -> None:
-        self._by_lying()[lying].click()
+    def press(self, shape: str) -> None:
+        self._radios[shape].click()
 
 
 class SiteDropdowns:
@@ -85,11 +92,8 @@ class SiteDropdowns:
         show_row(CREATIVITY, bool(options.creativities))
         self._model.activated.connect(self._on_model_picked)
         self._quality.activated.connect(lambda _row: self._follow_the_model_and_quality())
-        self._width.activated.connect(self._height.setCurrentIndex)
-        self._height.activated.connect(self._width.setCurrentIndex)
-        if not options.shows_width_and_height:
-            show_row(WIDTH_ROW, False)
-            show_row(HEIGHT_ROW, False)
+        show_row(WIDTH_ROW, False)
+        show_row(HEIGHT_ROW, False)
         if shape is not None:
             shape.picked.connect(self._on_shape_picked)
         self.offer_what_the_site_allows()
@@ -108,30 +112,30 @@ class SiteDropdowns:
     def size(self) -> tuple[int, int] | None:
         return size_of(self._width.currentData() or "")
 
-    def swap(self) -> None:
-        lying = lies_down(self._width.currentData() or "")
-        if lying is not None:
-            self._lie(not lying)
-
-    def _lie(self, lying: bool) -> None:
+    def _turn(self, shape: str) -> None:
         for row in range(self._width.count()):
-            if lies_down(self._width.itemData(row) or "") is lying:
+            if shape_of(self._width.itemData(row) or "") == shape:
                 self._width.setCurrentIndex(row)
                 self._height.setCurrentIndex(row)
                 return
 
-    def _on_shape_picked(self, lying: bool) -> None:
-        if lies_down(self._width.currentData() or "") is not lying:
-            self._lie(lying)
+    def _shape_held(self) -> str | None:
+        return shape_of(self._width.currentData() or "")
+
+    def _on_shape_picked(self, shape: str) -> None:
+        if self._shape_held() != shape:
+            self._turn(shape)
         self._show_shape()
         self._changed()
 
     def _show_shape(self) -> None:
         if self._shape is None:
             return
-        offered = self._options.sizes_under(self._model_today(), self._quality.currentData() or "")
-        self._shape.show_shape(lies_down(self._width.currentData() or ""),
-                               {lies_down(size): size for size in offered.values()})
+        offered = self._options.sizes_under(self._model_today(), self._quality_today())
+        self._shape.show_shape(self._shape_held(), {shape_of(size): size for size in offered.values()})
+
+    def _quality_today(self) -> str:
+        return self._options.quality_named_today(self._model_today(), self._quality.currentData() or "")
 
     def offer_what_the_site_allows(self) -> None:
         model = self._model_today()
@@ -150,7 +154,12 @@ class SiteDropdowns:
         held = self._quality.currentData() or ""
         today = self._options.quality_named_today(model, held)
         _offer_holding(self._quality, self._options.qualities_under(model), today,
-                       kept_as=lambda each: held if each == today else each)
+                       kept_as=lambda each: held if each == today else each,
+                       shown_as=lambda each: self._with_its_size(model, each))
+
+    def _with_its_size(self, model: str, quality: str) -> str:
+        size = _words_of(size_of(self._options.size_under(model, quality, self._shape_held())))
+        return f"{quality} ({size})" if size else quality
 
     def _offer_durations(self, model: str) -> None:
         if self._duration is None:
@@ -190,7 +199,8 @@ class SiteDropdowns:
         qualities = self._options.qualities_under(model)
         if qualities and self._options.quality_named_today(
                 model, self._quality.currentData() or "") not in qualities:
-            _offer(self._quality, [(quality, quality) for quality in qualities], 0)
+            _offer(self._quality, [(self._with_its_size(model, quality), quality)
+                                   for quality in qualities], 0)
         if self._duration is not None and (
                 self._duration.currentText() not in self._options.durations_under(model)):
             self._duration.setCurrentIndex(-1)
@@ -198,8 +208,7 @@ class SiteDropdowns:
         if allowed:
             shape = self._height.currentData() or ""
             if shape not in allowed:
-                lying = lies_down(self._width.currentData() or "")
-                shape = next((s for s, kept in allowed.items() if lies_down(kept) == lying),
+                shape = next((s for s, kept in allowed.items() if shape_of(kept) == self._shape_held()),
                              next(iter(allowed)))
             self._offer_sizes(allowed[shape], shape)
         self.offer_what_the_site_allows()

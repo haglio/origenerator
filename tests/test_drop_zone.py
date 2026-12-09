@@ -449,8 +449,18 @@ def test_a_turned_off_zone_does_not_answer_the_pointer(qtbot):
 
     _pointer_over(zone)
 
-    assert (zone._label.text(), zone._label.property("offersBrowse")) == ("Drop an image", False)
+    assert (zone._label.text(), zone._label.property("offersBrowse")) == ("", False)
     assert zone.cursor().shape() == Qt.CursorShape.ArrowCursor
+
+
+def test_a_turned_off_empty_zone_says_nothing_and_says_drop_again_once_turned_on(qtbot):
+    zone = _zone(qtbot)
+
+    zone.setEnabled(False)
+    off = zone._label.text()
+    zone.setEnabled(True)
+
+    assert (off, zone._label.text()) == ("", "Drop an image")
 
 
 def test_a_click_on_an_empty_zone_opens_the_file_picker(qtbot):

@@ -161,6 +161,14 @@ def _record_video_lengths(library: Library):
     return record_video_lengths(library.db, library.places)
 
 
+def _give_starting_frames(library: Library):
+    from origenerator import config, starting_frames
+
+    return starting_frames.give_starting_frames(
+        library.db, library.places,
+        starting_frames.FrameFolders(config.STARTING_FRAMES_DIR, library.thumb_dir))
+
+
 def _read_actions_off_earlier_answers(library: Library):
     from origenerator.former_actions import fill_in_actions
 
@@ -247,6 +255,9 @@ MAINTENANCE = (
     BootPass(None, _record_video_lengths,
              counted="Recorded how long %d video(s) run",
              failure="Recording how long videos run failed: %s"),
+    BootPass(None, _give_starting_frames,
+             counted="Gave %d video(s) made from words alone their starting frame",
+             failure="Giving videos their starting frames failed: %s"),
     BootPass(None, _read_actions_off_earlier_answers,
              counted="Read the actions of %d item(s) off their earlier answers",
              failure="Reading actions off earlier answers failed: %s"),

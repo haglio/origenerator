@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import itertools
 import json
-import math
 import os
 import uuid
 from dataclasses import dataclass, field, replace
@@ -16,7 +15,6 @@ from app_support.gallery_rows import VideoRows, made_here, source_of
 from app_support.video_names import stem_as_made
 from app_support.win32 import mutex_name
 from funestra.video_families import seed_group_and_seed
-from PIL import Image
 
 from origenerator import config
 from origenerator.evolver_export import could_be_a_finished_video
@@ -31,6 +29,7 @@ from origenerator.one_at_a_time import WAIT_S, Turn
 from origenerator.one_look import looking_once, stat_of
 from origenerator.output_files import library_paths_in
 from origenerator.reorganized_homes import enhanced_and_made_by_a_model
+from origenerator.starting_frames import FrameFolders, saved_frame
 from origenerator.thumbnail import (
     first_frame_of,
     generate_animated_thumbnail,
@@ -38,7 +37,6 @@ from origenerator.thumbnail import (
 )
 from origenerator.workflows.outside import VideoKind, outside_source, outside_workflow
 
-FRAME_PIXELS = 2_000_000
 VIDEOS_PER_WRITE = 100
 
 
@@ -351,11 +349,6 @@ def _differs(row: dict, fields: dict) -> bool:
                else row.get(key) != value for key, value in fields.items())
 
 
-class FrameFolders(NamedTuple):
-    frames_dir: Path
-    thumb_dir: Path
-
-
 class Lent(NamedTuple):
     image: dict | None = None
     kind: VideoKind | None = None
@@ -372,7 +365,7 @@ def rows_bringing_in(video: OutsideVideo, record: Record, folders: FrameFolders,
     video_id = str(uuid.uuid4())
     if image is None:
         frame_id = str(uuid.uuid4())
-        frame_path = _saved_frame(frame, frames_dir / f"{frame_id}.jpg")
+        frame_path = saved_frame(frame, frames_dir / f"{frame_id}.jpg")
         frames = [{**_frame_fields(record, filed, video.source), **_as_brought_in(),
                    "prompt_id": frame_id,
                    "output_files": json.dumps([{"filename": frame_path.name,
@@ -464,15 +457,6 @@ def _forget_frame(db, frame: dict) -> None:
 
 def _id_its_frame_was_filed_under(video: dict) -> str:
     return Path(parse_params(video.get("params_json")).get("input_image") or "").stem
-
-
-def _saved_frame(frame: Image.Image, dest: Path) -> Path:
-    scale = math.sqrt(FRAME_PIXELS / (frame.width * frame.height))
-    if scale < 1:
-        frame = frame.resize((round(frame.width * scale), round(frame.height * scale)))
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    frame.convert("RGB").save(dest, "JPEG", quality=90)
-    return dest
 
 
 def seed_number(seed: str | None) -> int | None:

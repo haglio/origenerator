@@ -16,6 +16,7 @@ from origenerator import (
     animation_settings,
     evolver_export,
     gallery,
+    starting_frames,
 )
 from origenerator.action_vocabulary import vocabulary
 from origenerator.animate_command import AnimateRequest
@@ -38,12 +39,12 @@ from origenerator.item_actions import ItemActions
 from origenerator.media import ItemType, MediaType
 from origenerator.output_places import OutputPlaces
 from origenerator.outside_videos import (
-    FrameFolders,
     OutsideVideo,
     Record,
     rows_bringing_in,
 )
 from origenerator.pressed_combine import UNSTARTED_KIND, PressedCombine
+from origenerator.starting_frames import FrameFolders
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests.real_db import database_in, put_rows
 from tests.thumbnail_rows import square
@@ -144,6 +145,10 @@ class _Signal:
 
 class FakeWorkflow:
     item_type = ItemType.VIDEO
+    output_type = MediaType.VIDEO
+
+    def starts_from_an_image(self):
+        return True
 
     def __init__(self, name=VIDEO_WORKFLOW, version="3"):
         self.name = name
@@ -392,6 +397,27 @@ def test_a_video_made_from_words_alone_lends_the_image_slot_its_starting_frame(c
         db=db)
 
     lent = controller._image_lent_by(shown["prompt_id"])
+
+    assert db.get_generation(lent)["source"] == GenerationSource.STARTING_FRAME
+
+
+def test_a_video_this_app_made_from_words_alone_lends_the_image_slot_its_starting_frame(
+        combine, tmp_path):
+    file = tmp_path / "videos" / "made.mp4"
+    file.parent.mkdir(parents=True)
+    file.write_bytes(b"not really a video")
+    db = database_in(tmp_path, [{**_video("made", workflow_name="wan22_t2v"),
+                                 "output_files": json.dumps([{"filename": file.name,
+                                                              "library_path": str(file)}])}])
+    starting_frames.give_starting_frames(
+        db, OutputPlaces.in_one_folder(tmp_path), FrameFolders(tmp_path / "frames", tmp_path / "thumbs"),
+        grab=lambda _path: Image.new("RGB", (64, 96)))
+    rows = db.list_generations()
+    controller, _host = combine(
+        FakeHost(rows=[row for row in rows if gallery.media_type_of_row(row) == MediaType.IMAGE]),
+        db=db)
+
+    lent = controller._image_lent_by("made")
 
     assert db.get_generation(lent)["source"] == GenerationSource.STARTING_FRAME
 

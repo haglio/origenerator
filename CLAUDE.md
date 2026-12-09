@@ -82,7 +82,11 @@ for one thing cost four. So:
   T2V video's frame reads "From starting frame of" and that T2V video reads
   "Starting frame animated in", where one animated from an image reads "From
   source image" (his ruling, 2026-11-05, after both headings were changed to
-  say source image and read as false).
+  say source image and read as false). A video this app makes from words
+  alone keeps its starting frame as an image of its own, out of sight, as a
+  site's video does (`starting_frames`, given as the video lands and at
+  launch), so Combine and every image box take the video (his ask,
+  2026-12-09).
 - **An item is an image, a video or a flick, and one place says which.**
   `media.ItemType` names the three, and `gallery.item_type_of(row)` is the
   only code that answers for a row: what a looping workflow made is a flick,

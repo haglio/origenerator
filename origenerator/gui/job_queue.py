@@ -13,12 +13,13 @@ from typing import NamedTuple
 from app_support.gallery_rows import source_of
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from origenerator import comfyui_api, comfyui_launcher, gallery, queue_line
+from origenerator import comfyui_api, comfyui_launcher, gallery, queue_line, starting_frames
 from origenerator.completion import mark_generation_completed
 from origenerator.config import (
     COMFYUI_DIR,
     COMFYUI_HOST,
     COMFYUI_PORT,
+    OUTPUT_PLACES,
     REQUEST_MODEL_STAYS_LOADED_S,
 )
 from origenerator.generation_config import filled_params, prepared_params
@@ -141,9 +142,11 @@ class JobQueue(QObject):
     run_ended = Signal(object)
     reordered = Signal()
 
-    def __init__(self, db, client, parent=None, *, clock=JOB_QUEUE_CLOCK, bring_up_comfyui=None):
+    def __init__(self, db, client, parent=None, *, clock=JOB_QUEUE_CLOCK, bring_up_comfyui=None,
+                 give_starting_frame: Callable[[str], None] | None = None):
         super().__init__(parent)
         self._db = db
+        self._give_starting_frame = give_starting_frame or self._give_starting_frame_aside
         self._client = client
         self._clock = clock
         self._bring_up_comfyui = bring_up_comfyui or BRING_UP_COMFYUI
@@ -862,11 +865,18 @@ class JobQueue(QObject):
         if not waited_on:
             self._pump()
         mark_generation_completed(self._db, job.prompt_id, files, thumb_path, duration)
+        self._give_starting_frame(job.prompt_id)
         outcome = _outcome_of(self._db, job, ok=True, seconds=duration)
         self.finished.emit(key, job.prompt_id, job.origin)
         self.run_ended.emit(outcome)
         if waited_on:
             self._pump()
+
+    def _give_starting_frame_aside(self, prompt_id: str) -> None:
+        db = self._db
+        run_off_thread(lambda: starting_frames.give_starting_frame(
+            db, prompt_id, OUTPUT_PLACES, starting_frames.kept_here()),
+                       lambda _given: None, owner=self)
 
     def _start_waiting_videos_from(self, enhance, files) -> bool:
         enhanced = gallery.output_file_reference(files)

@@ -1241,6 +1241,7 @@ _MAINTENANCE_PASSES = (
     ("origenerator.provenance", "stamp_unstamped"),
     ("origenerator.item_shape", "record_shapes"),
     ("origenerator.video_lengths", "record_video_lengths"),
+    ("origenerator.starting_frames", "give_starting_frames"),
     ("origenerator.former_actions", "fill_in_actions"),
     ("origenerator.published_actions", "publish"),
     ("origenerator.non_ai_videos", "take_up_what_the_records_say"),

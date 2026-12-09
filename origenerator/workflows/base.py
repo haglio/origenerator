@@ -203,6 +203,11 @@ class ParamDef:
         self.type = ParamType(self.type)
 
 
+def width_and_height_rows(defaults: dict, step: int) -> list[ParamDef]:
+    return [ParamDef(key, label, ParamType.INT, defaults[key], min_val=64, max_val=2048, step=step)
+            for key, label in (("width", "Width"), ("height", "Height"))]
+
+
 def sampler_params(defaults: dict) -> list[ParamDef]:
     return [
         ParamDef("sampler_name", "Sampler", ParamType.DROPDOWN, defaults["sampler_name"],

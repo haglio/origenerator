@@ -231,7 +231,7 @@ def test_only_the_video_workflows_go_on_drawing_seeds_once_one_is_reused():
     pinning = {name for name, wf in WORKFLOW_REGISTRY.items() if wf.pins_reused_seed()}
     drawing = set(WORKFLOW_REGISTRY) - pinning
     assert drawing == {"wan22_i2v", "wan22_t2v", "wan22_flf2v_loop", "wan22_animate",
-                       "minimax_h3_i2v", "ltx25_i2v"}, (
+                       "minimax_h3_i2v", "minimax_h3_t2v", "ltx25_i2v"}, (
         "a video's seed is only one sample of its motion, and pinned it would ride every prompt "
         "edit out of that line of videos, so reusing its settings draws another")
     assert {"sdxl_t2i", "wan22_t2i", "flux_t2i_upscaled"} <= pinning, (
@@ -1725,6 +1725,7 @@ READS_AS = {
     "image_enhance": "sdxl_t2i",
     "wan22_animate": "wan22_animate",
     "minimax_h3_i2v": "minimax_h3_i2v",
+    "minimax_h3_t2v": "minimax_h3_t2v",
     "ltx25_i2v": "ltx25_i2v",
     "wan22_t2v": "wan22_t2v",
 }
@@ -2326,7 +2327,8 @@ def test_enable_audio_is_a_switch_first_under_audio(workflow):
 
 def test_the_forms_whose_text_reader_reads_weight_marks_as_words_say_their_prompts_take_no_weights():
     assert {name for name, workflow in WORKFLOW_REGISTRY.items()
-            if not workflow.prompts_take_weights} == {"krea2_t2i", "minimax_h3_i2v", "ltx25_i2v"}
+            if not workflow.prompts_take_weights} == {"krea2_t2i", "minimax_h3_i2v", "minimax_h3_t2v",
+                                                     "ltx25_i2v"}
 
 
 def test_each_fixs_detector_says_which_part_it_looks_for():

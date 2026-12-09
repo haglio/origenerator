@@ -58,6 +58,7 @@
   "generated_fps_by_workflow": {
     "ltx25_i2v": 24.0,
     "minimax_h3_i2v": 24.0,
+    "minimax_h3_t2v": 24.0,
     "wan22_animate": 16.0,
     "wan22_flf2v_loop": 16.0,
     "wan22_i2v": 16.0,
@@ -69,6 +70,7 @@
     "krea2_t2i": "image",
     "ltx25_i2v": "video",
     "minimax_h3_i2v": "video",
+    "minimax_h3_t2v": "video",
     "sdxl_pose_transfer": "image",
     "sdxl_t2i": "image",
     "wan22_animate": "video",

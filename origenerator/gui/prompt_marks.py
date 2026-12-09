@@ -97,8 +97,8 @@ def problem_to_resolve(fields: Iterable[QPlainTextEdit]) -> str | None:
     return next(iter(_problems_found(fields)), None)
 
 
-def only_unread_emphasis_to_resolve(fields: Iterable[QPlainTextEdit]) -> bool:
-    return _problems_found(fields) == [RESOLVE_UNREAD_EMPHASIS]
+def unread_emphasis_to_resolve_first(fields: Iterable[QPlainTextEdit]) -> bool:
+    return problem_to_resolve(fields) == RESOLVE_UNREAD_EMPHASIS
 
 
 def has_unread_emphasis(field: QPlainTextEdit) -> bool:

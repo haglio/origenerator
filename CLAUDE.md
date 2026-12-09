@@ -879,9 +879,11 @@ rest, favorites first within each, and a video that failed once last.
   prompt followed by the overlay's `audio_description`, which this repo
   cannot carry.
 - The command asks ComfyUI itself (`giving_videos_audio.AskedOfComfyUI`): it
-  waits as a LoRA training does until ComfyUI's queue has been empty and the
-  graphics card is free, takes the card's claim, and gives way the moment
-  another job joins ComfyUI's queue, starting that video over afterward.
+  takes the card's claim, waiting only while a training or the local model
+  holds it, and puts one audio job at a time in ComfyUI's queue, where the
+  job takes its turn among his own generations, Fun Time open or not (his
+  decision, 2026-12-08: he uses Fun Time continuously, and a command that
+  waited for an empty queue made nothing).
 - The audio is put on the video in place (`video_audio.put_on`): the video
   stream copied, AAC at 192k cut to the video's length with a short fade at
   the end, the tags kept, written under the running copy's `state/audio` and

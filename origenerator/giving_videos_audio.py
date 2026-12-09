@@ -139,38 +139,32 @@ def _written_over(copy: Path, finished: Path, work: Path) -> None:
 
 class AskedOfComfyUI:
     def __init__(self, api, machine, run_folder: Callable[[str], Path], *,
-                 wait_until_free: Callable[[], None],
                  sleep: Callable[[float], None] = time.sleep, look_every_s: float = 5.0):
         self._api, self._machine, self._run_folder = api, machine, run_folder
-        self._wait_until_free, self._sleep, self._look_every_s = wait_until_free, sleep, look_every_s
+        self._sleep, self._look_every_s = sleep, look_every_s
 
     def __call__(self, params: dict) -> Path:
-        while True:
-            self._wait_until_free()
-            run = str(uuid.uuid4())
-            try:
-                self._api.submit_job(AUDIO_FOR_VIDEO.build_api_payload(
-                    {**params, "filename_prefix": f"origenerator/{run}/audio"}), run)
-                if self._ended(run):
-                    return self._made_by(run)
-            finally:
-                self._machine.release_graphics_card()
-                self._api.forget_history(run)
+        while not self._machine.claim_graphics_card():
+            self._sleep(self._look_every_s)
+        run = str(uuid.uuid4())
+        try:
+            self._api.submit_job(AUDIO_FOR_VIDEO.build_api_payload(
+                {**params, "filename_prefix": f"origenerator/{run}/audio"}), run)
+            self._wait_for_its_end(run)
+            return self._made_by(run)
+        finally:
+            self._machine.release_graphics_card()
+            self._api.forget_history(run)
 
-    def _ended(self, run: str) -> bool:
+    def _wait_for_its_end(self, run: str) -> None:
         while True:
             self._sleep(self._look_every_s)
             said = (self._api.fetch_history(run).get("status") or {}).get("status_str")
             if said == "success":
-                return True
+                return
             if said == "error":
                 shutil.rmtree(self._run_folder(run), ignore_errors=True)
                 raise CouldNotMake("ComfyUI ended the run with an error")
-            if (self._machine.jobs_waiting() or 0) > 1:
-                self._api.cancel_prompt(run)
-                self._api.interrupt(run)
-                shutil.rmtree(self._run_folder(run), ignore_errors=True)
-                return False
 
     def _made_by(self, run: str) -> Path:
         made = sorted(self._run_folder(run).glob("audio*"))

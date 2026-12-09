@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 
-from origenerator import config, giving_videos_audio, live_session_mark
+from origenerator import config, giving_videos_audio
 from origenerator.db import Database, NewGeneration
 from tools import give_videos_audio
 
@@ -74,8 +74,3 @@ def test_on_this_computer_the_audio_is_asked_of_comfyui_and_worked_on_outside_th
         old_audio=tmp_path / "archive")
     assert isinstance(asked, giving_videos_audio.AskedOfComfyUI)
 
-
-def test_the_audio_goes_on_being_made_while_fun_time_is_open(monkeypatch):
-    monkeypatch.setattr(live_session_mark, "is_live", lambda: True)
-
-    assert not give_videos_audio.machine_on_this_computer("http://comfyui").session_is_live()

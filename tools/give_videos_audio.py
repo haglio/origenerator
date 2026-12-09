@@ -16,7 +16,7 @@ from origenerator.comfyui_inputs import ComfyFolders
 from origenerator.db import Database
 from origenerator.giving_videos_audio import AskedOfComfyUI, Places
 from origenerator.records_copy import copy_a_database_in_use
-from origenerator.training_rounds import Machine, wait_for_idle
+from origenerator.training_rounds import Machine
 from origenerator.video_audio import LONGEST_S, SHORTEST_S
 
 Give = Callable[[Database, Path | None, int | None], Counter]
@@ -27,23 +27,10 @@ def places_on_this_computer(old_audio: Path | None) -> Places:
                   work=config.STATE_DIR / "audio", old_audio=old_audio)
 
 
-class _GoesOnWhileFunTimeIsOpen(Machine):
-    def session_is_live(self) -> bool:
-        return False
-
-
-def machine_on_this_computer(comfyui: str) -> Machine:
-    return _GoesOnWhileFunTimeIsOpen(comfyui, "audio for videos")
-
-
 def asked_of_comfyui(places: Places) -> AskedOfComfyUI:
     api = ComfyUIApi(config.COMFYUI_HOST, config.COMFYUI_PORT, folders=ComfyFolders(
         config.COMFYUI_INPUT_DIR, places.output, places.temp))
-    machine = machine_on_this_computer(api.base_url)
-    job = {"status": str(places.work / "status.json")}
-    places.work.mkdir(parents=True, exist_ok=True)
-    return AskedOfComfyUI(api, machine, places.output.run,
-                          wait_until_free=lambda: wait_for_idle(job, machine))
+    return AskedOfComfyUI(api, Machine(api.base_url, "audio for videos"), places.output.run)
 
 
 def _give_on_this_computer(db: Database, old_audio: Path | None, at_most: int | None) -> Counter:

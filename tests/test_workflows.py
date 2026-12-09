@@ -2339,7 +2339,7 @@ def test_enable_audio_is_a_switch_first_under_audio(workflow):
 def test_the_forms_whose_text_reader_reads_weight_marks_as_words_say_their_prompts_take_no_weights():
     assert {name for name, workflow in WORKFLOW_REGISTRY.items()
             if not workflow.prompts_take_weights} == {"krea2_t2i", "minimax_h3_i2v", "minimax_h3_t2v",
-                                                     "ltx25_i2v", "ltx25_t2v"}
+                                                     "minimax_h3_loop", "ltx25_i2v", "ltx25_t2v"}
 
 
 def test_each_fixs_detector_says_which_part_it_looks_for():

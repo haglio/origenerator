@@ -12,7 +12,8 @@ from origenerator.output_places import OutputPlaces
 from origenerator.request_seed_remake import (
     RemakesInTheQueue,
     put_in_place,
-    remake_what_took_the_wrong_seed,
+    remake_what_was_found,
+    what_took_the_wrong_seed,
     wrong_seed_request_images,
 )
 from origenerator.trash import Trash
@@ -206,9 +207,9 @@ class _Queue:
 
 
 def _remake(db, tmp_path, queue, *, why_not=lambda _item: None, environ=None):
-    return remake_what_took_the_wrong_seed(
-        db, queue=queue, places=_places(tmp_path), trash=_trash(db, tmp_path), why_not=why_not,
-        environ=environ or {})
+    return remake_what_was_found(
+        db, what_took_the_wrong_seed(db, environ or {}), queue=queue, places=_places(tmp_path),
+        trash=_trash(db, tmp_path), why_not=why_not)
 
 
 def test_each_image_that_took_the_wrong_seed_is_queued_with_its_own_settings_and_the_right_seed(
@@ -340,6 +341,10 @@ class _Jobs:
         return _Queue(self._db)({"prompt_id": key}, workflow, params)
 
 
+def _at_once(work, done):
+    done(work())
+
+
 def _in_the_queue(db, tmp_path, jobs):
     return RemakesInTheQueue(db, jobs, client=object(), places=_places(tmp_path), why_not=lambda _item: None)
 
@@ -351,9 +356,26 @@ def test_the_app_puts_each_remake_in_its_job_queue_as_a_remake(tmp_path):
     _asked(db, "second", "first")
     jobs = _Jobs(db)
 
-    _in_the_queue(db, tmp_path, jobs).start()
+    _in_the_queue(db, tmp_path, jobs).start(run=_at_once)
 
     assert jobs.started == [("remake/second", 7, GenerationSource.REMAKE)]
+
+
+def test_the_app_looks_for_the_images_that_took_the_wrong_seed_off_the_window_thread(tmp_path):
+    db = Database(tmp_path / "t.db")
+    _image(db, "first", 7)
+    _image(db, "second", 9, prompt="two red kites over a beach")
+    _asked(db, "second", "first")
+    jobs = _Jobs(db)
+    handed_off = []
+
+    _in_the_queue(db, tmp_path, jobs).start(run=lambda work, done: handed_off.append((work, done)))
+    started_before_the_answer = list(jobs.started)
+    [(work, done)] = handed_off
+    done(work())
+
+    assert (started_before_the_answer, jobs.started) == (
+        [], [("remake/second", 7, GenerationSource.REMAKE)])
 
 
 def test_a_remake_that_lands_from_the_job_queue_takes_its_items_place_at_once(tmp_path):
@@ -376,6 +398,6 @@ def test_with_no_comfyui_nothing_is_put_in_the_job_queue(tmp_path):
     _asked(db, "second", "first")
     jobs = _Jobs(db)
 
-    RemakesInTheQueue(db, jobs, client=None, places=_places(tmp_path)).start()
+    RemakesInTheQueue(db, jobs, client=None, places=_places(tmp_path)).start(run=_at_once)
 
     assert jobs.started == []

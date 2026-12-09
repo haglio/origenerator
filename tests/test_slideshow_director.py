@@ -1068,6 +1068,19 @@ def test_once_core_is_up_a_slideshow_of_what_core_shows_is_up_on_the_other_monit
         ["g1", "g2"], (_on(PORTRAIT_MONITOR), True))
 
 
+def test_once_core_is_up_on_a_folder_with_nothing_to_play_the_slideshow_plays_all(
+        slideshows, monkeypatch):
+    monkeypatch.setattr(module, "bring_to_front", lambda window: None)
+    director, _host, made = slideshows(
+        FakeHost(location="workflow/a", rows=[]),
+        gallery_pane=FakeGalleryPane(collections={LATEST_LANDSCAPE: [_row("g7")]}))
+
+    director.two_screens.core_is_up.emit()
+
+    (slideshow,) = made
+    assert [item[2] for item in slideshow.items] == ["g7"]
+
+
 def test_the_slideshow_core_brings_up_leaves_core_on_the_monitor_it_was_left_on(
         slideshows, monkeypatch):
     director, _host, _made = _core_showing_a_folder(slideshows, monkeypatch)

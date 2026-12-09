@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import filecmp
 import logging
 import os
@@ -35,6 +36,10 @@ _UNREADABLE = (DidNotRun, NoAnswer)
 
 
 class CouldNotMake(RuntimeError):
+    pass
+
+
+class _NoLongerKnown(Exception):
     pass
 
 
@@ -144,6 +149,13 @@ class AskedOfComfyUI:
         self._sleep, self._look_every_s = sleep, look_every_s
 
     def __call__(self, params: dict) -> Path:
+        while True:
+            try:
+                return self._asked_once(params)
+            except (OSError, _NoLongerKnown):
+                self._sleep(self._look_every_s)
+
+    def _asked_once(self, params: dict) -> Path:
         while not self._machine.claim_graphics_card():
             self._sleep(self._look_every_s)
         run = str(uuid.uuid4())
@@ -154,17 +166,22 @@ class AskedOfComfyUI:
             return self._made_by(run)
         finally:
             self._machine.release_graphics_card()
-            self._api.forget_history(run)
+            with contextlib.suppress(OSError):
+                self._api.forget_history(run)
 
     def _wait_for_its_end(self, run: str) -> None:
         while True:
             self._sleep(self._look_every_s)
+            still_known = run in self._api.fetch_queue()
             said = (self._api.fetch_history(run).get("status") or {}).get("status_str")
             if said == "success":
                 return
             if said == "error":
                 shutil.rmtree(self._run_folder(run), ignore_errors=True)
                 raise CouldNotMake("ComfyUI ended the run with an error")
+            if not still_known:
+                shutil.rmtree(self._run_folder(run), ignore_errors=True)
+                raise _NoLongerKnown
 
     def _made_by(self, run: str) -> Path:
         made = sorted(self._run_folder(run).glob("audio*"))

@@ -271,12 +271,17 @@ def test_a_video_whose_file_is_not_found_stays_owed(tmp_path):
 
 
 class _ComfyUI:
-    def __init__(self, runs: Path, says: list[str | None], *, saves=True):
+    def __init__(self, runs: Path, says: list[str | None], *, saves=True, gives_no_answer_for=0,
+                 forgets_its_first_run=False):
         self.calls: list[tuple] = []
         self.submitted: list[dict] = []
         self._runs, self._says, self._saves = runs, list(says), saves
+        self._gives_no_answer_for, self._forgets_its_first_run = gives_no_answer_for, forgets_its_first_run
 
     def submit_job(self, payload, run):
+        if self._gives_no_answer_for:
+            self._gives_no_answer_for -= 1
+            raise ConnectionRefusedError("ComfyUI gives no answer")
         self.calls.append(("submit", run))
         self.submitted.append(payload)
         if self._saves:
@@ -286,6 +291,10 @@ class _ComfyUI:
     def fetch_history(self, run):
         said = self._says.pop(0)
         return {} if said is None else {"status": {"status_str": said}}
+
+    def fetch_queue(self):
+        submitted = [run for did, run in self.calls if did == "submit"]
+        return set(submitted[1:] if self._forgets_its_first_run else submitted)
 
     def forget_history(self, run):
         self.calls.append(("forget", run))
@@ -345,3 +354,21 @@ def test_the_run_takes_its_turn_among_the_other_jobs_in_comfyuis_queue(tmp_path)
     audio = _asked(tmp_path, comfyui, _Machine())(AUDIO_FOR_VIDEO.default_params())
 
     assert comfyui.calls == [("submit", audio.parent.name), ("forget", audio.parent.name)]
+
+
+def test_a_comfyui_that_gives_no_answer_is_waited_for_and_then_asked(tmp_path):
+    comfyui, machine = _ComfyUI(tmp_path / "runs", ["success"], gives_no_answer_for=2), _Machine()
+
+    audio = _asked(tmp_path, comfyui, machine)(AUDIO_FOR_VIDEO.default_params())
+
+    assert [call for call in comfyui.calls if call[0] == "submit"] == [("submit", audio.parent.name)]
+    assert machine.released == 3
+
+
+def test_a_run_comfyui_no_longer_knows_after_starting_again_is_asked_for_again(tmp_path):
+    comfyui = _ComfyUI(tmp_path / "runs", [None, None, "success"], forgets_its_first_run=True)
+
+    audio = _asked(tmp_path, comfyui, _Machine())(AUDIO_FOR_VIDEO.default_params())
+
+    assert [call[0] for call in comfyui.calls] == ["submit", "forget", "submit", "forget"]
+    assert comfyui.calls[2][1] == audio.parent.name != comfyui.calls[0][1]

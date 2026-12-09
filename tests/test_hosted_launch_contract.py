@@ -132,13 +132,12 @@ def test_publishing_writes_the_document_where_a_host_would_look(tmp_path):
         "Windows leaves the checkout clean")
 
 
-def test_a_hosted_launch_names_the_files_the_main_funestra_s_genau_tells_and_hears_through():
-    flags = dict(zip(contract.genau_flags(), ("genau_status.txt", "genau_cmd.txt"), strict=True))
+def test_a_hosted_launch_names_the_file_the_main_funestra_s_genau_hears_through():
+    flags = dict(zip(contract.genau_flags(), ("genau_cmd.txt",), strict=True))
 
     session = contract.parse_app_args(hosted_launch(**flags)).fun_time
 
-    assert (session.genau_status_file, session.genau_cmd_file) == (
-        Path("genau_status.txt"), Path("genau_cmd.txt"))
+    assert session.genau_cmd_file == Path("genau_cmd.txt")
 
 
 def test_a_region_rect_is_not_required_of_a_launch():

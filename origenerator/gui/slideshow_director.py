@@ -344,11 +344,10 @@ class SlideshowDirector:
         return None if up is None else up.shown.genau_playing(prompt_id)
 
     def _genau_told_through(self, session) -> GenauOnScreen | None:
-        if session is None or session.genau_status_file is None or session.genau_cmd_file is None:
+        if session is None or session.genau_cmd_file is None:
             return None
         return GenauOnScreen(session.genau_cmd_file,
-                             prompt_id_of=self._db.generation_of_file,
-                             status_file=session.genau_status_file)
+                             prompt_id_of=self._db.generation_of_file)
 
     def where_its_windows_show(self) -> list[QRect]:
         up = self._window_up() if self._fun_time is None else None

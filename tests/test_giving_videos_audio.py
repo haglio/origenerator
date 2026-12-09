@@ -7,7 +7,7 @@ import pytest
 from app_support import flick_folder
 from app_support.video_probe import NoAnswer
 
-from origenerator import gallery, giving_videos_audio, library_filing
+from origenerator import comfyui_api, gallery, giving_videos_audio, library_filing
 from origenerator.db import Database, NewGeneration
 from origenerator.giving_videos_audio import AskedOfComfyUI, CouldNotMake, Places, Tools
 from origenerator.output_places import OutputPlaces
@@ -131,6 +131,22 @@ def test_videos_sent_to_kino_are_given_audio_first(tmp_path):
     assert ["kite" in asked["positive_prompt"] for asked in made.asked] == [True, False]
 
 
+def test_a_video_finished_while_others_are_given_audio_is_given_audio_in_the_same_run(tmp_path):
+    db = Database(tmp_path / "t.db")
+    _video(db, tmp_path, "there at the start")
+    made = _Made(tmp_path)
+
+    def made_while_another_video_finishes(params: dict) -> Path:
+        if not made.asked:
+            _video(db, tmp_path, "finished meanwhile")
+        return made(params)
+
+    done = _give(db, _places(tmp_path), made_while_another_video_finishes)
+
+    assert _recorded(db, "finished meanwhile") == "made"
+    assert done == {giving_videos_audio.GIVEN: 2}
+
+
 def test_it_stops_after_as_many_videos_as_it_was_told(tmp_path):
     db = Database(tmp_path / "t.db")
     for name in ("one", "two", "three"):
@@ -232,6 +248,44 @@ def test_a_video_whose_audio_could_not_be_made_is_left_as_it_was_and_tried_once_
     assert not places.frames_shown("a video").exists()
 
 
+def _counting(shown: list[Path]):
+    def show(video: Path, look: Look, written: Path) -> Shown:
+        shown.append(written)
+        return _show(video, look, written)
+    return show
+
+
+def test_a_video_whose_frames_comfyui_refuses_has_them_shown_again_and_is_asked_once_more(tmp_path):
+    db = Database(tmp_path / "t.db")
+    _video(db, tmp_path, "a video")
+    made, shown = _Made(tmp_path), []
+
+    def refused_the_first_time(params: dict) -> Path:
+        if len(shown) == 1:
+            raise comfyui_api.Refused("LoadVideo: file - Invalid video file")
+        return made(params)
+
+    done = _give(db, _places(tmp_path), refused_the_first_time, tools=_tools(show=_counting(shown)))
+
+    assert len(shown) == 2
+    assert done == {giving_videos_audio.GIVEN: 1}
+
+
+def test_a_video_comfyui_refuses_twice_counts_as_a_failure(tmp_path):
+    db = Database(tmp_path / "t.db")
+    _video(db, tmp_path, "a video")
+    shown: list[Path] = []
+
+    def refused(params: dict) -> Path:
+        raise comfyui_api.Refused("LoadVideo: file - Invalid video file")
+
+    done = _give(db, _places(tmp_path), refused, tools=_tools(show=_counting(shown)))
+
+    assert len(shown) == 2
+    assert done == {giving_videos_audio.COULD_NOT: 1}
+    assert _recorded(db, "a video") == "failed once"
+
+
 @pytest.mark.parametrize("error", [DidNotRun("ffmpeg"), NoAnswer("a video")])
 def test_a_video_ffmpeg_cannot_read_counts_as_a_failure(tmp_path, error):
     db = Database(tmp_path / "t.db")
@@ -270,18 +324,23 @@ def test_a_video_whose_file_is_not_found_stays_owed(tmp_path):
     assert _recorded(db, "a video") is None
 
 
+_NO_ANSWER = ConnectionRefusedError("ComfyUI gives no answer")
+
+
 class _ComfyUI:
     def __init__(self, runs: Path, says: list[str | None], *, saves=True, gives_no_answer_for=0,
-                 forgets_its_first_run=False):
+                 forgets_its_first_run=False,
+                 no_answer: Exception = _NO_ANSWER):
         self.calls: list[tuple] = []
         self.submitted: list[dict] = []
         self._runs, self._says, self._saves = runs, list(says), saves
         self._gives_no_answer_for, self._forgets_its_first_run = gives_no_answer_for, forgets_its_first_run
+        self._no_answer = no_answer
 
     def submit_job(self, payload, run):
         if self._gives_no_answer_for:
             self._gives_no_answer_for -= 1
-            raise ConnectionRefusedError("ComfyUI gives no answer")
+            raise self._no_answer
         self.calls.append(("submit", run))
         self.submitted.append(payload)
         if self._saves:
@@ -372,3 +431,12 @@ def test_a_run_comfyui_no_longer_knows_after_starting_again_is_asked_for_again(t
 
     assert [call[0] for call in comfyui.calls] == ["submit", "forget", "submit", "forget"]
     assert comfyui.calls[2][1] == audio.parent.name != comfyui.calls[0][1]
+
+
+def test_a_submit_comfyui_is_too_slow_to_answer_is_waited_out_and_the_video_asked_for_again(tmp_path):
+    comfyui = _ComfyUI(tmp_path / "runs", ["success"], gives_no_answer_for=1,
+                       no_answer=comfyui_api.TooSlowToAnswer("ComfyUI took too long"))
+
+    audio = _asked(tmp_path, comfyui, _Machine())(AUDIO_FOR_VIDEO.default_params())
+
+    assert [call for call in comfyui.calls if call[0] == "submit"] == [("submit", audio.parent.name)]

@@ -102,6 +102,14 @@ def _timed_out(error: BaseException) -> bool:
     return isinstance(error, urllib.error.URLError) and isinstance(error.reason, TimeoutError)
 
 
+class TooSlowToAnswer(RuntimeError):
+    pass
+
+
+class Refused(RuntimeError):
+    pass
+
+
 def unreachable(error: BaseException) -> bool:
     return isinstance(error, urllib.error.URLError) and isinstance(error.reason, ConnectionRefusedError)
 
@@ -177,7 +185,7 @@ class ComfyUIApi:
             if not _timed_out(e):
                 raise
             if not self._await_acceptance(prompt_id):
-                raise RuntimeError(
+                raise TooSlowToAnswer(
                     "ComfyUI took too long to answer the submit and never listed the prompt"
                 ) from e
             logger.info("Submit of %s was answered late; ComfyUI lists it", prompt_id)
@@ -264,7 +272,7 @@ class ComfyUIApi:
             # ComfyUI says which node refused a prompt and why in the response body, which urllib's
             # own HTTPError string leaves out as a bare "Bad Request".
             detail = e.read().decode("utf-8", "replace")
-            raise RuntimeError(format_prompt_error(detail)) from e
+            raise Refused(format_prompt_error(detail)) from e
 
     def fetch_history(self, prompt_id: str) -> dict:
         in_a_poll = _QUEUE_READ_THIS_POLL.get() is not None

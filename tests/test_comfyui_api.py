@@ -14,6 +14,7 @@ from origenerator.comfyui_api import (
     _HTTP_TIMEOUT_S,
     _POLL_TIMEOUT_S,
     ComfyUIApi,
+    Refused,
     comfyui_responding,
     format_execution_error,
     format_prompt_error,
@@ -78,7 +79,7 @@ def test_submit_job_surfaces_comfyui_node_validation_detail_on_400():
         "http://127.0.0.1:8188/prompt", 400, "Bad Request", {}, io.BytesIO(body)
     )
     with patch("urllib.request.urlopen", side_effect=err), \
-            pytest.raises(RuntimeError, match=r"Invalid image file: foo\.png") as excinfo:
+            pytest.raises(Refused, match=r"Invalid image file: foo\.png") as excinfo:
         client.submit_job(
             {"12": {"class_type": "LoadImage", "inputs": {"image": "foo.png"}}},
             "our-id",

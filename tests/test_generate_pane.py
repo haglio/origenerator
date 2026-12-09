@@ -1380,6 +1380,20 @@ def test_an_item_a_tab_not_yet_filled_would_show_is_shown_in_that_tab(tabs, tmp_
     assert tabs.current_generate_tab().displayed_row()["prompt_id"] == "cat"
 
 
+def test_an_item_shown_leaves_the_tabs_of_other_workflows_to_be_filled_later(tabs, tmp_path):
+    cat, dog = _two_kept_generations(tabs, tmp_path)
+    tabs.show()
+    tabs.restore_state(_saved_as_the_app_saves(tabs, [
+        _generate_tab("sdxl_t2i", json.loads(dog["params_json"])),
+        _generate_tab("wan22_i2v", {"positive_prompt": "a fox"}),
+        _generate_tab("sdxl_t2i", json.loads(cat["params_json"]))], front=0))
+
+    tabs.load_selection(cat, [cat, dog])
+
+    assert tabs.currentIndex() == 2
+    assert tabs.generate_tabs() == [tabs.widget(0), tabs.widget(2)]
+
+
 def test_saving_keeps_each_tab_not_yet_filled_as_it_was_saved(tabs):
     tabs.show()
     saved = _three_tabs_saved(tabs)

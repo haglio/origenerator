@@ -11,6 +11,8 @@ from shared_ui.testing import alert_shown
 
 from origenerator import app_link
 from origenerator.app import WAITING_FOR_THE_OTHER_COPY, Boot
+from origenerator.boot_steps import STARTING_PCLOUD
+from origenerator.config import NON_AI_DIR
 from origenerator.gui.loading_screen import LoadingCanceled
 from tests.loading_screens import opened_here
 
@@ -344,3 +346,37 @@ def test_no_function_of_the_boot_outgrows_the_ceiling():
         + ruff.stdout + ruff.stderr)
     assert _the_boot_checked_against(MAX_BOOT_COMPLEXITY - 1).returncode != 0, (
         "the ceiling only comes down: lower MAX_BOOT_COMPLEXITY to what the boot needs now")
+
+
+def test_a_copy_on_its_own_starts_pcloud_before_it_opens_the_library(boot):
+    events: list[str] = []
+    _a_loading_screen_saying_when_it_goes_down(boot, events)
+
+    def starting(folders, *, on_starting, log, canceled):
+        on_starting()
+        return True
+
+    with patch("origenerator.app.bring_up_pcloud", side_effect=starting) as bring_up:
+        boot.bring_up_pcloud_first()
+
+    assert events == [STARTING_PCLOUD]
+    assert NON_AI_DIR in bring_up.call_args.args[0]
+
+
+def test_a_cancel_while_pcloud_starts_stops_the_boot(boot):
+    boot.loading = MagicMock()
+    boot.loading.stop_if_canceled.side_effect = LoadingCanceled
+
+    def waiting(folders, *, on_starting, log, canceled):
+        return not canceled()
+
+    with patch("origenerator.app.bring_up_pcloud", side_effect=waiting), \
+            pytest.raises(LoadingCanceled):
+        boot.bring_up_pcloud_first()
+
+
+def test_the_copy_fun_time_opened_leaves_pcloud_to_fun_time(hosted):
+    with patch("origenerator.app.bring_up_pcloud") as bring_up:
+        hosted.bring_up_pcloud_first()
+
+    bring_up.assert_not_called()

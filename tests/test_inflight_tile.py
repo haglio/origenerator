@@ -352,3 +352,17 @@ def test_the_bar_offers_the_next_seed_on_a_populating_folders_tile(qtbot):
     qtbot.addWidget(tile)
 
     assert tile._bar.toolTip() == cancel_tooltip(True)
+
+
+def test_the_log_says_where_each_image_on_a_tile_came_from(qtbot, tmp_path, caplog):
+    source = _source_file(tmp_path)
+    caplog.set_level("INFO", logger="origenerator.gui.inflight_tile")
+
+    tile = InFlightTile(_item(key="run-a", status="queued", source_file=source))
+    qtbot.addWidget(tile)
+    tile.update_item(_item(key="run-a", status="running", frame=_png_bytes(), source_file=source))
+
+    assert [record.getMessage() for record in caplog.records] == [
+        f"Tile of run-a shows a blurred {source}",
+        "Tile of run-a shows its own preview frame",
+    ]

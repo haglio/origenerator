@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from PySide6.QtCore import QPoint, QSize, Qt, QTimer, Signal
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 from shared_ui.spacing import BUTTON_RADIUS
@@ -14,6 +16,8 @@ from origenerator.gui.live_frames import pixmap_of
 from origenerator.gui.style_property import set_style_property
 from origenerator.gui.tile_rules import ITEM_TILE, SELECTED
 from origenerator.gui.tile_status_scrim import TileStatusScrim
+
+logger = logging.getLogger(__name__)
 
 _IMAGE_SIZE = tile_shape.THUMBNAIL_SIZE
 _BORDER_PX = 2
@@ -121,6 +125,7 @@ class InFlightTile(QWidget):
         self._shown = shown
         pixmap = pixmap_of(item.reading.frame) if item.reading.frame else None
         if pixmap is not None:
+            logger.info("Tile of %s shows its own preview frame", item.key)
             self._image.setPixmap(pixmap.scaled(
                 *_IMAGE_SIZE, Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
@@ -131,6 +136,7 @@ class InFlightTile(QWidget):
     def _show_backdrop(self, item: InFlightItem):
         backdrop = blurred_backdrop(item.source_file, QSize(*_IMAGE_SIZE))
         if backdrop is not None:
+            logger.info("Tile of %s shows a blurred %s", item.key, item.source_file)
             self._image.setPixmap(backdrop)
 
     @staticmethod

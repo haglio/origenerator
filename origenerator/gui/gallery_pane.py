@@ -99,6 +99,7 @@ class GalleryPaneScrollArea(QScrollArea):
 
 
 CLEAR_SEARCH = "clear-search"
+_CLEAR_SEARCH_LINK = f"<p>{link(CLEAR_SEARCH, 'Clear search', YELLOW)}</p>"
 
 
 def _search_empty_hint(outcome, query: str, scope: str) -> str:
@@ -111,8 +112,7 @@ def _search_empty_hint(outcome, query: str, scope: str) -> str:
         found_nothing = f"No generation in {escape(scope)} matches all of “{escape(query)}”."
         why = ("Each of those words is in there somewhere, but no single item has "
                "them all, so try fewer of them.")
-    return (f"<p>{found_nothing}</p><p>{link(CLEAR_SEARCH, 'Clear search', YELLOW)}</p>"
-            f"<p>{why}</p>")
+    return f"<p>{found_nothing}</p>{_CLEAR_SEARCH_LINK}<p>{why}</p>"
 
 
 @looking_once
@@ -508,20 +508,31 @@ class GalleryPane(QObject):
         self._reset_pane_state()
         self._host.sort_by.no_listing()
         self._drawn_again = None
+        self._showing_search = True
         if not tiles:
-            hint = self._empty_state(_search_empty_hint(terms.outcome, terms.query, terms.scope))
-            hint.setTextFormat(Qt.TextFormat.RichText)
-            hint.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse)
-            if terms.on_clear_search is not None:
-                hint.linkActivated.connect(lambda _href: terms.on_clear_search())
-            self.show_widget(hint)
-            self._showing_search = True
+            self.show_widget(self._clearing_search(
+                _search_empty_hint(terms.outcome, terms.query, terms.scope), terms))
             return
         drawn = list(tiles)[:SEARCH_DRAW_LIMIT]
-        container = self._sectioned_results(drawn, terms.collapsed, terms.on_section_toggled) \
-            if terms.sort_mode == search.SORT_MODEL_LORA else self._flat_results(drawn)
+        container = QWidget()
+        column = QVBoxLayout(container)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(_ROOM_ABOVE_A_SECTIONS_HEADING)
+        if terms.sort_mode == search.SORT_MODEL_LORA:
+            self._put_sections(column, drawn, terms.collapsed, terms.on_section_toggled)
+        else:
+            column.addWidget(self._flat_results(drawn))
+        column.addWidget(self._clearing_search(_CLEAR_SEARCH_LINK, terms))
+        column.addStretch(1)
         self.show_widget(container)
-        self._showing_search = True
+
+    def _clearing_search(self, text: str, terms: search.SearchTerms) -> QLabel:
+        label = self._empty_state(text)
+        label.setTextFormat(Qt.TextFormat.RichText)
+        label.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse)
+        if terms.on_clear_search is not None:
+            label.linkActivated.connect(lambda _href: terms.on_clear_search())
+        return label
 
     def _flat_results(self, tiles) -> QWidget:
         self._tile_pane = TilePane()
@@ -529,11 +540,7 @@ class GalleryPane(QObject):
             self._add_search_tile(self._tile_pane, tile)
         return self._tile_pane.widget
 
-    def _sectioned_results(self, tiles, collapsed, on_toggled) -> QWidget:
-        container = QWidget()
-        column = QVBoxLayout(container)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(_ROOM_ABOVE_A_SECTIONS_HEADING)
+    def _put_sections(self, column, tiles, collapsed, on_toggled) -> None:
         for heading, section in search.group_by_model_lora(tiles):
             section_pane = TilePane()
             section_widget = section_pane.widget
@@ -544,8 +551,6 @@ class GalleryPane(QObject):
                 self._add_search_tile(section_pane, tile)
             section_widget.setVisible(not shut)
             column.addWidget(section_widget)
-        column.addStretch(1)
-        return container
 
     @staticmethod
     def _section_header(heading: str, count: int, section_widget: QWidget, shut: bool,

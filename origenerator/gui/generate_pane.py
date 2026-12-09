@@ -424,10 +424,11 @@ class GeneratePane(QTabWidget):
         return next((tab for tab in self.generate_tabs()
                      if tab.modify_batch_folder() == folder_key), None)
 
-    def tab_showing(self, prompt_id: str, *, besides: GenerateTab | None = None,
-                    ) -> GenerateTab | None:
-        self._fill_every_tab_now()
-        return self._filled_tab_showing(prompt_id, besides=besides)
+    def _tab_showing(self, row: dict) -> GenerateTab | None:
+        for stand_in in self._tabs_to_fill():
+            if stand_in.saved.config.workflow_name == row.get("workflow_name"):
+                self._fill_now(stand_in)
+        return self._filled_tab_showing(row["prompt_id"])
 
     def _filled_tab_showing(self, prompt_id: str, *, besides: GenerateTab | None = None,
                             ) -> GenerateTab | None:
@@ -446,7 +447,7 @@ class GeneratePane(QTabWidget):
             self.setCurrentWidget(first)
 
     def load_selection(self, row: dict, image_rows: list[dict]):
-        target = (self.tab_showing(row["prompt_id"])
+        target = (self._tab_showing(row)
                   or self._tab_for_the_same_folder(row)
                   or self._landing_tab())
         target.show_saved_generation(row, image_rows)

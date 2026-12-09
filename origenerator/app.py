@@ -13,6 +13,7 @@ from functools import partial
 from pathlib import Path
 
 from app_support import origenerator_handoff
+from app_support.pcloud.running import bring_up_pcloud
 from app_support.process_identity import ProcessNamer
 from shared_ui.preview import Preview, taskbar_identity
 
@@ -22,6 +23,7 @@ from origenerator.boot_steps import (
     BUILDING_THE_INTERFACE,
     CONNECTING,
     OPENING_THE_LIBRARY,
+    STARTING_PCLOUD,
     STARTING_THE_SERVER,
     boot_steps,
     hosted_boot_steps,
@@ -338,6 +340,28 @@ class Boot:
             on_status=self.say, pump_events=self.app.processEvents,
         )
 
+    def bring_up_pcloud_first(self) -> None:
+        if not self.waits_for_comfyui:
+            return
+        from origenerator.config import NON_AI_DIR, VR_DIR
+
+        folders = [NON_AI_DIR, *(() if VR_DIR is None else (VR_DIR,))]
+        from origenerator.gui.loading_screen import LoadingCanceled
+
+        if not bring_up_pcloud(folders, log=self.logger.info,
+                               on_starting=lambda: self.say(STARTING_PCLOUD),
+                               canceled=self._canceled_while_waiting):
+            raise LoadingCanceled
+
+    def _canceled_while_waiting(self) -> bool:
+        from origenerator.gui.loading_screen import LoadingCanceled
+
+        try:
+            self.stop_if_canceled()
+        except LoadingCanceled:
+            return True
+        return False
+
     def maintenance_before_the_window(self):
         return MAINTENANCE if self.waits_for_comfyui else ()
 
@@ -556,6 +580,7 @@ def _boot_and_run(app, app_args, preview) -> int:
     window = None
     try:
         boot.start_comfyui_first()
+        boot.bring_up_pcloud_first()
         library = _open_the_library(boot, client)
 
         boot.say(CONNECTING)

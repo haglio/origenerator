@@ -16,6 +16,7 @@ from origenerator.boot_steps import (
     BUILDING_THE_INTERFACE,
     CONNECTING,
     OPENING_THE_LIBRARY,
+    STARTING_PCLOUD,
     STARTING_THE_SERVER,
     boot_steps,
 )
@@ -66,9 +67,9 @@ def test_it_opens_on_the_boots_first_words_offering_esc(qtbot):
 def test_every_line_the_boot_says_is_a_step_the_bar_knows():
     said = [step for step, _weight in _STEPS]
 
-    assert said[:2] == [STARTING_THE_SERVER, OPENING_THE_LIBRARY]
+    assert said[:3] == [STARTING_THE_SERVER, STARTING_PCLOUD, OPENING_THE_LIBRARY]
     assert said[-2:] == [CONNECTING, BUILDING_THE_INTERFACE]
-    assert said[2:-2] == [boot_pass.status for boot_pass in MAINTENANCE if boot_pass.status]
+    assert said[3:-2] == [boot_pass.status for boot_pass in MAINTENANCE if boot_pass.status]
 
 
 def test_it_runs_in_a_process_of_its_own_wearing_the_taskbar_button_it_is_handed(tmp_path):

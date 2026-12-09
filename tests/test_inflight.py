@@ -9,6 +9,7 @@ from origenerator.gui.inflight import (
     cancel_tooltip,
     clear_queue_tooltip,
     foreign_queue_text,
+    queue_lead_icon,
     queue_lead_text,
     queue_lead_tooltip,
     queue_wait_text,
@@ -17,6 +18,7 @@ from origenerator.gui.inflight import (
     stop_populate_text,
     stop_populate_tooltip,
 )
+from origenerator.media import ItemType
 
 
 def _item(**over) -> InFlightItem:
@@ -31,21 +33,31 @@ def test_the_price_comes_first_because_that_is_what_a_wait_is_added_up_out_of():
     assert queue_lead_text(_item()).startswith("~2 min")
 
 
-def test_a_row_says_what_kind_of_work_it_is_when_the_workflow_is_one_we_know():
-    assert queue_lead_text(_item(job_kind="Video")) == "~2 min · Video", (
-        "the kind of work is a field of its own and is never read off the caption: the caption "
-        "says which settings, the kind says what the work costs")
+@pytest.mark.parametrize(("kind", "made"), [
+    ("Image", ItemType.IMAGE), ("Video", ItemType.VIDEO), ("Flick", ItemType.FLICK)])
+def test_a_row_making_an_item_starts_with_that_items_icon_in_place_of_its_word(kind, made):
+    item = _item(job_kind=kind)
+    assert queue_lead_icon(item) == made, (
+        "the user asked for the row to start with the icon the gallery gives the item it makes, "
+        "rather than its word (2026-12-08)")
+    assert queue_lead_text(item) == "~2 min"
+
+
+def test_work_that_makes_no_item_keeps_its_word_and_has_no_icon():
+    item = _item(job_kind="Enhance")
+    assert queue_lead_icon(item) is None
+    assert queue_lead_text(item) == "~2 min · Enhance"
+    assert queue_lead_icon(_item(job_kind="")) is None
     assert queue_lead_text(_item(job_kind="")) == "~2 min"
 
 
-def test_the_action_follows_the_kind_so_two_runs_on_one_image_read_apart():
-    assert queue_lead_text(_item(job_kind="Video", action="alpha")) == (
-        "~2 min · Video · alpha")
+def test_the_action_follows_the_price_so_two_runs_on_one_image_read_apart():
+    assert queue_lead_text(_item(job_kind="Video", action="alpha")) == "~2 min · alpha"
 
 
 def test_the_two_marks_at_the_end_are_only_ever_added():
     plain = queue_lead_text(_item(job_kind="Image"))
-    assert plain == "~2 min · Image"
+    assert plain == "~2 min"
     assert queue_lead_text(_item(job_kind="Image", populating=True)) == plain + " · Populate", (
         "a job nobody typed a prompt for is the kind that piles up unnoticed, so its row says "
         "where it came from")

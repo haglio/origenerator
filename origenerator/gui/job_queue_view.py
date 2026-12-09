@@ -43,6 +43,7 @@ from origenerator.gui.inflight import (
     jobs_to_cancel,
     jobs_to_shield,
     movable,
+    queue_lead_icon,
     queue_lead_text,
     queue_lead_tooltip,
     queue_wait_text,
@@ -263,6 +264,9 @@ class QueueRow(OpensAFolder, QWidget):
         layout.addWidget(self._cancel)
         self._thumbs = QueueThumbs(self.THUMB)
         layout.addWidget(self._thumbs)
+        self._made = QLabel()
+        self._made.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        layout.addWidget(self._made)
         self._lead = ElidingLabel()
         self._lead.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         layout.addWidget(self._lead)
@@ -286,6 +290,7 @@ class QueueRow(OpensAFolder, QWidget):
         self.movable = movable(item)
         for arrow, move in ((self._up, item.move_up), (self._down, item.move_down)):
             _offer(arrow, move is not None)
+        self._show_what_it_makes(queue_lead_icon(item))
         self._lead.setText(queue_lead_text(item))
         self._lead.setToolTip(f"{item.caption}\n\n{queue_lead_tooltip(item)}")
         self._note_text = starting_row_text(item.starting) or ""
@@ -295,6 +300,13 @@ class QueueRow(OpensAFolder, QWidget):
         _offer(self._shield, item.shield is not None)
         self._shield.setChecked(item.shielded)
         self._render_thumbs(item)
+
+    def _show_what_it_makes(self, made) -> None:
+        self._made.setVisible(made is not None)
+        if made is not None:
+            mark = square_buttons.landing(BUTTON_SIZE) - 2 * BUTTON_ICON_INSET
+            self._made.setFixedSize(mark, mark)
+            self._made.setPixmap(icons.item_type_mark(made).pixmap(QSize(mark, mark)))
 
     def _render_note(self):
         self._note.setText(self._note.fontMetrics().elidedText(

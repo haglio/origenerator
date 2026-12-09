@@ -83,7 +83,7 @@ def test_every_job_in_flight_is_a_row_of_its_own():
                              _item("waiting-one", job_kind="Video", typical_seconds=600)], 0)
 
     assert [line.key for line in section.drawn] == ["running-one", "waiting-one"]
-    assert section.drawn[1].lead == "~10 min · Video"
+    assert section.drawn[1].lead == "~10 min"
 
 
 def test_a_long_queue_words_only_the_rows_the_hud_draws(monkeypatch):
@@ -310,6 +310,30 @@ def test_shield_all_shows_the_shield_and_then_its_word(monkeypatch):
     assert word_after_a_shield, (
         "no button face the HUD declares draws a shield and a word together, so Shield All "
         "is painted by hand: the shield, and its word after it")
+
+
+def test_a_row_starts_with_the_icon_of_the_item_its_job_makes(monkeypatch):
+    real_draw_icon = hud_queue.draw_icon
+    drawn = []
+
+    def draw_icon(image, name, rect, ink):
+        drawn.append((name, rect))
+        real_draw_icon(image, name, rect, ink)
+
+    monkeypatch.setattr(hud_queue, "draw_icon", draw_icon)
+    section = queue_section([_item("j1", status="running", job_kind="Flick"),
+                             _item("j2", job_kind="Video"), _item("j3", job_kind="Enhance")], 0)
+
+    _image, targets = _painted(section)
+
+    assert [line.made for line in section.drawn] == ["flick", "play", None]
+    marks = [(name, rect) for name, rect in drawn if name in ("flick", "play", "photo")]
+    assert [name for name, _rect in marks] == ["flick", "play"], (
+        "the user asked for each row to start with the icon of the item "
+        "its job makes, as Core's Job Queue does, and an enhancement makes none")
+    cancel_right = max(x + w for (x, _y, w, _h), b in targets
+                       if b.command.startswith(f"{CANCEL}|"))
+    assert all(rect[0] >= cancel_right for _name, rect in marks)
 
 
 def test_cancel_all_is_grayed_out_while_no_job_can_be_canceled():

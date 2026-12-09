@@ -55,9 +55,13 @@ class InFlightItem:
         return made_by_a_job(self.job_kind) is not None
 
 
+def queue_lead_icon(item: InFlightItem) -> ItemType | None:
+    return made_by_a_job(item.job_kind)
+
+
 def queue_lead_text(item: InFlightItem) -> str:
     parts = [queue_estimate_label(item.reading.typical_seconds)]
-    if item.job_kind:
+    if item.job_kind and queue_lead_icon(item) is None:
         parts.append(job_kind_said(item.job_kind))
     if item.action:
         parts.append(item.action)

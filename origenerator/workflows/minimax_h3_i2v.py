@@ -70,9 +70,10 @@ class MiniMaxH3I2vWorkflow(WorkflowTemplate):
         rates = rate_options(H3_FPS)
         return [
             ParamDef("positive_prompt", "Positive prompt", ParamType.STR, defaults["positive_prompt"], multiline=True),
-            ParamDef("input_image", "Start image", ParamType.IMAGE, defaults["input_image"]),
+            *self.start_rows(defaults),
             ParamDef("enable_audio", "Enable audio", ParamType.BOOL, defaults["enable_audio"], switch=True),
             ParamDef("noise_seed", "Seed", ParamType.SEED, defaults["noise_seed"]),
+            *self.size_rows(defaults),
             ParamDef("frame_count", "Duration", ParamType.INT, defaults["frame_count"], min_val=_FIRST_FRAMES,
                      max_val=_LONGEST_FRAMES, step=FRAMES_PER_STEP, options=DURATION_OPTIONS,
                      unit="s", shown_in_seconds_at=H3_FPS, good=(124, LONGEST_IT_WAS_TRAINED_ON)),
@@ -84,6 +85,14 @@ class MiniMaxH3I2vWorkflow(WorkflowTemplate):
                      options=rates, unit="fps"),
         ]
 
+    @staticmethod
+    def start_rows(defaults: dict) -> list[ParamDef]:
+        return [ParamDef("input_image", "Start image", ParamType.IMAGE, defaults["input_image"])]
+
+    @staticmethod
+    def size_rows(_defaults: dict) -> list[ParamDef]:
+        return []
+
     def derived_display_size(self, params: dict) -> tuple[int, int] | None:
         return measure_derived_size(params.get("input_image", ""), MEGAPIXELS, SIZE_STEPS)
 
@@ -93,7 +102,7 @@ class MiniMaxH3I2vWorkflow(WorkflowTemplate):
 
     def build_api_payload(self, params: dict) -> dict:
         loras = self.lora_chain("4", ["1", 0], picked_loras(params, LORA_KEYS))
-        sized = self.image_size_nodes(["12", 0], params, MEGAPIXELS, SIZE_STEPS)
+        start_nodes, start_ref, (width, height) = self.start_and_size(params)
         sounds: list[list] = []
 
         def segment(at: Segment):
@@ -104,8 +113,8 @@ class MiniMaxH3I2vWorkflow(WorkflowTemplate):
             nodes = {
                 ids["h3"]: {"class_type": "MiniMaxH3ImageToVideo", "inputs": {
                     "clip": ["2", 0], "vae": ["3", 0], "prompt": params["positive_prompt"],
-                    "width": sized.width, "height": sized.height, "length": at.length,
-                    "first_frame": at.start}},
+                    "width": width, "height": height, "length": at.length,
+                    **({"first_frame": at.start} if at.start is not None else {})}},
                 ids["noise"]: {"class_type": "RandomNoise",
                                "inputs": {"noise_seed": params["noise_seed"] + at.index}},
                 ids["schedule"]: {"class_type": "BasicScheduler", "inputs": {
@@ -124,11 +133,11 @@ class MiniMaxH3I2vWorkflow(WorkflowTemplate):
                                        "inputs": {"samples": [ids["sample"], 0], "vae": ["5", 0]}}
             return nodes, [ids["decode"], 0]
 
-        segments, decoded_ref, _frames = self.chain_segments(params, sized.image, segment)
+        segments, decoded_ref, _frames = self.chain_segments(params, start_ref, segment)
         sound_nodes, sound_ref = self.sounds_joined(sounds) if params["enable_audio"] else ({}, None)
         interpolate, frames_ref = self.interpolation_nodes("25", decoded_ref, params)
         return {
-            **sized.nodes,
+            **start_nodes,
             **loras.nodes,
             **segments,
             **sound_nodes,
@@ -140,7 +149,11 @@ class MiniMaxH3I2vWorkflow(WorkflowTemplate):
             "3": {"class_type": "VAELoader", "inputs": {"vae_name": params["vae_name"]}},
             **({"5": {"class_type": "VAELoader", "inputs": {"vae_name": params["audio_vae_name"]}}}
                if params["enable_audio"] else {}),
-            "12": {"class_type": "LoadImage", "inputs": {"image": params["input_image"]}},
             "15": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": params["sampler_name"]}},
             self.output_node_id: video_writer(frames_ref, sound_ref, params, H3_FPS),
         }
+
+    def start_and_size(self, params: dict) -> tuple[dict, list | None, tuple[int, int]]:
+        sized = self.image_size_nodes(["12", 0], params, MEGAPIXELS, SIZE_STEPS)
+        loaded = {"12": {"class_type": "LoadImage", "inputs": {"image": params["input_image"]}}}
+        return {**sized.nodes, **loaded}, sized.image, (sized.width, sized.height)

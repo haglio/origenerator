@@ -516,7 +516,8 @@ def _scalars(inputs: dict) -> dict:
 
 
 _GRAPH_SIGNATURES = (
-    ("minimax_h3_i2v", (frozenset({"MiniMaxH3ImageToVideo"}),)),
+    ("minimax_h3_i2v", (frozenset({"MiniMaxH3ImageToVideo", "LoadImage"}),)),
+    ("minimax_h3_t2v", (frozenset({"MiniMaxH3ImageToVideo"}),)),
     ("ltx25_i2v", (frozenset({"LTXVImgToVideoInplace"}),)),
     ("wan22_t2v", (frozenset({"EmptyHunyuanLatentVideo", "VHS_VideoCombine"}),)),
     ("wan22_animate", (frozenset({"WanAnimateToVideo"}),)),

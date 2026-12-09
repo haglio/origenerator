@@ -8,6 +8,7 @@ from origenerator.workflows.base import (
     ParamDef,
     ParamType,
     WorkflowTemplate,
+    width_and_height_rows,
 )
 from origenerator.workflows.frame_rate import MAX_PLAYBACK_FPS, NATIVE_FPS
 from origenerator.workflows.lora_rows import lora_defaults, picked_loras
@@ -89,8 +90,7 @@ class Wan22T2vWorkflow(WorkflowTemplate):
             ParamDef("audio_negative_prompt", "Negative prompt", ParamType.STR, defaults["audio_negative_prompt"], multiline=True),
             ParamDef("noise_seed", "Seed", ParamType.SEED, defaults["noise_seed"]),
             ParamDef("audio_seed", "Audio seed", ParamType.SEED, defaults["audio_seed"]),
-            ParamDef("width", "Width", ParamType.INT, defaults["width"], min_val=64, max_val=2048, step=16),
-            ParamDef("height", "Height", ParamType.INT, defaults["height"], min_val=64, max_val=2048, step=16),
+            *width_and_height_rows(defaults, step=16),
             ParamDef("frame_count", "Duration", ParamType.INT, defaults["frame_count"], min_val=5, max_val=LONGEST_VIDEO_FRAMES, step=4,
                      options=DURATION_OPTIONS, unit="s", shown_in_seconds_at=NATIVE_FPS, good=(81, 161)),
             ParamDef("steps", "Steps", ParamType.INT, defaults["steps"], min_val=1, max_val=100, good=(20, 30)),

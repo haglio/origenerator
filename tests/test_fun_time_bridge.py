@@ -8,7 +8,8 @@ import time
 from unittest.mock import MagicMock
 
 import pytest
-from app_support.file_channel import publish_whole, read_key_values
+from app_support.file_channel import append_command, publish_whole, read_key_values, write_flag
+from app_support.threading_utils import wait_until
 from funestra.file_channel import consume_command_file
 from funestra.funestra_verbs import play_file
 from funestra.hud_placement import HudCorner
@@ -16,7 +17,7 @@ from funestra.playlist import PlaylistItem, read_playlist
 from funestra.radio import radio_file_for, read_radio
 from funestra.satellite_hud import parse_hud
 from PIL import Image
-from PySide6.QtWidgets import QMenu, QMessageBox
+from PySide6.QtWidgets import QApplication, QMenu, QMessageBox
 from shared_ui.message_shape import (
     HEARD_MARK,
     INFO,
@@ -102,7 +103,7 @@ def test_side_verbs_drive_the_slideshow_holding_that_region(qtbot, tmp_path, mon
     _open_portrait_slideshow(qtbot, view, monkeypatch, tmp_path)
     _told(tmp_path, "portrait")
 
-    (tmp_path / "origenerator_cmd.txt").write_text("PORTRAIT_NEXT\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", "PORTRAIT_NEXT")
     bridge._tick()
 
     assert _told(tmp_path, "portrait") == ["LOCK_OFF", "NEXT"]
@@ -110,7 +111,7 @@ def test_side_verbs_drive_the_slideshow_holding_that_region(qtbot, tmp_path, mon
 
 def test_a_verb_for_an_empty_region_is_dropped(qtbot, tmp_path):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
-    (tmp_path / "origenerator_cmd.txt").write_text("LANDSCAPE_TRASH\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", "LANDSCAPE_TRASH")
 
     bridge._tick()
 
@@ -122,7 +123,7 @@ def test_lock_verb_locks_the_slide(qtbot, tmp_path, monkeypatch):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     _open_portrait_slideshow(qtbot, view, monkeypatch, tmp_path)
 
-    (tmp_path / "origenerator_cmd.txt").write_text("PORTRAIT_LOCK\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", "PORTRAIT_LOCK")
     bridge._tick()
 
     assert _lock_told(tmp_path) == "LOCK_ON"
@@ -161,7 +162,7 @@ def test_reset_verb_puts_the_side_back_how_it_started(qtbot, tmp_path, monkeypat
     _the_funestra_says_it_locked(slideshow)
     _told(tmp_path, "portrait")
 
-    (tmp_path / "origenerator_cmd.txt").write_text("PORTRAIT_RESET\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", "PORTRAIT_RESET")
     bridge._tick()
 
     assert _lock_told(tmp_path) == "LOCK_OFF"
@@ -180,7 +181,7 @@ def test_the_order_verbs_play_the_side_newest_first_or_shuffled(qtbot, tmp_path,
     orders = []
 
     for verb in ("PORTRAIT_LATEST", "PORTRAIT_SHUFFLE"):
-        (tmp_path / "origenerator_cmd.txt").write_text(f"{verb}\n", encoding="utf-8")
+        append_command(tmp_path / "origenerator_cmd.txt", f"{verb}")
         bridge._tick()
         orders.append((slideshow.hud_order_label, slideshow._set.playlist.current()[2].split("-")[0]))
 
@@ -194,8 +195,7 @@ def test_a_spoken_phrase_from_the_session_runs_here(qtbot, tmp_path, monkeypatch
     monkeypatch.setattr(view, "run_spoken_command",
                         lambda text, said_at: spoken.append((text, said_at)))
 
-    (tmp_path / "origenerator_cmd.txt").write_text(
-        "LANDSCAPE_SAY:favorites\nPORTRAIT_SAY:fix teeth\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", "LANDSCAPE_SAY:favorites\nPORTRAIT_SAY:fix teeth")
     bridge._tick()
 
     assert spoken == [("landscape favorites", None), ("portrait fix teeth", None)], (
@@ -209,7 +209,7 @@ def test_a_spoken_phrase_said_to_no_side_runs_here_as_it_was_said(qtbot, tmp_pat
     monkeypatch.setattr(view, "run_spoken_command",
                         lambda text, said_at: spoken.append((text, said_at)))
 
-    (tmp_path / "origenerator_cmd.txt").write_text("SAY:populate on" + chr(10), encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", "SAY:populate on")
     bridge._tick()
 
     assert spoken == [("populate on", None)]
@@ -226,8 +226,7 @@ def test_a_spoken_phrase_goes_with_when_the_session_heard_it_said(qtbot, tmp_pat
                         lambda matched, said_at=None: commanded.append(said_at))
     five_seconds_ago, on_this_clock = _five_seconds_ago()
 
-    (tmp_path / "origenerator_cmd.txt").write_text(
-        f"PORTRAIT_SAY:fix teeth @{five_seconds_ago:.3f}\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", f"PORTRAIT_SAY:fix teeth @{five_seconds_ago:.3f}")
     bridge._tick()
 
     assert commanded == [pytest.approx(on_this_clock, abs=0.1)]
@@ -278,8 +277,7 @@ def test_a_word_about_the_slide_goes_back_to_the_slide_it_was_said_over_first(
     monkeypatch.setattr(view, "region_slideshow", lambda shape: show)
     five_seconds_ago, on_this_clock = _five_seconds_ago()
 
-    (tmp_path / "origenerator_cmd.txt").write_text(
-        f"portrait_{said} @{five_seconds_ago:.3f}\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", f"portrait_{said} @{five_seconds_ago:.3f}")
     bridge._tick()
 
     assert show.done == [("back to", pytest.approx(on_this_clock, abs=0.1)), done]
@@ -372,8 +370,7 @@ def test_a_step_pressed_on_a_slide_the_show_has_since_left_by_itself_is_already_
     show = _SaidOverShow(moved_on_by_itself=moved_on_by_itself)
     monkeypatch.setattr(view, "region_slideshow", lambda shape: show)
 
-    (tmp_path / "origenerator_cmd.txt").write_text(
-        f"portrait_{pressed} @100.000" + chr(10), encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", f"portrait_{pressed} @100.000")
     bridge._tick()
 
     assert show.done == ([] if moved_on_by_itself else [("step", delta)])
@@ -385,8 +382,7 @@ def test_a_lock_the_session_sends_is_taken_on_the_slide_it_brought_back(qtbot, t
     show = _SaidOverShow()
     monkeypatch.setattr(view, "region_slideshow", lambda shape: show)
 
-    (tmp_path / "origenerator_cmd.txt").write_text(
-        f"portrait_lock_on @{time.time() - 5.0:.3f}\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", f"portrait_lock_on @{time.time() - 5.0:.3f}")
     bridge._tick()
 
     assert show.done == [("locked", True)]
@@ -397,8 +393,7 @@ def test_a_spoken_phrase_is_matched_by_this_apps_own_vocabulary(qtbot, tmp_path,
     played = []
     monkeypatch.setattr(view.slideshows, "play_collection", played.append)
 
-    (tmp_path / "origenerator_cmd.txt").write_text(
-        "LANDSCAPE_SAY:favorites\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", "LANDSCAPE_SAY:favorites")
     bridge._tick()
 
     assert [(c.collection_key, c.shape) for c in played] == [(FAVORITES_KEY, "landscape")]
@@ -409,7 +404,7 @@ def test_a_side_handed_over_on_its_own_is_filled_on_its_own(qtbot, tmp_path, mon
     monkeypatch.setattr(GalleryView, "fill_the_region", lambda _view, shape: filled.append(shape))
     _view, bridge = _view_with_bridge(qtbot, tmp_path)
 
-    (tmp_path / "origenerator_cmd.txt").write_text("portrait_open_slideshow\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", "portrait_open_slideshow")
     bridge._tick()
 
     assert filled == ["portrait"], (
@@ -422,7 +417,7 @@ def test_release_asks_for_the_app_back_from_the_session(qtbot, tmp_path):
     released = []
     bridge.released.connect(lambda: released.append(True))
 
-    (tmp_path / "origenerator_cmd.txt").write_text("RELEASE\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", "RELEASE")
     bridge._tick()
 
     assert released == [True]
@@ -434,9 +429,8 @@ def test_a_released_bridge_answers_the_session_no_further(qtbot, tmp_path, monke
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     monkeypatch.setattr(view, "set_room_paused", paused.append)
 
-    (tmp_path / "origenerator_paused.txt").write_text("1", encoding="utf-8")
-    (tmp_path / "origenerator_cmd.txt").write_text("RELEASE\nportrait_open_slideshow\n",
-                                                 encoding="utf-8")
+    write_flag(tmp_path / "origenerator_paused.txt", True)
+    append_command(tmp_path / "origenerator_cmd.txt", "RELEASE\nportrait_open_slideshow")
     bridge._tick()
 
     assert paused == []
@@ -447,7 +441,7 @@ def test_close_slideshows_clears_both_regions(qtbot, tmp_path, monkeypatch):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     slideshow = _open_portrait_slideshow(qtbot, view, monkeypatch, tmp_path)
 
-    (tmp_path / "origenerator_cmd.txt").write_text("CLOSE_SLIDESHOWS\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", "CLOSE_SLIDESHOWS")
     bridge._tick()
 
     assert not slideshow.is_showing()
@@ -458,11 +452,11 @@ def test_omnipause_stops_the_gallerys_own_moving_thumbnails(qtbot, tmp_path):
     _view, bridge = _view_with_bridge(qtbot, tmp_path)
     assert omnipause.frozen() is False
 
-    (tmp_path / "origenerator_paused.txt").write_text("1", encoding="utf-8")
+    write_flag(tmp_path / "origenerator_paused.txt", True)
     bridge._tick()
     assert omnipause.frozen() is True
 
-    (tmp_path / "origenerator_paused.txt").write_text("0", encoding="utf-8")
+    write_flag(tmp_path / "origenerator_paused.txt", False)
     bridge._tick()
     assert omnipause.frozen() is False
 
@@ -489,8 +483,7 @@ def test_a_region_that_cannot_be_filled_tells_the_session_why_in_the_status_file
 
     monkeypatch.setattr(view, "fill_the_region", it_breaks)
     bridge = FunTimeBridge(view._fun_time, view, parent=view)
-    (tmp_path / "origenerator_cmd.txt").write_text(
-        f"{PORTRAIT}_{contract.OPEN_SLIDESHOW}\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", f"{PORTRAIT}_{contract.OPEN_SLIDESHOW}")
 
     with pytest.raises(TypeError):
         bridge._tick()
@@ -529,7 +522,6 @@ def test_core_ready_goes_out_once_core_is_ready(qtbot, tmp_path):
     bridge._tick()
 
     bridge.core_is_ready()
-    bridge._tick()
 
     assert _published_status(tmp_path) == {contract.UP: "1", contract.CORE_READY: "1"}
 
@@ -558,13 +550,11 @@ def test_a_spoken_request_from_the_session_is_collected_here(qtbot, tmp_path, mo
     monkeypatch.setattr(view._voice, "_begin_request",
                         lambda target, spoken, shape=None: begun.append((spoken.text, shape)))
 
-    (tmp_path / "origenerator_cmd.txt").write_text(
-        "PORTRAIT_SAY:request no feet\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", "PORTRAIT_SAY:request no feet")
     bridge._tick()
     assert not begun
 
-    (tmp_path / "origenerator_cmd.txt").write_text(
-        "PORTRAIT_SAY:submit\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", "PORTRAIT_SAY:submit")
     bridge._tick()
 
     assert begun == [("no feet", "portrait")], (
@@ -580,9 +570,7 @@ def test_the_words_of_a_request_are_not_read_as_commands(qtbot, tmp_path, monkey
     monkeypatch.setattr(view.slideshows, "play_collection", played.append)
     monkeypatch.setattr(view._voice, "_begin_request", lambda *a, **kw: None)
 
-    (tmp_path / "origenerator_cmd.txt").write_text(
-        "PORTRAIT_SAY:request no feet\nPORTRAIT_SAY:favorites\nPORTRAIT_SAY:submit\n",
-        encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", "PORTRAIT_SAY:request no feet\nPORTRAIT_SAY:favorites\nPORTRAIT_SAY:submit")
     bridge._tick()
 
     assert played == []
@@ -593,8 +581,8 @@ def _the_room_was_told(tmp_path) -> list[str]:
 
 
 def _said_to_this_app(bridge, tmp_path, *lines: str) -> None:
-    (tmp_path / "origenerator_cmd.txt").write_text(
-        "".join(f"{line}\n" for line in lines), encoding="utf-8")
+    for line in lines:
+        append_command(tmp_path / "origenerator_cmd.txt", line)
     bridge._tick()
 
 
@@ -635,7 +623,7 @@ def test_a_request_said_in_one_breath_leaves_the_room_nothing_to_hear(
 
 
 def _press(bridge, tmp_path, line: str) -> None:
-    (tmp_path / "origenerator_cmd.txt").write_text(f"{line}\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", f"{line}")
     bridge._tick()
 
 
@@ -988,7 +976,7 @@ def _told_on_a_fresh_bridge(tmp_path, line: str) -> None:
     session = _session(tmp_path)
     gallery_with_every_answer = MagicMock()
     bridge = FunTimeBridge(session, gallery_with_every_answer)
-    session.command_file.write_text(f"{line}\n", encoding="utf-8")
+    append_command(session.command_file, f"{line}")
     bridge._tick()
 
 
@@ -1145,8 +1133,7 @@ def test_the_session_says_where_each_sides_hud_sits(qtbot, tmp_path):
 
     view, bridge = _view_with_bridge(qtbot, tmp_path)
 
-    view._fun_time.command_file.write_text(
-        "portrait_hud_corner|lower_right\nportrait_hud_minimized|1\n", encoding="utf-8")
+    append_command(view._fun_time.command_file, "portrait_hud_corner|lower_right\nportrait_hud_minimized|1")
     bridge._drain_commands()
 
     assert view.hud_place("portrait") == (HudCorner.LOWER_RIGHT, True), (
@@ -1158,13 +1145,13 @@ def test_the_session_says_where_each_sides_hud_sits(qtbot, tmp_path):
 def test_the_session_says_which_funestra_has_the_osr2_and_the_slideshow_there_hears_it(
         qtbot, tmp_path, monkeypatch):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
-    view._fun_time.command_file.write_text("portrait_osr2|1\n", encoding="utf-8")
+    append_command(view._fun_time.command_file, "portrait_osr2|1")
     bridge._drain_commands()
 
     slideshow = _open_portrait_slideshow(qtbot, view, monkeypatch, tmp_path)
     assert slideshow.transport.has_osr2 is True
 
-    view._fun_time.command_file.write_text("portrait_osr2|0\n", encoding="utf-8")
+    append_command(view._fun_time.command_file, "portrait_osr2|0")
     bridge._drain_commands()
 
     assert slideshow.transport.has_osr2 is False
@@ -1255,14 +1242,6 @@ def test_a_lock_the_session_could_not_be_told_of_is_said_to_be_untold(tmp_path):
     assert tell_of_a_lock(None, "portrait", "scene one.mp4") is False
 
 
-def test_what_fun_time_asks_is_looked_for_many_times_within_a_tenth_of_a_second(qtbot, tmp_path):
-    _view, bridge = _view_with_bridge(qtbot, tmp_path)
-
-    assert bridge._timer.interval() <= 30, (
-        "a press in Fun Time waits for this look before the hosted app hears of it, so a look "
-        "every 150 ms was up to 150 ms nothing could take back")
-
-
 class _GalleryAsked:
     def __init__(self) -> None:
         self.asked: list[tuple[str, str]] = []
@@ -1291,8 +1270,7 @@ def test_before_core_is_built_a_satellite_gets_its_list_and_what_needs_core_wait
         qtbot, tmp_path):
     gallery = _GalleryAsked()
     bridge = FunTimeBridge(_session(tmp_path), gallery, core_built=False)
-    (tmp_path / "origenerator_cmd.txt").write_text(
-        f"{_fill('portrait')}\nLANDSCAPE_SAY:favorites\n{_fill('landscape')}\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", f"{_fill('portrait')}\nLANDSCAPE_SAY:favorites\n{_fill('landscape')}")
 
     bridge._tick()
 
@@ -1308,7 +1286,7 @@ def test_before_core_is_built_a_satellite_gets_its_list_and_what_needs_core_wait
 def test_a_tick_reads_the_paused_flag_again_only_once_fun_time_has_replaced_it(qtbot, tmp_path):
     gallery = _GalleryAsked()
     paused_flag = tmp_path / "origenerator_paused.txt"
-    paused_flag.write_text("0", encoding="utf-8")
+    write_flag(paused_flag, False)
     long_ago = paused_flag.stat().st_mtime_ns - 3_600_000_000_000
     os.utime(paused_flag, ns=(long_ago, long_ago))
     bridge = FunTimeBridge(_session(tmp_path), gallery)
@@ -1329,8 +1307,41 @@ def test_a_tick_reads_the_paused_flag_again_only_once_fun_time_has_replaced_it(q
 def test_a_bridge_whose_core_is_built_holds_nothing_back(qtbot, tmp_path):
     gallery = _GalleryAsked()
     bridge = FunTimeBridge(_session(tmp_path), gallery)
-    (tmp_path / "origenerator_cmd.txt").write_text("LANDSCAPE_SAY:favorites\n", encoding="utf-8")
+    append_command(tmp_path / "origenerator_cmd.txt", "LANDSCAPE_SAY:favorites")
 
     bridge._tick()
 
     assert gallery.asked == [("say", "landscape favorites")]
+
+
+def test_the_bridge_leaves_its_command_file_alone_until_fun_time_sends_a_command(qtbot, tmp_path):
+    _view, bridge = _view_with_bridge(qtbot, tmp_path)
+    bridge._tick()
+    (tmp_path / "origenerator_cmd.txt").write_text("LANDSCAPE_TRASH" + chr(10), encoding="utf-8")
+
+    bridge._tick()
+    left_alone = (tmp_path / "origenerator_cmd.txt").exists()
+    append_command(tmp_path / "origenerator_cmd.txt", "PORTRAIT_NEXT")
+    bridge._tick()
+
+    assert (left_alone, (tmp_path / "origenerator_cmd.txt").exists()) == (True, False)
+
+
+def test_the_bridge_answers_a_command_the_moment_fun_time_sends_it(qtbot, tmp_path):
+    _view, bridge = _view_with_bridge(qtbot, tmp_path)
+    bridge._tick()
+
+    append_command(tmp_path / "origenerator_cmd.txt", "PORTRAIT_NEXT")
+
+    wait_until(lambda: not (tmp_path / "origenerator_cmd.txt").exists(), pump=QApplication.processEvents)
+
+
+def test_the_bridge_takes_the_pause_the_moment_fun_time_sets_it(qtbot, tmp_path):
+    _view, bridge = _view_with_bridge(qtbot, tmp_path)
+    bridge._tick()
+
+    write_flag(tmp_path / "origenerator_paused.txt", True)
+
+    wait_until(omnipause.frozen, pump=QApplication.processEvents)
+    write_flag(tmp_path / "origenerator_paused.txt", False)
+    wait_until(lambda: not omnipause.frozen(), pump=QApplication.processEvents)

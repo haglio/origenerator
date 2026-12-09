@@ -1191,7 +1191,13 @@
         "at its own shape",
         "of another shape",
         "into that shape",
-        "cell_shape / shape"
+        "cell_shape / shape",
+        "StructureShape",
+        "structure_shape_advice",
+        "SHAPES_FAR_APART",
+        "shapes_far_apart",
+        "the same shape as the Structure image",
+        "else 'shape'"
       ]
     },
     {

@@ -971,6 +971,21 @@ def test_a_submit_refused_as_the_app_closes_waits_for_the_next_copy_to_send_it(q
     assert next_copy.queue_order[-1] == waiting.prompt_id
 
 
+def test_a_waiting_job_of_a_form_this_copy_lacks_waits_for_a_copy_that_has_it(
+        qtbot, tmp_path, monkeypatch):
+    db = Database(tmp_path / "test.db")
+    preview = JobQueue(db, _client())
+    _launch_video(preview, "v1", seed=1)
+    waiting = _launch_video(preview, "v2", seed=2)
+    monkeypatch.delitem(WORKFLOW_REGISTRY, _I2V.name)
+
+    copy_without_the_form = JobQueue(db, _client())
+    copy_without_the_form.reconnect_running(folder_key_of=gallery.settings_folder_key)
+
+    assert waiting.prompt_id not in copy_without_the_form.queue_order
+    assert db.get_generation(waiting.prompt_id)["status"] == "pending"
+
+
 def test_background_work_refused_as_the_app_closes_is_recorded_not_left_for_the_next_launch(
         qtbot, tmp_path):
     client = _client()
@@ -1114,17 +1129,6 @@ def test_a_re_adopted_queue_starts_moving_again_at_once(qtbot, tmp_path):
 
     client.submit_job.assert_called_once()
     assert db.get_generation("held-1")["status"] == "running"
-
-
-def test_a_held_row_whose_workflow_is_gone_is_dropped(qtbot, tmp_path):
-    db = Database(tmp_path / "test.db")
-    queue = JobQueue(db, _client())
-    _pending_row(db, "orphan", workflow_name="a_workflow_that_left", params={})
-
-    queue.reconnect_running(folder_key_of=gallery.settings_folder_key)
-
-    assert db.get_generation("orphan") is None
-    assert queue.queue_order == []
 
 
 def test_a_job_moved_in_the_waiting_line_costs_nothing(qtbot, tmp_path):

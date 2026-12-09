@@ -52,6 +52,10 @@ RETIRED_WORKFLOW_NAMES: dict[str, str] = {
 }
 
 
+def this_copy_has_the_form_of(row: dict) -> bool:
+    return workflow_named(row.get("workflow_name")) is not None
+
+
 def workflow_named(name: str | None) -> WorkflowTemplate | None:
     if name in WORKFLOW_REGISTRY:
         return WORKFLOW_REGISTRY[name]

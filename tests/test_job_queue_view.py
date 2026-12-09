@@ -234,16 +234,22 @@ def test_a_strip_dragged_open_gives_the_room_to_the_line(queue):
     assert queue._scroll.height() > _ROW_HEIGHT
 
 
-def test_a_strip_dragged_open_keeps_the_thumbnail_in_its_lower_left_corner(queue):
-    queue.set_items([_item(status="running")])
+def _middle_in(queue, widget) -> int:
+    return widget.mapTo(queue, widget.rect().center()).y()
+
+
+@pytest.mark.parametrize("wait", [{}, {"foreign_ahead": 1}], ids=["running", "waiting"])
+def test_a_strip_dragged_open_keeps_the_thumbnail_level_with_the_bar(queue, wait):
+    queue.set_items([_item(status="running", **wait)])
     queue.resize(800, 400)
     QApplication.processEvents()
-    frame = queue._running._frame
-    bottom_left = frame.mapTo(queue, frame.rect().bottomLeft())
+    preview = queue._running
+    bar_and_line = preview._progress.geometry().united(preview._under_the_bar.geometry()) \
+        if preview._under_the_bar.isVisible() else preview._progress.geometry()
 
-    assert (bottom_left.x(), bottom_left.y()) == (0, queue.height() - 1), (
-        "the thumbnail is pinned to the Job Queue's foot, so it still fills the lower-left corner "
-        "once the Job Queue is dragged taller")
+    assert abs(_middle_in(queue, preview._frame) - preview.mapTo(queue, bar_and_line.center()).y()) <= 1, (
+        "the thumbnail stays level with the bar and the line under it once the Job Queue is dragged taller")
+    assert preview._frame.mapTo(queue, QPoint(0, 0)).x() == 0
 
 
 def test_only_the_far_right_of_the_job_queue_is_held_off_the_window_edge(queue):

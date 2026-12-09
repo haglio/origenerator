@@ -15,14 +15,16 @@ from funestra.hud_place import HudPlace
 from funestra.hud_placement import HudCorner
 from funestra.hud_title import LATEST_LABEL, SHUFFLE_LABEL
 from funestra.modes import MainMode
+from funestra.osr2_beat import FlickShowing
 from funestra.playlist import PlaylistItem
+from funestra.testing import BeatInProcess
 from funestra.watch_stats import load_watch_stats
 from PIL import Image
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QKeyEvent
 from shared_ui.message_shape import FAVORITE, INFO, WARNING
 
-from origenerator import gallery, library_views
+from origenerator import gallery, library_views, osr2_beat_here
 from origenerator.db import Database
 from origenerator.db_requests import NewRequest
 from origenerator.fun_time_mode import Rect
@@ -55,6 +57,7 @@ from origenerator.item_orientation import orientation_key
 from origenerator.library_views import LibrarySnapshot
 from origenerator.media import MediaType
 from origenerator.one_look import entries_in
+from origenerator.osr2_beat_here import BEAT_TOLD_BY
 from origenerator.output_places import OutputPlaces
 from origenerator.slideshow import Slide, SlideshowFilters, SlideshowState
 from origenerator.video_records import FiledLoops
@@ -329,7 +332,6 @@ class FakeRect:
 
 class FakeSession:
     dashboard_cmd_file = None
-    genau_status_file = None
     genau_cmd_file = None
 
     def __init__(self, funestras=None):
@@ -4000,19 +4002,20 @@ def test_a_spoken_pause_pauses_the_room_once_and_play_plays_it_again(slideshows)
     assert made[0].paused is False
 
 
-def _genau_tells(status_file: Path, flick: str) -> None:
-    status_file.write_text(f"flick={flick}\nframes=60\nframes_per_second=30.0\n",
-                           encoding="utf-8")
+def _genau_shows(monkeypatch, flick: str) -> None:
+    beat = BeatInProcess(BEAT_TOLD_BY)
+    beat.other_shows(FlickShowing(flick, 60, 30.0, False))
+    monkeypatch.setattr(osr2_beat_here, "_here", [beat])
 
 
 def test_genau_on_the_slideshow_s_funestra_is_found_playing_the_item_of_its_flick(
         slideshows, monkeypatch):
+    _genau_shows(monkeypatch, "C:/flicks/one.mp4")
     director, _host, made = slideshows(FakeHost(rows=[_looping("v1")]))
     monkeypatch.setattr(director._db, "generation_of_file", {"C:/flicks/one.mp4": "v1"}.get)
     director.open_on_tile("v1")
     (slideshow,) = made
     slideshow.plays = lambda _prompt_id: False
-    _genau_tells(program_of(slideshow).genau.status, "C:/flicks/one.mp4")
 
     slideshow.shown.channel.status()
 
@@ -4023,12 +4026,11 @@ def test_genau_on_the_slideshow_s_funestra_is_found_playing_the_item_of_its_flic
 def test_genau_on_the_sessions_main_funestra_is_found_playing_the_item_of_its_flick(
         slideshows, tmp_path, monkeypatch):
     session = FakeSession()
-    session.genau_status_file = tmp_path / "genau_status.txt"
     session.genau_cmd_file = tmp_path / "genau_cmd.txt"
     db = _db_of()
     monkeypatch.setattr(db, "generation_of_file", {"C:/flicks/one.mp4": "g1"}.get)
+    _genau_shows(monkeypatch, "C:/flicks/one.mp4")
     director, _host, _made = slideshows(fun_time=session, db=db)
-    _genau_tells(session.genau_status_file, "C:/flicks/one.mp4")
 
     found = director.playing("g1")
 

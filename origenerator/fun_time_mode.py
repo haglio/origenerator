@@ -46,7 +46,7 @@ FUNESTRA_MESSAGE_FILE = "message-file"
 
 HEADSET_FILES = ("frames-file", "input-file")
 
-GENAU_FILES = ("genau-status-file", "genau-cmd-file")
+GENAU_FILES = ("genau-cmd-file",)
 
 HEADSET_PRESS = "press"
 HEADSET_RELEASE = "release"
@@ -263,7 +263,6 @@ class FunTimeSession:
     input_file: Path | None = None
     taskbar_identity: str | None = None
     loading_port: int | None = None
-    genau_status_file: Path | None = None
     genau_cmd_file: Path | None = None
 
     @property
@@ -387,7 +386,6 @@ def _session_of(args: argparse.Namespace) -> FunTimeSession | None:
         input_file=args.input_file,
         taskbar_identity=args.taskbar_identity,
         loading_port=args.loading_port,
-        genau_status_file=args.genau_status_file,
         genau_cmd_file=args.genau_cmd_file,
     )
 

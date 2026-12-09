@@ -4,64 +4,40 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from app_support.file_channel import read_key_values
 from funestra.file_channel import append_command
 from funestra.funestra_verbs import SCRUB_DONE, scrub_to
-from funestra.genau_status import GenauStatus, genau_status_from
-from funestra.osr2_beat import moment_the_beat_shows, the_phase_showing
+from funestra.osr2_beat import FlickShowing, moment_the_beat_shows, the_phase_showing
 
 from origenerator.gui.funestra_playhead import FunestraPlayhead
 from origenerator.osr2_beat_here import BEAT_TOLD_BY, the_beat_here
-
-_READ_AT_MOST_EVERY_S = 0.1
 
 
 class GenauOnScreen:
     def __init__(self, command_file: Path, *, prompt_id_of: Callable[[str], str | None],
                  clock: Callable[[], float] = time.monotonic,
                  wall_clock: Callable[[], float] = time.time,
-                 status_file: Path | None = None,
                  controls_go_to: Callable[[float], None] | None = None,
                  beat=None) -> None:
         self._command_file = command_file
-        self._status_file = status_file
         self._beat = beat or the_beat_here()
         self._clock, self._wall_clock = clock, wall_clock
         self._controls_go_to = controls_go_to
-        self._read_at: float | None = None
         self._prompt_id_of = prompt_id_of
         self.playhead = FunestraPlayhead(clock, shown_by_seeking=True)
-        self._status: GenauStatus | None = None
+        self._status: FlickShowing | None = None
         self._prompt_id: str | None = None
         self._scrubbed_to: int | None = None
 
-    def heard(self, values: dict[str, str]) -> None:
-        status = genau_status_from(values)
-        if not status.flick or not status.frame_count:
-            self._status = self._prompt_id = None
-            return
-        if self._status is None or status.flick != self._status.flick:
-            self._prompt_id = self._prompt_id_of(status.flick)
-        self._status = status
-        self._follow_the_beat()
-
     def plays(self, prompt_id: str) -> bool:
-        self._look()
+        self._take_what_genau_shows()
+        self._follow_the_beat()
         return self._status is not None and self._prompt_id == prompt_id
 
-    def _look(self) -> None:
-        now = self._clock()
-        if self._read_at is not None and now - self._read_at < _READ_AT_MOST_EVERY_S:
-            return
-        self._read_at = now
-        if self._status_file is None:
-            self._follow_the_beat()
-            return
-        try:
-            values = read_key_values(self._status_file)
-        except OSError:
-            values = {}
-        self.heard(values)
+    def _take_what_genau_shows(self) -> None:
+        status = self._beat.flick_showing(now=self._wall_clock())
+        if status is not None and (self._status is None or status.flick != self._status.flick):
+            self._prompt_id = self._prompt_id_of(status.flick)
+        self._status = status
 
     def _follow_the_beat(self) -> None:
         status, wall = self._status, self._wall_clock()

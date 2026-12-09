@@ -135,8 +135,6 @@ class StandaloneGenau:
             return {}
 
     def heard_from(self, values: dict[str, str]) -> bool:
-        if values:
-            self.on_screen.heard(values)
         heard = genau_status_from(values) if values else self.heard
         changed, self.heard = heard != self.heard, heard
         return changed

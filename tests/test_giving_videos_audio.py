@@ -287,52 +287,46 @@ class _ComfyUI:
         said = self._says.pop(0)
         return {} if said is None else {"status": {"status_str": said}}
 
-    def cancel_prompt(self, run):
-        self.calls.append(("cancel", run))
-
-    def interrupt(self, run):
-        self.calls.append(("interrupt", run))
-
     def forget_history(self, run):
         self.calls.append(("forget", run))
 
 
 class _Machine:
-    def __init__(self, waiting: list[int]):
-        self.released = 0
-        self._waiting = list(waiting)
+    def __init__(self, card_free_on_try: int = 1):
+        self.released = self.tries = 0
+        self._card_free_on_try = card_free_on_try
 
-    def jobs_waiting(self):
-        return self._waiting.pop(0) if self._waiting else 1
+    def claim_graphics_card(self):
+        self.tries += 1
+        return self.tries >= self._card_free_on_try
 
     def release_graphics_card(self):
         self.released += 1
 
 
-def _asked(tmp_path, comfyui, machine, waited):
-    return AskedOfComfyUI(comfyui, machine, lambda run: tmp_path / "runs" / run,
-                          wait_until_free=lambda: waited.append("waited"), sleep=lambda _s: None)
+def _asked(tmp_path, comfyui, machine):
+    return AskedOfComfyUI(comfyui, machine, lambda run: tmp_path / "runs" / run, sleep=lambda _s: None)
 
 
-def test_comfyui_is_asked_once_it_is_free_and_answers_with_the_audio_it_saved(tmp_path):
-    comfyui, machine, waited = _ComfyUI(tmp_path / "runs", [None, "success"]), _Machine([]), []
+def test_comfyui_is_asked_once_the_graphics_card_is_claimed_and_answers_with_the_audio_it_saved(tmp_path):
+    comfyui, machine = _ComfyUI(tmp_path / "runs", [None, "success"]), _Machine(card_free_on_try=3)
     params = {**AUDIO_FOR_VIDEO.default_params(), "frames_shown": "shown.mp4 [temp]"}
 
-    audio = _asked(tmp_path, comfyui, machine, waited)(params)
+    audio = _asked(tmp_path, comfyui, machine)(params)
 
     run = comfyui.calls[0][1]
     assert audio == tmp_path / "runs" / run / "audio_00001_.flac"
     assert comfyui.submitted == [AUDIO_FOR_VIDEO.build_api_payload(
         {**params, "filename_prefix": f"origenerator/{run}/audio"})]
     assert comfyui.calls == [("submit", run), ("forget", run)]
-    assert (waited, machine.released) == (["waited"], 1)
+    assert (machine.tries, machine.released) == (3, 1)
 
 
 def test_a_run_comfyui_ends_with_an_error_could_not_be_made_and_leaves_nothing(tmp_path):
-    comfyui, machine = _ComfyUI(tmp_path / "runs", ["error"]), _Machine([])
+    comfyui, machine = _ComfyUI(tmp_path / "runs", ["error"]), _Machine()
 
     with pytest.raises(CouldNotMake):
-        _asked(tmp_path, comfyui, machine, [])(AUDIO_FOR_VIDEO.default_params())
+        _asked(tmp_path, comfyui, machine)(AUDIO_FOR_VIDEO.default_params())
 
     assert list((tmp_path / "runs").iterdir()) == []
     assert machine.released == 1
@@ -342,18 +336,12 @@ def test_a_run_that_saved_no_audio_could_not_be_made(tmp_path):
     comfyui = _ComfyUI(tmp_path / "runs", ["success"], saves=False)
 
     with pytest.raises(CouldNotMake):
-        _asked(tmp_path, comfyui, _Machine([]), [])(AUDIO_FOR_VIDEO.default_params())
+        _asked(tmp_path, comfyui, _Machine())(AUDIO_FOR_VIDEO.default_params())
 
 
-def test_the_run_gives_way_to_another_job_and_starts_over_once_comfyui_is_free_again(tmp_path):
-    comfyui = _ComfyUI(tmp_path / "runs", [None, None, "success"])
-    machine, waited = _Machine([2]), []
+def test_the_run_takes_its_turn_among_the_other_jobs_in_comfyuis_queue(tmp_path):
+    comfyui = _ComfyUI(tmp_path / "runs", [None, None, None, "success"])
 
-    audio = _asked(tmp_path, comfyui, machine, waited)(AUDIO_FOR_VIDEO.default_params())
+    audio = _asked(tmp_path, comfyui, _Machine())(AUDIO_FOR_VIDEO.default_params())
 
-    first, second = comfyui.calls[0][1], audio.parent.name
-    assert first != second
-    assert comfyui.calls == [("submit", first), ("cancel", first), ("interrupt", first),
-                             ("forget", first), ("submit", second), ("forget", second)]
-    assert not (tmp_path / "runs" / first).exists()
-    assert (waited, machine.released) == (["waited", "waited"], 2)
+    assert comfyui.calls == [("submit", audio.parent.name), ("forget", audio.parent.name)]

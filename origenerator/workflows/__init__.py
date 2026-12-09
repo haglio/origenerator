@@ -8,6 +8,7 @@ from origenerator.workflows.flux_t2i_upscaled import FluxT2iUpscaledWorkflow
 from origenerator.workflows.image_enhance import ImageEnhanceWorkflow
 from origenerator.workflows.krea2_t2i import Krea2T2iWorkflow
 from origenerator.workflows.ltx25_i2v import Ltx25I2vWorkflow
+from origenerator.workflows.ltx25_t2v import Ltx25T2vWorkflow
 from origenerator.workflows.minimax_h3_i2v import MiniMaxH3I2vWorkflow
 from origenerator.workflows.minimax_h3_t2v import MiniMaxH3T2vWorkflow
 from origenerator.workflows.non_ai import NonAiWorkflow, non_ai_folder
@@ -34,6 +35,7 @@ WORKFLOW_REGISTRY: dict[str, WorkflowTemplate] = {
     "minimax_h3_i2v": MiniMaxH3I2vWorkflow(),
     "minimax_h3_t2v": MiniMaxH3T2vWorkflow(),
     "ltx25_i2v": Ltx25I2vWorkflow(),
+    "ltx25_t2v": Ltx25T2vWorkflow(),
 }
 
 

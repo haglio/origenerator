@@ -231,7 +231,7 @@ def test_only_the_video_workflows_go_on_drawing_seeds_once_one_is_reused():
     pinning = {name for name, wf in WORKFLOW_REGISTRY.items() if wf.pins_reused_seed()}
     drawing = set(WORKFLOW_REGISTRY) - pinning
     assert drawing == {"wan22_i2v", "wan22_t2v", "wan22_flf2v_loop", "wan22_animate",
-                       "minimax_h3_i2v", "minimax_h3_t2v", "ltx25_i2v"}, (
+                       "minimax_h3_i2v", "minimax_h3_t2v", "ltx25_i2v", "ltx25_t2v"}, (
         "a video's seed is only one sample of its motion, and pinned it would ride every prompt "
         "edit out of that line of videos, so reusing its settings draws another")
     assert {"sdxl_t2i", "wan22_t2i", "flux_t2i_upscaled"} <= pinning, (
@@ -1727,6 +1727,7 @@ READS_AS = {
     "minimax_h3_i2v": "minimax_h3_i2v",
     "minimax_h3_t2v": "minimax_h3_t2v",
     "ltx25_i2v": "ltx25_i2v",
+    "ltx25_t2v": "ltx25_t2v",
     "wan22_t2v": "wan22_t2v",
 }
 
@@ -1776,8 +1777,8 @@ def test_a_wan22_clip_reaches_the_longest_duration_the_form_offers(name):
     assert seconds_for_frames(frames.max_val, NATIVE_FPS, frames) == max(DURATION_OPTIONS)
 
 
-def test_only_the_form_whose_model_is_made_to_fixed_noise_levels_has_no_steps_setting():
-    assert set(_VIDEO_WORKFLOWS) - set(_VIDEO_WORKFLOWS_WITH_STEPS) == {"ltx25_i2v"}
+def test_only_the_forms_whose_model_is_made_to_fixed_noise_levels_have_no_steps_setting():
+    assert set(_VIDEO_WORKFLOWS) - set(_VIDEO_WORKFLOWS_WITH_STEPS) == {"ltx25_i2v", "ltx25_t2v"}
 
 
 @pytest.mark.parametrize("name", _VIDEO_WORKFLOWS_WITH_STEPS)
@@ -2328,7 +2329,7 @@ def test_enable_audio_is_a_switch_first_under_audio(workflow):
 def test_the_forms_whose_text_reader_reads_weight_marks_as_words_say_their_prompts_take_no_weights():
     assert {name for name, workflow in WORKFLOW_REGISTRY.items()
             if not workflow.prompts_take_weights} == {"krea2_t2i", "minimax_h3_i2v", "minimax_h3_t2v",
-                                                     "ltx25_i2v"}
+                                                     "ltx25_i2v", "ltx25_t2v"}
 
 
 def test_each_fixs_detector_says_which_part_it_looks_for():

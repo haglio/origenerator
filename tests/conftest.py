@@ -15,7 +15,7 @@ import pytest
 import shiboken6
 from app_support import win32 as windows_api
 from app_support.testing import StandInWindows
-from funestra.osr2_beat import BEAT_FILE_ENV
+from funestra.osr2_beat import BEAT_PORTS_ENV
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, Signal, qInstallMessageHandler
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
@@ -62,6 +62,7 @@ from origenerator.gui.off_the_machine import (
     refuse_the_dialogs_nobody_can_answer,
     start_no_comfyui_on_this_machine,
 )
+from origenerator.osr2_beat_here import let_go_of_the_beat
 from origenerator.workflows import detail_parts
 from tests import real_db
 from tests.alert_windows import alerts_kept
@@ -712,5 +713,7 @@ def another_program():
 
 
 @pytest.fixture(autouse=True)
-def _every_test_tells_the_osr2_beat_in_a_file_of_its_own(monkeypatch, tmp_path):
-    monkeypatch.setenv(BEAT_FILE_ENV, str(tmp_path / "osr2_beat.json"))
+def _every_test_hears_the_osr2_beat_on_a_port_of_its_own_and_tells_it_to_no_one(monkeypatch):
+    monkeypatch.setenv(BEAT_PORTS_ENV, '{"genau": 0, "origenerator": 0}')
+    yield
+    let_go_of_the_beat()

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication
 
 from origenerator.gui import omnipause
 from origenerator.gui.osr2_control import Osr2Control
+from origenerator.osr2_beat_here import let_go_of_the_beat
 from origenerator.osr2_motion_driver import Osr2MotionDriver
 from origenerator.script_on_the_funestra import ScriptOnTheFunestra
 
@@ -37,9 +38,12 @@ class Osr2Driving(QObject):
 
     def _stop_when_the_app_quits(self) -> None:
         app = QApplication.instance()
-        if app is not None and self.driver is not None:
+        if app is None:
+            return
+        if self.driver is not None:
             app.aboutToQuit.connect(self.driver.stop)
             app.aboutToQuit.connect(self.motion.stop)
+        app.aboutToQuit.connect(let_go_of_the_beat)
 
     def toggle(self) -> None:
         self.control.setChecked(not self.control.isChecked())

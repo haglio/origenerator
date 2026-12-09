@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from funestra.file_channel import consume_command_file
 from funestra.funestra_verbs import SCRUB_DONE, scrub_to
-from funestra.osr2_beat import Osr2Beat, publish_beat, the_beat_file
+from funestra.osr2_beat import Osr2Beat
+from funestra.testing import BeatInProcess
 
 from origenerator.gui.genau_on_screen import GenauOnScreen
 
@@ -24,19 +25,23 @@ def _on_screen(flick: str = _FLICK, frames: int = 8, frames_per_second: float = 
             "flipped": "1" if flipped else "0"}
 
 
-def _told_beat(by: str = "genau", phase: float = 0.25, at: float = 1000.0,
-               loop_seconds: float = 2.0) -> None:
-    publish_beat(Osr2Beat(by, phase, at, loop_seconds), the_beat_file())
-
-
 class _Built:
     def __init__(self, tmp_path, status_file=None) -> None:
         self.clock, self.wall = _Clock(50.0), _Clock(1000.5)
         self.went: list[float] = []
+        self.beat = BeatInProcess("origenerator")
         self.genau = GenauOnScreen(tmp_path / "genau_cmd.txt",
                                    prompt_id_of={_FLICK: "made-one"}.get, clock=self.clock,
                                    wall_clock=self.wall, status_file=status_file,
-                                   controls_go_to=self.went.append)
+                                   controls_go_to=self.went.append, beat=self.beat)
+
+    def told_beat(self, by: str = "genau", phase: float = 0.25, at: float = 1000.0,
+                  loop_seconds: float = 2.0) -> None:
+        beat = Osr2Beat(by, phase, at, loop_seconds)
+        if by == "origenerator":
+            self.beat.told.append(beat)
+        else:
+            self.beat.other_tells(beat)
 
     def later(self, seconds: float) -> None:
         self.clock.now += seconds
@@ -82,7 +87,7 @@ def test_genau_in_another_program_is_read_from_its_status_file_when_asked(tmp_pa
 def test_the_video_stands_where_the_beat_of_the_osr2_controls_has_got_to_and_goes_on_at_its_pace(
         tmp_path):
     built = _Built(tmp_path)
-    _told_beat(phase=0.25, at=1000.0, loop_seconds=2.0)
+    built.told_beat(phase=0.25, at=1000.0, loop_seconds=2.0)
 
     built.genau.heard(_on_screen(frames=8, frames_per_second=4.0))
     at_first = built.genau.playhead.position()
@@ -115,7 +120,7 @@ def test_a_scrub_of_genau_s_stroke_is_said_to_genau_with_the_stroke_it_is_aimed_
 def test_let_go_of_a_scrub_while_origenerator_s_osr2_controls_drive_they_go_on_from_there(
         tmp_path):
     built = _Built(tmp_path)
-    _told_beat(by="origenerator", at=1000.5)
+    built.told_beat(by="origenerator", at=1000.5)
     built.genau.heard(_on_screen(frames=8, frames_per_second=4.0))
 
     built.genau.scrub_to(750)
@@ -127,7 +132,7 @@ def test_let_go_of_a_scrub_while_origenerator_s_osr2_controls_drive_they_go_on_f
 def test_let_go_of_a_scrub_while_genau_s_own_osr2_controls_drive_no_other_controls_move(
         tmp_path):
     built = _Built(tmp_path)
-    _told_beat(by="genau", at=1000.5)
+    built.told_beat(by="genau", at=1000.5)
     built.genau.heard(_on_screen())
 
     built.genau.scrub_to(750)

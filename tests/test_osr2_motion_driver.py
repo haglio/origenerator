@@ -9,9 +9,9 @@ import pytest
 from app_support.osr2_hold import PARK, RESUME, RETRACT
 from funestra.learned_model import LearnedModel, Phrase, classify
 from funestra.main_hud import OSR2_PARKED, OSR2_RETRACTED
-from funestra.osr2_beat import BeatTeller, heard_beat
 from funestra.robot_hand import RobotHandState, set_max_intensity, travel_cap
 from funestra.tcode import POSITION_MAX, format_tcode_command
+from funestra.testing import BeatInProcess
 from shared_ui.testing import appending_to
 
 from origenerator import motion_engine
@@ -20,7 +20,6 @@ from origenerator.osr2_clock import TickThread
 from origenerator.osr2_motion_driver import (
     _HANDOFF_MS,
     _LOOKAHEAD_MS,
-    BEAT_TOLD_BY,
     Osr2MotionDriver,
 )
 from tests.osr2_fakes import BrokerWithAnOsr2, FakeBroker
@@ -160,61 +159,60 @@ def test_a_tick_half_a_tick_late_still_finds_the_device_short_of_its_target(qtbo
         " early, stands still, then sprints for the next")
 
 
-def _telling(clock, tmp_path):
-    beat_file = tmp_path / "osr2_beat.json"
-    return beat_file, BeatTeller(BEAT_TOLD_BY, beat_file, clock=clock)
+def _telling(clock):
+    return BeatInProcess("origenerator", clock=clock)
 
 
-def test_while_it_drives_the_osr2_it_tells_the_beat_of_its_loop(qtbot, tmp_path):
+def test_while_it_drives_the_osr2_it_tells_the_beat_of_its_loop(qtbot):
     broker, clock = FakeBroker(), FakeClock()
-    beat_file, teller = _telling(clock, tmp_path)
+    beat = _telling(clock)
     driver = Osr2MotionDriver(broker, now_source=clock, ticker_factory=FakeTicker,
-                              beat_teller=teller)
+                              beat=beat)
     driver.start()
 
     clock.t += 0.6
     driver.poll()
 
-    told = heard_beat(beat_file, now=clock.t)
+    told = beat.last_told
     assert (told.by, told.phase, told.loop_seconds) == (
         "origenerator", driver.state.phase, 60.0 / driver.state.bpm)
 
 
-def test_moved_to_a_moment_its_loop_goes_on_from_there(qtbot, tmp_path):
+def test_moved_to_a_moment_its_loop_goes_on_from_there(qtbot):
     broker, clock = FakeBroker(), FakeClock()
-    beat_file, teller = _telling(clock, tmp_path)
+    beat = _telling(clock)
     driver = Osr2MotionDriver(broker, now_source=clock, ticker_factory=FakeTicker,
-                              beat_teller=teller)
+                              beat=beat)
     driver.start()
 
     driver.go_to(0.75)
     driver.poll()
 
-    assert heard_beat(beat_file, now=clock.t).phase == pytest.approx(0.75)
+    assert beat.last_told.phase == pytest.approx(0.75)
 
 
-def test_held_still_by_a_pause_it_tells_its_beat_standing_still(qtbot, tmp_path):
+def test_held_still_by_a_pause_it_tells_its_beat_standing_still(qtbot):
     broker, clock = FakeBroker(), FakeClock()
-    beat_file, teller = _telling(clock, tmp_path)
+    beat = _telling(clock)
     driver = Osr2MotionDriver(broker, now_source=clock, ticker_factory=FakeTicker,
-                              beat_teller=teller)
+                              beat=beat)
     driver.start()
 
     driver.set_frozen(True)
 
-    assert heard_beat(beat_file, now=clock.t).loop_seconds == 0.0
+    assert beat.last_told.loop_seconds == 0.0
 
 
-def test_stopped_it_leaves_no_beat_to_follow(qtbot, tmp_path):
+def test_stopped_it_leaves_no_beat_to_follow(qtbot):
     broker, clock = FakeBroker(), FakeClock()
-    beat_file, teller = _telling(clock, tmp_path)
+    beat = _telling(clock)
     driver = Osr2MotionDriver(broker, now_source=clock, ticker_factory=FakeTicker,
-                              beat_teller=teller)
+                              beat=beat)
     driver.start()
 
     driver.stop()
 
-    assert heard_beat(beat_file, now=clock.t) is None
+    assert beat.last_told is None
 
 
 def test_stopping_parks_the_device(qtbot):

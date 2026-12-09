@@ -8,13 +8,13 @@ from functools import partial
 
 from app_support.osr2_hold import PARK, RESUME
 from funestra.main_hud import HOLD_VERB
-from funestra.osr2_beat import BeatTeller, the_beat_file
 from funestra.osr2_moves import Osr2Moves
 from PySide6.QtCore import QObject, Signal
 
 from origenerator import motion_engine
 from origenerator.motion_engine import Motion
 from origenerator.osr2 import Osr2Broker
+from origenerator.osr2_beat_here import the_beat_here
 from origenerator.osr2_clock import TickThread
 from origenerator.running_ahead import ahead_while_playing
 
@@ -24,14 +24,13 @@ _MOTION_CLOCK_HZ = 40
 _TICK_MS = 1000 // _MOTION_CLOCK_HZ
 _LOOKAHEAD_MS = 40
 _HANDOFF_MS = 300
-BEAT_TOLD_BY = "origenerator"
 
 
 class Osr2MotionDriver(QObject):
     active_changed = Signal(bool)
 
     def __init__(self, broker=None, *, interval_ms: int = _TICK_MS,
-                 now_source=time.monotonic, ticker_factory=None, beat_teller=None,
+                 now_source=time.monotonic, ticker_factory=None, beat=None,
                  parent=None):
         super().__init__(parent)
         self._broker = broker or Osr2Broker()
@@ -51,7 +50,7 @@ class Osr2MotionDriver(QObject):
         self._held: str | None = None
         self._frozen = False
         self._asked: str | None = None
-        self._beat = beat_teller or BeatTeller(BEAT_TOLD_BY, the_beat_file())
+        self._beat = beat or the_beat_here()
 
     @property
     def active(self) -> bool:

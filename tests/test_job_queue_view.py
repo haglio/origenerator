@@ -24,6 +24,7 @@ from shared_ui.colors import BLUE, BORDER_SUBTLE
 from shared_ui.spacing import BUTTON_SIZE_HUD, GAP_SMALL
 
 from origenerator.gui.combination import Combination
+from origenerator.gui.icons import item_type_mark
 from origenerator.gui.inflight import EMPTY_QUEUE_TEXT, InFlightItem, RunReading
 from origenerator.gui.job_queue_view import (
     _ROW_HEIGHT,
@@ -32,6 +33,7 @@ from origenerator.gui.job_queue_view import (
     QueueRow,
 )
 from origenerator.gui.stylesheet import build_stylesheet
+from origenerator.media import ItemType
 from tests.marked_words import words
 from tests.qt_exec import faking_exec
 
@@ -340,7 +342,22 @@ def test_a_live_frame_updates_the_rows_without_rebuilding_them(queue):
                            job_kind="Video")])
 
     assert queue.rows()[1] is row
-    assert row._lead.text() == "~10 min · Video"
+    assert row._lead.text() == "~10 min"
+
+
+def test_a_row_starts_with_the_icon_of_the_item_its_job_makes(queue):
+    queue.set_items([_item(key="a"), _item(key="b", status="queued", job_kind="Video"),
+                     _item(key="c", status="queued", job_kind="Enhance")])
+    video, enhance = queue.rows()[1:]
+    video.layout().activate()
+
+    assert not video._made.isHidden()
+    assert video._made.pixmap().toImage() == item_type_mark(ItemType.VIDEO).pixmap(
+        video._made.size()).toImage()
+    assert video._made.geometry().right() < video._lead.geometry().left(), (
+        "the user asked for the row to start with the icon, so it stands before the words")
+    assert enhance._made.isHidden(), "an enhancement makes no item, so it keeps its word"
+    assert enhance._lead.text().endswith("Enhance")
 
 
 def test_a_rule_runs_up_beside_the_live_half_and_along_the_foot_of_its_row(queue):
@@ -1238,33 +1255,33 @@ def test_a_drop_carrying_something_else_is_ignored(queue):
 
 def test_a_row_leads_with_what_the_job_costs_and_what_it_is(queue):
     queue.set_items([_item(typical_seconds=126.0, job_kind="Video")])
-    assert queue.rows()[0]._lead.text() == "~2 min · Video"
+    assert queue.rows()[0]._lead.text() == "~2 min"
 
 
 def test_a_row_says_when_nobody_typed_its_prompt(queue):
     queue.set_items([_item(typical_seconds=30.0, job_kind="Image",
                            populating=True, requested=True)])
-    assert queue.rows()[0]._lead.text() == "~30 sec · Image · Populate · Request", (
+    assert queue.rows()[0]._lead.text() == "~30 sec · Populate · Request", (
         "the two kinds of job that pile up unnoticed: Populate makes one every few seconds, and a "
         "spoken request never touched a form")
 
 
 def test_a_hand_launched_job_says_neither(queue):
     queue.set_items([_item(typical_seconds=30.0, job_kind="Image")])
-    assert queue.rows()[0]._lead.text() == "~30 sec · Image"
+    assert queue.rows()[0]._lead.text() == "~30 sec"
 
 
 def test_a_row_names_the_action_it_was_asked_for(queue):
     queue.set_items([_item(typical_seconds=126.0, job_kind="Video",
                            action="dancing")])
-    assert queue.rows()[0]._lead.text() == "~2 min · Video · dancing", (
+    assert queue.rows()[0]._lead.text() == "~2 min · dancing", (
         "the kind says a video is being made; the action says which, and is the one thing "
         "separating two runs on the same image")
 
 
 def test_a_run_nobody_picked_an_action_for_names_none(queue):
     queue.set_items([_item(typical_seconds=126.0, job_kind="Video")])
-    assert queue.rows()[0]._lead.text() == "~2 min · Video"
+    assert queue.rows()[0]._lead.text() == "~2 min"
 
 
 def test_the_hover_spells_out_where_the_action_came_from(queue):
@@ -1275,7 +1292,7 @@ def test_the_hover_spells_out_where_the_action_came_from(queue):
 
 def test_a_workflow_nobody_has_timed_admits_it(queue):
     queue.set_items([_item(typical_seconds=None, job_kind="Image")])
-    assert queue.rows()[0]._lead.text() == "~? · Image"
+    assert queue.rows()[0]._lead.text() == "~?"
 
 
 def test_an_unregistered_workflow_leads_with_the_price_alone(queue):
@@ -1351,7 +1368,7 @@ def test_a_row_that_is_not_a_job_yet_says_so(queue):
     row = queue.rows()[0]
 
     assert row._note_text == "Starting…"
-    assert row._lead.text() == "~? · Video · dancing"
+    assert row._lead.text() == "~? · dancing"
     assert not row._cancel.isEnabled()
     assert "Not sent to ComfyUI yet" in row._lead.toolTip()
 

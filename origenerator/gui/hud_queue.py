@@ -75,6 +75,7 @@ from origenerator.gui.inflight import (
     jobs_to_cancel,
     jobs_to_shield,
     movable,
+    queue_lead_icon,
     queue_lead_text,
     queue_lead_tooltip,
     queue_wait_text,
@@ -83,6 +84,7 @@ from origenerator.gui.inflight import (
     starting_row_text,
 )
 from origenerator.gui.queue_row_menu import picks_cancel_below
+from origenerator.media import ItemType, icon_name
 from origenerator.workflows.derived_size import input_image_file
 
 UP = "queue_up"
@@ -115,7 +117,7 @@ _PLUS_W = 10
 _PAREN_W = 5
 _MARK_H = 8
 _DROP_W = 2
-_SHIELD_MARK = CTRL_BTN - 2 * BUTTON_ICON_INSET
+_MARK = CTRL_BTN - 2 * BUTTON_ICON_INSET
 _MARK_TO_WORD = 3
 _HEIGHT = _FRAME + BLOCK_GAP + 2 * _MARK_H + ROWS * _ROW_H
 
@@ -176,6 +178,7 @@ class JobLine:
     source_video: str | None
     prompt_edited: bool
     folder: tuple[str, ...]
+    made: str | None = None
 
     @property
     def source(self) -> tuple[str | None, str | None]:
@@ -345,6 +348,10 @@ class QueueSection:
             cursor += word + _GAP
             _paint_thumbnails(canvas, cursor, row, line)
             cursor += _BLOCK_W + _GAP
+            if line.made is not None:
+                draw_icon(canvas.image, line.made,
+                          (cursor - BUTTON_ICON_INSET, row, CTRL_BTN, CTRL_BTN), TEXT_PRIMARY)
+                cursor += _MARK + _MARK_TO_WORD
             room = max(0, x + width - cursor)
             lead = fit_text(_tiny(), line.lead, room)
             draw.text((cursor, row + CTRL_BTN / 2), lead, font=_tiny(), anchor="lm",
@@ -378,7 +385,7 @@ def _for_all_width() -> int:
 
 
 def _shield_all_width() -> int:
-    return _SHIELD_MARK + _MARK_TO_WORD + _word_width(SHIELD_ALL_TEXT)
+    return _MARK + _MARK_TO_WORD + _word_width(SHIELD_ALL_TEXT)
 
 
 def _paint_shield_all(canvas, rect, *, dim: bool) -> None:
@@ -388,7 +395,7 @@ def _paint_shield_all(canvas, rect, *, dim: bool) -> None:
         draw, rect, BG_BUTTON, ButtonGroundState(hovered=_on(rect, canvas.pointer), dim=dim))
     left = x + (width - _shield_all_width()) // 2 + _WORD_PAD
     draw_icon(image, "shield", (left - BUTTON_ICON_INSET, y, height, height), ink)
-    draw.text((left + _SHIELD_MARK + _MARK_TO_WORD, y + height / 2), SHIELD_ALL_TEXT,
+    draw.text((left + _MARK + _MARK_TO_WORD, y + height / 2), SHIELD_ALL_TEXT,
               font=_tiny(), anchor="lm", fill=ink)
     canvas.targets.append((rect, Button(SHIELD_ALL, SHIELD_ALL_TEXT, SHIELD_ALL_TIP, width=width,
                                  dim=dim)))
@@ -470,7 +477,12 @@ def _line(item) -> JobLine:
         source_video=item.source_video_thumbnail,
         prompt_edited=item.prompt_edited,
         folder=tuple(str(path) for path in item.folder_thumbnails[:FOLDER_CELLS]),
+        made=_icon_of(queue_lead_icon(item)),
     )
+
+
+def _icon_of(made: ItemType | None) -> str | None:
+    return icon_name(made) if made is not None else None
 
 
 def _leader(item) -> Leader:

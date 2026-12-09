@@ -120,7 +120,7 @@ class RunningPreview(OpensAFolder, QWidget):
         self._frame = QLabel()
         self._frame.setFixedSize(_ROW_HEIGHT, _ROW_HEIGHT)
         self._frame.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(self._frame, 0, Qt.AlignmentFlag.AlignBottom)
+        layout.addWidget(self._frame, 0, Qt.AlignmentFlag.AlignVCenter)
 
         column = QVBoxLayout()
         column.setContentsMargins(0, 0, 0, 0)

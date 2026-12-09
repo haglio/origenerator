@@ -11,7 +11,8 @@ from origenerator.workflows.base import (
     WorkflowTemplate,
     prompt_conditioning,
 )
-from origenerator.workflows.model_arch import WAN_FUN_CONTROL
+from origenerator.workflows.lora_rows import keys_with_strengths, lora_defaults, picked_loras
+from origenerator.workflows.model_arch import WAN, WAN_FUN_CONTROL, WAN_T2V
 from origenerator.workflows.model_dropdowns import model_dropdown
 from origenerator.workflows.model_files import list_model_files
 from origenerator.workflows.parts import NodeRefs
@@ -26,7 +27,13 @@ from origenerator.workflows.pose_transfer import (
     structure_map_nodes,
 )
 from origenerator.workflows.prompt_readers import UMT5
-from origenerator.workflows.wan_experts import wan_expert_shift_param
+from origenerator.workflows.wan_experts import (
+    FIRST_PASS_LORA_KEYS,
+    LORA_KEYS_OF_BOTH_PASSES,
+    SECOND_PASS_LORA_KEYS,
+    wan_expert_lora_params,
+    wan_expert_shift_param,
+)
 
 
 def _installed_pose_model(expert: str) -> str:
@@ -36,16 +43,18 @@ def _installed_pose_model(expert: str) -> str:
 
 class Wan22T2iWorkflow(WorkflowTemplate):
     name = "wan22_t2i"
-    version = "v002"
+    version = "v003"
     display_name = "T2I WAN 2.2"
     output_type = MediaType.IMAGE
     model_keys = ("unet_high", "unet_low")
+    lora_keys = loras_keyed_only_when_named = LORA_KEYS_OF_BOTH_PASSES
     text_reader = UMT5
     keyed_only_when_on = (POSE_TRANSFER,)
     keyed_with_its_switch = MappingProxyType({POSE_TRANSFER: SWITCHED_KEYS})
     extra_enhance_keys = ("upscale_model",)
     redraw_model_key = "unet_low"
-    redraw_keys = ("unet_low", "shift_low", "clip_name", "vae_name", "cfg", "sampler_name", "scheduler")
+    redraw_keys = ("unet_low", "shift_low", "clip_name", "vae_name", "cfg", "sampler_name", "scheduler",
+                   *keys_with_strengths(SECOND_PASS_LORA_KEYS))
     output_node_id = "14"
     base_output_node_id = "21"
 
@@ -75,6 +84,7 @@ class Wan22T2iWorkflow(WorkflowTemplate):
             "vae_name": "wan_2.1_vae.safetensors",
             "unet_high": "wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors",
             "unet_low": "wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
+            **lora_defaults(LORA_KEYS_OF_BOTH_PASSES),
             **pose_transfer_defaults({
                 "pose_unet_high": _installed_pose_model("high"),
                 "pose_unet_low": _installed_pose_model("low"),
@@ -100,6 +110,7 @@ class Wan22T2iWorkflow(WorkflowTemplate):
             ParamDef("steps", "Steps", ParamType.INT, defaults["steps"], min_val=1, max_val=50, good=(20, 30)),
             ParamDef("cfg", "Prompt strength", ParamType.FLOAT, defaults["cfg"], min_val=0.0, max_val=30.0, step=0.1, good=(3, 5)),
             wan_expert_shift_param(defaults),
+            *wan_expert_lora_params(defaults, accepts=(WAN_T2V, WAN)),
             ParamDef("enhance", "Enhance (upscale + re-sample)", ParamType.BOOL, defaults["enhance"]),
             ParamDef("enhance_scale", "Upscale factor", ParamType.FLOAT, defaults["enhance_scale"],
                      min_val=1.0, max_val=4.0, step=0.25, good=(1.5, 2.0)),
@@ -108,9 +119,11 @@ class Wan22T2iWorkflow(WorkflowTemplate):
                      min_val=0.0, max_val=1.0, step=0.05, good=(0.1, 0.2)),
         ]
 
-    @staticmethod
-    def _low_noise_nodes(params: dict, prefix: str = "") -> dict:
+    @classmethod
+    def _low_noise_nodes(cls, params: dict, prefix: str = "") -> dict:
+        loras = cls._second_pass_loras(params, f"{prefix}4", prefix)
         return {
+            **loras.nodes,
             f"{prefix}1": {
                 "class_type": "CLIPLoader",
                 "inputs": {
@@ -129,9 +142,13 @@ class Wan22T2iWorkflow(WorkflowTemplate):
             },
             f"{prefix}6": {
                 "class_type": "ModelSamplingSD3",
-                "inputs": {"model": [f"{prefix}4", 0], "shift": params["shift_low"]},
+                "inputs": {"model": loras.model, "shift": params["shift_low"]},
             },
         }
+
+    @classmethod
+    def _second_pass_loras(cls, params: dict, unet_id: str, prefix: str = ""):
+        return cls.lora_chain(f"{prefix}lora_low", [unet_id, 0], picked_loras(params, SECOND_PASS_LORA_KEYS))
 
     def redraw_refs(self, params: dict, image_ref: list, positive: str,
                     negative: str) -> tuple[dict, NodeRefs]:
@@ -191,11 +208,13 @@ class Wan22T2iWorkflow(WorkflowTemplate):
         model_ref = ["6", 0]
         if is_on(params):
             # WAN's pose models read the structure map with every step, and an enhance has none.
+            loras = self._second_pass_loras(params, "enhance_unet", "enhance_")
             resampler = {
                 "enhance_unet": {"class_type": "UNETLoader", "inputs": {
                     "unet_name": params["unet_low"], "weight_dtype": "default"}},
+                **loras.nodes,
                 "enhance_sampling": {"class_type": "ModelSamplingSD3", "inputs": {
-                    "model": ["enhance_unet", 0], "shift": params["shift_low"]}},
+                    "model": loras.model, "shift": params["shift_low"]}},
             }
             model_ref = ["enhance_sampling", 0]
         tail = self.enhance_image_nodes(
@@ -210,7 +229,9 @@ class Wan22T2iWorkflow(WorkflowTemplate):
         drawn = self._drawn_with(params)
         latent_nodes, latent_ref, positive, negative = self._latent_and_prompts(params)
         enhance_nodes, enhanced_ref = self._enhance_tail(params)
+        loras_high = self.lora_chain("lora_high", ["3", 0], picked_loras(params, FIRST_PASS_LORA_KEYS))
         return {
+            **loras_high.nodes,
             **self._low_noise_nodes(drawn),
             "3": {
                 "class_type": "UNETLoader",
@@ -218,7 +239,7 @@ class Wan22T2iWorkflow(WorkflowTemplate):
             },
             "5": {
                 "class_type": "ModelSamplingSD3",
-                "inputs": {"model": ["3", 0], "shift": params["shift_high"]},
+                "inputs": {"model": loras_high.model, "shift": params["shift_high"]},
             },
             "7": {
                 "class_type": "CLIPTextEncode",

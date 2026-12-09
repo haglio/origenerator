@@ -52,6 +52,7 @@ from origenerator.workflows.sdxl_t2i import SdxlT2iWorkflow
 from origenerator.workflows.wan22_flf2v_loop import Wan22Flf2vLoopWorkflow
 from origenerator.workflows.wan22_i2v import Wan22I2vWorkflow
 from origenerator.workflows.wan22_t2i import Wan22T2iWorkflow
+from origenerator.workflows.wan22_t2v import Wan22T2vWorkflow
 
 
 def _find_node(payload: dict, class_type: str) -> dict | None:
@@ -88,7 +89,7 @@ def test_workflows_declare_the_params_that_identify_their_lora():
     assert Wan22Flf2vLoopWorkflow().lora_keys == Wan22I2vWorkflow().lora_keys
     assert FluxT2iUpscaledWorkflow().lora_keys == ("lora", "lora_2", "lora_3")
     assert SdxlT2iWorkflow().lora_keys == ("lora", "lora_2", "lora_3")
-    assert Wan22T2iWorkflow().lora_keys == ()
+    assert Wan22T2iWorkflow().lora_keys == Wan22T2vWorkflow().lora_keys
 
 
 def test_only_the_looping_workflow_makes_flicks():
@@ -111,11 +112,29 @@ def test_wan_video_workflows_expose_lora_pickers(monkeypatch):
             assert dropdown.default == wf.default_params()[f"lora_{level}"]
 
 
+def test_t2i_wan_offers_t2v_wans_lora_rows_after_composition_focus(monkeypatch):
+    offered = []
+    monkeypatch.setattr(lora_rows_module, "list_lora_files",
+                        lambda fallback, **terms: offered.append(terms) or [NO_LORA])
+
+    def lora_labels(wf):
+        labels = [pd.label for pd in wf.param_definitions()]
+        start = labels.index("Composition focus") + 1
+        return [label for label in labels[start:] if "LoRA" in label]
+
+    t2v_labels, t2v_offers = lora_labels(Wan22T2vWorkflow()), offered[:]
+    offered.clear()
+    labels = [pd.label for pd in Wan22T2iWorkflow().param_definitions()]
+
+    assert labels[labels.index("Composition focus") + 1:][:len(t2v_labels)] == t2v_labels
+    assert offered == t2v_offers
+
+
 def test_wan_video_workflows_bypass_a_none_lora(monkeypatch):
     def lora_count(payload):
         return sum(n["class_type"] == "LoraLoaderModelOnly" for n in payload.values())
 
-    for wf in (Wan22I2vWorkflow(), Wan22Flf2vLoopWorkflow()):
+    for wf in (Wan22I2vWorkflow(), Wan22Flf2vLoopWorkflow(), Wan22T2iWorkflow()):
         base = dict(wf.default_params(), lora_high="hi.safetensors", lora_low="lo.safetensors")
 
         both = wf.build_api_payload(base)

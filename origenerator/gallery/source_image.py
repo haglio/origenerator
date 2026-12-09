@@ -92,7 +92,20 @@ def rebuildable_source_image_id_in(row: dict, image_index: dict) -> str | None:
 
 
 def _start_frame_of(row: dict) -> str | None:
-    return parse_params(row.get("params_json")).get("input_image")
+    given = parse_params(row.get("params_json")).get("input_image")
+    if given or not keeps_its_own_starting_frame(row):
+        return given
+    return starting_frame_name(row["prompt_id"])
+
+
+def keeps_its_own_starting_frame(row: dict) -> bool:
+    workflow = _registered(row.get("workflow_name"))
+    return (made_here(row) and workflow is not None and workflow.output_type == MediaType.VIDEO
+            and not workflow.starts_from_an_image())
+
+
+def starting_frame_name(video_id: str) -> str:
+    return f"{video_id}.jpg"
 
 
 def image_lent_by(prompt_id: str, row_of: Callable[[str], dict | None],
@@ -158,7 +171,8 @@ def was_made_from(video: dict, image: dict) -> bool:
 
 def was_taken_from(frame: dict, video: dict) -> bool:
     return (source_of(frame) == GenerationSource.STARTING_FRAME
-            and source_of(video) == GenerationSource.OUTSIDE)
+            and (source_of(video) == GenerationSource.OUTSIDE
+                 or keeps_its_own_starting_frame(video)))
 
 
 def inherits_image_actions(video: dict, start_image: dict | None) -> bool:

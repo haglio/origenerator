@@ -19,13 +19,13 @@ from origenerator.gui.saved_tabs import parse_tabs_state
 from origenerator.item_actions import actions_of
 from origenerator.media import MediaType
 from origenerator.outside_videos import (
-    FrameFolders,
     Lent,
     Made,
     OutsideVideo,
     Record,
     rows_bringing_in,
 )
+from origenerator.starting_frames import FrameFolders
 from origenerator.workflows import WORKFLOW_REGISTRY, workflow_named
 from origenerator.workflows.outside import VideoKind, outside_workflow
 from tests.comfyui_folders import SUITE_FOLDERS

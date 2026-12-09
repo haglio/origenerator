@@ -34,7 +34,6 @@ from origenerator.item_names import ItemNames
 from origenerator.media import MediaType
 from origenerator.output_places import OutputPlaces
 from origenerator.outside_videos import (
-    FrameFolders,
     Made,
     OutsideVideo,
     Places,
@@ -51,6 +50,7 @@ from origenerator.outside_videos import (
 )
 from origenerator.provenance import stamp_unstamped
 from origenerator.relocate import relocate_moved_outputs
+from origenerator.starting_frames import FrameFolders
 from origenerator.thumbnail import animated_thumbnail_path
 from origenerator.workflows.outside import outside_source, outside_workflow
 from tests.media_files import write_mp4

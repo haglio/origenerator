@@ -134,6 +134,18 @@ def test_finished_names_the_folder_and_the_generation(qtbot, tmp_path):
     assert finished == [("k", prompt_id)]
 
 
+def test_a_video_that_lands_is_handed_on_to_be_given_its_starting_frame(qtbot, tmp_path):
+    given = []
+    queue = JobQueue(Database(tmp_path / "test.db"), _client(), give_starting_frame=given.append)
+    t2v = WORKFLOW_REGISTRY["wan22_t2v"]
+    queue.start_prepared("k", t2v, dict(t2v.default_params()))
+    prompt_id = queue.job_for("k").prompt_id
+
+    queue.job_for("k").finished.emit([{"filename": "out.mp4"}], None, 1.0)
+
+    assert given == [prompt_id]
+
+
 def test_start_prepared_records_the_callers_source(qtbot, tmp_path):
     client = _client()
     db = Database(tmp_path / "test.db")

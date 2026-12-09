@@ -103,8 +103,9 @@ from origenerator.item_names import ItemNames
 from origenerator.library_views import NO_VIEWS, TabViews
 from origenerator.media import ItemType, MediaType
 from origenerator.output_places import OutputPlaces
-from origenerator.outside_videos import FrameFolders, OutsideVideo, Record, rows_bringing_in
+from origenerator.outside_videos import OutsideVideo, Record, rows_bringing_in
 from origenerator.prompt_tokens import CUT_OFF, READ_IN_PIECES
+from origenerator.starting_frames import FrameFolders
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.base import story_of
 from origenerator.workflows.derived_size import scale_to_total_pixels

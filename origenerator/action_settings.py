@@ -9,6 +9,7 @@ from origenerator.action_vocabulary import vocabulary
 from origenerator.animation_names import Animation, animation_of, named
 from origenerator.content import item_words, load_content
 from origenerator.media import ItemType, MediaType
+from origenerator.stored_params import parse_params
 
 _CONTENT = load_content()
 
@@ -74,12 +75,7 @@ def _hashable(value):
 
 
 def _settings_signature(row: dict):
-    try:
-        params = json.loads(row.get("params_json") or "{}")
-    except (json.JSONDecodeError, TypeError):
-        params = {}
-    if not isinstance(params, dict):
-        params = {}
+    params = parse_params(row.get("params_json"))
     settings = tuple(sorted(
         (k, _hashable(v)) for k, v in params.items() if k not in _SETTINGS_EXCLUDE
     ))

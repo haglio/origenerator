@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import json
+from origenerator.stored_params import parse_params
 
 Path = tuple[str, str, str]
 
@@ -37,7 +37,7 @@ class DefaultAnimationSettingsSession:
         sample = self.sample
         if sample is not None:
             return {"workflow": sample.get("workflow_name") or "",
-                    "params": _params(sample)}
+                    "params": parse_params(sample.get("params_json"))}
         return self._pinned(here[1], here[0])
 
     @property
@@ -84,9 +84,3 @@ class DefaultAnimationSettingsSession:
         self._at = min(len(self._paths), self._at + 1)
 
 
-def _params(row: dict) -> dict:
-    try:
-        held = json.loads(row.get("params_json") or "{}")
-    except (json.JSONDecodeError, TypeError):
-        return {}
-    return held if isinstance(held, dict) else {}

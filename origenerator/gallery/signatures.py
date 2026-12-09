@@ -7,6 +7,7 @@ from app_support.comfy_file_refs import frame_name
 
 from origenerator.media import MediaType
 from origenerator.output_files import READINGS_KEPT
+from origenerator.stored_params import parse_params
 from origenerator.workflows import UNRECORDED_VERSIONS, WORKFLOW_REGISTRY, workflow_named
 from origenerator.workflows.lora_rows import strength_key_of
 from origenerator.workflows.model_files import is_no_lora
@@ -16,16 +17,6 @@ INSTANCE_KEYS = frozenset({"seed", "noise_seed", "audio_seed", "input_image"})
 ENHANCE_KEYS = frozenset({"enhance", "enhance_scale", "enhance_steps", "enhance_denoise"})
 
 GENERATION_SEED_KEYS = ("noise_seed", "seed")
-
-
-def parse_params(params_json: str | None) -> dict:
-    if not params_json:
-        return {}
-    try:
-        params = json.loads(params_json)
-    except (json.JSONDecodeError, TypeError):
-        return {}
-    return params if isinstance(params, dict) else {}
 
 
 def generation_seed(row: dict) -> str | None:

@@ -4,6 +4,7 @@ import json
 from functools import lru_cache
 from types import MappingProxyType
 
+from origenerator.stored_params import parse_params
 from origenerator.workflows.derived_size import measure_derived_size
 from origenerator.workflows.pose_transfer import POSE_TRANSFER, STRUCTURE_IMAGE
 
@@ -32,13 +33,9 @@ def _as_posed_t2i(params: dict) -> dict:
 def as_current(row: dict) -> dict:
     if row.get("workflow_name") != _POSE_TRANSFER_WORKFLOW:
         return row
-    try:
-        params = json.loads(row.get("params_json") or "{}")
-    except (TypeError, ValueError):
-        params = {}
     name, version = _POSE_TRANSFER_READS_AS
     return {**row, "workflow_name": name, "workflow_version": version, _MADE_BY: _POSE_TRANSFER_WORKFLOW,
-            "params_json": json.dumps(_as_posed_t2i(params if isinstance(params, dict) else {}))}
+            "params_json": json.dumps(_as_posed_t2i(parse_params(row.get("params_json"))))}
 
 
 def made_by_a_retired_workflow(row: dict) -> bool:

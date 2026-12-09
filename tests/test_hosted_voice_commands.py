@@ -10,6 +10,7 @@ from origenerator.voice import hosted
 from origenerator.voice.app_commands import AppCommand, match_app_command, spoken_phrases
 from origenerator.voice.commands import hosted_phrases
 from origenerator.voice.dictation import LEAD_WORDS, request_bias
+from origenerator.voice.written import as_the_app_writes_it
 
 
 def _told() -> dict:
@@ -26,7 +27,17 @@ def test_a_hosting_session_is_told_the_phrases_the_openers_the_hint_the_lock_and
         "lock_phrases": sorted(phrase for phrase in spoken_phrases()
                                if match_app_command(phrase) is AppCommand.LOCK),
         "labels_heard_as": {name: list(forms) for name, forms in actions_heard_as().items()},
+        "written_as": {phrase: as_the_app_writes_it(phrase) for phrase in sorted(hosted_phrases())
+                       if as_the_app_writes_it(phrase) != phrase},
     }
+
+
+def test_a_hosting_session_is_told_how_this_app_writes_an_action_heard_by_another_spelling(
+        monkeypatch):
+    monkeypatch.setattr("origenerator.action_vocabulary.load_content", lambda: {"video_actions": {
+        "buttons": {"Alpha": ["alpha"]}, "heard_as": {"Alpha": ["al fa"]}}})
+
+    assert _told()["written_as"]["animate as al fa"] == "animate as Alpha"
 
 
 def test_the_words_for_the_lock_a_hosting_session_is_told_of_take_in_hold():

@@ -28,6 +28,12 @@ class SetterWords(NamedTuple):
     def heard(self, text: str) -> Heard | None:
         return self.meanings.get(" ".join(words(text)))
 
+    def spelled(self, text: str) -> str | None:
+        heard = self.heard(text)
+        if heard is None:
+            return None
+        return heard.button or " ".join(words(text))
+
 
 def setter_words(named: Vocabulary) -> SetterWords:
     meanings = {said: Heard(does) for said, does in _UNDER_THE_BUTTONS.items()}
@@ -40,3 +46,8 @@ def setter_words(named: Vocabulary) -> SetterWords:
 def setter_phrases() -> frozenset[str]:
     return frozenset().union(*(setter_words(vocabulary(side)).phrases
                                for side in (MediaType.IMAGE, MediaType.VIDEO)))
+
+
+def setter_spelling(text: str) -> str | None:
+    return next((spelled for side in (MediaType.IMAGE, MediaType.VIDEO)
+                 if (spelled := setter_words(vocabulary(side)).spelled(text)) is not None), None)

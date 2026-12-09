@@ -229,11 +229,16 @@ class DropZone(DropZones):
         browsing = self._offers_to_browse()
         set_style_property(self._label, BROWSING, browsing)
         if self._current_id is None:
-            self._label.setText(BROWSE if browsing else placeholder_for(self._kind))
+            self._label.setText(self._empty_words(browsing))
         if browsing or (self.isEnabled() and self._leads_somewhere()):
             self.setCursor(Qt.CursorShape.PointingHandCursor)
         else:
             self.unsetCursor()
+
+    def _empty_words(self, browsing: bool) -> str:
+        if not self.isEnabled():
+            return ""
+        return BROWSE if browsing else placeholder_for(self._kind)
 
     def _offers_to_browse(self) -> bool:
         return self._answers_the_pointer() and self._current_id is None and self._browse is not None

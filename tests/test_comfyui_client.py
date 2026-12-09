@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import logging
-import socket
 import struct
 
 from app_support.threading_utils import wait_until
@@ -12,14 +11,9 @@ from origenerator import comfyui_client
 from origenerator.comfyui_api import ComfyUIApi
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.comfyui_inputs import ComfyFolders
+from origenerator.gui.off_the_machine import a_port_nothing_answers_on
 from origenerator.output_places import OutputPlaces
 from tests.comfyui_folders import SUITE_FOLDERS
-
-
-def a_free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
 
 
 def test_stop_interrupts_reconnect_sleep_promptly(qtbot):
@@ -34,7 +28,7 @@ def test_stop_interrupts_reconnect_sleep_promptly(qtbot):
 
 def test_a_comfyui_not_up_yet_is_said_once_and_never_warned_of(qtbot, caplog, monkeypatch):
     monkeypatch.setattr(comfyui_client, "RECONNECT_S", 0.01)
-    client = ComfyUIClient(host="127.0.0.1", port=a_free_port(), folders=SUITE_FOLDERS)
+    client = ComfyUIClient(host="127.0.0.1", port=a_port_nothing_answers_on(), folders=SUITE_FOLDERS)
     refusals = []
     client.disconnected.connect(lambda: refusals.append(1))
     with caplog.at_level(logging.INFO, logger=comfyui_client.__name__):
@@ -57,7 +51,7 @@ def test_a_comfyui_too_busy_to_answer_a_ping_keeps_its_connection(qtbot, monkeyp
         raise OSError("refused")
 
     monkeypatch.setattr(websockets, "connect", connect)
-    client = ComfyUIClient(host="127.0.0.1", port=a_free_port(), folders=SUITE_FOLDERS)
+    client = ComfyUIClient(host="127.0.0.1", port=a_port_nothing_answers_on(), folders=SUITE_FOLDERS)
     client.start()
     wait_until(lambda: asked, pump=QApplication.processEvents)
     client.stop()

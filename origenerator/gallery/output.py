@@ -92,13 +92,18 @@ def counted_of(count: int, kind: str | None) -> str:
     return f"{count} {one if count == 1 else many}"
 
 
-@lru_cache(maxsize=READINGS_KEPT)
 def _media_type_of(output_files: str | None, workflow_name: str | None) -> MediaType:
+    return (_media_type_of_files(output_files) or workflow_output_type(workflow_name)
+            or MediaType.IMAGE)
+
+
+@lru_cache(maxsize=READINGS_KEPT)
+def _media_type_of_files(output_files: str | None) -> MediaType | None:
     for f in parse_file_list(output_files):
         inferred = media_type_from_filename(f.get("filename", ""))
         if inferred:
             return inferred
-    return workflow_output_type(workflow_name) or MediaType.IMAGE
+    return None
 
 
 def output_file_path(file: dict, places: OutputPlaces) -> Path:

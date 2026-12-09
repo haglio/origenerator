@@ -259,6 +259,15 @@ def test_media_type_of_row_falls_back_to_registry_without_output_files():
     assert media_type_of_row(_row(workflow_name="wan22_i2v")) == "video"
 
 
+def test_a_waiting_rows_kind_follows_the_forms_this_copy_has_now(monkeypatch):
+    waiting = _row(workflow_name="wan22_i2v", output_files=None)
+    with monkeypatch.context() as without_the_form:
+        without_the_form.delitem(WORKFLOW_REGISTRY, "wan22_i2v")
+        assert media_type_of_row(dict(waiting)) == "image"
+
+    assert media_type_of_row(dict(waiting)) == "video"
+
+
 def test_media_type_of_row_falls_back_to_output_filename_for_unknown_workflow():
     img = _row(workflow_name="unknown",
                output_files=json.dumps([{"filename": "mystery_00001.png"}]))

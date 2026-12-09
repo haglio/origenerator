@@ -312,6 +312,36 @@ def test_an_item_the_retired_pose_transfer_made_keeps_the_name_it_had(tmp_path, 
     assert names.of("old") == item_name(ItemNumber(its_old_folder, 3))
 
 
+@pytest.mark.parametrize("name", ["sdxl_t2i", "krea2_t2i", "wan22_t2i"])
+def test_an_item_made_with_pose_transfer_on_keeps_the_name_it_had(name):
+    db = database_of([{"prompt_id": "posed", "workflow_name": name,
+                       "workflow_version": WORKFLOW_REGISTRY[name].version, "status": "completed",
+                       "output_files": json.dumps([{"filename": "posed.png", "subfolder": ""}]),
+                       "params_json": json.dumps({"pose_transfer": True,
+                                                  "structure_image": "pose_source.png"})}])
+    the_folder_it_was_named_in = f"image/{name}/0123456789ab"
+    db.record_item_numbers({"posed": (the_folder_it_was_named_in, 3)})
+
+    names = ItemNames.from_rows(db, db.list_generations())
+
+    assert names.of("posed") == item_name(ItemNumber(the_folder_it_was_named_in, 3)), (
+        "the user asked that items made with pose transfer on keep their names (2026-12-08)")
+
+
+def test_an_item_made_with_pose_transfer_on_keeps_its_name_while_it_is_in_trash():
+    posed = {"prompt_id": "posed", "workflow_name": "sdxl_t2i", "workflow_version": "v004",
+             "status": "completed", "source": "generated",
+             "output_files": json.dumps([{"filename": "posed.png", "subfolder": ""}]),
+             "params_json": json.dumps({"pose_transfer": True, "structure_image": "pose_source.png"})}
+    db = database_of([])
+    db.record_item_numbers({"posed": ("image/sdxl_t2i/0123456789ab", 3)})
+    names = ItemNames(db)
+
+    names.take([], [posed], {})
+
+    assert names.of("posed") == item_name(ItemNumber("image/sdxl_t2i/0123456789ab", 3))
+
+
 def _krea_posed(**changed) -> tuple[dict, dict]:
     wf = WORKFLOW_REGISTRY["krea2_t2i"]
     params = {**wf.default_params(), "positive_prompt": "a dancer on a rooftop",

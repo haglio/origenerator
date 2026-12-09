@@ -118,10 +118,10 @@ class LibrarySnapshot:
                     readings=self.readings))
         return self._drawn[shape][1]
 
-    def leaf_folders(self, shapes) -> dict[str, list[dict]]:
+    def leaf_folders(self, shapes, keys) -> dict[str, list[dict]]:
         held: dict[str, dict[str, dict]] = {}
         for shape in shapes:
-            for leaf in gallery.leaf_folders(self.tree(shape)):
+            for leaf in gallery.leaf_folders(self.tree(shape), keys):
                 held.setdefault(leaf.key, {}).update(
                     (row["prompt_id"], row) for row in leaf.rows)
         return {key: list(rows.values()) for key, rows in held.items()}

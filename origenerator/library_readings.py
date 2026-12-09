@@ -216,8 +216,8 @@ class LibraryReadings:
         return gallery.folder_key_for(workflow_name, params, self.reading.image_index,
                                       workflow_version)
 
-    def leaf_folders(self) -> dict[str, list[dict]]:
-        return self.reading.leaf_folders(self._shapes)
+    def leaf_folders(self, keys) -> dict[str, list[dict]]:
+        return self.reading.leaf_folders(self._shapes, keys)
 
     def folder_meta_edited(self) -> None:
         self._fingerprint = (self._fingerprint[0], _folder_meta_fingerprint(self.folder_meta))

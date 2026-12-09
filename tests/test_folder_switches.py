@@ -23,8 +23,9 @@ class _Library:
         self.folder_meta: dict[str, dict] = {}
         self.reading = SimpleNamespace(highest_id=41)
 
-    def leaf_folders(self):
-        return {"leaf": [{"prompt_id": "a"}, {"prompt_id": "b", "favorite": 1}]}
+    def leaf_folders(self, keys):
+        held = {"leaf": [{"prompt_id": "a"}, {"prompt_id": "b", "favorite": 1}]}
+        return {key: rows for key, rows in held.items() if key in keys}
 
 
 _KEPT = gallery.EnhanceSettings(params={**gallery.EnhanceSettings().params,

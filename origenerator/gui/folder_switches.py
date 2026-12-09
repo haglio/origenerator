@@ -69,7 +69,7 @@ class FolderSwitches:
 
     def favorite_what_is_in(self, key: str) -> None:
         self._host.set_items_favorite(
-            [row["prompt_id"] for row in self._library.leaf_folders().get(key, [])
+            [row["prompt_id"] for row in self._library.leaf_folders({key}).get(key, [])
              if not row.get("favorite")], True)
 
     def set_enhancing(self, key: str, on: bool,
@@ -78,7 +78,7 @@ class FolderSwitches:
         settings = (settings or self._enhance.settings) if on else None
         self._keep_enhance(key, after_id, settings)
         if on:
-            self._enhance.enhance_what_awaits(self._library.leaf_folders().get(key, []),
+            self._enhance.enhance_what_awaits(self._library.leaf_folders({key}).get(key, []),
                                               settings)
 
     def _keep_enhance(self, key: str, after_id: int | None,
@@ -132,8 +132,7 @@ class FolderSwitches:
                                                     or self._takes_up_older_favorites))}
         if not switched_on:
             return
-        leaves = {key: rows for key, rows in self._library.leaf_folders().items()
-                  if key in switched_on}
+        leaves = self._library.leaf_folders(switched_on)
         found = arrivals_in(
             leaves, meta, older_favorites=self._takes_up_older_favorites,
             would_enhance=lambda key, row: self._enhance.would_enhance(

@@ -146,11 +146,12 @@ def test_a_waiting_job_whose_settings_change_is_news(tmp_path):
 
 def test_the_leaf_folders_are_those_of_the_sides_the_last_read_was_taken_for(tmp_path):
     readings, _db, _published = _readings(tmp_path, _image("a"), _image("b"))
-    assert readings.leaf_folders() == {}
+    assert readings.leaf_folders({"any folder"}) == {}
 
     readings.take(*readings.read(), _SHAPES)
 
-    [in_the_one_leaf] = readings.leaf_folders().values()
+    keys = {leaf.key for shape in _SHAPES for leaf in gallery.leaf_folders(readings.reading.tree(shape))}
+    [in_the_one_leaf] = readings.leaf_folders(keys).values()
     assert sorted(row["prompt_id"] for row in in_the_one_leaf) == ["a", "b"]
 
 

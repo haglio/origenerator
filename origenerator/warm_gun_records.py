@@ -12,6 +12,7 @@ from app_support import library_plays
 from app_support.gallery_records import GalleryReading, size_labels
 from app_support.gallery_rows import made_here
 from app_support.kino_folder import is_ai_video
+from app_support.threading_utils import start_daemon_timer
 
 from origenerator import config, content
 from origenerator.evolver_agreement import evolver_checkout, records_folder
@@ -73,10 +74,7 @@ def _files_under(folder: Path) -> Iterator[Path]:
 
 
 def _timer(seconds: float, work: Callable[[], object]) -> Callable[[], None]:
-    timer = threading.Timer(seconds, work)
-    timer.daemon = True
-    timer.start()
-    return timer.cancel
+    return start_daemon_timer(seconds, work).cancel
 
 
 class PhoneRecords:

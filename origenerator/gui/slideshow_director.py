@@ -40,6 +40,9 @@ from origenerator.gallery.collection import (
     ALL_ITEMS_KEY as _ALL_ITEMS_KEY,
 )
 from origenerator.gallery.collection import (
+    ALL_ITEMS_LABEL as _ALL_ITEMS_LABEL,
+)
+from origenerator.gallery.collection import (
     FAVORITES_KEY as _FAVORITES_KEY,
 )
 from origenerator.gallery.collection import collection as _collection
@@ -86,6 +89,7 @@ from origenerator.gui.slideshow_wiring import (
     DirectorSources,
     DirectorSurroundings,
     HudFacts,
+    Listing,
     Showing,
     SlideshowActions,
 )
@@ -381,8 +385,15 @@ class SlideshowDirector:
         return _PlayedFrom(shaped_key(collection.folder, shape), shape, switch,
                            shaped_key(collection.key, shape))
 
-    def start(self, *, shape: str | None = None):
-        listing = self._listing()
+    def start(self, *, shape: str | None = None) -> bool:
+        return self._start_on(self._listing(), shape)
+
+    def _all_of_the_listed_shape(self, listing: Listing) -> Listing:
+        location = shaped_key(_ALL_ITEMS_KEY, listing.shape) if listing.shape else _ALL_ITEMS_KEY
+        return Listing(location=location, rows=tuple(self.rows_at(location)),
+                       subject=_ALL_ITEMS_LABEL, shape=listing.shape, latest=True)
+
+    def _start_on(self, listing: Listing, shape: str | None) -> bool:
         location, shape, switch, collection_location = self._where_it_would_play(
             listing.location, shape, listing.shape)
         if switch is not None:
@@ -394,7 +405,7 @@ class SlideshowDirector:
             rows = self._in_the_gallerys_order(rows)
         items = self.items_of(rows)
         if not items:
-            return
+            return False
         picked = [] if latest else self._picked_since_the_slideshow_up_opened()
         one_picked = picked[0] if len(picked) == 1 else None
         resume = None if latest else self._place_coming_back_to(location, items)
@@ -409,6 +420,7 @@ class SlideshowDirector:
         logger.info("Slideshow of %s: %d items, %s",
                     listing.subject, len(items),
                     "latest" if latest else "shuffled")
+        return True
 
     def _open_each_shape_on_its_satellite(self, items, rows, location, filters, kwargs):
         opened_on = _item_opened_on(items, kwargs.pop("start", None), None)
@@ -819,7 +831,8 @@ class SlideshowDirector:
         if self._fun_time is None and self._window_up() is None:
             self._asked_for_by_him = False
             try:
-                self.start()
+                if not self.start():
+                    self._start_on(self._all_of_the_listed_shape(self._listing()), None)
                 if self._genau_left.showing:
                     self._show_genau(self.two_screens.slideshow_on())
             finally:

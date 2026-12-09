@@ -36,7 +36,7 @@ from origenerator.voice.commands import (
     spoken_phrases,
 )
 from origenerator.voice.dictation import CANCELED, COMPLETED
-from origenerator.voice.said_actions import action_phrases
+from origenerator.voice.said_actions import NarrowToAction, action_phrases
 from origenerator.voice.slideshow_commands import SlideshowCommand
 from tests.real_db import database_in
 
@@ -486,7 +486,8 @@ def test_words_that_are_no_command_show_for_a_moment_and_are_logged_nowhere(rout
     assert caplog.messages == []
 
 
-@pytest.mark.parametrize(("heard", "shown"), [("h i on", "H I on"), ("Hi on.", "H I on"), ("un park", "unpark")])
+@pytest.mark.parametrize(("heard", "shown"), [("h i on", "H I on"), ("Hi on.", "H I on"), ("un park", "unpark"),
+                                             ("Enhanced off.", "enhanced off")])
 def test_a_heard_command_is_shown_in_the_spelling_the_help_gives_it(router, heard, shown):
     voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=FakeSlideshow()))
 
@@ -517,6 +518,17 @@ def test_enter_accepts_what_the_mic_was_not_sure_of(router):
 
     assert voice.accept()
     assert voice.listener.accepts == 1
+
+
+def test_an_action_heard_by_another_spelling_is_shown_as_the_action_setter_tool_names_it(
+        router, monkeypatch):
+    monkeypatch.setattr("origenerator.action_vocabulary.load_content", lambda: {"image_actions": {
+        "buttons": {"Alpha": ["alpha"]}, "heard_as": {"Alpha": ["al fa"]}}})
+    voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=FakeSlideshow()))
+
+    voice.listener.heard.emit("Al fa.")
+
+    assert slideshows.heard == ["Alpha"]
 
 
 def test_a_transcription_with_no_letters_in_it_says_nothing(router):
@@ -1388,3 +1400,16 @@ def test_a_command_is_answered_as_his_command_so_only_his_words_show(router):
     voice.on_command(SlideshowControl(SlideshowCommand.STOP, None))
 
     assert slideshows.answered_as_his_command == [True]
+
+
+def test_a_command_passed_on_during_omnipause_is_ignored_by_its_action_setter_tool_name(
+        router, monkeypatch):
+    monkeypatch.setattr("origenerator.action_vocabulary.load_content", lambda: {"image_actions": {
+        "buttons": {"Alpha": ["alpha"]}, "heard_as": {"Alpha": ["al fa"]}}})
+    voice, _host, slideshows = router(slideshows=FakeSlideshows(showing=FakeSlideshow()))
+    voice.listener.bare = NarrowToAction("Alpha")
+    voice.room_paused(True, at=5.0)
+
+    voice.run_spoken_command("al fa", said_at=6.0)
+
+    assert slideshows.said[-1] == "ignored during OmniPause: Alpha"

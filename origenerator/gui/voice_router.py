@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 from typing import Protocol
 
-from funestra.as_he_reads_it import as_he_reads_it
 from funestra.main_hud import OSR2_RETRACTED
 from funestra.missed_words import DID_NOT_CATCH_IT, Miss
 from funestra.omnipause import DURING_OMNIPAUSE, VoiceHolds, ignored
@@ -56,7 +55,6 @@ from origenerator.voice.app_commands import (
     BarSetting,
     GoToCollection,
     answered_during,
-    app_command_spelling,
     phrases_heard_only_outright,
     sets_the_osr2s_speed,
 )
@@ -82,6 +80,7 @@ from origenerator.voice.listener import CommandAndRequestListener, Phrases
 from origenerator.voice.said_actions import NarrowToAction, action_phrases, match_an_action
 from origenerator.voice.said_to_a_funestra import ToTheSlideshow
 from origenerator.voice.slideshow_commands import SlideshowCommand
+from origenerator.voice.written import as_the_app_writes_it
 from origenerator.workflows import WORKFLOW_REGISTRY
 
 REQUEST_KIND = "request"
@@ -223,8 +222,7 @@ class VoiceRouter(QObject):
 
     def _on_heard(self, text: str) -> None:
         if any(char.isalpha() for char in text):
-            spelled = gallery.recognized_spelling(text) or app_command_spelling(text) or text
-            self._words = as_he_reads_it(spelled)
+            self._words = as_the_app_writes_it(text)
             self._slideshows.show_his_words(self._words)
 
     def room_paused(self, paused: bool, *, at: float) -> None:
@@ -251,7 +249,7 @@ class VoiceRouter(QObject):
         return app_command_with_orientation(text) or match_an_action(text)
 
     def run_spoken_command(self, text: str, said_at: float | None = None) -> bool:
-        self._words = as_he_reads_it(app_command_spelling(text) or text)
+        self._words = as_the_app_writes_it(text)
         with answering_what_he_said():
             return self._run_what_he_said(text, said_at)
 

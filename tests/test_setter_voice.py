@@ -40,3 +40,19 @@ def test_what_the_setter_tool_does_not_know_it_does_not_hear():
 def test_the_words_it_listens_for_are_every_one_it_knows():
     assert _words().phrases >= {"alpha", "al fa", "beta plus gamma", "skip", "same as last",
                                 "trash"}
+
+
+def test_a_button_heard_by_another_spelling_is_written_as_the_setter_tool_names_it():
+    assert _words().spelled("al fa") == "alpha"
+
+
+def test_a_button_joined_with_a_plus_is_written_with_its_plus():
+    assert _words().spelled("beta plus gamma") == "beta + gamma"
+
+
+def test_the_words_under_the_buttons_are_written_as_said():
+    assert _words().spelled("Same as last.") == "same as last"
+
+
+def test_words_the_setter_tool_does_not_know_have_no_spelling_of_its():
+    assert _words().spelled("go to all") is None

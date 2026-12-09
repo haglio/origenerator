@@ -3,22 +3,19 @@ from __future__ import annotations
 import json
 import logging
 import queue
+import threading
 import time
 
 import pytest
 from app_support.file_channel import consume_command_file
-from app_support.osr2_device import SILENT_ONCE_OFF_S, Osr2Mode, Osr2Trouble
+from app_support.osr2_device import Osr2Mode, Osr2Trouble
 from app_support.osr2_hold import PARK
 from app_support.osr2_slot import Osr2Slot
 from app_support.osr2_turn_off_reminder import what_closed
 from app_support.state_files import (
     BROKER_CMD,
-    BROKER_HEARTBEAT,
-    BROKER_MODE,
-    OSR2_NOT_FOUND,
-    OSR2_SERIAL_RX,
 )
-from app_support.testing import osr2_slot_at
+from app_support.testing import a_broker_says, osr2_slot_at
 from app_support.threading_utils import start_daemon_thread
 from funestra.broker import CONTRACT_FILE
 from funestra.testing import broker_pressed
@@ -26,11 +23,11 @@ from funestra.testing import broker_pressed
 from origenerator.osr2 import (
     Osr2Broker,
     ask_for_the_turn_off_reminder,
-    broker_running,
-    device_mode,
-    device_trouble,
+    device,
     format_position,
+    listen_to_the_broker,
     press_the_broker,
+    what_the_broker_says,
 )
 
 
@@ -95,41 +92,33 @@ def test_an_app_that_does_not_want_the_osr2_sends_it_nothing(the_brokers_slot):
     assert slot.holder is None
 
 
-def _rx(tmp_path, stamped=None):
-    if stamped is not None:
-        (tmp_path / OSR2_SERIAL_RX).write_text(str(stamped), encoding="utf-8")
-    return tmp_path
+def test_no_broker_means_the_osr2_is_off_and_the_broker_is_down(tmp_path):
+    assert device(what_the_broker_says(state_dir=tmp_path)) == (Osr2Mode.OFF, None, False)
 
 
-def test_the_device_having_spoken_recently_means_it_is_there(tmp_path):
-    assert device_mode(now=1000.0, state_dir=_rx(tmp_path, 995.0)) is Osr2Mode.CONTROLLED
+def test_the_osr2_is_what_the_broker_says_it_is(tmp_path):
+    a_broker_says(tmp_path, Osr2Mode.CONTROLLED)
+
+    assert device(what_the_broker_says(state_dir=tmp_path)) == (Osr2Mode.CONTROLLED, None, True)
 
 
-def test_a_device_that_has_gone_quiet_reads_as_off(tmp_path):
-    assert device_mode(now=1000.0, state_dir=_rx(tmp_path, 960.0)) is Osr2Mode.OFF
+def test_a_broker_that_cannot_find_the_osr2_says_why_it_is_unheard_and_still_runs(tmp_path):
+    a_broker_says(tmp_path, Osr2Mode.OFF, trouble=Osr2Trouble.NOT_FOUND, connected=False)
+
+    assert device(what_the_broker_says(state_dir=tmp_path)) == (
+        Osr2Mode.OFF, Osr2Trouble.NOT_FOUND, True)
 
 
-def test_nothing_stamped_at_all_reads_as_off(tmp_path):
-    assert device_mode(now=1000.0, state_dir=_rx(tmp_path)) is Osr2Mode.OFF
-    assert device_mode(now=1000.0, state_dir=_rx(tmp_path, "just now")) is Osr2Mode.OFF
+def test_listening_to_the_broker_hears_what_it_says_next(tmp_path):
+    heard = threading.Event()
+    hearing = listen_to_the_broker(heard.set, state_dir=tmp_path)
+    try:
+        a_broker_says(tmp_path, Osr2Mode.AUTO)
 
-
-def test_a_device_silent_for_the_whole_shared_window_reads_as_off(tmp_path):
-    assert device_mode(now=1000.0, state_dir=_rx(tmp_path, 1000.0 - SILENT_ONCE_OFF_S)) is Osr2Mode.OFF
-
-
-def test_a_broker_that_cannot_find_the_osr2_says_why_it_is_unheard(tmp_path):
-    (tmp_path / OSR2_NOT_FOUND).write_text("999.5", encoding="utf-8")
-
-    assert device_trouble(now=1000.0, state_dir=tmp_path) is Osr2Trouble.NOT_FOUND
-
-
-def test_the_broker_is_running_while_its_heartbeat_in_the_shared_directory_is_fresh(tmp_path):
-    assert not broker_running(now=1000.0, state_dir=tmp_path)
-
-    (tmp_path / BROKER_HEARTBEAT).write_text("999.0", encoding="utf-8")
-
-    assert broker_running(now=1000.0, state_dir=tmp_path)
+        heard.wait()
+        assert hearing.latest.mode is Osr2Mode.AUTO
+    finally:
+        hearing.close()
 
 
 def test_closing_asks_the_broker_to_remind_him_to_turn_the_osr2_off_naming_origenerator(
@@ -164,9 +153,3 @@ def test_an_app_named_no_port_reaches_the_brokers_own_slot(the_brokers_slot):
             assert _first_line_handed_on(broker, lines)[0] == "origenerator"
         finally:
             broker.close()
-
-
-def test_a_device_running_its_own_auto_mode_reads_as_auto(tmp_path):
-    (tmp_path / BROKER_MODE).write_text("1", encoding="utf-8")
-
-    assert device_mode(now=1000.0, state_dir=_rx(tmp_path, 995.0)) is Osr2Mode.AUTO

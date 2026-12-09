@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import itertools
+import os
 import random
 
 import pytest
+from app_support.broker_state import BrokerState
 from app_support.osr2_device import Osr2Mode, Osr2Trouble
 from funestra import drive_layout
 from funestra.hud_osr2 import state_for
@@ -42,6 +44,41 @@ def _controls(qtbot, motion=None, control=None):
     controls = Osr2Controls(motion, control=control)
     qtbot.addWidget(controls)
     return controls, motion
+
+
+def _said(mode, *, trouble=None) -> BrokerState:
+    return BrokerState(pid=os.getpid(), mode=mode, trouble=trouble)
+
+
+class _ABroker:
+    def __init__(self, said: BrokerState | None) -> None:
+        self.latest = said
+        self.asked = 0
+        self.listening = False
+        self._news = None
+
+    def ask(self, **_kw) -> BrokerState | None:
+        self.asked += 1
+        return self.latest
+
+    def listen(self, on_news, **_kw) -> _ABroker:
+        self._news, self.listening = on_news, True
+        return self
+
+    def close(self) -> None:
+        self.listening = False
+
+    def says(self, said: BrokerState | None) -> None:
+        self.latest = said
+        if self.listening:
+            self._news()
+
+
+def _a_broker(monkeypatch, said: BrokerState | None) -> _ABroker:
+    broker = _ABroker(said)
+    monkeypatch.setattr("origenerator.osr2.what_the_broker_says", broker.ask)
+    monkeypatch.setattr("origenerator.osr2.listen_to_the_broker", broker.listen)
+    return broker
 
 
 def _press(controls, action):
@@ -115,7 +152,7 @@ def test_the_osr2_controls_declare_the_buttons_this_app_answers(qtbot):
 @pytest.mark.parametrize("running", [True, False])
 def test_the_broker_button_is_lit_while_the_broker_runs_and_red_while_it_does_not(
         qtbot, monkeypatch, running):
-    monkeypatch.setattr("origenerator.osr2.broker_running", lambda: running)
+    _a_broker(monkeypatch, _said(Osr2Mode.OFF) if running else None)
     controls, _motion = _controls(qtbot)
 
     controls.drawing()
@@ -475,49 +512,44 @@ def test_an_osr2_the_broker_cannot_hear_says_why_and_drives_nothing(qtbot, troub
     assert not hud.drive.live
 
 
-def test_the_panel_redraws_once_the_device_switches_under_what_it_drew(qtbot):
-    device = {"on": False}
-    controls = Osr2Controls(FakeMotion(),
-                        device=lambda: Osr2Mode.CONTROLLED if device["on"] else Osr2Mode.OFF,
-                        control=FakeControl(state=OSR2_PARKED))
-    qtbot.addWidget(controls)
-    controls.drawing()
-
-    assert controls._redraw_if_the_device_switched() is False
-    device["on"] = True
-    assert controls._redraw_if_the_device_switched() is True
-
-
-def test_the_panel_redraws_once_the_broker_starts_or_stops(qtbot, monkeypatch):
-    running = {"now": True}
-    monkeypatch.setattr("origenerator.osr2.broker_running", lambda: running["now"])
+def test_the_panel_redraws_once_the_broker_says_the_device_switched(qtbot, monkeypatch):
+    broker = _a_broker(monkeypatch, _said(Osr2Mode.OFF))
     controls, _motion = _controls(qtbot, control=FakeControl(state=OSR2_PARKED))
-    controls.drawing()
+    controls.show()
 
-    assert controls._redraw_if_the_device_switched() is False
-    running["now"] = False
-    assert controls._redraw_if_the_device_switched() is True
+    broker.says(_said(Osr2Mode.CONTROLLED))
 
-
-def test_the_panel_redraws_once_the_broker_says_why_it_cannot_hear_the_osr2(qtbot):
-    trouble = {"now": None}
-    controls = Osr2Controls(FakeMotion(), device=lambda: Osr2Mode.OFF,
-                        trouble=lambda: trouble["now"], control=FakeControl(state=OSR2_PARKED))
-    qtbot.addWidget(controls)
-    controls.drawing()
-
-    assert controls._redraw_if_the_device_switched() is False
-    trouble["now"] = Osr2Trouble.NOT_FOUND
-    assert controls._redraw_if_the_device_switched() is True
+    assert controls.situation().device is Osr2Mode.CONTROLLED
 
 
-def test_the_panel_watches_the_device_for_as_long_as_it_is_shown(qtbot):
+def test_the_panel_redraws_once_the_broker_stops(qtbot, monkeypatch):
+    broker = _a_broker(monkeypatch, _said(Osr2Mode.OFF))
+    controls, _motion = _controls(qtbot, control=FakeControl(state=OSR2_PARKED))
+    controls.show()
+
+    broker.says(None)
+
+    assert controls.situation().broker_running is False
+
+
+def test_the_panel_redraws_once_the_broker_says_why_it_cannot_hear_the_osr2(qtbot, monkeypatch):
+    broker = _a_broker(monkeypatch, _said(Osr2Mode.OFF))
+    controls, _motion = _controls(qtbot, control=FakeControl(state=OSR2_PARKED))
+    controls.show()
+
+    broker.says(_said(Osr2Mode.OFF, trouble=Osr2Trouble.NOT_FOUND))
+
+    assert controls.situation().trouble is Osr2Trouble.NOT_FOUND
+
+
+def test_the_panel_listens_to_the_broker_for_as_long_as_it_is_shown(qtbot, monkeypatch):
+    broker = _a_broker(monkeypatch, _said(Osr2Mode.OFF))
     controls, _motion = _controls(qtbot, control=FakeControl(state=OSR2_PARKED))
 
     controls.show()
-    assert controls._device_watch.isActive()
+    assert broker.listening
     controls.hide()
-    assert not controls._device_watch.isActive()
+    assert not broker.listening
 
 
 def _first_named_button(controls) -> tuple[int, int, int, int]:
@@ -704,16 +736,14 @@ def test_with_the_osr2_running_its_own_auto_mode_the_line_says_auto(qtbot):
     assert osr2_controls_hud(motion, Osr2Situation(device=Osr2Mode.AUTO)).main_hud_model.osr2 is Osr2State.AUTO
 
 
-def test_the_panel_redraws_once_the_osr2_goes_into_its_own_auto_mode(qtbot):
-    device = {"mode": Osr2Mode.CONTROLLED}
-    controls = Osr2Controls(FakeMotion(), device=lambda: device["mode"],
-                        control=FakeControl(state=OSR2_DRIVING))
-    qtbot.addWidget(controls)
-    controls.drawing()
+def test_the_panel_redraws_once_the_osr2_goes_into_its_own_auto_mode(qtbot, monkeypatch):
+    broker = _a_broker(monkeypatch, _said(Osr2Mode.CONTROLLED))
+    controls, _motion = _controls(qtbot, control=FakeControl(state=OSR2_DRIVING))
+    controls.show()
 
-    device["mode"] = Osr2Mode.AUTO
+    broker.says(_said(Osr2Mode.AUTO))
 
-    assert controls._redraw_if_the_device_switched() is True
+    assert controls.situation().device is Osr2Mode.AUTO
 
 
 def test_post_device_action_answers_true_for_a_consoles_verb_so_a_hud_can_route_the_rest():
@@ -743,23 +773,11 @@ def test_the_panel_follows_the_device_again_once_the_app_has_finished_re_aiming_
     assert controls._repaint.isActive()
 
 
-def test_repaints_draw_the_device_the_last_watch_read_without_reading_it_again(qtbot):
-    asked = []
-    controls = Osr2Controls(FakeMotion(), device=lambda: asked.append(1) or Osr2Mode.OFF,
-                            trouble=lambda: None)
-    qtbot.addWidget(controls)
+def test_repaints_draw_the_device_the_broker_last_said_without_asking_again(qtbot, monkeypatch):
+    broker = _a_broker(monkeypatch, _said(Osr2Mode.OFF))
+    controls, _motion = _controls(qtbot)
 
     for _ in range(5):
         controls.drawing()
 
-    assert len(asked) == 1
-
-
-def test_the_watch_hands_the_next_repaint_the_device_it_found_switched(qtbot):
-    modes = iter([Osr2Mode.OFF, Osr2Mode.CONTROLLED])
-    controls = Osr2Controls(FakeMotion(), device=lambda: next(modes), trouble=lambda: None)
-    qtbot.addWidget(controls)
-    controls.drawing()
-
-    assert controls._redraw_if_the_device_switched() is True
-    assert controls.situation().device == Osr2Mode.CONTROLLED
+    assert broker.asked == 1

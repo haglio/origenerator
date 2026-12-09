@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import errno
+import os
 import socket
 import urllib.error
 import urllib.parse
@@ -8,6 +9,8 @@ import urllib.request
 import winsound
 
 from app_support import win32 as windows_api
+from app_support.broker_state import BrokerState
+from app_support.osr2_device import Osr2Mode
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QInputDialog, QMessageBox
 
@@ -59,10 +62,15 @@ def keep_off_the_device(setattr) -> None:
 
     setattr(osr2_driver, "Osr2Broker", lambda *a, **k: _NoDevice())
     setattr(osr2_motion_driver, "Osr2Broker", lambda *a, **k: _NoDevice())
-    the_device_is_there = osr2_controls.osr2.osr2_device.Osr2Mode.CONTROLLED
-    setattr(osr2_controls.osr2, "device_mode", lambda **_kw: the_device_is_there)
-    setattr(osr2_controls.osr2, "device_trouble", lambda **_kw: None)
-    setattr(osr2_controls.osr2, "broker_running", lambda **_kw: True)
+    class _ABrokerWithTheDeviceThere:
+        latest = BrokerState(pid=os.getpid(), mode=Osr2Mode.CONTROLLED, trouble=None)
+
+        def close(self): pass
+
+    setattr(osr2_controls.osr2, "what_the_broker_says",
+            lambda **_kw: _ABrokerWithTheDeviceThere.latest)
+    setattr(osr2_controls.osr2, "listen_to_the_broker",
+            lambda *_a, **_kw: _ABrokerWithTheDeviceThere())
     setattr(osr2_controls.osr2, "press_the_broker", lambda **_kw: None)
     setattr(osr2_controls.osr2, "ask_for_the_turn_off_reminder", lambda **_kw: None)
 

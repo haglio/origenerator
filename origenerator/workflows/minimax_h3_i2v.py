@@ -12,7 +12,7 @@ from origenerator.workflows.frame_rate import MAX_PLAYBACK_FPS, rate_options
 from origenerator.workflows.lora_rows import LORA_KEYS, lora_defaults, lora_rows, picked_loras
 from origenerator.workflows.model_arch import MINIMAX_H3
 from origenerator.workflows.model_dropdowns import model_dropdown
-from origenerator.workflows.parts import Segment
+from origenerator.workflows.parts import Segment, frames_on_steps, lengths_of_parts
 from origenerator.workflows.prompt_readers import QWEN3VL
 from origenerator.workflows.video_writer import video_writer
 
@@ -25,8 +25,7 @@ SIZE_STEPS = 32
 
 
 def frames_on_the_models_steps(frames: int) -> int:
-    steps_past_the_first = -(-max(0, frames - _FIRST_FRAMES) // FRAMES_PER_STEP)
-    return _FIRST_FRAMES + steps_past_the_first * FRAMES_PER_STEP
+    return frames_on_steps(frames, _FIRST_FRAMES, FRAMES_PER_STEP)
 
 
 _LONGEST_FRAMES = frames_on_the_models_steps(int(max(DURATION_OPTIONS) * H3_FPS))
@@ -90,13 +89,7 @@ class MiniMaxH3I2vWorkflow(WorkflowTemplate):
 
     @staticmethod
     def segment_lengths(frame_count: int) -> list[int]:
-        lengths = [frames_on_the_models_steps(min(frame_count, LONGEST_IT_WAS_TRAINED_ON))]
-        made = lengths[0]
-        while made < frame_count:
-            lengths.append(frames_on_the_models_steps(
-                min(LONGEST_IT_WAS_TRAINED_ON, frame_count - made + 1)))
-            made += lengths[-1] - 1
-        return lengths
+        return lengths_of_parts(frame_count, LONGEST_IT_WAS_TRAINED_ON, frames_on_the_models_steps)
 
     def build_api_payload(self, params: dict) -> dict:
         loras = self.lora_chain("4", ["1", 0], picked_loras(params, LORA_KEYS))

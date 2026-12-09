@@ -12,7 +12,7 @@ from origenerator.workflows.frame_rate import MAX_PLAYBACK_FPS, rate_options
 from origenerator.workflows.lora_rows import LORA_KEYS, lora_defaults, lora_rows, picked_loras
 from origenerator.workflows.model_arch import LTX
 from origenerator.workflows.model_dropdowns import model_dropdown
-from origenerator.workflows.parts import Segment
+from origenerator.workflows.parts import Segment, frames_on_steps, lengths_of_parts
 from origenerator.workflows.prompt_readers import GEMMA4
 from origenerator.workflows.video_writer import video_writer
 
@@ -32,8 +32,7 @@ _SEGMENT_PARTS = ("start", "small", "small_start", "silence", "small_both", "noi
 
 
 def frames_on_the_models_steps(frames: int) -> int:
-    steps_past_the_first = -(-max(0, frames - 1) // _FRAMES_PER_STEP)
-    return 1 + steps_past_the_first * _FRAMES_PER_STEP
+    return frames_on_steps(frames, 1, _FRAMES_PER_STEP)
 
 
 _LONGEST_FRAMES = frames_on_the_models_steps(int(max(DURATION_OPTIONS) * LTX_FPS))
@@ -96,13 +95,7 @@ class Ltx25I2vWorkflow(WorkflowTemplate):
 
     @staticmethod
     def segment_lengths(frame_count: int) -> list[int]:
-        lengths = [frames_on_the_models_steps(min(frame_count, _LONGEST_SEGMENT_TRIED_HERE))]
-        made = lengths[0]
-        while made < frame_count:
-            lengths.append(frames_on_the_models_steps(
-                min(_LONGEST_SEGMENT_TRIED_HERE, frame_count - made + 1)))
-            made += lengths[-1] - 1
-        return lengths
+        return lengths_of_parts(frame_count, _LONGEST_SEGMENT_TRIED_HERE, frames_on_the_models_steps)
 
     def build_api_payload(self, params: dict) -> dict:
         loras = self.lora_chain("4", ["1", 0], picked_loras(params, LORA_KEYS))

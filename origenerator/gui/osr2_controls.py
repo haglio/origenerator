@@ -3,7 +3,7 @@ from __future__ import annotations
 from funestra.main_hud import OSR2_CONTROL_UNANSWERED
 from funestra.osr2_controls_host import Osr2ControlsHost
 from funestra.osr2_part_painter import Osr2PartPainter
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, Signal
 from shared_ui.pressable_drawing import PressableDrawing
 
 from origenerator import osr2
@@ -15,11 +15,11 @@ from origenerator.gui.osr2_controls_state import (
     post_device_action,
 )
 
-DEVICE_WATCH_MS = 1000
-
 
 class Osr2Controls(PressableDrawing):
-    def __init__(self, motion, parent=None, device=None, control=None, trouble=None):
+    _the_broker_spoke = Signal()
+
+    def __init__(self, motion, parent=None, control=None):
         painter = Osr2PartPainter()
         super().__init__(Osr2ControlsHost(post=self._post, painter=painter), parent)
         self._painter = painter
@@ -28,16 +28,13 @@ class Osr2Controls(PressableDrawing):
         if control is not None:
             control.changed.connect(self.refresh)
             control.settled.connect(self.refresh)
-        self._ask_device = device
-        self._ask_trouble = trouble
         self._drawn_device = None
+        self._hearing = None
         self.setFixedSize(*osr2_controls_room(motion))
         self._repaint = QTimer(self)
         self._repaint.setInterval(REPAINT_MS)
         self._repaint.timeout.connect(self.update)
-        self._device_watch = QTimer(self)
-        self._device_watch.setInterval(DEVICE_WATCH_MS)
-        self._device_watch.timeout.connect(self._redraw_if_the_device_switched)
+        self._the_broker_spoke.connect(self._redraw_if_the_device_switched)
         signal = getattr(motion, "active_changed", None)
         if signal is not None:
             signal.connect(self._on_active_changed)
@@ -67,12 +64,16 @@ class Osr2Controls(PressableDrawing):
     def showEvent(self, event):
         super().showEvent(event)
         self._sync_repaint()
-        self._device_watch.start()
+        if self._hearing is None:
+            self._hearing = osr2.listen_to_the_broker(self._the_broker_spoke.emit)
+            self._redraw_if_the_device_switched()
 
     def hideEvent(self, event):
         super().hideEvent(event)
         self._repaint.stop()
-        self._device_watch.stop()
+        if self._hearing is not None:
+            self._hearing.close()
+            self._hearing = None
 
     def _post(self, action: str) -> None:
         post_device_action(action, motion=self._motion, control=self._control)
@@ -104,7 +105,6 @@ class Osr2Controls(PressableDrawing):
         return True
 
     def _device(self):
-        ask = self._ask_device if self._ask_device is not None else osr2.device_mode
-        ask_why = self._ask_trouble if self._ask_trouble is not None else osr2.device_trouble
-        return ask(), ask_why(), osr2.broker_running()
+        said = self._hearing.latest if self._hearing is not None else osr2.what_the_broker_says()
+        return osr2.device(said)
 

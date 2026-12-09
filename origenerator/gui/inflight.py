@@ -6,8 +6,9 @@ from dataclasses import dataclass
 
 from origenerator.content import an_item, as_sentence
 from origenerator.gallery import JobKind, job_kind_said, made_by_a_job
+from origenerator.gallery.collection import ENHANCED_KEY, Glyph, collection
 from origenerator.gui.generation_job import JobState
-from origenerator.media import ItemType
+from origenerator.media import ItemType, icon_name
 from origenerator.timing import (
     JOB_QUEUE_CLOCK,
     RunTiming,
@@ -55,13 +56,16 @@ class InFlightItem:
         return made_by_a_job(self.job_kind) is not None
 
 
-def queue_lead_icon(item: InFlightItem) -> ItemType | None:
-    return made_by_a_job(item.job_kind)
+def queue_lead_mark(item: InFlightItem) -> Glyph | None:
+    if item.job_kind == JobKind.ENHANCE:
+        return collection(ENHANCED_KEY).glyph
+    made = made_by_a_job(item.job_kind)
+    return None if made is None else Glyph(icon_name(made))
 
 
 def queue_lead_text(item: InFlightItem) -> str:
     parts = [queue_estimate_label(item.reading.typical_seconds)]
-    if item.job_kind and queue_lead_icon(item) is None:
+    if item.job_kind and queue_lead_mark(item) is None:
         parts.append(job_kind_said(item.job_kind))
     if item.action:
         parts.append(item.action)

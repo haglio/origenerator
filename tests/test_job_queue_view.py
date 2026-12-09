@@ -23,7 +23,9 @@ from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionButton
 from shared_ui.colors import BLUE, BORDER_SUBTLE
 from shared_ui.spacing import BUTTON_SIZE_HUD, GAP_SMALL
 
+from origenerator.gallery.collection import ENHANCED_KEY
 from origenerator.gui.combination import Combination
+from origenerator.gui.folder_icons import collection_icon
 from origenerator.gui.icons import item_type_mark
 from origenerator.gui.inflight import EMPTY_QUEUE_TEXT, InFlightItem, RunReading
 from origenerator.gui.job_queue_view import (
@@ -345,19 +347,27 @@ def test_a_live_frame_updates_the_rows_without_rebuilding_them(queue):
     assert row._lead.text() == "~10 min"
 
 
-def test_a_row_starts_with_the_icon_of_the_item_its_job_makes(queue):
+def test_a_row_starts_with_the_icon_of_what_its_job_makes(queue):
     queue.set_items([_item(key="a"), _item(key="b", status="queued", job_kind="Video"),
-                     _item(key="c", status="queued", job_kind="Enhance")])
-    video, enhance = queue.rows()[1:]
-    video.layout().activate()
+                     _item(key="c", status="queued", job_kind="Enhance"),
+                     _item(key="d", status="queued", job_kind="Training")])
+    video, enhance, training = queue.rows()[1:]
+    for row in (video, enhance, training):
+        row.layout().activate()
 
-    assert not video._made.isHidden()
     assert video._made.pixmap().toImage() == item_type_mark(ItemType.VIDEO).pixmap(
         video._made.size()).toImage()
-    assert video._made.geometry().right() < video._lead.geometry().left(), (
-        "the user asked for the row to start with the icon, so it stands before the words")
-    assert enhance._made.isHidden(), "an enhancement makes no item, so it keeps its word"
-    assert enhance._lead.text().endswith("Enhance")
+    assert enhance._made.pixmap().toImage() == collection_icon(ENHANCED_KEY).pixmap(
+        enhance._made.size()).toImage(), (
+        "the user asked for an enhancement to wear the Enhancements' plus (2026-12-09)")
+    assert training._made.pixmap().isNull()
+    assert training._lead.text().endswith("Training")
+    for row in (video, enhance, training):
+        assert row._made.geometry().right() < row._up.geometry().left(), (
+            "the user asked for the icon at the front of the row, before anything else, "
+            "so the icons line up down the queue (2026-12-09)")
+    assert video._made.geometry() == training._made.geometry(), (
+        "a row with no icon keeps the icon's room, so its buttons line up with the others")
 
 
 def test_a_rule_runs_up_beside_the_live_half_and_along_the_foot_of_its_row(queue):
@@ -386,16 +396,16 @@ def test_a_narrow_job_queue_ends_the_rule_where_the_rows_are_cut_off(queue):
         "the rule stops before the scroll bar and Shield All rather than running under them")
 
 
-def test_the_rule_stands_midway_between_the_bar_and_the_arrows_leading_the_rows(queue):
+def test_the_rule_stands_midway_between_the_bar_and_the_icons_leading_the_rows(queue):
     queue.set_items([_item(key="a", cancel=lambda: None),
                      _item(key="b", status="queued", cancel=lambda: None)])
     QApplication.processEvents()
     rule = queue.head_rule()[0].x()
     bar_ends = queue._running.geometry().right()
-    up = queue.rows()[1]._up
-    up_starts = up.mapTo(queue, up.rect().topLeft()).x()
+    icon = queue.rows()[1]._made
+    icon_starts = icon.mapTo(queue, icon.rect().topLeft()).x()
 
-    assert abs((rule - bar_ends) - (up_starts - rule)) <= 1
+    assert abs((rule - bar_ends) - (icon_starts - rule)) <= 1
 
 
 def test_no_rule_stands_beside_another_apps_backlog_with_nothing_of_ours_in_it(queue):

@@ -31,6 +31,7 @@ from funestra.satellite_hud import (
 )
 from PIL import Image, ImageDraw
 from PySide6.QtGui import QCursor
+from shared_ui import palette
 from shared_ui.icons_pil import paste_icon
 from shared_ui.lettering import fit_text
 from shared_ui.palette import (
@@ -40,6 +41,7 @@ from shared_ui.palette import (
     BORDER_SUBTLE,
     TEXT_MUTED,
     TEXT_PRIMARY,
+    Rgb,
 )
 from shared_ui.spacing import (
     BUTTON_ICON_INSET,
@@ -49,6 +51,7 @@ from shared_ui.spacing import (
 )
 from shared_ui.type_scale import SIZE_TINY
 
+from origenerator.gallery.collection import Glyph
 from origenerator.gui.hud_queue_thumbnails import (
     empty_thumbnail,
     fitted_frame,
@@ -75,7 +78,7 @@ from origenerator.gui.inflight import (
     jobs_to_cancel,
     jobs_to_shield,
     movable,
-    queue_lead_icon,
+    queue_lead_mark,
     queue_lead_text,
     queue_lead_tooltip,
     queue_wait_text,
@@ -84,7 +87,6 @@ from origenerator.gui.inflight import (
     starting_row_text,
 )
 from origenerator.gui.queue_row_menu import picks_cancel_below
-from origenerator.media import ItemType, icon_name
 from origenerator.workflows.derived_size import input_image_file
 
 UP = "queue_up"
@@ -178,7 +180,7 @@ class JobLine:
     source_video: str | None
     prompt_edited: bool
     folder: tuple[str, ...]
-    made: str | None = None
+    made: Glyph | None = None
 
     @property
     def source(self) -> tuple[str | None, str | None]:
@@ -329,7 +331,10 @@ class QueueSection:
         draw, targets = canvas.draw, canvas.targets
         for index, line in enumerate(self.drawn):
             row = y + index * _ROW_H
-            cursor = x
+            if line.made is not None:
+                draw_icon(canvas.image, line.made.name,
+                          (x - BUTTON_ICON_INSET, row, CTRL_BTN, CTRL_BTN), _ink_of(line.made))
+            cursor = x + _MARK + _GAP
             for verb, mark, tooltip, can_go in (
                     (UP, "chevron_up", MOVE_UP_TIP, line.can_move_up),
                     (DOWN, "chevron_down", MOVE_DOWN_TIP, line.can_move_down)):
@@ -348,10 +353,6 @@ class QueueSection:
             cursor += word + _GAP
             _paint_thumbnails(canvas, cursor, row, line)
             cursor += _BLOCK_W + _GAP
-            if line.made is not None:
-                draw_icon(canvas.image, line.made,
-                          (cursor - BUTTON_ICON_INSET, row, CTRL_BTN, CTRL_BTN), TEXT_PRIMARY)
-                cursor += _MARK + _MARK_TO_WORD
             room = max(0, x + width - cursor)
             lead = fit_text(_tiny(), line.lead, room)
             draw.text((cursor, row + CTRL_BTN / 2), lead, font=_tiny(), anchor="lm",
@@ -378,6 +379,10 @@ class QueueSection:
         middle_x, middle_y = x + width / 2, y + _MARK_H / 2
         paste_icon(image, "more", (round(middle_x - ELLIPSIS / 2), round(middle_y - ELLIPSIS / 2),
                                    ELLIPSIS, ELLIPSIS), TEXT_PRIMARY)
+
+
+def _ink_of(mark: Glyph) -> Rgb:
+    return TEXT_PRIMARY if mark.color is None else getattr(palette, mark.color)
 
 
 def _for_all_width() -> int:
@@ -477,12 +482,8 @@ def _line(item) -> JobLine:
         source_video=item.source_video_thumbnail,
         prompt_edited=item.prompt_edited,
         folder=tuple(str(path) for path in item.folder_thumbnails[:FOLDER_CELLS]),
-        made=_icon_of(queue_lead_icon(item)),
+        made=queue_lead_mark(item),
     )
-
-
-def _icon_of(made: ItemType | None) -> str | None:
-    return icon_name(made) if made is not None else None
 
 
 def _leader(item) -> Leader:

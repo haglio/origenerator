@@ -23,19 +23,19 @@ MARK_BESIDE_A_WORD = 15
 _SIDE_MARKS = {PORTRAIT: PORTRAIT, LANDSCAPE: LANDSCAPE, BOTH: "portrait_and_landscape"}
 
 
-def _color_of(glyph: Glyph) -> QColor | None:
+def glyph_color(glyph: Glyph) -> QColor | None:
     return getattr(colors, glyph.color) if glyph.color is not None else None
 
 
 @cache
 def collection_icon(which: str) -> QIcon:
     glyph = collection(which).glyph
-    return icons.collection_glyph_icon(glyph.name, _color_of(glyph))
+    return icons.collection_glyph_icon(glyph.name, glyph_color(glyph))
 
 
 def collection_mark(which: str) -> tuple[str, QColor] | None:
     marked = collection(which)
-    return (marked.glyph.name, _color_of(marked.glyph)) if marked.marked else None
+    return (marked.glyph.name, glyph_color(marked.glyph)) if marked.marked else None
 
 
 def collection_kind_icon(which: str) -> tuple[QIcon, str]:

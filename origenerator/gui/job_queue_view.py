@@ -17,11 +17,13 @@ from PySide6.QtWidgets import (
 from shared_ui.colors import BLUE, BORDER_SUBTLE
 from shared_ui.spacing import BUTTON_ICON_INSET, BUTTON_SIZE, GAP_MEDIUM, GAP_SMALL
 
+from origenerator.gallery.collection import Glyph
 from origenerator.gui import icons, square_buttons
 from origenerator.gui.combination import Combination
 from origenerator.gui.combination_view import combination_pixmap
 from origenerator.gui.drag_thumbnail import DragOut
 from origenerator.gui.eliding import ElidingLabel
+from origenerator.gui.folder_icons import glyph_color
 from origenerator.gui.inflight import (
     CANCEL_ALL_TEXT,
     CANCEL_ALL_TIP,
@@ -43,7 +45,7 @@ from origenerator.gui.inflight import (
     jobs_to_cancel,
     jobs_to_shield,
     movable,
-    queue_lead_icon,
+    queue_lead_mark,
     queue_lead_text,
     queue_lead_tooltip,
     queue_wait_text,
@@ -246,6 +248,9 @@ class QueueRow(OpensAFolder, QWidget):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(self.INSET, GAP_SMALL, GAP_MEDIUM, GAP_SMALL)
         layout.setSpacing(GAP_MEDIUM)
+        self._made = QLabel()
+        self._made.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        layout.addWidget(self._made)
         self._up = self._arrow(icons.move_up_icon(), MOVE_UP_TIP, self._on_up)
         layout.addWidget(self._up)
         self._down = self._arrow(icons.move_down_icon(), MOVE_DOWN_TIP, self._on_down)
@@ -264,9 +269,6 @@ class QueueRow(OpensAFolder, QWidget):
         layout.addWidget(self._cancel)
         self._thumbs = QueueThumbs(self.THUMB)
         layout.addWidget(self._thumbs)
-        self._made = QLabel()
-        self._made.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        layout.addWidget(self._made)
         self._lead = ElidingLabel()
         self._lead.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         layout.addWidget(self._lead)
@@ -290,7 +292,7 @@ class QueueRow(OpensAFolder, QWidget):
         self.movable = movable(item)
         for arrow, move in ((self._up, item.move_up), (self._down, item.move_down)):
             _offer(arrow, move is not None)
-        self._show_what_it_makes(queue_lead_icon(item))
+        self._show_what_it_makes(queue_lead_mark(item))
         self._lead.setText(queue_lead_text(item))
         self._lead.setToolTip(f"{item.caption}\n\n{queue_lead_tooltip(item)}")
         self._note_text = starting_row_text(item.starting) or ""
@@ -301,12 +303,14 @@ class QueueRow(OpensAFolder, QWidget):
         self._shield.setChecked(item.shielded)
         self._render_thumbs(item)
 
-    def _show_what_it_makes(self, made) -> None:
-        self._made.setVisible(made is not None)
-        if made is not None:
-            mark = square_buttons.landing(BUTTON_SIZE) - 2 * BUTTON_ICON_INSET
-            self._made.setFixedSize(mark, mark)
-            self._made.setPixmap(icons.item_type_mark(made).pixmap(QSize(mark, mark)))
+    def _show_what_it_makes(self, mark: Glyph | None) -> None:
+        side = square_buttons.landing(BUTTON_SIZE) - 2 * BUTTON_ICON_INSET
+        self._made.setFixedSize(side, side)
+        if mark is None:
+            self._made.clear()
+            return
+        self._made.setPixmap(icons.collection_glyph_icon(mark.name, glyph_color(mark)).pixmap(
+            QSize(side, side)))
 
     def _render_note(self):
         self._note.setText(self._note.fontMetrics().elidedText(

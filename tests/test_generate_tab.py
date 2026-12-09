@@ -1020,15 +1020,40 @@ def test_generate_goes_ahead_once_the_emphasis_is_removed(prompt_read_as_plain_t
 @pytest.mark.parametrize(("prompt", "says"), [
     ("(a), (b", "Resolve parentheses first"),
     ("(a), b:high)", "Resolve parentheses first"),
-    ("(a), b, b", "Resolve unread emphasis first"),
 ])
-def test_emphasis_beside_another_problem_gets_no_popup(prompt_read_as_plain_text, tab, prompt, says):
+def test_emphasis_beside_broken_parentheses_gets_no_popup(prompt_read_as_plain_text, tab, prompt, says):
     tab._param_form.set_values({"positive_prompt": prompt})
 
     tab._generate_btn.click()
 
     assert tab._param_form.get_values()["positive_prompt"] == prompt
     assert tab._generate_btn.text() == says
+
+
+@pytest.mark.parametrize(("values", "removed"), [
+    ({"positive_prompt": "(a:1.2), b, b"}, {"positive_prompt": "a, b, b"}),
+    ({"positive_prompt": "(a:1.2), red cat", "negative_prompt": "red cat"},
+     {"positive_prompt": "a, red cat", "negative_prompt": "red cat"}),
+])
+def test_emphasis_beside_duplicates_or_prompt_conflicts_is_offered_for_removal(
+        prompt_read_as_plain_text, tab, monkeypatch, values, removed):
+    asked = _press_in_the_popup(monkeypatch, "Remove emphasis")
+    tab._param_form.set_values(values)
+
+    tab._generate_btn.click()
+
+    assert len(asked) == 1
+    assert {key: tab._param_form.get_values()[key] for key in removed} == removed
+
+
+def test_the_next_press_after_removing_emphasis_names_the_duplicates_left(prompt_read_as_plain_text, tab, monkeypatch):
+    _press_in_the_popup(monkeypatch, "Remove emphasis")
+    tab._param_form.set_values({"positive_prompt": "(a:1.2), b, b"})
+    tab._generate_btn.click()
+
+    tab._generate_btn.click()
+
+    assert tab._generate_btn.text() == "Resolve duplicates first"
 
 
 def test_removing_emphasis_leaves_alone_a_prompt_whose_model_reads_it(prompt_read_as_plain_text, tab, monkeypatch):

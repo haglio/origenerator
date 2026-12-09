@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterable
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QMessageBox, QPlainTextEdit, QPushButton
 
-from origenerator.gui.prompt_marks import only_unread_emphasis_to_resolve, problem_to_resolve
+from origenerator.gui.prompt_marks import problem_to_resolve, unread_emphasis_to_resolve_first
 from origenerator.gui.style_property import set_style_property
 
 _GUARD_MS = 2500
@@ -60,7 +60,7 @@ def _wants_emphasis_removed(button: GenerateButton) -> bool:
 def refused_over_prompts(button: GenerateButton, fields: Iterable[QPlainTextEdit],
                          remove_emphasis: Callable[[], None]) -> bool:
     fields = list(fields)
-    if only_unread_emphasis_to_resolve(fields):
+    if unread_emphasis_to_resolve_first(fields):
         if _wants_emphasis_removed(button):
             remove_emphasis()
         return True

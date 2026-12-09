@@ -8,7 +8,8 @@ import numpy as np
 from funestra.hud import HUD_ALPHA, Hud, load_font, text_width
 from funestra.satellite_hud import ELLIPSIS, WORD_PAD, map_block_width
 from PIL import Image, ImageDraw
-from shared_ui.palette import RED
+from shared_ui.palette import RED, TEXT_PRIMARY, YELLOW
+from shared_ui.spacing import BUTTON_ICON_INSET
 from shared_ui.type_scale import SIZE_TINY
 
 from origenerator.gui import hud_queue
@@ -312,28 +313,31 @@ def test_shield_all_shows_the_shield_and_then_its_word(monkeypatch):
         "is painted by hand: the shield, and its word after it")
 
 
-def test_a_row_starts_with_the_icon_of_the_item_its_job_makes(monkeypatch):
+def test_a_row_starts_with_the_icon_of_what_its_job_makes(monkeypatch):
     real_draw_icon = hud_queue.draw_icon
     drawn = []
 
     def draw_icon(image, name, rect, ink):
-        drawn.append((name, rect))
+        drawn.append((name, rect, ink))
         real_draw_icon(image, name, rect, ink)
 
     monkeypatch.setattr(hud_queue, "draw_icon", draw_icon)
     section = queue_section([_item("j1", status="running", job_kind="Flick"),
-                             _item("j2", job_kind="Video"), _item("j3", job_kind="Enhance")], 0)
+                             _item("j2", job_kind="Video"), _item("j3", job_kind="Enhance"),
+                             _item("j4", job_kind="Training")], 0)
 
     _image, targets = _painted(section)
 
-    assert [line.made for line in section.drawn] == ["flick", "play", None]
-    marks = [(name, rect) for name, rect in drawn if name in ("flick", "play", "photo")]
-    assert [name for name, _rect in marks] == ["flick", "play"], (
-        "the user asked for each row to start with the icon of the item "
-        "its job makes, as Core's Job Queue does, and an enhancement makes none")
-    cancel_right = max(x + w for (x, _y, w, _h), b in targets
-                       if b.command.startswith(f"{CANCEL}|"))
-    assert all(rect[0] >= cancel_right for _name, rect in marks)
+    marks = [(name, rect, ink) for name, rect, ink in drawn if name in ("flick", "play", "plus")]
+    assert [(name, ink) for name, _rect, ink in marks] == [
+        ("flick", TEXT_PRIMARY), ("play", TEXT_PRIMARY), ("plus", YELLOW)], (
+        "the user asked for each row to start with the icon of what its job makes, as Core's "
+        "Job Queue does, an enhancement with the Enhancements' plus (2026-12-09)")
+    ups = sorted(x for (x, _y, _w, _h), b in targets if b.command.startswith(f"{UP}|"))
+    assert len({rect[0] for _name, rect, _ink in marks}) == 1, "the icons line up"
+    assert all(rect[0] + rect[2] <= ups[0] + BUTTON_ICON_INSET for _n, rect, _i in marks), (
+        "the icon stands at the front of the row, before its buttons")
+    assert len(set(ups)) == 1, "a row with no icon keeps its room, so the buttons line up"
 
 
 def test_cancel_all_is_grayed_out_while_no_job_can_be_canceled():

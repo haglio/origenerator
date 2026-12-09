@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from origenerator.gallery.collection import ENHANCED_KEY, Glyph, collection
 from origenerator.gui.generation_job import JobState
 from origenerator.gui.inflight import (
     InFlightItem,
@@ -9,7 +10,7 @@ from origenerator.gui.inflight import (
     cancel_tooltip,
     clear_queue_tooltip,
     foreign_queue_text,
-    queue_lead_icon,
+    queue_lead_mark,
     queue_lead_text,
     queue_lead_tooltip,
     queue_wait_text,
@@ -18,7 +19,7 @@ from origenerator.gui.inflight import (
     stop_populate_text,
     stop_populate_tooltip,
 )
-from origenerator.media import ItemType
+from origenerator.media import ItemType, icon_name
 
 
 def _item(**over) -> InFlightItem:
@@ -37,17 +38,25 @@ def test_the_price_comes_first_because_that_is_what_a_wait_is_added_up_out_of():
     ("Image", ItemType.IMAGE), ("Video", ItemType.VIDEO), ("Flick", ItemType.FLICK)])
 def test_a_row_making_an_item_starts_with_that_items_icon_in_place_of_its_word(kind, made):
     item = _item(job_kind=kind)
-    assert queue_lead_icon(item) == made, (
+    assert queue_lead_mark(item) == Glyph(icon_name(made)), (
         "the user asked for the row to start with the icon the gallery gives the item it makes, "
         "rather than its word (2026-12-08)")
     assert queue_lead_text(item) == "~2 min"
 
 
-def test_work_that_makes_no_item_keeps_its_word_and_has_no_icon():
+def test_an_enhancement_starts_with_the_enhanced_folders_plus_in_place_of_its_word():
     item = _item(job_kind="Enhance")
-    assert queue_lead_icon(item) is None
-    assert queue_lead_text(item) == "~2 min · Enhance"
-    assert queue_lead_icon(_item(job_kind="")) is None
+    assert queue_lead_mark(item) == collection(ENHANCED_KEY).glyph, (
+        "the user asked for an enhancement's row to wear the plus his Enhancements "
+        "wear everywhere else (2026-12-09)")
+    assert queue_lead_text(item) == "~2 min"
+
+
+def test_a_training_keeps_its_word_and_has_no_icon():
+    item = _item(job_kind="Training")
+    assert queue_lead_mark(item) is None
+    assert queue_lead_text(item) == "~2 min · Training"
+    assert queue_lead_mark(_item(job_kind="")) is None
     assert queue_lead_text(_item(job_kind="")) == "~2 min"
 
 

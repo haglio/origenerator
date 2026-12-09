@@ -27,10 +27,19 @@ def places_on_this_computer(old_audio: Path | None) -> Places:
                   work=config.STATE_DIR / "audio", old_audio=old_audio)
 
 
+class _GoesOnWhileFunTimeIsOpen(Machine):
+    def session_is_live(self) -> bool:
+        return False
+
+
+def machine_on_this_computer(comfyui: str) -> Machine:
+    return _GoesOnWhileFunTimeIsOpen(comfyui, "audio for videos")
+
+
 def asked_of_comfyui(places: Places) -> AskedOfComfyUI:
     api = ComfyUIApi(config.COMFYUI_HOST, config.COMFYUI_PORT, folders=ComfyFolders(
         config.COMFYUI_INPUT_DIR, places.output, places.temp))
-    machine = Machine(api.base_url, "audio for videos")
+    machine = machine_on_this_computer(api.base_url)
     job = {"status": str(places.work / "status.json")}
     places.work.mkdir(parents=True, exist_ok=True)
     return AskedOfComfyUI(api, machine, places.output.run,

@@ -16,7 +16,7 @@ from app_support.comfy_file_refs import TEMP_TAG
 from app_support.file_channel import retried_while_held
 from app_support.video_probe import NoAnswer
 
-from origenerator import audio_for_videos, gallery, video_audio
+from origenerator import audio_for_videos, comfyui_api, gallery, video_audio
 from origenerator.library_filing import copies_in_use_by_the_name_each_was_made_under
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.output_places import OutputPlaces
@@ -77,16 +77,24 @@ def give_audio(db, places: Places, make: Callable[[dict], Path], *, wording=None
                tools: Tools | None = None, at_most: int | None = None,
                say: Callable[[str], None] = print) -> Counter:
     wording, tools = wording or video_audio.the_wording(), tools or Tools()
-    copies = copies_in_use_by_the_name_each_was_made_under(places.output)
     done: Counter = Counter()
-    owed = audio_for_videos.owed(db.list_generations())
-    for row in owed:
-        if at_most is not None and done[GIVEN] + done[GIVEN_AGAIN] >= at_most:
-            break
-        came_to = _give_one(db, row, places, make, wording, tools, copies)
-        done[came_to] += 1
-        say(f"{sum(done.values())} of {len(owed)}: {came_to}")
+    met: set[str] = set()
+    while owed := _owed_and_not_yet_met(db, met):
+        copies = copies_in_use_by_the_name_each_was_made_under(places.output)
+        in_all = len(met) + len(owed)
+        for row in owed:
+            if at_most is not None and done[GIVEN] + done[GIVEN_AGAIN] >= at_most:
+                return done
+            met.add(row["prompt_id"])
+            came_to = _give_one(db, row, places, make, wording, tools, copies)
+            done[came_to] += 1
+            say(f"{sum(done.values())} of {in_all}: {came_to}")
     return done
+
+
+def _owed_and_not_yet_met(db, met: set[str]) -> list[dict]:
+    return [row for row in audio_for_videos.owed(db.list_generations())
+            if row["prompt_id"] not in met]
 
 
 def _give_one(db, row: dict, places: Places, make, wording, tools: Tools, copies: dict) -> str:
@@ -102,7 +110,8 @@ def _give_one(db, row: dict, places: Places, make, wording, tools: Tools, copies
         if not seen.of_a_length_audio_is_made_for:
             db.fill_in("video_seconds", {prompt_id: seen.seconds})
             return WRONG_LENGTH
-        audio = make(asked_for(row, tools.show(video, seen, frames), places, wording))
+        audio = _made_from_its_frames(
+            lambda: make(asked_for(row, tools.show(video, seen, frames), places, wording)))
         try:
             if seen.has_audio and not (kept := places.old_audio_of(video, prompt_id)).exists():
                 tools.keep_audio(video, kept)
@@ -117,6 +126,16 @@ def _give_one(db, row: dict, places: Places, make, wording, tools: Tools, copies
         frames.unlink(missing_ok=True)
     db.fill_in(audio_for_videos.COLUMN, {prompt_id: audio_for_videos.MADE})
     return GIVEN_AGAIN if seen.has_audio else GIVEN
+
+
+def _made_from_its_frames(shown_and_asked: Callable[[], Path]) -> Path:
+    try:
+        return shown_and_asked()
+    except comfyui_api.Refused:
+        try:
+            return shown_and_asked()
+        except comfyui_api.Refused as refused_again:
+            raise CouldNotMake("ComfyUI refused the frames twice") from refused_again
 
 
 def _put_on_every_copy(video: Path, audio: Path, seen, places: Places, tools: Tools,
@@ -152,7 +171,7 @@ class AskedOfComfyUI:
         while True:
             try:
                 return self._asked_once(params)
-            except (OSError, _NoLongerKnown):
+            except (OSError, _NoLongerKnown, comfyui_api.TooSlowToAnswer):
                 self._sleep(self._look_every_s)
 
     def _asked_once(self, params: dict) -> Path:

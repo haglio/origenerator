@@ -12,9 +12,6 @@ from origenerator.media import VIDEO_EXTS
 
 logger = logging.getLogger(__name__)
 
-FULL_LEVEL = 100
-
-
 def find_videos(folders: Iterable[Path]) -> list[Path]:
     return sorted(
         path for folder in folders if folder.is_dir() for path in folder.rglob("*")
@@ -65,7 +62,7 @@ class OrigeneratorRadio:
         self._on = True
         dealt = deal_stations(videos, self._count, shuffle=self._shuffle)
         self._stations.take(dealt)
-        self._tune()
+        self._fall_silent()
         logger.info("Origenerator Radio: %d stations over %d videos", len(dealt), len(videos))
 
     def stop(self) -> None:
@@ -74,7 +71,6 @@ class OrigeneratorRadio:
 
     def set_frozen(self, frozen: bool) -> None:
         self._frozen = frozen
-        self._tune()
 
     def held_by_a_slideshow(self) -> Tuner:
         self._held_by = _HeldByASlideshow(self)
@@ -88,11 +84,10 @@ class OrigeneratorRadio:
     def _let_go_by(self, holder: _HeldByASlideshow) -> None:
         if holder is self._held_by:
             self._held_by = None
-            self._tune()
+            self._fall_silent()
 
-    def _tune(self) -> None:
-        if self._held_by is None:
-            self._stations.tick(image=True, level=FULL_LEVEL, paused=self._frozen)
+    def _fall_silent(self) -> None:
+        self._stations.tick(image=None, level=None, paused=True)
 
 
 class _HeldByASlideshow:

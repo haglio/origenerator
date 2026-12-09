@@ -113,13 +113,12 @@ def _radio(tmp_path, video_names=("a.mp4", "b.mp4", "c.mp4", "d.mp4"), stations=
                              open_station=open_station), opened
 
 
-def test_turning_the_radio_on_tunes_in_every_station_each_on_clips_of_its_own(tmp_path):
+def test_turning_the_radio_on_opens_every_station_each_on_clips_of_its_own(tmp_path):
     radio, stations = _radio(tmp_path)
 
     radio.start()
 
     assert len(stations) == 3
-    assert [station.heard_at for station in stations] == [100, 100, 100]
     dealt = [video for station in stations for video in station.videos]
     assert len(dealt) == len(set(dealt)) == 4
 
@@ -159,7 +158,15 @@ def test_turned_on_again_it_is_dealt_a_fresh_set_of_stations(tmp_path):
     radio.start()
 
     assert len(stations) == 6
-    assert [station.heard_at for station in stations[3:]] == [100, 100, 100]
+    assert [station.closed for station in stations] == [True] * 3 + [False] * 3
+
+
+def test_a_radio_no_slideshow_holds_is_silent_and_still(tmp_path):
+    radio, stations = _radio(tmp_path)
+
+    radio.start()
+
+    assert [(station.heard_at, station.paused) for station in stations] == [(None, True)] * 3
 
 
 def test_a_station_that_will_not_open_leaves_the_radio_silent_and_says_why(tmp_path, caplog):
@@ -202,15 +209,15 @@ def test_a_radio_a_slideshow_holds_is_heard_while_its_image_is_up_at_its_level(t
     assert [station.heard_at for station in stations] == [40, 40, 40]
 
 
-def test_a_radio_a_slideshow_lets_go_is_heard_at_full_level_again(tmp_path):
+def test_a_radio_a_slideshow_lets_go_falls_silent_and_still(tmp_path):
     radio, stations = _radio(tmp_path)
     radio.start()
     held = radio.held_by_a_slideshow()
-    held.tick(image=False, level=40, paused=False)
+    held.tick(image=True, level=40, paused=False)
 
     held.close()
 
-    assert [station.heard_at for station in stations] == [100, 100, 100]
+    assert [(station.heard_at, station.paused) for station in stations] == [(None, True)] * 3
 
 
 def test_a_radio_a_slideshow_holds_still_holds_still_with_the_room(tmp_path):
@@ -227,22 +234,14 @@ def test_a_radio_a_slideshow_holds_still_holds_still_with_the_room(tmp_path):
 def test_a_frozen_room_holds_every_station_and_lets_them_all_play_again(tmp_path):
     radio, stations = _radio(tmp_path)
     radio.start()
+    held = radio.held_by_a_slideshow()
 
     radio.set_frozen(True)
+    held.tick(image=True, level=40, paused=False)
     assert [station.paused for station in stations] == [True, True, True]
 
     radio.set_frozen(False)
-    assert [station.paused for station in stations] == [False, False, False]
-
-
-def test_a_radio_turned_on_in_a_frozen_room_waits_for_it_to_play(tmp_path):
-    radio, stations = _radio(tmp_path)
-    radio.set_frozen(True)
-
-    radio.start()
-    assert [station.paused for station in stations] == [True, True, True]
-
-    radio.set_frozen(False)
+    held.tick(image=True, level=40, paused=False)
     assert [station.paused for station in stations] == [False, False, False]
 
 

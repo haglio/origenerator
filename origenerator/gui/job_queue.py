@@ -41,7 +41,7 @@ from origenerator.media import MediaType
 from origenerator.run_toast import RunOutcome
 from origenerator.setting_advice import files_not_installed, made_with_files_not_installed
 from origenerator.timing import JOB_QUEUE_CLOCK, elapsed_since
-from origenerator.workflows import WORKFLOW_REGISTRY
+from origenerator.workflows import WORKFLOW_REGISTRY, this_copy_has_the_form_of
 
 logger = logging.getLogger(__name__)
 
@@ -652,6 +652,8 @@ class JobQueue(QObject):
                                   folder_key_of: Callable[[dict], str]) -> None:
         readopted = []
         for row in reversed(rows):
+            if not this_copy_has_the_form_of(row):
+                continue
             if row.get("status") == GenerationStatus.RUNNING:
                 job = self._reconnect(row, folder_key_of)
                 if (job is not None and making is not None and job.prompt_id not in making
@@ -706,7 +708,7 @@ class JobQueue(QObject):
         workflow = WORKFLOW_REGISTRY.get(row.get("workflow_name") or "")
         try:
             if workflow is None:
-                raise ValueError(f"unknown workflow {row.get('workflow_name')!r}")
+                raise ValueError(f"{row.get('workflow_name')!r} is no ComfyUI workflow")
             job = GenerationJob(self._client, JobSpec(
                 workflow, gallery.parse_params(row.get("params_json")),
                 prompt_id=row["prompt_id"], source=source_of(row)))

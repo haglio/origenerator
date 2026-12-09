@@ -8,7 +8,7 @@ from origenerator.gallery.signatures import parse_params
 from origenerator.generation_state import GenerationStatus
 from origenerator.library_filing import saved_in_its_run_folder
 from origenerator.output_places import OutputFolders
-from origenerator.workflows import WORKFLOW_REGISTRY
+from origenerator.workflows import WORKFLOW_REGISTRY, this_copy_has_the_form_of
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,8 @@ def in_flight_at(db) -> frozenset[str]:
 def reconcile_in_flight(db, client, folders: OutputFolders, *,
                         among: frozenset[str] | None = None) -> dict:
     return _reconcile(db, client, [row for row in _running(db)
-                                   if among is None or row["prompt_id"] in among],
+                                   if this_copy_has_the_form_of(row)
+                                   and (among is None or row["prompt_id"] in among)],
                       folders, "in-flight generations")
 
 

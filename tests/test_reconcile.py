@@ -124,6 +124,18 @@ def test_gone_row_is_cleared(tmp_path):
     assert summary["cleared"] == 1
 
 
+def test_a_run_of_a_form_this_copy_lacks_is_left_for_a_copy_that_has_it(tmp_path):
+    db = Database(tmp_path / "t.db")
+    _insert_in_flight(db, "p1", workflow="a_form_only_a_newer_copy_has")
+
+    summary = reconcile_in_flight(
+        db, FakeComfy(histories={"p1": SDXL_HISTORY}),
+        OutputFolders(OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs"))
+
+    assert db.get_generation("p1")["status"] == "running"
+    assert summary == {"finalized": 0, "running": 0, "cleared": 0}
+
+
 def test_a_run_comfyui_is_still_making_keeps_what_its_folder_holds_so_far(tmp_path):
     db = Database(tmp_path / "t.db")
     places = OutputPlaces.in_one_folder(tmp_path / "saves")

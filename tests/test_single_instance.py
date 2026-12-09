@@ -214,6 +214,18 @@ def test_a_second_copy_is_asked_whether_to_end_the_first_in_its_own_words(tmp_pa
     assert ALREADY_RUNNING == "Another copy of Origenerator is already running."
 
 
+def test_asking_whether_to_end_the_other_copy_logs_what_was_answered(tmp_path, claims, caplog):
+    claims.append(Copies(tmp_path / "state").claim_the_library())
+    caplog.set_level("INFO", logger="origenerator.single_instance")
+
+    with asked_to_end_the_other_copy(return_value=False):
+        Copies(tmp_path / "state").claim_the_library_if_asked_to_end_the_other()
+
+    assert [record.getMessage() for record in caplog.records] == [
+        "Another copy of Origenerator is already running",
+        "Left the other copy of Origenerator running; not starting"]
+
+
 def test_a_copy_asked_to_end_the_other_never_ends_its_own_process(tmp_path, claims):
     claims.append(_claimed_on_a_thread_of_its_own(Copies(tmp_path / "state")))
 

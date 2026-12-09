@@ -133,6 +133,13 @@ class _CountBeforeName(QStyledItemDelegate):
     def forget_the_widest_counts(self, *_changed) -> None:
         self._widest_among_siblings.clear()
 
+    def forget_where_counts_changed(self, top_left, _bottom_right, roles=()) -> None:
+        if not roles or COUNT_ROLE in roles:
+            self.forget_the_siblings_of(top_left.parent())
+
+    def forget_the_siblings_of(self, parent, *_rows) -> None:
+        self._widest_among_siblings.pop(_place_of(parent), None)
+
     def initStyleOption(self, option, index):
         super().initStyleOption(option, index)
         widest = self._widest_count(index)
@@ -155,13 +162,19 @@ class _CountBeforeName(QStyledItemDelegate):
 
     def _widest_count(self, index) -> int:
         parent = index.parent()
-        place = (parent.row(), parent.column(), parent.internalId()) if parent.isValid() else None
+        place = _place_of(parent)
         if place not in self._widest_among_siblings:
-            model = index.model()
-            self._widest_among_siblings[place] = max(
-                len(str(model.index(row, 0, parent).data(COUNT_ROLE) or ""))
-                for row in range(model.rowCount(parent)))
+            self._widest_among_siblings[place] = _widest_count_among(index.model(), parent)
         return self._widest_among_siblings[place]
+
+
+def _place_of(parent):
+    return (parent.row(), parent.column(), parent.internalId()) if parent.isValid() else None
+
+
+def _widest_count_among(model, parent) -> int:
+    return max((len(str(model.index(row, 0, parent).data(COUNT_ROLE) or ""))
+                for row in range(model.rowCount(parent))), default=0)
 
 
 def _draw_count(painter, option, place: QRectF, count: str) -> None:
@@ -212,10 +225,11 @@ class FolderTree(QTreeWidget):
         self._opens_on_release = None
         counts = _CountBeforeName(self)
         self.setItemDelegate(counts)
-        for changed in (self.model().dataChanged, self.model().rowsInserted,
-                        self.model().rowsRemoved, self.model().layoutChanged,
-                        self.model().modelReset):
-            changed.connect(counts.forget_the_widest_counts)
+        self.model().dataChanged.connect(counts.forget_where_counts_changed)
+        self.model().rowsInserted.connect(counts.forget_the_siblings_of)
+        for everything_changed in (self.model().rowsRemoved, self.model().layoutChanged,
+                                   self.model().modelReset):
+            everything_changed.connect(counts.forget_the_widest_counts)
         self.setIconSize(QSize(_ICON, _ICON))
         # Qt's default 20px indentation leaves a six-level tree in the narrowest column too little room for the label
         self.setIndentation(_ICON)

@@ -89,6 +89,7 @@ class SiteDropdowns:
         self._duration = dropdowns.get(DURATION)
         self._creativity = dropdowns.get(CREATIVITY)
         self._named_as_today = True
+        self._recorded_model, self._recorded_as_named_today, self._recorded_quality = "", True, ""
         show_row(CREATIVITY, bool(options.creativities))
         self._model.activated.connect(self._on_model_picked)
         self._quality.activated.connect(lambda _row: self._follow_the_model_and_quality())
@@ -100,7 +101,10 @@ class SiteDropdowns:
 
     def filled(self, params: dict) -> None:
         if MODEL in params:
-            self._name_models_as(bool(params.get(NAMED_AS_TODAY)), str(params[MODEL] or ""))
+            self._recorded_model = str(params[MODEL] or "")
+            self._recorded_as_named_today = bool(params.get(NAMED_AS_TODAY))
+            self._name_models_as(self._recorded_as_named_today, self._recorded_model)
+        self._recorded_quality = str(params.get(QUALITY) or "")
         _offer_only_the_sites_and_the_one_held(self._model, self._options.models)
         if self._creativity is not None:
             _offer_only_the_sites_and_the_one_held(self._creativity, self._options.creativities)
@@ -154,8 +158,13 @@ class SiteDropdowns:
         held = self._quality.currentData() or ""
         today = self._options.quality_named_today(model, held)
         _offer_holding(self._quality, self._options.qualities_under(model), today,
-                       kept_as=lambda each: held if each == today else each,
+                       kept_as=lambda each: self._quality_kept_for(model, each, held),
                        shown_as=lambda each: self._with_its_size(model, each))
+
+    def _quality_kept_for(self, model: str, named_today: str, held: str) -> str:
+        today = self._options.quality_named_today
+        return next((old for old in (self._recorded_quality, held)
+                     if old and today(model, old) == named_today), named_today)
 
     def _with_its_size(self, model: str, quality: str) -> str:
         size = _words_of(size_of(self._options.size_under(model, quality, self._shape_held())))
@@ -187,8 +196,12 @@ class SiteDropdowns:
                               for size, (shape, _kept) in zip(sizes, pairs, strict=True)], chosen)
 
     def _on_model_picked(self, row: int) -> None:
-        if not self._named_as_today:
-            self._name_models_as(True, self._model.itemText(row))
+        picked = self._model.itemText(row)
+        is_the_recorded_one = (not self._recorded_as_named_today
+                               and self._options.named_today(self._recorded_model) == picked)
+        if is_the_recorded_one or not self._named_as_today:
+            self._name_models_as(not is_the_recorded_one,
+                                 self._recorded_model if is_the_recorded_one else picked)
         self._follow_the_model_and_quality()
 
     def _follow_the_model_and_quality(self) -> None:

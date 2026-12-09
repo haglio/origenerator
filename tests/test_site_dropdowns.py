@@ -405,3 +405,68 @@ def test_picking_its_model_again_leaves_an_older_video_from_an_image_on_its_qual
     _pick(form_of_a_video_from_an_image, "model", "Swift")
 
     assert _shown(form_of_a_video_from_an_image, "quality") == ["Fine"]
+
+
+def test_picking_an_older_videos_quality_again_puts_back_the_name_its_record_holds(
+        form_of_a_video_from_an_image):
+    form_of_a_video_from_an_image.set_values(A_VIDEO_FROM_AN_IMAGE)
+
+    _pick(form_of_a_video_from_an_image, "quality", "Rough")
+    _pick(form_of_a_video_from_an_image, "quality", "Fine")
+
+    assert form_of_a_video_from_an_image.get_values()["quality"] == "Big"
+
+
+def test_picking_an_older_videos_model_again_puts_back_the_name_its_record_holds(
+        form_of_a_video_from_an_image):
+    form_of_a_video_from_an_image.set_values(A_VIDEO_FROM_AN_IMAGE)
+    as_recorded = form_of_a_video_from_an_image.get_values()
+
+    _pick(form_of_a_video_from_an_image, "model", "Grand")
+    _pick(form_of_a_video_from_an_image, "model", "Swift")
+    _pick(form_of_a_video_from_an_image, "quality", "Fine")
+
+    assert form_of_a_video_from_an_image.get_values() == as_recorded
+
+
+def test_turning_an_older_video_and_turning_it_back_puts_back_what_its_record_holds(video_form):
+    video_form.set_values(A_VIDEO_FROM_BEFORE)
+    as_recorded = video_form.get_values()
+
+    video_form._shape.press(LANDSCAPE)
+    video_form._shape.press(PORTRAIT)
+
+    assert video_form.get_values() == as_recorded
+
+
+def test_picking_a_longer_duration_and_the_first_again_puts_back_what_the_record_holds(video_form):
+    video_form.set_values({key: value for key, value in A_GRAND_VIDEO.items() if key != DURATION})
+    as_recorded = video_form.get_values()
+
+    _pick(video_form, DURATION, "10 seconds")
+    _pick(video_form, DURATION, "5 seconds")
+
+    assert video_form.get_values() == as_recorded
+
+
+def test_picking_another_model_and_the_first_again_puts_back_what_an_images_record_holds(form):
+    form.set_values({"model": "Alpha", "style": "Neon", "quality": "Top", "creativity": "Loose",
+                     "aspect_ratio": "9:7", "resolution": "900x700", NAMED_AS_TODAY: True})
+    as_recorded = form.get_values()
+
+    _pick(form, "model", "Beta")
+    _pick(form, "model", "Alpha")
+    _pick(form, "style", "Neon")
+
+    assert form.get_values() == as_recorded
+
+
+def test_picking_another_quality_and_the_first_again_puts_back_what_an_images_record_holds(form):
+    form.set_values({"model": "Alpha", "style": "Neon", "quality": "Top", "creativity": "Loose",
+                     "aspect_ratio": "9:7", "resolution": "900x700", NAMED_AS_TODAY: True})
+    as_recorded = form.get_values()
+
+    _pick(form, "quality", "Low")
+    _pick(form, "quality", "Top")
+
+    assert form.get_values() == as_recorded

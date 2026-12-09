@@ -148,6 +148,34 @@ def test_a_search_that_finds_nothing_offers_a_yellow_clear_search_link(qtbot):
     assert not view._gallery_pane.showing_search()
 
 
+def _clear_search_links(view):
+    return [label for label in view._gallery_pane._scroll.widget().findChildren(QLabel)
+            if "Clear search" in label.text()]
+
+
+def test_the_clear_search_link_below_a_search_that_found_items_gives_back_the_open_folder(qtbot):
+    rows = [_image("i1", "a cat", 50, 1), _image("i2", "a dog", 50, 2)]
+    view = GalleryView(database_of(rows))
+    qtbot.addWidget(view)
+    view.refresh()
+    view._tree.setCurrentItem(_at(_image_workflow(view._tree), 0, 0))
+    open_folder = view.listed_prompt_ids()
+    assert len(open_folder) > 1
+    _search_for(view, "dog")
+    assert view.listed_prompt_ids() == ["i2"]
+    [clear] = _clear_search_links(view)
+    assert YELLOW.name() in clear.text()
+    results = view._gallery_pane._tile_pane.widget
+    results.parentWidget().layout().activate()
+    assert clear.y() >= results.y() + results.height(), "the link sits below the results"
+
+    clear.linkActivated.emit("clear-search")
+
+    assert view.search.field.text() == ""
+    assert not view._gallery_pane.showing_search()
+    assert view.listed_prompt_ids() == open_folder
+
+
 def test_esc_in_the_search_field_clears_the_search(qtbot):
     rows = [_image("i1", "a cat", 50, 1), _image("i2", "a dog", 50, 2)]
     view = GalleryView(database_of(rows))

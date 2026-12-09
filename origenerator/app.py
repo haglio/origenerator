@@ -514,6 +514,8 @@ def _boot_and_run(app, app_args, preview) -> int:
     taskbar = _taskbar_identity(app, fun_time, preview, STATE_DIR)
     if app_args.check_launch:
         return _check_the_launch(logger)
+    from origenerator.prompt_tokens import read_ahead
+    read_ahead()
 
     next_launch = _say_where_the_window_comes_up(fun_time, UI_STATE_PATH)
     from origenerator.single_instance import Copies

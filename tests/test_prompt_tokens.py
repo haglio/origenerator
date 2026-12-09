@@ -3,11 +3,13 @@ from __future__ import annotations
 import json
 import shutil
 import struct
+import threading
 
 import pytest
+from app_support.threading_utils import wait_until
 from tokenizers import pre_tokenizers
 
-from origenerator import config
+from origenerator import config, prompt_tokens
 from origenerator.box_breaks import BOX_BREAK
 from origenerator.prompt_tokens import (
     CUT_OFF,
@@ -16,9 +18,10 @@ from origenerator.prompt_tokens import (
     boxed_as_typed,
     prompt_reading,
     prompt_readings,
+    read_ahead,
 )
 from origenerator.workflows import WORKFLOW_REGISTRY
-from origenerator.workflows.prompt_readers import AUDIO_PROMPT_KEYS
+from origenerator.workflows.prompt_readers import AUDIO_PROMPT_KEYS, CLIP
 from tests.text_readers import clap_reader, clip_reader, word_reader
 
 _UMT5_FILE = "example_umt5.safetensors"
@@ -241,3 +244,41 @@ def test_a_prompt_read_whole_is_never_flowed_into_boxes(comfyui):
 
 def test_a_new_prompt_whose_reader_is_not_installed_is_left_as_it_is(comfyui):
     assert boxed_as_typed("sdxl_t2i", {}, "positive_prompt", _cats(80)) == _cats(80)
+
+
+def test_text_readers_are_read_ahead_from_their_files_before_a_prompt_is_shown(comfyui):
+    folder = clip_reader(comfyui)
+
+    read_ahead().join()
+    shutil.rmtree(folder)
+
+    assert prompt_reading("sdxl_t2i", {}, "positive_prompt").tokens("cat dog") == 4
+
+
+def test_a_reading_asked_while_its_reader_is_read_ahead_waits_for_that_reader(
+        comfyui, monkeypatch):
+    clip_reader(comfyui)
+    reader = prompt_tokens._READERS[CLIP]
+    arrived, builds, go_on, answers = [], [], threading.Event(), []
+
+    def files(params):
+        arrived.append(threading.current_thread())
+        return reader.files(params)
+
+    def build(*files):
+        builds.append(files)
+        go_on.wait()
+        return reader.build(*files)
+
+    monkeypatch.setitem(prompt_tokens._READERS, CLIP, reader._replace(files=files, build=build))
+    reading_ahead = read_ahead()
+    wait_until(lambda: builds)
+    asking = threading.Thread(
+        target=lambda: answers.append(prompt_reading("sdxl_t2i", {}, "positive_prompt")))
+    asking.start()
+    wait_until(lambda: asking in arrived)
+    go_on.set()
+    asking.join()
+    reading_ahead.join()
+
+    assert (len(builds), answers[0].tokens("cat dog")) == (1, 4)

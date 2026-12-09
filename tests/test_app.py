@@ -1041,6 +1041,19 @@ def test_a_boot_answers_a_clicked_toast_with_the_window_it_just_built(qapp):
     listener.return_value.answer_with.assert_called_once_with(window.go_to_generation)
 
 
+def test_a_boot_reads_its_prompt_readers_ahead_before_it_builds_the_window(qapp):
+    ran = []
+    with _a_faked_boot(ran, **{
+        "origenerator.prompt_tokens.read_ahead": MagicMock(
+            side_effect=lambda: ran.append("reading ahead")),
+        "origenerator.gui.core.Core":
+            MagicMock(side_effect=lambda *a, **k: ran.append("Core") or MagicMock()),
+    }):
+        assert main([]) == 0
+
+    assert ran.index("reading ahead") < ran.index("Core")
+
+
 def test_a_boot_listens_for_clicked_toasts_before_its_slow_work_begins(qapp):
     ran = []
     with _a_faked_boot(ran, **{

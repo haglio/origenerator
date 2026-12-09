@@ -8,10 +8,10 @@ from app_support.file_channel import read_key_values
 from funestra.file_channel import append_command
 from funestra.funestra_verbs import SCRUB_DONE, scrub_to
 from funestra.genau_status import GenauStatus, genau_status_from
-from funestra.osr2_beat import heard_beat, moment_the_beat_shows, the_beat_file, the_phase_showing
+from funestra.osr2_beat import moment_the_beat_shows, the_phase_showing
 
 from origenerator.gui.funestra_playhead import FunestraPlayhead
-from origenerator.osr2_motion_driver import BEAT_TOLD_BY
+from origenerator.osr2_beat_here import BEAT_TOLD_BY, the_beat_here
 
 _READ_AT_MOST_EVERY_S = 0.1
 
@@ -21,10 +21,11 @@ class GenauOnScreen:
                  clock: Callable[[], float] = time.monotonic,
                  wall_clock: Callable[[], float] = time.time,
                  status_file: Path | None = None,
-                 controls_go_to: Callable[[float], None] | None = None) -> None:
+                 controls_go_to: Callable[[float], None] | None = None,
+                 beat=None) -> None:
         self._command_file = command_file
         self._status_file = status_file
-        self._beat_file = the_beat_file()
+        self._beat = beat or the_beat_here()
         self._clock, self._wall_clock = clock, wall_clock
         self._controls_go_to = controls_go_to
         self._read_at: float | None = None
@@ -66,7 +67,7 @@ class GenauOnScreen:
         status, wall = self._status, self._wall_clock()
         if status is None:
             return
-        beat = heard_beat(self._beat_file, now=wall)
+        beat = self._beat.the_beat_driving(now=wall)
         if beat is None:
             self.playhead.heard({"speed": "0", "paused": "1", "read_at": f"{self._clock()}",
                                  "position_ms": str(self.playhead.position())})
@@ -92,7 +93,7 @@ class GenauOnScreen:
         status = self._status
         if scrubbed_to is None or status is None or self._controls_go_to is None:
             return
-        beat = heard_beat(self._beat_file, now=self._wall_clock())
+        beat = self._beat.the_beat_driving(now=self._wall_clock())
         if beat is not None and beat.by == BEAT_TOLD_BY:
             self._controls_go_to(the_phase_showing(
                 scrubbed_to, frame_count=status.frame_count,

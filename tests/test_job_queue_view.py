@@ -238,9 +238,10 @@ def _middle_in(queue, widget) -> int:
     return widget.mapTo(queue, widget.rect().center()).y()
 
 
-@pytest.mark.parametrize("wait", [{}, {"foreign_ahead": 1}], ids=["running", "waiting"])
+@pytest.mark.parametrize("wait", [{}, {"starts_at": time.monotonic() + 600}],
+                         ids=["running", "with a line under the bar"])
 def test_a_strip_dragged_open_keeps_the_thumbnail_level_with_the_bar(queue, wait):
-    queue.set_items([_item(status="running", **wait)])
+    queue.set_items([_item(status="queued" if wait else "running", **wait)])
     queue.resize(800, 400)
     QApplication.processEvents()
     preview = queue._running
@@ -827,31 +828,33 @@ def test_clicking_cancel_does_not_also_reveal_the_folder(queue):
     assert revealed == []
 
 
-def test_the_left_half_says_what_the_bar_is_sweeping_behind(queue):
-    queue.set_items([_item(status="queued", foreign_ahead=3)])
-    assert _timing(queue) == "Waiting on 3 jobs from another app", (
-        "a bar sweeping with nothing said about it is exactly the thing a user is owed an "
-        "explanation for")
+def test_the_left_half_shows_the_other_apps_job_comfyui_is_on_not_ours_waiting_behind_it(queue):
+    queue.set_items([_item(key="ours", status="queued", foreign_ahead=3)], foreign_queued=3)
+    QApplication.processEvents()
 
-
-def test_one_job_ahead_reads_in_the_singular(queue):
-    queue.set_items([_item(status="queued", foreign_ahead=1)])
-    assert _timing(queue) == "Waiting on 1 job from another app"
+    assert queue._running.key is None
+    assert queue._running._frame.pixmap().isNull()
+    assert _timing(queue) == "3 jobs from another app are queued on ComfyUI"
+    assert queue.keys() == ["ours"]
+    assert queue._clear.isVisible()
 
 
 def test_the_row_does_not_repeat_the_wait(queue):
-    queue.set_items([_item(status="queued", foreign_ahead=3)])
+    queue.set_items([_item(status="queued", foreign_ahead=3)], foreign_queued=3)
     assert queue.rows()[0]._note_text == ""
 
 
-def test_the_wait_is_written_under_the_bar_it_explains(queue):
-    queue.set_items([_item(status="queued", foreign_ahead=3)])
+@pytest.mark.parametrize("ours", [[], [_item(status="queued", foreign_ahead=1)]],
+                         ids=["nothing of ours", "ours waiting behind it"])
+def test_another_apps_job_sweeps_the_bar_with_the_line_under_it_whether_or_not_we_have_jobs(
+        queue, ours):
+    queue.set_items(ours, foreign_queued=1)
     QApplication.processEvents()
     half = queue._running
 
     assert half._progress.isVisible()
     assert half._progress.maximum() == 0
-    assert half._caption.isVisible()
+    assert half._caption.text() == "1 job from another app is queued on ComfyUI"
     assert half._caption.mapTo(half, QPoint(0, 0)).y() > half._progress.y()
 
 

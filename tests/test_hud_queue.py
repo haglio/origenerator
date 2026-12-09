@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pytest
 from funestra.hud import HUD_ALPHA, Hud, load_font, text_width
 from funestra.satellite_hud import ELLIPSIS, WORD_PAD, map_block_width
 from PIL import Image, ImageDraw
@@ -14,6 +15,7 @@ from shared_ui.type_scale import SIZE_TINY
 
 from origenerator.gui import hud_queue
 from origenerator.gui.hud_queue import (
+    _BAR_H,
     _FRAME,
     CANCEL,
     CANCEL_ALL,
@@ -139,6 +141,23 @@ def test_with_nothing_of_ours_in_flight_the_block_names_another_apps_backlog():
 def _painted(section, width=400):
     image = Image.new("RGBA", (width + 20, section.size()[1] + 20), (0, 0, 0, 0))
     return image, section.paint(image, 10, 10, width, None)
+
+
+def test_our_job_waiting_behind_another_apps_leaves_the_block_to_that_apps_jobs():
+    section = queue_section([_item("ours", foreign_ahead=1)], 1)
+
+    assert section.leader is None
+    assert section.idle_note == "1 job from another app is queued on ComfyUI"
+    assert [line.key for line in section.drawn] == ["ours"]
+
+
+@pytest.mark.parametrize("ours", [[], [_item("ours", foreign_ahead=1)]],
+                         ids=["nothing of ours", "ours waiting behind it"])
+def test_another_apps_jobs_get_the_bar_whether_or_not_we_have_jobs(ours):
+    image, _targets = _painted(queue_section(ours, 1))
+
+    top_edge = [image.getpixel((x, 10))[3] for x in range(20, 200, 10)]
+    assert all(top_edge), "the bar's top edge runs along the block's top"
 
 
 def _posted(targets) -> list[str]:

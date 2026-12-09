@@ -5,17 +5,17 @@ import time
 from contextlib import nullcontext
 from pathlib import Path
 
-from app_support.written_file import ReadWhenChanged
+from app_support.file_channel import CommandInbox
 from funestra.file_channel import (
     append_command,
-    consume_command_file,
     publish_whole,
     read_paused_state,
 )
-from PySide6.QtCore import QCoreApplication, QObject, QTimer, Signal
+from PySide6.QtCore import QCoreApplication, QObject, Signal
 from shared_ui.message_shape import answering_his_command
 
 from origenerator.config import RADIO_FOLDERS
+from origenerator.deferred import defer
 from origenerator.fun_time_mode import (
     CLOSE_SLIDESHOWS,
     CORE_READY,
@@ -41,8 +41,6 @@ from origenerator.radio import deal_to_the_funestras
 from origenerator.slideshow_buttons import HUD_FACTS, PRESSES_ABOUT_THE_SLIDE, STEPS, answer
 
 logger = logging.getLogger(__name__)
-
-_POLL_MS = 30
 
 ORIGENERATOR_MODE = "origenerator_activate"
 
@@ -94,8 +92,13 @@ def _the_last_line_of(error: Exception) -> str:
     return f"{type(error).__name__}: {said}" if said else type(error).__name__
 
 
-def _the_room_paused(paused_flag: Path) -> bool:
-    return read_paused_state(paused_flag, logger=logger)
+def _stop_listening_to(inboxes) -> None:
+    for inbox in inboxes:
+        inbox.close()
+
+
+def _the_room_paused(paused_flag: Path) -> list[bool]:
+    return [read_paused_state(paused_flag, logger=logger)]
 
 
 def _read(line: str) -> tuple[str, str, str, float | None, bool]:
@@ -113,6 +116,7 @@ class FunTimeBridge(QObject):
     released = Signal()
     hand_over_asked = Signal(Path, Path)
     take_back_asked = Signal()
+    _news = Signal()
 
     def __init__(self, session: FunTimeSession, gallery, parent=None, *, radio_folders=RADIO_FOLDERS,
                  core_ready: bool = True, core_built: bool = True):
@@ -122,8 +126,12 @@ class FunTimeBridge(QObject):
         self._radio: list[Path] | None = None
         self._gallery = gallery
         self._paused = False
+        self._news.connect(self._tick)
+        self._commands = (None if session.command_file is None
+                          else CommandInbox(session.command_file, on_news=self._news.emit))
         self._paused_flag = (None if session.paused_file is None
-                             else ReadWhenChanged(session.paused_file, _the_room_paused))
+                             else CommandInbox(session.paused_file, consume=_the_room_paused,
+                                               on_news=self._news.emit))
         self._core_ready = core_ready
         self._start_failed: str | None = None
         self._waiting_for_core: list[str] | None = None if core_built else []
@@ -141,10 +149,15 @@ class FunTimeBridge(QObject):
         application = QCoreApplication.instance()
         if application is not None:
             application.aboutToQuit.connect(self.take_the_radio_back)
-        self._timer = QTimer(self)
-        self._timer.setInterval(_POLL_MS)
-        self._timer.timeout.connect(self._tick)
-        self._timer.start()
+            application.aboutToQuit.connect(self.stop_listening)
+        listening = tuple(inbox for inbox in (self._commands, self._paused_flag)
+                          if inbox is not None)
+        self._listening = listening
+        self.destroyed.connect(lambda *_: _stop_listening_to(listening))
+        defer(self, self._tick)
+
+    def stop_listening(self) -> None:
+        _stop_listening_to(self._listening)
 
     def _tick(self) -> None:
         self._drain_commands()
@@ -170,10 +183,9 @@ class FunTimeBridge(QObject):
         self._radio = []
 
     def _drain_commands(self) -> None:
-        if self._session.command_file is None:
+        if self._commands is None:
             return
-        for verb in consume_command_file(self._session.command_file, logger=logger,
-                                         uppercase=False):
+        for verb in self._commands.take(logger=logger, uppercase=False):
             if self._released:
                 return
             self._apply(verb.strip())
@@ -281,7 +293,7 @@ class FunTimeBridge(QObject):
     def _release(self) -> None:
         self._drop_the_request_said_to(self._request_shape)
         self._released = True
-        self._timer.stop()
+        self.stop_listening()
         self.take_the_radio_back()
         self.released.emit()
 
@@ -303,14 +315,18 @@ class FunTimeBridge(QObject):
     def _apply_paused(self) -> None:
         if self._paused_flag is None:
             return
-        paused = self._paused_flag.latest()
-        if paused is None or paused == self._paused:
+        for paused in self._paused_flag.take():
+            self._take_the_pause(paused)
+
+    def _take_the_pause(self, paused: bool) -> None:
+        if paused == self._paused:
             return
         self._paused = paused
         self._gallery.set_room_paused(paused)
 
     def core_is_ready(self) -> None:
         self._core_ready = True
+        self._publish_status()
 
     def _status(self) -> str:
         said = ((START_FAILED, self._start_failed),) if self._start_failed else ()

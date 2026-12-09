@@ -20,7 +20,7 @@ LTX_FPS = 24.0
 _FRAMES_PER_STEP = 8
 _LONGEST_SEGMENT_TRIED_HERE = 121
 _MEGAPIXELS = 0.4375
-_SIZE_STEPS = 64
+SIZE_STEPS = 64
 _START_IMAGE_COMPRESSION = 18
 _HOW_FAR_THE_SMALL_PASS_HOLDS_THE_START_IMAGE = 0.7
 _LIGHTRICKS_SMALL_PASS_SIGMAS = "1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0"
@@ -77,9 +77,10 @@ class Ltx25I2vWorkflow(WorkflowTemplate):
         return [
             ParamDef("positive_prompt", "Positive prompt", ParamType.STR, defaults["positive_prompt"],
                      multiline=True),
-            ParamDef("input_image", "Start image", ParamType.IMAGE, defaults["input_image"]),
+            *self.start_rows(defaults),
             ParamDef("enable_audio", "Enable audio", ParamType.BOOL, defaults["enable_audio"], switch=True),
             ParamDef("noise_seed", "Seed", ParamType.SEED, defaults["noise_seed"]),
+            *self.size_rows(defaults),
             ParamDef("frame_count", "Duration", ParamType.INT, defaults["frame_count"], min_val=5,
                      max_val=_LONGEST_FRAMES, step=_FRAMES_PER_STEP, options=DURATION_OPTIONS,
                      unit="s", shown_in_seconds_at=LTX_FPS),
@@ -91,7 +92,7 @@ class Ltx25I2vWorkflow(WorkflowTemplate):
         ]
 
     def derived_display_size(self, params: dict) -> tuple[int, int] | None:
-        return measure_derived_size(params.get("input_image", ""), _MEGAPIXELS, _SIZE_STEPS)
+        return measure_derived_size(params.get("input_image", ""), _MEGAPIXELS, SIZE_STEPS)
 
     @staticmethod
     def segment_lengths(frame_count: int) -> list[int]:
@@ -99,32 +100,30 @@ class Ltx25I2vWorkflow(WorkflowTemplate):
 
     def build_api_payload(self, params: dict) -> dict:
         loras = self.lora_chain("4", ["1", 0], picked_loras(params, LORA_KEYS))
-        sized = self.image_size_nodes(["12", 0], params, _MEGAPIXELS, _SIZE_STEPS)
+        start_nodes, start_ref, (small_width, small_height) = self.start_and_small_size(params)
         sounds: list[list] = []
 
         def segment(at: Segment):
             prefix = "" if at.index == 0 else f"s{at.index}_"
             ids = {part: prefix + part for part in _SEGMENT_PARTS}
             sounds.append([ids["sound"], 0])
+            held = at.start is not None
             nodes = {
-                ids["start"]: {"class_type": "LTXVPreprocess", "inputs": {
-                    "image": at.start, "img_compression": _START_IMAGE_COMPRESSION}},
                 ids["small"]: {"class_type": "EmptyLTXVLatentVideo", "inputs": {
-                    "width": ["14", 0], "height": ["14", 1], "length": at.length, "batch_size": 1}},
-                ids["small_start"]: self._held_to_the_start_image(
-                    ids, "small", _HOW_FAR_THE_SMALL_PASS_HOLDS_THE_START_IMAGE),
+                    "width": small_width, "height": small_height, "length": at.length, "batch_size": 1}},
                 ids["silence"]: {"class_type": "LTXVEmptyLatentAudio", "inputs": {
                     "frames_number": at.length, "frame_rate": int(LTX_FPS), "batch_size": 1,
                     "audio_vae": ["5", 0]}},
-                ids["small_both"]: self._with_sound([ids["small_start"], 0], [ids["silence"], 0]),
+                ids["small_both"]: self._with_sound(
+                    [ids["small_start" if held else "small"], 0], [ids["silence"], 0]),
                 ids["noise"]: {"class_type": "RandomNoise",
                                "inputs": {"noise_seed": params["noise_seed"] + at.index}},
                 ids["small_run"]: self._sampled(ids, "noise", "16", "small_both"),
                 ids["small_apart"]: self._apart(ids["small_run"]),
                 ids["doubled"]: {"class_type": "LTXVLatentUpsampler", "inputs": {
                     "samples": [ids["small_apart"], 0], "upscale_model": ["6", 0], "vae": ["3", 0]}},
-                ids["full_start"]: self._held_to_the_start_image(ids, "doubled", 1.0),
-                ids["full_both"]: self._with_sound([ids["full_start"], 0], [ids["small_apart"], 1]),
+                ids["full_both"]: self._with_sound(
+                    [ids["full_start" if held else "doubled"], 0], [ids["small_apart"], 1]),
                 ids["full_noise"]: {"class_type": "RandomNoise",
                                     "inputs": {"noise_seed": _FULL_SIZE_PASS_SEED}},
                 ids["full_run"]: self._sampled(ids, "full_noise", "17", "full_both"),
@@ -133,16 +132,22 @@ class Ltx25I2vWorkflow(WorkflowTemplate):
                     "samples": [ids["full_apart"], 0], "vae": ["3", 0], "tile_size": 512,
                     "overlap": 64, "temporal_size": 64, "temporal_overlap": 8}},
             }
+            if held:
+                nodes[ids["start"]] = {"class_type": "LTXVPreprocess", "inputs": {
+                    "image": at.start, "img_compression": _START_IMAGE_COMPRESSION}}
+                nodes[ids["small_start"]] = self._held_to_the_start_image(
+                    ids, "small", _HOW_FAR_THE_SMALL_PASS_HOLDS_THE_START_IMAGE)
+                nodes[ids["full_start"]] = self._held_to_the_start_image(ids, "doubled", 1.0)
             if params["enable_audio"]:
                 nodes[ids["sound"]] = {"class_type": "LTXVAudioVAEDecode", "inputs": {
                     "samples": [ids["full_apart"], 1], "audio_vae": ["5", 0]}}
             return nodes, [ids["decode"], 0]
 
-        segments, decoded_ref, _frames = self.chain_segments(params, sized.image, segment)
+        segments, decoded_ref, _frames = self.chain_segments(params, start_ref, segment)
         sound_nodes, sound_ref = self.sounds_joined(sounds) if params["enable_audio"] else ({}, None)
         interpolate, frames_ref = self.interpolation_nodes("25", decoded_ref, params)
         return {
-            **sized.nodes,
+            **start_nodes,
             **loras.nodes,
             **segments,
             **sound_nodes,
@@ -163,15 +168,29 @@ class Ltx25I2vWorkflow(WorkflowTemplate):
             "10": {"class_type": "LTXVDualCFGGuider", "inputs": {
                 "model": loras.model, "positive": ["9", 0], "negative": ["9", 1],
                 "video_cfg": 1.0, "audio_cfg": 1.0}},
-            "12": {"class_type": "LoadImage", "inputs": {"image": params["input_image"]}},
-            "13": {"class_type": "ImageScaleBy", "inputs": {
-                "image": sized.image, "upscale_method": "lanczos", "scale_by": 0.5}},
-            "14": {"class_type": "GetImageSize", "inputs": {"image": ["13", 0]}},
             "15": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": params["sampler_name"]}},
             "16": {"class_type": "ManualSigmas", "inputs": {"sigmas": _LIGHTRICKS_SMALL_PASS_SIGMAS}},
             "17": {"class_type": "ManualSigmas", "inputs": {"sigmas": _LIGHTRICKS_FULL_SIZE_PASS_SIGMAS}},
             self.output_node_id: video_writer(frames_ref, sound_ref, params, LTX_FPS),
         }
+
+    def start_and_small_size(self, params: dict) -> tuple[dict, list | None, tuple]:
+        sized = self.image_size_nodes(["12", 0], params, _MEGAPIXELS, SIZE_STEPS)
+        return {
+            **sized.nodes,
+            "12": {"class_type": "LoadImage", "inputs": {"image": params["input_image"]}},
+            "13": {"class_type": "ImageScaleBy", "inputs": {
+                "image": sized.image, "upscale_method": "lanczos", "scale_by": 0.5}},
+            "14": {"class_type": "GetImageSize", "inputs": {"image": ["13", 0]}},
+        }, sized.image, (["14", 0], ["14", 1])
+
+    @staticmethod
+    def start_rows(defaults: dict) -> list[ParamDef]:
+        return [ParamDef("input_image", "Start image", ParamType.IMAGE, defaults["input_image"])]
+
+    @staticmethod
+    def size_rows(_defaults: dict) -> list[ParamDef]:
+        return []
 
     @staticmethod
     def _held_to_the_start_image(ids: dict, latent: str, strength: float) -> dict:

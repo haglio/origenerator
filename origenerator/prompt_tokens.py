@@ -4,13 +4,16 @@ import json
 import os
 import re
 import struct
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path, PureWindowsPath
 from typing import NamedTuple
 
+from app_support.threading_utils import start_daemon_thread
 from tokenizers import Regex, Tokenizer, models, normalizers, pre_tokenizers
+from voice_core.loaded_models import LoadedModels
 
 from origenerator import config
 from origenerator.box_breaks import BOX_BREAK, flowed, prompt_boxes, unboxed
@@ -46,7 +49,11 @@ class _Reader(NamedTuple):
     reads: tuple[str, ...] = ()
 
 
-_built: dict[tuple, Tokenizer] = {}
+_built = LoadedModels()
+
+
+class _Unreadable(Exception):
+    pass
 
 
 @dataclass(frozen=True)
@@ -147,6 +154,15 @@ def prompt_readings(workflow_name: str, params: dict) -> dict[str, PromptReading
     return readings
 
 
+def read_ahead() -> threading.Thread:
+    return start_daemon_thread(target=_read_every_reader, name="prompt readers read ahead")
+
+
+def _read_every_reader() -> None:
+    for name, workflow in WORKFLOW_REGISTRY.items():
+        prompt_readings(name, workflow.default_params())
+
+
 def _reader_of(workflow, key: str) -> str | None:
     if workflow is None or not workflow.generates_here:
         return None
@@ -160,15 +176,18 @@ def _reader_named(name: str | None, params: dict) -> tuple[_Reader, Tokenizer] |
     if reader is None:
         return None
     files = reader.files(params)
-    key = (name, *files)
-    if key not in _built:
-        if not all(path is not None and path.is_file() for path in files):
-            return None
-        tokenizer = reader.build(*files)
-        if tokenizer is None:
-            return None
-        _built[key] = tokenizer
-    return reader, _built[key]
+    try:
+        return reader, _built.take((name, *files), lambda: _read(reader, files))
+    except _Unreadable:
+        return None
+
+
+def _read(reader: _Reader, files: tuple[Path | None, ...]) -> Tokenizer:
+    tokenizer = (reader.build(*files) if all(path is not None and path.is_file() for path in files)
+                 else None)
+    if tokenizer is None:
+        raise _Unreadable
+    return tokenizer
 
 
 def _opening_brackets_before(text: str, position: int) -> int:

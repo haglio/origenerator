@@ -212,6 +212,8 @@ def _into_the_trash(path: Path, held_by_the_app: Path) -> Path:
     if library_layout.place_filed_at(path) is None:
         _move(path, held_by_the_app)
         return held_by_the_app
+    if library_trash.where_it_was(path) is not None:
+        return path
     return _while_held(lambda: library_trash.to_the_trash(path))
 
 

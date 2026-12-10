@@ -228,7 +228,7 @@ def _hand_comfyui_what_runs_while_closed(window, freeze_watch) -> None:
 
 
 def _run_the_loop_only_to_quit(app) -> None:
-    from origenerator.gui.deferred import defer
+    from origenerator.deferred import defer
 
     defer(app, app.quit)
     app.exec()

@@ -5,8 +5,8 @@ import zlib
 from PySide6.QtCore import QObject, QSize, Qt
 from PySide6.QtGui import QImageReader, QMovie
 
+from origenerator.deferred import defer
 from origenerator.gui import omnipause
-from origenerator.gui.deferred import defer
 from origenerator.gui.grayscale import play_grayscale
 from origenerator.thumbnail import LONG_VIDEO_S, frame_ms_for
 

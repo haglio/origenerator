@@ -26,11 +26,11 @@ from origenerator.content import an_item, as_sentence, item_words
 from origenerator.default_animation_settings import (
     the_default_animation_settings_window,
 )
+from origenerator.deferred import defer
 from origenerator.export_lane import GENAU as GENAU_LANE
 from origenerator.gallery.combine import cycle_names
 from origenerator.gui.combination import Combination
 from origenerator.gui.combine import Combine, CombineParts, ZoneLookups
-from origenerator.gui.deferred import defer
 from origenerator.gui.file_pick import FILE_FILTERS, pick_a_file, where_to_start
 from origenerator.gui.recent_videos import RecentVideo
 from origenerator.gui.zone_items import FilesOnly

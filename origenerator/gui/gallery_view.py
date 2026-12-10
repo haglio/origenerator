@@ -50,6 +50,7 @@ from origenerator.config import (
 )
 from origenerator.db import Database, NewRequest
 from origenerator.db_generations import ENHANCE_WHEN_FINISHED, TRASH_WHEN_FINISHED
+from origenerator.deferred import defer
 from origenerator.evolver_trash import in_the_background as delete_through_evolver
 from origenerator.fixes_being_chosen import FixesBeingChosen
 from origenerator.fun_time_bridge import ask_for_origenerator_mode
@@ -104,7 +105,6 @@ from origenerator.gui.choosing_fixes import ChoosingFixes
 from origenerator.gui.combination import Combination
 from origenerator.gui.combine_controller import CombineController, CombineParts
 from origenerator.gui.copy_names import copy_names, offer_copy_names_above_a_line
-from origenerator.gui.deferred import defer
 from origenerator.gui.deleting import asked_to_delete
 from origenerator.gui.drop_target import DropTarget
 from origenerator.gui.drop_zone import DropZone

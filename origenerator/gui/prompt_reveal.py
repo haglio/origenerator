@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QScrollArea
 
+from origenerator.deferred import defer
 from origenerator.gui.collapsible_section import CollapsibleSection
-from origenerator.gui.deferred import defer
 
 _ROOM_AROUND_A_REVEALED_PROMPT = 40
 

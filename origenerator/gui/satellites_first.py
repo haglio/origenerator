@@ -7,7 +7,7 @@ from functools import partial
 
 from PySide6.QtCore import QObject, QTimer
 
-from origenerator.gui.deferred import defer
+from origenerator.deferred import defer
 
 LONGEST_WAIT_S = 10.0
 _LOOK_EVERY_MS = 100

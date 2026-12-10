@@ -106,7 +106,7 @@ from origenerator.output_places import OutputPlaces
 from origenerator.outside_videos import OutsideVideo, Record, rows_bringing_in
 from origenerator.prompt_tokens import CUT_OFF, READ_IN_PIECES
 from origenerator.starting_frames import FrameFolders
-from origenerator.workflows import WORKFLOW_REGISTRY
+from origenerator.workflows import WORKFLOW_REGISTRY, offered_workflows
 from origenerator.workflows.base import story_of
 from origenerator.workflows.derived_size import scale_to_total_pixels
 from origenerator.workflows.model_arch import KREA2, WAN
@@ -1353,8 +1353,8 @@ def test_a_new_generation_tabs_dropdown_puts_a_heading_over_its_images_videos_an
     expected = []
     for item_type in (ItemType.IMAGE, ItemType.VIDEO, ItemType.FLICK):
         expected.append((labels[item_type], None))
-        expected += [(wf.display_name, wf.name) for wf in WORKFLOW_REGISTRY.values()
-                     if wf.selectable and wf.item_type is item_type]
+        expected += [(wf.display_name, wf.name) for wf in offered_workflows(makes=None)
+                     if wf.item_type is item_type]
 
     assert _dropdown_rows(blank_panel) == expected
 

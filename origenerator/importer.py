@@ -142,17 +142,15 @@ def merge_video_sidecar_rows(db: Database) -> int:
     rows = db.list_generations()
     video_by_key: dict[tuple[str, str], dict] = {}
     for row in rows:
-        files = row_output_files(row)
-        if files and media_type_from_filename(files[0].get("filename", "")) == MediaType.VIDEO:
-            video_by_key[_sidecar_key(files[0])] = row
+        if video := _first_file_if(row_output_files(row), MediaType.VIDEO):
+            video_by_key[_sidecar_key(video)] = row
 
     merged = 0
     for row in rows:
-        files = row_output_files(row)
-        if (not files
-                or media_type_from_filename(files[0].get("filename", "")) != MediaType.IMAGE):
+        image = _first_file_if(row_output_files(row), MediaType.IMAGE)
+        if image is None:
             continue
-        video = video_by_key.pop(_sidecar_key(files[0]), None)
+        video = video_by_key.pop(_sidecar_key(image), None)
         if video is None:
             continue
         db.update_generation(row["prompt_id"], output_files=video["output_files"])
@@ -164,18 +162,22 @@ def merge_video_sidecar_rows(db: Database) -> int:
 def first_frames_filed_apart_from_their_videos(rows: list[dict]) -> list[dict]:
     graphs_by_video_stem: dict[str, list[dict]] = {}
     for row in rows:
-        files = row_output_files(row)
-        if files and media_type_from_filename(files[0].get("filename", "")) == MediaType.VIDEO:
-            graph = graph_of(row)
-            if graph:
-                graphs_by_video_stem.setdefault(Path(files[0]["filename"]).stem, []).append(graph)
+        video = _first_file_if(row_output_files(row), MediaType.VIDEO)
+        if video and (graph := graph_of(row)):
+            graphs_by_video_stem.setdefault(Path(video["filename"]).stem, []).append(graph)
     return [
         row for row in rows
         if source_of(row) == GenerationSource.IMPORTED
         and len(files := row_output_files(row)) == 1
-        and media_type_from_filename(files[0].get("filename", "")) == MediaType.IMAGE
-        and graph_of(row) in graphs_by_video_stem.get(Path(files[0]["filename"]).stem, [])
+        and (image := _first_file_if(files, MediaType.IMAGE))
+        and graph_of(row) in graphs_by_video_stem.get(Path(image["filename"]).stem, [])
     ]
+
+
+def _first_file_if(files: list[dict], media_type: MediaType) -> dict | None:
+    if files and media_type_from_filename(files[0].get("filename", "")) == media_type:
+        return files[0]
+    return None
 
 
 def _sidecar_key(file_entry: dict) -> tuple[str, str]:
@@ -367,8 +369,8 @@ def _files_already_held(db: Database) -> tuple[set[str], set[tuple[str, str]]]:
         with contextlib.suppress(json.JSONDecodeError, KeyError):
             files = json.loads(files_json)
             held.update(_record_key(f) for f in files)
-            if files and media_type_from_filename(files[0].get("filename", "")) == MediaType.VIDEO:
-                videos.add(_sidecar_key(files[0]))
+            if video := _first_file_if(files, MediaType.VIDEO):
+                videos.add(_sidecar_key(video))
     return held, videos
 
 

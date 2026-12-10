@@ -292,6 +292,7 @@ def _an_image_on_its_way(row: dict) -> bool:
 class GalleryView(QWidget):
     run_ended = Signal(object)
     quit_asked = Signal()
+    slideshows_moved = Signal()
 
     def __init__(self, db: Database, *,
                  client: ComfyUIClient | None = None,
@@ -353,6 +354,7 @@ class GalleryView(QWidget):
                 slideshows_moved=self._slideshows_moved))
 
     def _slideshows_moved(self) -> None:
+        self.slideshows_moved.emit()
         if self.rest_built:
             self._re_aim_every_button()
 

@@ -1,24 +1,26 @@
 from __future__ import annotations
 
+import contextlib
 import logging
 import threading
 from collections.abc import Callable
 from pathlib import Path
 
 from app_support import origenerator_handoff as handoff
-from app_support.file_channel import publish_whole, retried_while_held
-from app_support.written_file import ReadWhenChanged, WrittenFile
-from PySide6.QtCore import QObject, QTimer
+from app_support.bell import ListeningBell, Wakeup, ring
+from app_support.file_channel import publish_whole, read_whole, retried_while_held
+from PySide6.QtCore import QObject, Signal
 
 from origenerator.fun_time_mode import FunTimeSession, take_the_takeover
-from origenerator.gui.off_thread import run_off_thread
 
 logger = logging.getLogger(__name__)
 
-_POLL_MS = 250
+_HEARD = (handoff.OFFER, handoff.SHOWING, handoff.SESSION, handoff.TAKEOVER)
 
 
 class FunTimeWatch(QObject):
+    _looked = Signal(object)
+
     def __init__(self, state_dir: Path, *, take_over: Callable[[FunTimeSession], None],
                  device_claimed: Callable[[bool], None] | None = None,
                  showing_on: Callable[[], str | None] | None = None,
@@ -29,80 +31,106 @@ class FunTimeWatch(QObject):
         self._take_over = take_over
         self._device_claimed = device_claimed or (lambda held: None)
         self._showing_on = showing_on or (lambda: None)
-        self._offers = tuple(_Stood(state_dir / handoff.OFFER) for state_dir in self._state_dirs)
-        self._marks = tuple(_Stood(state_dir / handoff.SHOWING) for state_dir in self._state_dirs)
-        self._claims = tuple(ReadWhenChanged(state_dir / handoff.SESSION, handoff.the_osr2_claim_in)
-                             for state_dir in self._state_dirs)
         self._standing = threading.Lock()
         self._stands = False
-        self._looking = False
-        self._timer = QTimer(self)
-        self._timer.setInterval(_POLL_MS)
-        self._timer.timeout.connect(self._look_off_the_window_thread)
+        self._showing = None
+        self._claimed_by: int | None = None
+        self._wakeup: Wakeup | None = None
+        self._bells: list[ListeningBell] = []
+        self._listener: threading.Thread | None = None
+        self._looked.connect(self._answer)
         self.renew()
 
     def renew(self) -> None:
         for state_dir in self._state_dirs:
             state_dir.mkdir(parents=True, exist_ok=True)
         self._stands = True
-        self._timer.start()
-        self._answer_the_session()
+        self._showing = self._showing_on()
+        if self._listener is None:
+            self._listen_for_news()
+        self._answer(self._look(self._showing))
+
+    def slideshow_moved(self) -> None:
+        self._showing = self._showing_on()
+        if self._wakeup is not None:
+            self._wakeup.ring()
 
     def _answer_the_session(self) -> None:
-        self._answer(self._look(self._showing_on()))
+        self._answer(self._look(self._showing))
 
-    def _look_off_the_window_thread(self) -> None:
-        if self._looking:
+    def _listen_for_news(self) -> None:
+        self._wakeup = wakeup = Wakeup()
+        self._bells = [ListeningBell(state_dir / name, on_ring=wakeup.ring)
+                       for state_dir in self._state_dirs for name in _HEARD]
+        self._listener = threading.Thread(target=self._look_at_each_ring, args=(wakeup,),
+                                          daemon=True, name="Fun Time watch")
+        self._listener.start()
+
+    def _look_at_each_ring(self, wakeup: Wakeup) -> None:
+        while self._stands:
+            wakeup.wait_for_a_ring_or_the_end_of(self._claimed_by)
+            if not self._stands:
+                return
+            self._looked.emit(self._look(self._showing))
+
+    def _stop_listening(self) -> None:
+        listener, self._listener = self._listener, None
+        if listener is None:
             return
-        self._looking = True
-        showing_on = self._showing_on()
-        run_off_thread(lambda: self._look(showing_on), self._answer, owner=self)
+        self._wakeup.ring()
+        if listener is not threading.current_thread():
+            listener.join()
+        for bell in self._bells:
+            bell.close()
+        self._bells = []
+        self._wakeup.close()
+        self._wakeup = None
 
     def stands_its_offer(self) -> bool:
-        return self._timer.isActive()
+        return self._stands
 
-    def _stand_the_offer(self) -> None:
-        for offer in self._offers:
-            self._stand_the_offer_in(offer)
-
-    def _stand_the_offer_in(self, offer: _Stood) -> None:
+    def _stand_the_offer_in(self, offer: Path) -> None:
         mine = handoff.offer_of(self._me)
-        if offer.as_left(mine):
+        standing = _what_stands_in(offer)
+        if standing == mine:
             return
-        try:
-            standing = offer.path.read_text(encoding="utf-8")
-            if standing == mine:
-                offer.found(mine)
-                return
-            if standing != handoff.offer_of(self._me, starting=True):
-                logger.info("The offer to Fun Time named someone else; standing ours again")
-        except FileNotFoundError:
-            pass
-        except OSError:
+        if standing not in (None, _UNREADABLE, handoff.offer_of(self._me, starting=True)):
+            logger.info("The offer to Fun Time named someone else; standing ours again")
+        if standing is _UNREADABLE:
             logger.info("The offer to Fun Time could not be read; standing ours again")
-        offer.write(mine)
+        publish_whole(offer, mine)
 
-    def _mark_the_slideshow(self, orientation: str | None) -> None:
-        mark = None if orientation is None else handoff.slideshow_mark_of(self._me, orientation)
-        for stood in self._marks:
-            _stand(stood, mark)
+    def _mark_the_slideshow_in(self, place: Path, orientation: str | None) -> None:
+        mark = place / handoff.SHOWING
+        if orientation is not None:
+            wanted = handoff.slideshow_mark_of(self._me, orientation)
+            if _what_stands_in(mark) != wanted:
+                publish_whole(mark, wanted)
+            return
+        if handoff.the_orientation_shown_in(place, by=self._me) is None:
+            return
+        with contextlib.suppress(PermissionError):
+            retried_while_held(lambda: mark.unlink(missing_ok=True))
+            ring(mark)
 
-    def _a_session_claims_the_osr2(self) -> bool:
-        return any(claim is not None and claim.is_running()
-                   for claim in (claimed.latest() for claimed in self._claims))
+    def _the_session_claiming_the_osr2(self) -> handoff.Process | None:
+        return next((claim for claim in (handoff.the_osr2_claim_in(place / handoff.SESSION)
+                                         for place in self._state_dirs)
+                     if claim is not None and claim.is_running()), None)
 
     def _look(self, showing_on: str | None) -> tuple[bool, FunTimeSession | None] | None:
         with self._standing:
             if not self._stands:
                 return None
-            self._stand_the_offer()
-            self._mark_the_slideshow(showing_on)
-            claimed = self._a_session_claims_the_osr2()
-            return claimed, next(filter(None, (take_the_takeover(state_dir, pid=self._me.pid)
+            for place in self._state_dirs:
+                self._stand_the_offer_in(place / handoff.OFFER)
+                self._mark_the_slideshow_in(place, showing_on)
+            claimer = self._the_session_claiming_the_osr2()
+            self._claimed_by = None if claimer is None else claimer.pid
+            return claimer is not None, next(filter(None, (take_the_takeover(state_dir, pid=self._me.pid)
                                                for state_dir in self._state_dirs)), None)
 
     def _answer(self, looked: tuple[bool, FunTimeSession | None] | None) -> None:
-        self._looking = False
         if looked is None or not self._stands:
             return
         claimed, session = looked
@@ -114,50 +142,19 @@ class FunTimeWatch(QObject):
         self._take_over(session)
 
     def withdraw(self) -> None:
-        self._timer.stop()
         with self._standing:
             self._stands = False
             handoff.withdraw_the_offer(*self._state_dirs)
+        self._stop_listening()
 
 
-_NOTHING_SEEN_YET = object()
+_UNREADABLE = object()
 
 
-class _Stood:
-    def __init__(self, path: Path) -> None:
-        self.path = path
-        self._written = WrittenFile(path)
-        self._left = _NOTHING_SEEN_YET
-
-    def as_left(self, wanted: str | None) -> bool:
-        if wanted is None and self._left is None:
-            return True
-        written_since = self._written.may_have_been_written()
-        return wanted == self._left and not written_since
-
-    def found(self, holding: str | None) -> None:
-        self._written.was_read()
-        self._left = holding
-
-    def write(self, text: str) -> None:
-        self._left = _NOTHING_SEEN_YET
-        publish_whole(self.path, text)
-
-
-def _stand(stood: _Stood, mark: str | None) -> None:
-    if stood.as_left(mark):
-        return
-    if mark is None:
-        try:
-            retried_while_held(lambda: stood.path.unlink(missing_ok=True))
-        except PermissionError:
-            return
-        stood.found(None)
-        return
+def _what_stands_in(path: Path) -> str | object | None:
     try:
-        if stood.path.read_text(encoding="utf-8") == mark:
-            stood.found(mark)
-            return
+        return read_whole(path)
+    except FileNotFoundError:
+        return None
     except OSError:
-        pass
-    stood.write(mark)
+        return _UNREADABLE

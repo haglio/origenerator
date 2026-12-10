@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 import threading
 
 from app_support import origenerator_handoff as handoff
-from app_support.file_channel import write_whole
+from app_support.bell import ring
+from app_support.file_channel import retried_while_held, write_whole
 from app_support.threading_utils import wait_until
+from app_support.win32 import process_started
 from PySide6.QtWidgets import QApplication
 
 from origenerator.fun_time_mode import Rect
@@ -21,6 +25,7 @@ def _takeover(state_dir, *, pid):
 def _claim(state_dir, *, pid, created_at=None):
     created = handoff.this_process().created_at if created_at is None else created_at
     (state_dir / handoff.SESSION).write_text(f"{pid} {created}", encoding="utf-8")
+    ring(state_dir / handoff.SESSION)
 
 
 def test_an_open_app_offers_itself_to_a_session_by_its_process(tmp_path):
@@ -36,7 +41,7 @@ def test_a_takeover_for_this_app_hands_it_the_session_and_withdraws_the_offer(qt
     watch = FunTimeWatch(tmp_path, take_over=taken.append)
 
     _takeover(tmp_path, pid=os.getpid())
-    qtbot.waitUntil(lambda: bool(taken))
+    wait_until(lambda: bool(taken), pump=QApplication.processEvents)
 
     assert [session.main_rect for session in taken] == [Rect(0, 206, 853, 1234)]
     assert not (tmp_path / handoff.OFFER).exists()
@@ -44,7 +49,7 @@ def test_a_takeover_for_this_app_hands_it_the_session_and_withdraws_the_offer(qt
     qtbot.wait(600)
     assert len(taken) == 1
     assert (tmp_path / handoff.TAKEOVER).exists()
-    del watch
+    watch.withdraw()
 
 
 def test_a_session_that_asked_while_the_window_was_being_built_takes_it_at_once(tmp_path):
@@ -61,14 +66,14 @@ def test_an_app_handed_back_offers_itself_to_the_next_session(qtbot, tmp_path):
     taken = []
     watch = FunTimeWatch(tmp_path, take_over=taken.append)
     _takeover(tmp_path, pid=os.getpid())
-    qtbot.waitUntil(lambda: len(taken) == 1)
+    wait_until(lambda: len(taken) == 1, pump=QApplication.processEvents)
 
     watch.renew()
 
     assert (tmp_path / handoff.OFFER).exists()
     _takeover(tmp_path, pid=os.getpid())
-    qtbot.waitUntil(lambda: len(taken) == 2)
-    del watch
+    wait_until(lambda: len(taken) == 2, pump=QApplication.processEvents)
+    watch.withdraw()
 
 
 def test_a_window_opening_beside_a_live_session_is_told_the_device_is_taken(tmp_path):
@@ -88,10 +93,11 @@ def test_a_session_starting_beside_an_open_window_takes_the_device_from_it(qtbot
                          device_claimed=said.append)
 
     _claim(tmp_path, pid=os.getpid())
-    qtbot.waitUntil(lambda: said[-1] is True)
+    wait_until(lambda: said[-1] is True, pump=QApplication.processEvents)
 
-    (tmp_path / handoff.SESSION).unlink()
-    qtbot.waitUntil(lambda: said[-1] is False)
+    retried_while_held((tmp_path / handoff.SESSION).unlink)
+    ring(tmp_path / handoff.SESSION)
+    wait_until(lambda: said[-1] is False, pump=QApplication.processEvents)
     watch.withdraw()
 
 
@@ -110,7 +116,7 @@ def test_a_preview_is_told_the_device_is_taken_by_a_claim_on_the_production_copy
                          device_claimed=said.append, library_state_dir=production)
 
     _claim(production, pid=os.getpid())
-    qtbot.waitUntil(lambda: said[-1] is True)
+    wait_until(lambda: said[-1] is True, pump=QApplication.processEvents)
 
     watch.withdraw()
 
@@ -133,12 +139,12 @@ def test_a_session_that_found_the_offer_in_the_production_copy_s_state_takes_the
     watch = FunTimeWatch(preview, take_over=taken.append, library_state_dir=production)
 
     _takeover(production, pid=os.getpid())
-    qtbot.waitUntil(lambda: bool(taken))
+    wait_until(lambda: bool(taken), pump=QApplication.processEvents)
 
     assert [session.main_rect for session in taken] == [Rect(0, 206, 853, 1234)]
     assert not (preview / handoff.OFFER).exists()
     assert not (production / handoff.OFFER).exists()
-    del watch
+    watch.withdraw()
 
 
 def test_a_claim_left_by_a_session_that_died_holds_nothing(qtbot, tmp_path):
@@ -159,8 +165,9 @@ def test_an_offer_deleted_under_an_open_window_is_put_back(qtbot, tmp_path):
     watch = FunTimeWatch(tmp_path, take_over=lambda session: None)
     offer = tmp_path / handoff.OFFER
 
-    offer.unlink()
-    qtbot.waitUntil(lambda: _offered_by_this_process(tmp_path))
+    retried_while_held(offer.unlink)
+    ring(offer)
+    wait_until(lambda: _offered_by_this_process(tmp_path), pump=QApplication.processEvents)
 
     watch.withdraw()
 
@@ -170,7 +177,8 @@ def test_an_offer_another_instance_overwrote_is_taken_back(qtbot, tmp_path):
     offer = tmp_path / handoff.OFFER
 
     write_whole(offer, "999999 12345")
-    qtbot.waitUntil(lambda: _offered_by_this_process(tmp_path))
+    ring(offer)
+    wait_until(lambda: _offered_by_this_process(tmp_path), pump=QApplication.processEvents)
 
     watch.withdraw()
 
@@ -179,12 +187,12 @@ def test_a_window_taken_over_stops_standing_its_offer(qtbot, tmp_path):
     taken = []
     watch = FunTimeWatch(tmp_path, take_over=taken.append)
     _takeover(tmp_path, pid=os.getpid())
-    qtbot.waitUntil(lambda: bool(taken))
+    wait_until(lambda: bool(taken), pump=QApplication.processEvents)
 
     qtbot.wait(600)
 
     assert not (tmp_path / handoff.OFFER).exists()
-    del watch
+    watch.withdraw()
 
 
 def test_an_offer_another_instance_overwrote_is_recorded_when_it_is_taken_back(
@@ -195,7 +203,8 @@ def test_an_offer_another_instance_overwrote_is_recorded_when_it_is_taken_back(
     with caplog.at_level("INFO", logger="origenerator.gui.fun_time_watch"):
         caplog.clear()
         write_whole(offer, "999999 12345")
-        qtbot.waitUntil(lambda: _offered_by_this_process(tmp_path))
+        ring(offer)
+        wait_until(lambda: _offered_by_this_process(tmp_path), pump=QApplication.processEvents)
 
     assert [record.message for record in caplog.records] == [
         "The offer to Fun Time named someone else; standing ours again"]
@@ -208,8 +217,9 @@ def test_an_offer_simply_missing_is_put_back_without_a_word(qtbot, tmp_path, cap
 
     with caplog.at_level("INFO", logger="origenerator.gui.fun_time_watch"):
         caplog.clear()
-        offer.unlink()
-        qtbot.waitUntil(offer.exists)
+        retried_while_held(offer.unlink)
+        ring(offer)
+        wait_until(offer.exists, pump=QApplication.processEvents)
 
     assert caplog.records == []
     watch.withdraw()
@@ -234,10 +244,10 @@ def test_a_takeover_arriving_is_recorded(qtbot, tmp_path, caplog):
     with caplog.at_level("INFO", logger="origenerator.gui.fun_time_watch"):
         caplog.clear()
         _takeover(tmp_path, pid=os.getpid())
-        qtbot.waitUntil(lambda: bool(taken))
+        wait_until(lambda: bool(taken), pump=QApplication.processEvents)
 
     assert "A Fun Time session asked for this window" in caplog.text
-    del watch
+    watch.withdraw()
 
 
 def _marked(state_dir):
@@ -257,12 +267,9 @@ def test_the_slideshow_mark_follows_the_slideshow_from_monitor_to_monitor(qtbot,
     watch = FunTimeWatch(tmp_path, take_over=lambda session: None, showing_on=lambda: on[0])
     assert _marked(tmp_path) is None
 
-    on[0] = "landscape"
-    qtbot.waitUntil(lambda: _marked(tmp_path) == "landscape")
-    on[0] = "portrait"
-    qtbot.waitUntil(lambda: _marked(tmp_path) == "portrait")
-    on[0] = None
-    qtbot.waitUntil(lambda: _marked(tmp_path) is None)
+    for on[0] in ("landscape", "portrait", None):
+        watch.slideshow_moved()
+        wait_until(lambda: _marked(tmp_path) == on[0], pump=QApplication.processEvents)
     watch.withdraw()
 
 
@@ -292,10 +299,10 @@ def test_a_window_taken_over_takes_its_slideshow_mark_down_with_its_offer(qtbot,
     watch = FunTimeWatch(tmp_path, take_over=taken.append, showing_on=lambda: "portrait")
 
     _takeover(tmp_path, pid=os.getpid())
-    qtbot.waitUntil(lambda: bool(taken))
+    wait_until(lambda: bool(taken), pump=QApplication.processEvents)
 
     assert _marked(tmp_path) is None
-    del watch
+    watch.withdraw()
 
 
 def test_a_preview_marks_its_slideshow_in_the_everyday_copy_s_state_too(tmp_path):
@@ -308,73 +315,33 @@ def test_a_preview_marks_its_slideshow_in_the_everyday_copy_s_state_too(tmp_path
     watch.withdraw()
 
 
-def _aged(path):
-    long_ago = path.stat().st_mtime_ns - 3_600_000_000_000
-    os.utime(path, ns=(long_ago, long_ago))
-    return long_ago
-
-
-def _overwritten_in_place_unseen(path, long_ago):
-    unchanged_length = "x" * path.stat().st_size
-    with path.open("r+", encoding="utf-8") as in_place:
-        in_place.write(unchanged_length)
-    os.utime(path, ns=(long_ago, long_ago))
-    return unchanged_length
-
-
-def test_a_pass_finding_the_offer_as_it_left_it_reads_it_no_more(tmp_path):
-    watch = FunTimeWatch(tmp_path, take_over=lambda session: None)
-    offer = tmp_path / handoff.OFFER
-    long_ago = _aged(offer)
-    watch._answer_the_session()
-    unread = _overwritten_in_place_unseen(offer, long_ago)
+def test_a_window_showing_no_slideshow_takes_down_its_own_mark_and_leaves_another_windows(
+        qtbot, tmp_path):
+    on = ["portrait"]
+    watch = FunTimeWatch(tmp_path, take_over=lambda session: None, showing_on=lambda: on[0])
+    on[0] = None
+    watch.slideshow_moved()
+    wait_until(lambda: not (tmp_path / handoff.SHOWING).exists(), pump=QApplication.processEvents)
+    (tmp_path / handoff.SHOWING).write_text("3 4 landscape", encoding="utf-8")
 
     watch._answer_the_session()
 
-    assert offer.read_text(encoding="utf-8") == unread
+    assert (tmp_path / handoff.SHOWING).read_text(encoding="utf-8") == "3 4 landscape"
     watch.withdraw()
 
 
-def test_a_window_showing_no_slideshow_takes_a_mark_down_once_and_then_leaves_the_place_alone(
-        tmp_path):
-    mark = tmp_path / handoff.SHOWING
-    mark.write_text("1 2 portrait", encoding="utf-8")
-    watch = FunTimeWatch(tmp_path, take_over=lambda session: None)
-    taken_down = not mark.exists()
-    mark.write_text("3 4 landscape", encoding="utf-8")
-
-    watch._answer_the_session()
-
-    assert (taken_down, mark.read_text(encoding="utf-8")) == (True, "3 4 landscape")
-    watch.withdraw()
-
-
-def test_a_pass_finding_the_slideshow_mark_as_it_left_it_reads_it_no_more(tmp_path):
-    watch = FunTimeWatch(tmp_path, take_over=lambda session: None, showing_on=lambda: "portrait")
-    mark = tmp_path / handoff.SHOWING
-    long_ago = _aged(mark)
-    watch._answer_the_session()
-    unread = _overwritten_in_place_unseen(mark, long_ago)
-
-    watch._answer_the_session()
-
-    assert mark.read_text(encoding="utf-8") == unread
-    watch.withdraw()
-
-
-def test_a_sessions_claim_is_read_again_only_once_it_is_written_again(tmp_path):
-    _claim(tmp_path, pid=os.getpid())
-    claim = tmp_path / handoff.SESSION
-    long_ago = _aged(claim)
+def test_a_session_that_ends_without_a_word_frees_the_device(qtbot, tmp_path):
+    session = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"],
+                               stdin=subprocess.PIPE)
     said = []
-    watch = FunTimeWatch(tmp_path, take_over=lambda session: None, device_claimed=said.append)
-    _overwritten_in_place_unseen(claim, long_ago)
+    watch = FunTimeWatch(tmp_path, take_over=lambda found: None, device_claimed=said.append)
+    _claim(tmp_path, pid=session.pid, created_at=process_started(session.pid))
+    wait_until(lambda: said[-1] is True, pump=QApplication.processEvents)
 
-    watch._answer_the_session()
-    claim.unlink()
-    watch._answer_the_session()
+    session.stdin.close()
+    session.wait()
+    wait_until(lambda: said[-1] is False, pump=QApplication.processEvents)
 
-    assert said == [True, True, False]
     watch.withdraw()
 
 

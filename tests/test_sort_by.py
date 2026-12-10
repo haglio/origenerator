@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtWidgets import QStyle, QStyleOptionComboBox
+from shared_ui.entry_area import entry_area
 
 from origenerator.gallery import sort_order
 from origenerator.gui.sort_by import SortBy
@@ -72,14 +72,6 @@ def test_it_shows_for_a_listing_of_items_and_hides_where_there_is_none(qapp):
     assert sort_by.isHidden()
 
 
-def _room_for_its_text(dropdown) -> int:
-    option = QStyleOptionComboBox()
-    dropdown.initStyleOption(option)
-    return dropdown.style().subControlRect(QStyle.ComplexControl.CC_ComboBox, option,
-                                           QStyle.SubControl.SC_ComboBoxEditField,
-                                           dropdown).width()
-
-
 def test_the_closed_dropdown_shows_every_choice_whole(qtbot):
     sort_by = SortBy()
     qtbot.addWidget(sort_by)
@@ -89,5 +81,5 @@ def test_the_closed_dropdown_shows_every_choice_whole(qtbot):
         dropdown = sort_by.dropdown
         for index in range(dropdown.count()):
             dropdown.setCurrentIndex(index)
-            assert _room_for_its_text(dropdown) >= dropdown.fontMetrics().horizontalAdvance(
+            assert entry_area(dropdown).width() >= dropdown.fontMetrics().horizontalAdvance(
                 dropdown.currentText()), dropdown.currentText()

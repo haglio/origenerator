@@ -118,6 +118,9 @@ def build_stylesheet() -> str:
         color: {_h(YELLOW)};
     }}
 {field_rules()}
+    QPlainTextEdit[inert="true"]:focus {{
+        border: 1px solid {_h(BORDER_SUBTLE)};
+    }}
     QSpinBox, QDoubleSpinBox {{
         /* Room for the step buttons, so the value never runs under them. */
         padding-right: {_ARROW_ROOM + GAP_SMALL}px;

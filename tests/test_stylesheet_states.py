@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from app_support.threading_utils import wait_until
 from PySide6.QtGui import QColor
-from shared_ui.colors import BG_BUTTON, BG_BUTTON_ACTIVE, BLUE
+from PySide6.QtWidgets import QApplication, QPlainTextEdit, QVBoxLayout, QWidget
+from shared_ui.colors import BG_BUTTON, BG_BUTTON_ACTIVE, BLUE, BORDER_SUBTLE
 
+from origenerator.gui.prompt_boxes import mark_in_use
 from origenerator.gui.stylesheet import CHOSEN, build_stylesheet
 
 
@@ -28,3 +31,25 @@ def test_a_button_whose_on_state_is_a_choice_goes_blue(qtbot):
 
     assert f'QAbstractButton[{CHOSEN}="true"]:checked' in sheet
     assert BLUE.name() in sheet
+
+
+def _border_color_while_focused(qtbot, in_use: bool) -> QColor:
+    window = QWidget()
+    window.setStyleSheet(build_stylesheet())
+    box = QPlainTextEdit("a made-up prompt", window)
+    QVBoxLayout(window).addWidget(box)
+    mark_in_use(box, in_use, "")
+    qtbot.addWidget(window)
+    window.show()
+    window.activateWindow()
+    box.setFocus()
+    wait_until(box.hasFocus, pump=QApplication.processEvents)
+    return box.grab().toImage().pixelColor(0, box.height() // 2)
+
+
+def test_a_box_you_can_type_in_shows_the_blue_border_while_it_has_the_keyboard(qtbot):
+    assert _border_color_while_focused(qtbot, in_use=True) == BLUE
+
+
+def test_a_box_the_run_ignores_never_shows_the_blue_border(qtbot):
+    assert _border_color_while_focused(qtbot, in_use=False) == BORDER_SUBTLE

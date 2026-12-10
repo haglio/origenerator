@@ -844,6 +844,11 @@ def test_a_queue_given_no_bring_up_brings_up_the_comfyui_this_machine_runs(
 
 
 class _UnbuildableWorkflow:
+    model_keys = lora_keys = ()
+
+    def param_definitions(self):
+        return []
+
     def payload_for_comfyui(self, params):
         raise KeyError("width")
 
@@ -874,6 +879,27 @@ def test_a_reroll_made_with_a_lora_no_longer_installed_sends_nothing_and_says_wh
 
     queue.reroll_every_seed("k", row, [])
 
+    client.submit_job.assert_not_called()
+    assert db.list_generations() == []
+    assert said == [("k", "This was made with retired_look, which isn't installed anymore, so "
+                          "no new ones can be made with it until an installed one is picked in "
+                          "its place.")]
+
+
+def test_a_request_with_a_lora_no_longer_installed_sends_nothing_and_says_why(
+        qtbot, tmp_path, installed_models):
+    db = Database(tmp_path / "test.db")
+    client = _client()
+    queue = JobQueue(db, client)
+    said = []
+    queue.failed.connect(lambda key, message: said.append((key, message)))
+
+    workflow = WORKFLOW_REGISTRY["sdxl_t2i"]
+    queued = queue.start_prepared("k", workflow, {
+        **workflow.default_params(), "positive_prompt": "a cat", "seed": 1,
+        "lora": "retired_look.safetensors"})
+
+    assert queued is None
     client.submit_job.assert_not_called()
     assert db.list_generations() == []
     assert said == [("k", "This was made with retired_look, which isn't installed anymore, so "

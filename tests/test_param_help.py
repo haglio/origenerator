@@ -126,8 +126,10 @@ def test_a_numbers_good_range_is_one_the_app_holds_it_to_not_a_sentence(workflow
 
 @pytest.mark.parametrize("workflow_name", list(WORKFLOW_REGISTRY))
 def test_a_forms_own_defaults_sit_inside_their_good_ranges(workflow_name):
-    outside = sorted(pd.key for pd in WORKFLOW_REGISTRY[workflow_name].param_definitions()
-                     if pd.good is not None and not pd.good[0] <= pd.default <= pd.good[1])
+    workflow = WORKFLOW_REGISTRY[workflow_name]
+    starts = workflow.default_params()
+    outside = sorted(pd.key for pd in workflow.param_definitions()
+                     if pd.good is not None and not pd.good[0] <= starts[pd.key] <= pd.good[1])
     assert outside == []
 
 

@@ -2345,13 +2345,3 @@ def test_a_fix_is_named_by_what_its_detector_says_it_looks_for_whatever_its_file
 
     assert {at: part.name for at, part in parts_found_by(history).items()} == {0: "hands", 1: "faces"}
 
-
-@pytest.mark.parametrize("name", sorted(WORKFLOW_REGISTRY))
-def test_no_setting_starts_outside_the_range_its_form_calls_good(name):
-    wf = WORKFLOW_REGISTRY[name]
-    defaults = wf.default_params()
-    outside = {pd.key: (defaults[pd.key], pd.good) for pd in wf.param_definitions()
-               if pd.good and isinstance(defaults.get(pd.key), (int, float))
-               and not pd.good[0] <= defaults[pd.key] <= pd.good[1]}
-
-    assert outside == {}

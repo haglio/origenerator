@@ -47,6 +47,7 @@ def combine_checkbox(name: str) -> str:
     return f"combine.checkbox.{name}"
 _NEEDS_IMAGE = "Nothing to start from — drop an image first"
 _EDIT_TIP = "Load this combination into a generate tab to edit before running it."
+_EDIT_IMAGE_ALONE_TIP = "Open this image in a new generate tab, and pick its workflow there."
 
 
 def _text_inset(dropdown: QComboBox) -> int:
@@ -350,12 +351,13 @@ class Combine(QWidget):
         self._generate_btn.setEnabled(can_run)
         self._generate_btn.set_caption(
             RANDOM_SEED_CAPTION if can_run and remakes_its_own else DEFAULT_CAPTION)
-        self._open_btn.setEnabled(ready)
+        self._open_btn.setEnabled(bool(image_id))
         needs_a_source = f"Pick an action or drop {an_item(self.makes())} first"
         missing = "" if ready else _NEEDS_IMAGE if not image_id else needs_a_source
         self._generate_btn.setToolTip(
             missing or (ALREADY_MAKING_ONE_TIP if self._folder_generating else ""))
-        self._open_btn.setToolTip(missing or _EDIT_TIP)
+        self._open_btn.setToolTip(
+            _NEEDS_IMAGE if not image_id else _EDIT_TIP if ready else _EDIT_IMAGE_ALONE_TIP)
 
     def _emit(self):
         self._dispatch(edit_first=False)
@@ -367,7 +369,7 @@ class Combine(QWidget):
         image_id = self.image_zone.current_id()
         category = self.selected_category()
         video_id = "" if category else (self.video_zone.current_id() or "")
-        if not image_id or not (category or video_id):
+        if not image_id or not (edit_first or category or video_id):
             return
         self.combine_requested.emit(CombineRequest(
             image_id=image_id, video_id=video_id, category=category,

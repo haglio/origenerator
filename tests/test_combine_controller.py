@@ -240,10 +240,14 @@ class FakeTabs:
     def __init__(self, tab=None):
         self.tab = tab
         self.opened = []
+        self.holding = []
 
     def open_config(self, workflow_name, params):
         self.opened.append((workflow_name, dict(params)))
         return self.tab
+
+    def open_holding_image(self, image_id, still):
+        self.holding.append((image_id, still))
 
 
 class FakeGenerateTab:
@@ -905,6 +909,15 @@ def test_an_opened_combination_prefills_a_tab_with_both_its_halves(combine,
     assert tabs.opened == [(VIDEO_WORKFLOW, {"seed": 7})]
     assert tab.source == ("", "clip", action_settings.VIDEO)
     assert tab.combination == Combination("img-thumb.png", "clip.webp")
+
+
+def test_edit_individual_on_an_image_alone_opens_a_new_tab_holding_it(combine):
+    tabs = FakeTabs(FakeGenerateTab())
+    controller, _host = combine(rows=([_image("img")]), tabs=tabs)
+
+    controller._on_request(CombineRequest(image_id="img", edit_first=True))
+
+    assert (tabs.holding, tabs.opened) == ([("img", "img-thumb.png")], [])
 
 
 def _a_curated_action_opened(combine, monkeypatch):

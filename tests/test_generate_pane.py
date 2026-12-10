@@ -534,6 +534,18 @@ def test_open_config_adds_and_prefills_a_tab_beside_a_used_one(tabs):
     assert tab._param_form.get_values()["positive_prompt"] == "a fox"
 
 
+def test_an_image_alone_opens_a_tab_with_no_workflow_picked_beside_a_used_one(tabs):
+    used = tabs.currentWidget()
+    used.prefill("sdxl_t2i", {})
+
+    tabs.open_holding_image("img1", None)
+
+    tab = tabs.currentWidget()
+    assert (tabs.count(), tab is used, tab._workflow_dropdown.currentData()) == (2, False, None)
+    tab._workflow_dropdown.setCurrentIndex(tab._workflow_dropdown.findData("wan22_i2v"))
+    assert tab._param_form.get_values()["input_image"] == "img1"
+
+
 def test_tab_text_is_the_folder_a_config_would_land_in(tabs):
     tabs.open_config("sdxl_t2i", {"positive_prompt": "a dragon"})
     idx = tabs.currentIndex()

@@ -16,6 +16,7 @@ from funestra.status import FunestraStatus, status_fields
 from PIL import Image
 from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QKeyEvent, QMovie, QPixmap
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 from shared_ui.message_shape import INFO, WARNING
 from shared_ui.testing import icons_drawn
@@ -52,6 +53,7 @@ from tests.gallery_view_support import (
     _row,
     _select_first_leaf,
     _SignalMotion,
+    _tab_with_prompts,
     _will_move_on,
 )
 from tests.own_funestra_support import a_folder
@@ -510,6 +512,17 @@ def test_a_presented_slideshow_wears_the_funestras_own_hud(qtbot, tmp_path, monk
     assert {"prev", "next", "lock", "trash"} <= set(names)
     assert "minimize" not in names, (
         "the window a Funestra's minimize parks is not this slideshow's")
+
+
+def test_a_click_on_a_tabs_viewport_in_a_session_asks_the_session_for_omnipause(
+        qtbot, tmp_path):
+    view = GalleryView(database_of([]), fun_time=_session_with_dashboard(tmp_path))
+    qtbot.addWidget(view)
+
+    QTest.mousePress(_tab_with_prompts(view)._viewport, Qt.MouseButton.LeftButton)
+
+    channel = tmp_path / "dashboard_cmd.txt"
+    assert channel.read_text(encoding="utf-8").split() == ["omnipause_toggle"]
 
 
 def test_a_spoken_pause_slideshow_asks_the_room_for_omnipause_and_play_slideshow_asks_it_back(

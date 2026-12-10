@@ -238,10 +238,10 @@ def _middle_in(queue, widget) -> int:
     return widget.mapTo(queue, widget.rect().center()).y()
 
 
-@pytest.mark.parametrize("wait", [{}, {"starts_at": time.monotonic() + 600}],
-                         ids=["running", "with a line under the bar"])
-def test_a_strip_dragged_open_keeps_the_thumbnail_level_with_the_bar(queue, wait):
-    queue.set_items([_item(status="queued" if wait else "running", **wait)])
+@pytest.mark.parametrize("line", ["", "Starts in 9:59"], ids=["running", "with a line under the bar"])
+def test_a_strip_dragged_open_keeps_the_thumbnail_level_with_the_bar(queue, line):
+    queue.set_items([_item(status="running")])
+    queue._running.show_foreign(line)
     queue.resize(800, 400)
     QApplication.processEvents()
     preview = queue._running

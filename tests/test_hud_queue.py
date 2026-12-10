@@ -15,7 +15,6 @@ from shared_ui.type_scale import SIZE_TINY
 
 from origenerator.gui import hud_queue
 from origenerator.gui.hud_queue import (
-    _BAR_H,
     _FRAME,
     CANCEL,
     CANCEL_ALL,

@@ -16,12 +16,14 @@ from origenerator.comfy_graph import dual_sampler_model_files, graph_model_param
 from origenerator.gui.param_fields import clamped_number
 from origenerator.gui.param_sections import section_title
 from origenerator.importer import _GRAPH_SIGNATURES, _workflow_from_nodes
+from origenerator.label_order import label_order
 from origenerator.media import ItemType, MediaType
 from origenerator.what_from_what import KINDS
 from origenerator.workflows import (
     RETIRED_WORKFLOW_NAMES,
     WORKFLOW_REGISTRY,
     base,
+    grouped_by_item_type,
     offered_workflows,
     workflow_named,
 )
@@ -1043,6 +1045,12 @@ def test_each_workflow_a_person_picks_is_offered_for_the_kind_it_makes_and_no_ot
     for name, wf in WORKFLOW_REGISTRY.items():
         offered_for = {kind for kind in MediaType if wf in offered_workflows(makes=kind)}
         assert offered_for == ({wf.output_type} if wf.selectable else set()), name
+
+
+def test_the_workflow_dropdown_lists_each_kinds_forms_in_the_tocs_alphabetical_order():
+    for _item_type, group in grouped_by_item_type(offered_workflows(makes=None)):
+        names = [wf.display_name for wf in group]
+        assert names == sorted(names, key=label_order)
 
 
 def test_a_tab_that_makes_nothing_yet_is_offered_the_workflows_of_both_kinds():

@@ -60,6 +60,7 @@ from origenerator.gallery.signatures import (
 )
 from origenerator.gallery.source_image import build_image_config_index
 from origenerator.generation_state import GenerationSource, in_sight
+from origenerator.label_order import label_order
 from origenerator.media import ItemType, MediaType
 from origenerator.output_files import produced_output
 from origenerator.row_readings import RowReadings
@@ -74,7 +75,7 @@ def _group_by_creation(newest_first, key):
 
 
 def in_alphabetical_order(folders: list) -> list:
-    return sorted(folders, key=lambda folder: (folder.label.startswith("("), folder.label.casefold()))
+    return sorted(folders, key=lambda folder: label_order(folder.label))
 
 
 def settings_folder_key(row: dict, image_index: dict | None = None) -> str:

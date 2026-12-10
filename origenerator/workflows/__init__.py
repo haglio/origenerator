@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from functools import cache
 
+from origenerator.label_order import label_order
 from origenerator.media import ItemType, MediaType
 from origenerator.workflows.base import WorkflowTemplate
 from origenerator.workflows.flux_t2i_upscaled import FluxT2iUpscaledWorkflow
@@ -40,8 +41,9 @@ WORKFLOW_REGISTRY: dict[str, WorkflowTemplate] = {
 
 
 def offered_workflows(*, makes: MediaType | None) -> list[WorkflowTemplate]:
-    return [wf for wf in WORKFLOW_REGISTRY.values()
-            if wf.selectable and makes in (None, wf.output_type)]
+    return sorted((wf for wf in WORKFLOW_REGISTRY.values()
+                   if wf.selectable and makes in (None, wf.output_type)),
+                  key=lambda wf: label_order(wf.display_name))
 
 
 def grouped_by_item_type(workflows: list[WorkflowTemplate]

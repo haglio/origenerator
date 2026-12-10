@@ -500,6 +500,12 @@ def test_t2i_wan_starts_on_the_installed_pose_models_of_each_pass(installed_mode
         "a_pose_high_noise.safetensors", "a_pose_low_noise.safetensors")
 
 
+def test_t2i_krea_2_starts_its_pose_model_at_full_strength_held_to_the_end():
+    defaults = WORKFLOW_REGISTRY["krea2_t2i"].default_params()
+
+    assert (defaults["controlnet_strength"], defaults["controlnet_end"]) == (1.0, 1.0)
+
+
 @pytest.mark.parametrize("name", ["krea2_t2i", "wan22_t2i"])
 def test_t2i_krea_2_and_wan_2_2_pose_transfer_start_on_the_structure_images_pose(name):
     assert WORKFLOW_REGISTRY[name].default_params()["control_mode"] == "pose"

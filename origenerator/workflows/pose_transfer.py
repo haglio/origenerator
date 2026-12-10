@@ -23,6 +23,7 @@ class StructureModel:
     rows: tuple[ParamDef, ...]
     from_choices: tuple[str, ...] = (DEPTH, POSE)
     left_off: tuple[str, ...] = ()
+    good_strength: tuple[float, float] = (0.5, 0.9)
 
 
 def pose_transfer_defaults(structure_models: dict[str, str], *, control_mode: str = DEPTH,
@@ -51,7 +52,7 @@ def pose_transfer_rows(defaults: dict, model: StructureModel) -> list[ParamDef]:
         *model.rows,
         ParamDef("controlnet_strength", "Structure strength", ParamType.FLOAT,
                  defaults["controlnet_strength"], min_val=0.0, max_val=2.0, step=0.05,
-                 good=(0.5, 0.9)),
+                 good=model.good_strength),
         ParamDef("controlnet_end", "Structure hold", ParamType.FLOAT, defaults["controlnet_end"],
                  min_val=0.0, max_val=1.0, step=0.05, good=(0.6, 1.0)),
     ]

@@ -11,11 +11,10 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QRadioButton,
-    QStyle,
-    QStyleOptionComboBox,
     QVBoxLayout,
     QWidget,
 )
+from shared_ui.entry_area import entry_area
 from shared_ui.spacing import BUTTON_GAP, BUTTON_GROUP_GAP, GAP_MEDIUM, GAP_SMALL
 from shared_ui.tick_control import TickControl
 from shared_ui.tooltip_shape import shaped
@@ -51,12 +50,7 @@ _EDIT_TIP = "Load this combination into a generate tab to edit before running it
 
 
 def _text_inset(dropdown: QComboBox) -> int:
-    opt = QStyleOptionComboBox()
-    dropdown.initStyleOption(opt)
-    field = dropdown.style().subControlRect(
-        QStyle.ComplexControl.CC_ComboBox, opt,
-        QStyle.SubControl.SC_ComboBoxEditField, dropdown)
-    return field.x() + 1  # Qt's style insets the text a pixel before drawing it
+    return entry_area(dropdown).left()
 
 
 @dataclass(frozen=True)

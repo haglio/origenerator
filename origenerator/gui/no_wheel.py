@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QStyleOptionSpinBox,
     QStylePainter,
 )
+from shared_ui.entry_area import entry_area
 from shared_ui.spacing import MARGIN_STANDARD
 
 
@@ -74,12 +75,7 @@ class NoWheelDropdown(QComboBox):
         opt = QStyleOptionComboBox()
         self.initStyleOption(opt)
         painter.drawComplexControl(QStyle.ComplexControl.CC_ComboBox, opt)
-        field = self.style().subControlRect(
-            QStyle.ComplexControl.CC_ComboBox, opt,
-            QStyle.SubControl.SC_ComboBoxEditField, self,
-        )
-        # The style insets the text a pixel each side (QCommonStyle, CE_ComboBoxLabel).
-        opt.currentText = self.display_text(max(0, field.width() - 2))
+        opt.currentText = self.display_text(max(0, entry_area(self).width()))
         painter.drawControl(QStyle.ControlElement.CE_ComboBoxLabel, opt)
 
 

@@ -6,7 +6,7 @@ from typing import Any
 
 from funestra.funestra_verbs import NEXT_FUNSCRIPTED
 from funestra.hud_overlay import FOOT_DRAG, FOOT_MENU, FOOT_PRESS, FOOT_RELEASE, FOOT_WHEEL
-from funestra.inclusion_pair import Included, InclusionPair, media_pair
+from funestra.inclusion_pair import Included, InclusionPair, media_pair, orientation_pair
 from funestra.loop_cycle import ACTION, SEED
 
 from origenerator.osr2_controls_commands import FILTER
@@ -51,6 +51,7 @@ _PRESSES: dict[str, Callable[[Any], object]] = {
     "enhanced_on": lambda host: host.set_enhanced_filter(True),
     "enhanced_off": lambda host: host.set_enhanced_filter(False),
     **_inclusion_presses(media_pair(""), lambda host, kept: host.set_media(kept)),
+    **_inclusion_presses(orientation_pair(""), lambda host, kept: host.set_orientations(kept)),
     "seed_loop": lambda host: host.slideshow_loop("seed"),
     "action_loop": lambda host: host.slideshow_loop("action"),
     "no_loop": lambda host: host.slideshow_loop(""),

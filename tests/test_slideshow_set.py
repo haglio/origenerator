@@ -106,6 +106,16 @@ def test_images_only_and_videos_only_keep_that_kind_of_item_alone():
     assert [item.prompt_id for item in slideshow_set.playlist.items] == ["id-2"]
 
 
+def test_portrait_only_and_landscape_only_keep_items_of_that_orientation_alone():
+    orientations = {"id-1": "portrait", "id-2": "landscape", "id-3": "portrait"}
+    slideshow_set, _dealt = _set(orientation_of=orientations.get)
+
+    assert slideshow_set.set_filters(SlideshowFilters(landscape=False)) is True
+    assert [item.prompt_id for item in slideshow_set.playlist.items] == ["id-1", "id-3"]
+    assert slideshow_set.set_filters(SlideshowFilters(portrait=False)) is True
+    assert [item.prompt_id for item in slideshow_set.playlist.items] == ["id-2"]
+
+
 def test_a_switch_that_would_leave_nothing_is_refused():
     slideshow_set, dealt = _set()
 

@@ -6,6 +6,7 @@ from dataclasses import fields, replace
 from funestra.hud_title import SHUFFLE_LABEL, looping_label
 from funestra.loop_cycle import ACTION, LOCK, OFF, SEED, next_stop, standing_at
 from funestra.satellite_hud import actions_are_filtered
+from shared_ui.orientation import LANDSCAPE, PORTRAIT
 
 from origenerator.gui.hud_nav_map import (
     NO_NEIGHBORS,
@@ -41,6 +42,15 @@ def _nothing_is(_prompt_id: str) -> bool:
     return False
 
 
+def _no_orientation(_prompt_id: str) -> None:
+    return None
+
+
+def _of_an_included_kind(item, filters: SlideshowFilters) -> bool:
+    included = {MediaType.IMAGE: filters.images, MediaType.VIDEO: filters.videos}
+    return included.get(item.media_type, True)
+
+
 class SlideshowSet:
     def __init__(self, items, *, actions: SlideshowActions, deal: SetDeal = NO_DEAL,
                  hud: HudFacts | None = None,
@@ -58,6 +68,7 @@ class SlideshowSet:
         self._on_filters_change = actions.filters_changed
         self._is_favorite = actions.is_favorite or _nothing_is
         self._is_enhanced = actions.is_enhanced or _nothing_is
+        self._orientation_of = actions.orientation_of or _no_orientation
         self.loop: Loop | None = None
         self.filters = SlideshowFilters()
         self._enhancements_asked: set[str] = set()
@@ -190,11 +201,15 @@ class SlideshowSet:
             return False
         if filters.enhanced and not self._is_enhanced(prompt_id):
             return False
-        if not filters.images and item.media_type == MediaType.IMAGE:
-            return False
-        if not filters.videos and item.media_type == MediaType.VIDEO:
+        if not (_of_an_included_kind(item, filters) and self._of_an_included_orientation(prompt_id, filters)):
             return False
         return not filters.action or actions_are_filtered(self._named_for(prompt_id), filters.action)
+
+    def _of_an_included_orientation(self, prompt_id, filters: SlideshowFilters) -> bool:
+        if (filters.portrait and filters.landscape) or prompt_id is None:
+            return True
+        included = {PORTRAIT: filters.portrait, LANDSCAPE: filters.landscape}
+        return included.get(self._orientation_of(prompt_id), True)
 
     def _named_for(self, prompt_id) -> str:
         if prompt_id is None or self._actions_of is None:

@@ -1489,6 +1489,20 @@ def test_each_press_of_the_media_pair_says_what_is_now_included(qtbot, tmp_path)
     assert said == ["Images only", "Images + Videos"]
 
 
+def test_turning_landscape_off_plays_the_portrait_items_alone_and_says_so(qtbot, tmp_path):
+    said = []
+    orientations = {"id-1": "portrait", "id-2": "landscape", "id-3": "portrait"}
+    slideshow = _slideshow(qtbot, tmp_path, _IMAGES_AND_A_VIDEO, say=_into(said),
+                           actions=SlideshowActions(orientation_of=orientations.get))
+
+    assert answer(slideshow, "orientation_portrait")
+
+    assert slideshow.hud_orientations == (True, False)
+    assert [str(item.path) for item in read_playlist(slideshow.channel.playlist)] == [
+        "one.png", "three.png"]
+    assert said == ["Portrait only"]
+
+
 def test_what_a_slideshow_hands_over_is_the_whole_set_standing_where_the_funestra_is(
         qtbot, tmp_path):
     slideshow = _slideshow_with_the_funestra_on(qtbot, tmp_path, video="two.png")

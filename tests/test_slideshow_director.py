@@ -1719,6 +1719,17 @@ def test_a_slideshow_asks_the_library_which_items_are_favorites(slideshows):
     assert [made[0].actions.is_favorite(name) for name in ("g1", "g8")] == [False, True]
 
 
+def test_a_slideshow_asks_the_library_what_orientation_each_item_is(slideshows):
+    gallery_pane = FakeGalleryPane(collections={ALL_LANDSCAPE: [_row("g4")]})
+    director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
+    rows = {"g1": {**_row("g1"), "shape": PORTRAIT}, "g2": {**_row("g2"), "shape": LANDSCAPE}}
+    gallery_pane.library.row_for = rows.get
+    director.open([("a.png", "image", "g1", None)], location="workflow/a", orientation=LANDSCAPE)
+
+    assert [made[0].actions.orientation_of(name) for name in ("g1", "g2", "g9")] == [
+        PORTRAIT, LANDSCAPE, None]
+
+
 def test_a_slideshow_asks_the_library_which_items_are_enhanced(slideshows):
     gallery_pane = FakeGalleryPane(collections={ALL_LANDSCAPE: [_row("g4"), _row("g5")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())

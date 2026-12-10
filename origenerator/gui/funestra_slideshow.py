@@ -31,6 +31,7 @@ from funestra.inclusion_pair import (
     InclusionPair,
     answer_to_a_narrowing,
     media_pair,
+    orientation_pair,
 )
 from funestra.loop_cycle import ACTION, LOCK, SEED
 from funestra.on_screen_history import OnScreenHistory
@@ -741,6 +742,16 @@ class FunestraSlideshow(QObject):
         images, videos = included
         return self._include(media_pair(""), included,
                              replace(self._set.filters, images=images, videos=videos))
+
+    @property
+    def hud_orientations(self) -> Included:
+        filters = self._set.filters
+        return (filters.portrait, filters.landscape)
+
+    def set_orientations(self, included: Included) -> bool:
+        portrait, landscape = included
+        return self._include(orientation_pair(""), included,
+                             replace(self._set.filters, portrait=portrait, landscape=landscape))
 
     def _include(self, pair: InclusionPair, included: Included,
                  filters: SlideshowFilters) -> bool:

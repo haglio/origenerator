@@ -83,6 +83,18 @@ def test_the_title_names_the_one_kind_of_item_kept_when_images_or_videos_are_lef
     assert (images_only, videos_only) == (f"{every} · Images", f"{every} · Videos")
 
 
+def test_a_click_on_standalones_landscape_button_leaves_the_landscape_items_out(qtbot):
+    orientations = {"id-one": "portrait", "id-two": "landscape"}
+    window = _dressed([("scene one.png", "image", "id-one"), ("scene two.png", "image", "id-two")],
+                      actions=SlideshowActions(orientation_of=orientations.get))
+    before = _published(window).title
+
+    window.click(button_on_screen(window, "portrait_orientation_portrait"))
+
+    assert window.slideshow.hud_orientations == (True, False)
+    assert _published(window).title == f"{before} · Portrait"
+
+
 def test_the_hud_carries_what_is_being_made_of_the_item_on_screen(qtbot):
     window = _window([("scene one.png", "image", "id-one")])
 

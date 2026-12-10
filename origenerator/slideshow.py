@@ -43,6 +43,8 @@ class SlideshowFilters:
     action: str = ""
     images: bool = True
     videos: bool = True
+    portrait: bool = True
+    landscape: bool = True
 
     def saved(self) -> dict:
         return {_SAVED_FILTER_NAMES.get(name, name): value for name, value in asdict(self).items()}
@@ -55,7 +57,9 @@ class SlideshowFilters:
         return cls(favorites=saved.get("favorites") is True, enhanced=saved.get("enhanced") is True,
                    action=action if isinstance(action, str) else "",
                    images=saved.get("images") is not False,
-                   videos=saved.get("videos") is not False)
+                   videos=saved.get("videos") is not False,
+                   portrait=saved.get("portrait") is not False,
+                   landscape=saved.get("landscape") is not False)
 
 
 @dataclass(frozen=True)

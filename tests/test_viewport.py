@@ -1711,9 +1711,8 @@ def test_dragging_an_item_out_leaves_the_pause_as_it_was(make_preview, tmp_path,
 
 
 class _ASlideshow:
-    def __init__(self, *, position_ms: int = 1_700, paused: bool = False,
-                 shown_by_seeking: bool = False) -> None:
-        self.playhead = FunestraPlayhead(lambda: 100.0, shown_by_seeking=shown_by_seeking)
+    def __init__(self, *, position_ms: int = 1_700, paused: bool = False) -> None:
+        self.playhead = FunestraPlayhead(lambda: 100.0)
         self.says(position_ms=position_ms, paused=paused)
         self.scrubs: list = []
 
@@ -1787,14 +1786,6 @@ def test_a_video_pauses_and_plays_with_the_slideshow(qtbot, tmp_path):
 
     assert paused == [call.pause()]
     assert _pauses_and_plays(w._player) == [call.pause(), call.play()]
-
-
-@pytest.mark.parametrize(("shown_by_seeking", "every_ms"), [(True, 40), (False, 200)])
-def test_a_video_shown_by_seeking_is_sent_to_where_genau_has_it_often_enough_to_look_played(
-        qtbot, tmp_path, shown_by_seeking, every_ms):
-    w = _viewport_beside(qtbot, tmp_path, _ASlideshow(shown_by_seeking=shown_by_seeking))
-
-    assert w._step._timer.interval() == every_ms
 
 
 def test_a_viewport_behind_another_tab_asks_no_slideshow(qtbot, tmp_path):

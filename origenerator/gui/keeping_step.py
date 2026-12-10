@@ -11,7 +11,6 @@ _CAUGHT_UP_OVER_MS = 1000
 _SAME_RATE = 0.005
 _SAME_MOMENT_MS = 20
 _KEEPS_STEP_EVERY_MS = 200
-_SEEKS_EVERY_MS = 40
 
 
 class KeepingStep:
@@ -100,8 +99,6 @@ class StepWithTheSlideshows(QObject):
             return
         slideshow = self._found()
         playhead = None if slideshow is None else slideshow.playhead
-        seeking = playhead is not None and playhead.shown_by_seeking
-        self._timer.setInterval(_SEEKS_EVERY_MS if seeking else _KEEPS_STEP_EVERY_MS)
         self.paused = playhead is not None and playhead.paused
         self._step.keep(playhead)
 

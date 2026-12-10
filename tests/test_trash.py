@@ -288,6 +288,34 @@ def test_purging_it_deletes_the_item_and_its_record_from_the_library_s_trash(tmp
     assert [left for tree in ("items", "metadata") for left in (tmp_path / tree).rglob("*") if left.is_file()] == []
 
 
+def test_an_item_the_library_move_filed_in_the_trash_is_deleted_where_it_lies(tmp_path):
+    video = _filed_in(tmp_path, "items/trash", "video one.mp4")
+
+    batch = Trash(tmp_path / "app_trash").store([video])
+
+    assert batch.holding(video) == video
+    assert video.is_file()
+
+
+def test_restoring_an_item_deleted_where_it_lies_leaves_it_there(tmp_path):
+    video = _filed_in(tmp_path, "items/trash", "video one.mp4")
+    batch = Trash(tmp_path / "app_trash").store([video])
+
+    TrashedBatch.from_record(batch.record()).restore()
+
+    assert video.is_file()
+    assert not list((tmp_path / "items/originals").rglob("*.mp4"))
+
+
+def test_purging_an_item_deleted_where_it_lies_deletes_it(tmp_path):
+    video = _filed_in(tmp_path, "items/trash", "video one.mp4")
+    batch = Trash(tmp_path / "app_trash").store([video])
+
+    TrashedBatch.from_record(batch.record()).purge()
+
+    assert not video.exists()
+
+
 def test_a_number_held_in_the_library_s_trash_is_not_given_out_again(tmp_path):
     video = _filed_in(tmp_path, "items/originals", "made_00001_.mp4")
     trash = Trash(tmp_path / "app_trash", reorganized_library=tmp_path)

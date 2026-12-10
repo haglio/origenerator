@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import sys
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import replace
 from pathlib import Path
 
@@ -19,6 +19,7 @@ from origenerator.gallery.output import (
 from origenerator.homes_of_a_row import among_the_enhanced, follows, homes_of_a_rows_files
 from origenerator.library_filing import CopiesDownTheLanes, copies_by_the_name_each_was_made_under
 from origenerator.media import MediaType, media_type_from_filename
+from origenerator.names_in_what_runs_started_with import name_anew_in_every_run
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.record_fold import file_key
 from origenerator.relocate import followed_in_every_file_list
@@ -78,29 +79,8 @@ def records_that_follow(db: Database, planned: dict, places: OutputPlaces, reorg
         if enhanced_by_evolver:
             db.set_evolver_upscale(row["prompt_id"], str(enhanced_by_evolver), row.get("evolver_upscaled_at"))
             following += 1
-        started_with = {column: json.loads(row[column]) for column in _WHAT_A_RUN_WAS_STARTED_WITH}
-        now = {column: _with_every_file_named_at_its_home(
-            stored, lambda named: _named_at_its_home(named, home_of, places, reorganized))
-            for column, stored in started_with.items()}
-        if now != started_with:
-            db.set_params_and_workflow(row["prompt_id"], **{
-                column: row[column] if now[column] == started_with[column] else json.dumps(now[column])
-                for column in _WHAT_A_RUN_WAS_STARTED_WITH})
-            following += 1
-    return following
-
-
-_WHAT_A_RUN_WAS_STARTED_WITH = ("params_json", "workflow_json")
-
-
-def _with_every_file_named_at_its_home(stored, named_at_its_home: Callable[[str], str | None]):
-    if isinstance(stored, dict):
-        return {key: _with_every_file_named_at_its_home(held, named_at_its_home) for key, held in stored.items()}
-    if isinstance(stored, list):
-        return [_with_every_file_named_at_its_home(held, named_at_its_home) for held in stored]
-    if isinstance(stored, str):
-        return named_at_its_home(stored) or stored
-    return stored
+    return following + name_anew_in_every_run(
+        db, lambda named: _named_at_its_home(named, home_of, places, reorganized))
 
 
 def _named_at_its_home(named: str, home_of: dict[Path, Path], places: OutputPlaces,

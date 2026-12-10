@@ -86,6 +86,12 @@ def _backfill_import_params(library: Library):
     return backfill_import_params(library.db, library.places)
 
 
+def _name_start_images_by_their_library_places(library: Library):
+    from origenerator.importer import name_start_images_by_their_library_places
+
+    return name_start_images_by_their_library_places(library.db, library.places)
+
+
 def _backfill_imported_video_seeds(library: Library):
     from origenerator.importer import backfill_imported_video_seeds
 
@@ -225,6 +231,9 @@ MAINTENANCE = (
     BootPass("Sorting imports by what made them...", _backfill_import_params,
              counted="Read settings off the graph of %d imports",
              failure="Reading settings off imports failed: %s"),
+    BootPass(None, _name_start_images_by_their_library_places,
+             counted="Named the library place of the start image of %d item(s) that named ComfyUI's copy",
+             failure="Naming start images by their library places failed: %s"),
     BootPass(None, _backfill_imported_video_seeds,
              counted="Put back the seed of %d video imports",
              failure="Video-import seed repair failed: %s"),

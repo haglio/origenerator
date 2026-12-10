@@ -146,6 +146,7 @@ class FakeSlideshow(QObject):
         self.shown_locked = []
         self.done = []
         self.has_osr2 = None
+        self.playhead = None
 
     @property
     def transport(self):
@@ -4020,16 +4021,13 @@ def test_genau_on_the_sessions_main_funestra_is_found_playing_the_item_of_its_fl
     _genau_shows(monkeypatch, "C:/flicks/one.mp4")
     director, _host, _made = slideshows(fun_time=session, db=db)
 
-    found = director.playing("g1")
-
-    assert found is not None
-    assert found.playhead.shown_by_seeking
+    assert director.playing("g1") is not None
 
 
 def test_the_slideshow_playing_an_item_is_found_among_the_ones_open(slideshows):
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.mp4", "video", "g1", None)], shape=LANDSCAPE)
-    director.open([("b.mp4", "video", "g2", None)], shape=PORTRAIT)
+    director.open([("a.mp4", "video", "g1", None)], orientation=LANDSCAPE)
+    director.open([("b.mp4", "video", "g2", None)], orientation=PORTRAIT)
     for slideshow, plays in zip(made, ("g1", "g2"), strict=True):
         slideshow.plays = plays.__eq__
 

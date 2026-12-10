@@ -23,7 +23,7 @@ class GenauOnScreen:
         self._clock, self._wall_clock = clock, wall_clock
         self._controls_go_to = controls_go_to
         self._prompt_id_of = prompt_id_of
-        self.playhead = FunestraPlayhead(clock, shown_by_seeking=True)
+        self.playhead = FunestraPlayhead(clock)
         self._status: FlickShowing | None = None
         self._prompt_id: str | None = None
         self._scrubbed_to: int | None = None

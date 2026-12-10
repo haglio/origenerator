@@ -78,7 +78,7 @@ def test_the_video_stands_where_the_beat_of_the_osr2_controls_has_got_to_and_goe
     built.later(0.25)
 
     assert (at_first, built.genau.playhead.position(), built.genau.playhead.speed) == (
-        750, 500, -1.0)
+        1_000, 1_250, 1.0)
 
 
 def test_with_no_osr2_controls_telling_a_beat_the_video_stands_still(tmp_path):
@@ -113,7 +113,7 @@ def test_let_go_of_a_scrub_while_origenerator_s_osr2_controls_drive_they_go_on_f
     built.genau.scrub_to(750)
     built.genau.scrub_done()
 
-    assert built.went == [0.5625]
+    assert built.went == [0.4375]
 
 
 def test_let_go_of_a_scrub_while_genau_s_own_osr2_controls_drive_no_other_controls_move(

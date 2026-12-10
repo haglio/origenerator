@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from PySide6.QtWidgets import QRadioButton
+from PySide6.QtWidgets import QLabel, QRadioButton
 
 from origenerator.gallery.signatures import settings_signature
 from origenerator.gui.param_fields import WorkflowTraits
@@ -88,6 +88,12 @@ def test_an_image_picks_portrait_square_or_landscape_in_the_place_of_a_width_and
     assert _shapes_offered(form) == ["Portrait", "Square", "Landscape"]
     assert _shape_picked(form) == "Portrait"
     assert form.output_size() == (700, 900)
+
+
+def test_the_row_that_picks_portrait_square_or_landscape_is_labeled_aspect_ratio(form):
+    labels = [label.text() for label in form._sections["Size"].findChildren(QLabel)]
+
+    assert "Aspect ratio" in labels
 
 
 def test_picking_landscape_asks_for_the_images_size_lying_down(form):

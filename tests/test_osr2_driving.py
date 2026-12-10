@@ -141,3 +141,30 @@ def test_the_robot_hand_takes_the_osr2_back_once_the_slideshows_funestra_lets_go
     driving.reconcile()
 
     assert broker.log == [("funestra drives", False), ("robot hand wants the osr2", True)]
+
+
+def test_with_funscripts_off_the_robot_hand_drives_through_a_video_with_a_script(
+        driving, surface):
+    surface.shows_a_video_with_a_script("video one")
+    driving.reconcile()
+
+    driving.control.set_funscripts_on(False)
+
+    assert (driving.driver.active, driving.motion.active) == (False, True)
+
+
+def test_funscripts_turned_back_on_take_the_osr2_from_the_robot_hand(driving, surface):
+    surface.shows_a_video_with_a_script("video one")
+    driving.control.set_funscripts_on(False)
+
+    driving.control.set_funscripts_on(True)
+
+    assert (driving.driver.active, driving.motion.active) == (True, False)
+
+
+def test_funscripts_off_are_remembered_and_put_back(driving):
+    driving.set_funscripts_on(False)
+
+    assert driving.funscripts_on() is False
+    driving.set_funscripts_on("nonsense")
+    assert driving.funscripts_on() is False

@@ -297,3 +297,15 @@ def test_the_device_changing_hands_with_a_session_is_recorded(caplog):
     assert [record.message for record in caplog.records] == [
         "The OSR2 is Fun Time's", f"OSR2 control: {OSR2_PARKED}",
         "The OSR2 is ours again"]
+
+
+def test_funscripts_start_on_and_turning_them_off_says_so():
+    control = _control()
+    changes = []
+    control.changed.connect(lambda: changes.append(control.funscripts_on))
+
+    assert control.funscripts_on is True
+    control.set_funscripts_on(False)
+    control.set_funscripts_on(False)
+
+    assert changes == [False]

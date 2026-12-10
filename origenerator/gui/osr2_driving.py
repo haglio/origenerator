@@ -61,6 +61,7 @@ class Osr2Driving(QObject):
             in_front = self._slideshow_in_front()
             target = (in_front.osr2_drive_target()
                       if in_front is not None and engaged and not held
+                      and self.control.funscripts_on
                       else None)
             wants_motion = engaged and target is None
             if not wants_motion and self.motion.active:
@@ -123,6 +124,13 @@ class Osr2Driving(QObject):
     def set_max_intensity(self, saved) -> None:
         if isinstance(saved, int):
             self.control.set_max_intensity(saved)
+
+    def funscripts_on(self) -> bool:
+        return self.control.funscripts_on
+
+    def set_funscripts_on(self, saved) -> None:
+        if isinstance(saved, bool):
+            self.control.set_funscripts_on(saved)
 
     def motion_settings(self) -> dict | None:
         return None if self.motion is None else self.motion.settings()

@@ -100,7 +100,8 @@ class Osr2Controls(PressableDrawing):
     def situation(self) -> Osr2Situation:
         device, trouble, broker_running = self._drawn_device or self._device()
         return Osr2Situation(device=device, trouble=trouble, control=self._osr2_control(),
-                             script=self._script(), broker_running=broker_running)
+                             script=self._script(), broker_running=broker_running,
+                             funscripts_on=self._control is None or self._control.funscripts_on)
 
     def _redraw_if_the_device_switched(self) -> bool:
         found = self._device()

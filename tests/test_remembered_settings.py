@@ -104,6 +104,7 @@ OSR2_CONTROLS_PRESSES_REMEMBERED_AS = {
                "robot_hand_off", "speed", "amp", "center"},
     "osr2_enabled": set(OSR2_CONTROL_BY_COMMAND),
     "max_intensity": {"max_intensity"},
+    "funscripts_on": {"funscripts_on_off"},
 }
 OSR2_CONTROLS_PRESSES_THAT_ARE_NO_SETTING = {
     "a read-out, which nothing presses": "",

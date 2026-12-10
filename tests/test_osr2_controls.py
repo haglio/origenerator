@@ -12,6 +12,7 @@ from funestra.hud_osr2 import state_for
 from funestra.learned_model import LearnedModel, Phrase, classify
 from funestra.main_hud import (
     BROKER_PRESS,
+    FUNSCRIPTS_ON_OFF,
     OSR2_CONTROL_BUTTONS,
     OSR2_CONTROL_UNANSWERED,
     OSR2_DRIVING,
@@ -28,6 +29,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from origenerator import motion_engine
+from origenerator.gui.osr2_control import Osr2Control
 from origenerator.gui.osr2_controls import Osr2Controls
 from origenerator.gui.osr2_controls_state import (
     Osr2Situation,
@@ -144,7 +146,8 @@ def test_the_osr2_controls_declare_the_buttons_this_app_answers(qtbot):
 
     assert hud.main_hud_model.rows == ()
     assert [[b.command for b in row if b.command] for row in hud.main_hud_model.osr2_rows] == [
-        ["robot_hand_park", "robot_hand_learned_on", "robot_hand_cycle_shape", "robot_hand_off"],
+        ["robot_hand_park", FUNSCRIPTS_ON_OFF, "robot_hand_learned_on", "robot_hand_cycle_shape",
+         "robot_hand_off"],
     ]
     assert [b.command for b in hud.main_hud_model.osr2_controls] == [BROKER_PRESS]
 
@@ -265,6 +268,7 @@ class FakeControl(QObject):
         self.script = script
         self.asked = []
         self.max_intensities = []
+        self.funscripts_on = True
 
     def source(self):
         if self.script is not None and self.script.active:
@@ -280,6 +284,10 @@ class FakeControl(QObject):
 
     def set_max_intensity(self, level):
         self.max_intensities.append(level)
+
+    def set_funscripts_on(self, on):
+        self.funscripts_on = on
+        self.asked.append(("funscripts_on", on))
 
 
 def test_the_osr2_line_carries_the_max_intensity_the_motion_is_held_to(qtbot):
@@ -792,3 +800,21 @@ def test_repaints_draw_the_device_the_broker_last_said_without_asking_again(qtbo
         controls.drawing()
 
     assert broker.asked == 1
+
+
+def test_the_funscript_button_lights_while_funscripts_are_on():
+    def lit(on):
+        hud = osr2_controls_hud(FakeMotion(), Osr2Situation(funscripts_on=on))
+        return next(b for row in hud.main_hud_model.osr2_rows for b in row
+                    if b.command == FUNSCRIPTS_ON_OFF).lit
+
+    assert (lit(True), lit(False)) == (True, False)
+
+
+def test_a_press_on_the_funscript_button_turns_funscripts_off_and_on(qapp):
+    control = Osr2Control(FakeMotion())
+
+    assert post_device_action(FUNSCRIPTS_ON_OFF, motion=FakeMotion(), control=control)
+    assert control.funscripts_on is False
+    post_device_action(FUNSCRIPTS_ON_OFF, motion=FakeMotion(), control=control)
+    assert control.funscripts_on is True

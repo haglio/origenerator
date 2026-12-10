@@ -1698,6 +1698,22 @@ def test_once_core_is_up_on_two_monitors_the_folder_it_shows_plays_full_screen_o
     slideshow.close()
 
 
+def test_once_core_is_up_on_a_folder_with_nothing_finished_the_other_monitor_plays_all(
+        qtbot, monkeypatch):
+    keep_rows_on_disk(monkeypatch)
+    view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _image("i2", "a cat", 50, 2),
+                                    _running("r1", prompt="a dog", steps=12)]))
+    qtbot.addWidget(view)
+    view.refresh()
+    _stand_on_the_folder_of(view, "r1")
+
+    view._two_screens.core_is_up.emit()
+
+    assert (view.selected_folder(), _playing(view.slideshows.showing)) == (
+        shaped_key(view.library.folder_key_of(view._db.get_generation("r1")), LANDSCAPE), ["i1"])
+    view.slideshows.showing.close()
+
+
 def test_a_slideshow_on_its_own_monitor_stays_on_top_until_an_omnipause(qtbot, monkeypatch):
     keep_rows_on_disk(monkeypatch)
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _image("i2", "a cat", 50, 2)]))

@@ -10,6 +10,7 @@ from origenerator.gui.inflight import (
     cancel_tooltip,
     clear_queue_tooltip,
     foreign_queue_text,
+    leading_job,
     queue_lead_mark,
     queue_lead_text,
     queue_lead_tooltip,
@@ -28,6 +29,13 @@ def _item(**over) -> InFlightItem:
                   "reveal": lambda: None}
     fields.update(over)
     return InFlightItem(**fields)
+
+
+def test_the_first_job_leads_the_left_part_unless_another_apps_jobs_are_ahead_of_it():
+    ours = _item()
+    assert leading_job([ours, _item(key="p2")]) is ours
+    assert leading_job([_item(foreign_ahead=1), _item(key="p2")]) is None
+    assert leading_job([]) is None
 
 
 def test_the_price_comes_first_because_that_is_what_a_wait_is_added_up_out_of():

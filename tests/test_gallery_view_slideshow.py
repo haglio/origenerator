@@ -1711,7 +1711,7 @@ def test_once_core_is_up_on_a_folder_with_nothing_finished_the_other_monitor_pla
     view._two_screens.core_is_up.emit()
 
     assert (view.selected_folder(), _playing(view.slideshows.showing)) == (
-        shaped_key(view.library.folder_key_of(view._db.get_generation("r1")), LANDSCAPE), ["i1"])
+        orientation_key(view.library.folder_key_of(view._db.get_generation("r1")), LANDSCAPE), ["i1"])
     view.slideshows.showing.close()
 
 

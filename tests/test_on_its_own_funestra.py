@@ -537,7 +537,7 @@ def test_a_request_still_working_says_nothing_once_its_slideshow_closed(qtbot):
 
     view.request_message("loading the model", working=True)
 
-    assert view._promise.note == ""
+    assert view._request_notes.staying == ""
 
 
 def test_closing_the_funestras_own_window_ends_the_slideshow(qtbot):

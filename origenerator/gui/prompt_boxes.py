@@ -447,3 +447,6 @@ def mark_in_use(widget: QWidget, in_use: bool, tip: str) -> None:
     widget.setToolTip(tip)
     if isinstance(widget, QPlainTextEdit):
         widget.setReadOnly(not in_use)
+        font = widget.font()
+        font.setStrikeOut(not in_use)
+        widget.setFont(font)

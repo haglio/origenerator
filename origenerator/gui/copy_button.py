@@ -4,6 +4,7 @@ from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QPushButton, QWidget
 from shared_ui.colors import TEXT_SECONDARY
+from shared_ui.copied import show_the_check_mark
 from shared_ui.icons import CANVAS, icon_pixmap
 from shared_ui.spacing import BUTTON_ICON_INSET, BUTTON_PAD_H_TIGHT
 
@@ -33,6 +34,7 @@ class CopyButton(IconButton):
     def _copy(self):
         text = self._source() if callable(self._source) else self._source
         QApplication.clipboard().setText(text)
+        show_the_check_mark(self, color=TEXT_SECONDARY)
 
 
 class _ShownWhileHovered(QObject):

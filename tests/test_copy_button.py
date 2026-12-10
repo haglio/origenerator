@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QSize
+from PySide6.QtCore import QSize, QTimer
 from PySide6.QtWidgets import QApplication, QPushButton
 from shared_ui.colors import TEXT_SECONDARY
 from shared_ui.icons import CANVAS, icon_pixmap
@@ -44,3 +44,18 @@ def test_wears_the_familys_copy_mark(qtbot):
 
     drawn = btn.icon().pixmap(QSize(side, side)).toImage()
     assert drawn == icon_pixmap("copy", side, TEXT_SECONDARY).toImage()
+
+
+def test_a_click_shows_the_check_mark_for_about_a_second_and_then_the_copy_mark_again(qtbot):
+    btn = CopyButton("x")
+    qtbot.addWidget(btn)
+    side = btn.iconSize().width()
+    before = btn.icon().pixmap(QSize(side, side)).toImage()
+
+    btn.click()
+    shown = btn.icon().pixmap(QSize(side, side)).toImage()
+    back, = btn.findChildren(QTimer)
+    back.timeout.emit()
+
+    assert shown == icon_pixmap("check", side, TEXT_SECONDARY).toImage()
+    assert btn.icon().pixmap(QSize(side, side)).toImage() == before

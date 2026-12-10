@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QObject, Signal
+from shared_ui.orientation import ORIENTATIONS
 
 STEP_S = 1
 MIN_S, MAX_S = 1, 60
@@ -32,7 +33,6 @@ class SlideshowClipSeconds(QObject):
         return max(MIN_S, min(MAX_S, int(seconds)))
 
 
-ORIENTATIONS = ("portrait", "landscape")
 
 
 class ClipSeconds(QObject):

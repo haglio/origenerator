@@ -75,7 +75,7 @@ def infer_workflow_name(filename: str) -> str | None:
 @looking_once
 def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path) -> int:
     imported = 0
-    existing = _get_existing_filenames(db)
+    existing, videos_held = _files_already_held(db)
 
     for fpath, subfolder in places.files():
         output_type = media_type_from_filename(fpath.name)
@@ -92,7 +92,7 @@ def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path) -
                 play_path = sibling_video
 
         entry = {"filename": play_path.name, "subfolder": subfolder, "type": "output"}
-        if _record_key(entry) in existing:
+        if _record_key(entry) in existing or _sidecar_key(entry) in videos_held:
             continue
 
         metadata = _extract_metadata(fpath, fpath.suffix.lower(),
@@ -344,12 +344,15 @@ def _first_output_path(row: dict, places: OutputPlaces) -> Path:
     return output_file_path(files[0] if files else {}, places)
 
 
-def _get_existing_filenames(db: Database) -> set[str]:
-    result = set()
+def _files_already_held(db: Database) -> tuple[set[str], set[tuple[str, str]]]:
+    held, videos = set(), set()
     for files_json in db.output_files_of_every_row():
         with contextlib.suppress(json.JSONDecodeError, KeyError):
-            result.update(_record_key(f) for f in json.loads(files_json))
-    return result
+            files = json.loads(files_json)
+            held.update(_record_key(f) for f in files)
+            if files and media_type_from_filename(files[0].get("filename", "")) == MediaType.VIDEO:
+                videos.add(_sidecar_key(files[0]))
+    return held, videos
 
 
 def _record_key(entry: dict) -> str:

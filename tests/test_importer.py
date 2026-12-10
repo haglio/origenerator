@@ -603,6 +603,21 @@ def test_the_import_scan_never_imports_a_file_a_replaced_or_left_out_video_lists
                                  tmp_path / "thumbs") == 0
 
 
+def test_a_still_image_left_behind_by_a_moved_video_its_item_holds_is_no_new_item(tmp_path):
+    output_dir = tmp_path / "output" / "video"
+    output_dir.mkdir(parents=True)
+    _make_png_with_metadata(output_dir / "moved_00001.png", {"2": {}})
+    db = Database(tmp_path / "test.db")
+    _made_here(db, "made", "moved_00001.mp4", favorite=True)
+
+    imported = import_comfyui_output(OutputPlaces.in_one_folder(output_dir.parent), db,
+                                     tmp_path / "thumbs")
+    merge_video_sidecar_rows(db)
+
+    assert imported == 0
+    assert [row["prompt_id"] for row in db.list_generations()] == ["made"]
+
+
 def test_import_consolidates_video_with_metadata_png_sidecar(tmp_path):
     output_dir = tmp_path / "output" / "video"
     output_dir.mkdir(parents=True)

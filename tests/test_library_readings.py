@@ -150,7 +150,8 @@ def test_the_leaf_folders_are_those_of_the_sides_the_last_read_was_taken_for(tmp
 
     readings.take(*readings.read(), _ORIENTATIONS)
 
-    keys = {leaf.key for shape in _SHAPES for leaf in gallery.leaf_folders(readings.reading.tree(shape))}
+    keys = {leaf.key for orientation in _ORIENTATIONS
+            for leaf in gallery.leaf_folders(readings.reading.tree(orientation))}
     [in_the_one_leaf] = readings.leaf_folders(keys).values()
     assert sorted(row["prompt_id"] for row in in_the_one_leaf) == ["a", "b"]
 

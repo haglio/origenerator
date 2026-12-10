@@ -53,3 +53,23 @@ def test_a_box_you_can_type_in_shows_the_blue_border_while_it_has_the_keyboard(q
 
 def test_a_box_the_run_ignores_never_shows_the_blue_border(qtbot):
     assert _border_color_while_focused(qtbot, in_use=False) == BORDER_SUBTLE
+
+
+def _crossed_out_after_marking(qtbot, *uses: bool) -> bool:
+    window = QWidget()
+    window.setStyleSheet(build_stylesheet())
+    box = QPlainTextEdit("a made-up prompt", window)
+    QVBoxLayout(window).addWidget(box)
+    qtbot.addWidget(window)
+    window.show()
+    for in_use in uses:
+        mark_in_use(box, in_use, "")
+    return box.font().strikeOut()
+
+
+def test_the_text_of_a_box_the_run_ignores_is_crossed_out(qtbot):
+    assert _crossed_out_after_marking(qtbot, False)
+
+
+def test_the_text_of_a_box_back_in_use_is_no_longer_crossed_out(qtbot):
+    assert not _crossed_out_after_marking(qtbot, False, True)

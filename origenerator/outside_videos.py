@@ -22,7 +22,6 @@ from origenerator.evolver_upscales import filed_under, filed_upscales
 from origenerator.gallery.output import generations_by_stem, parse_file_list
 from origenerator.gallery.signatures import parse_params
 from origenerator.gallery.source_image import videos_from_source_image
-from origenerator.gallery.tree import settings_folder_key, start_frame_index
 from origenerator.generation_state import GenerationSource, GenerationStatus
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.one_at_a_time import WAIT_S, Turn
@@ -289,7 +288,6 @@ def _bring_up_to_records(db, rows: list[dict],
             if _differs(row, fields):
                 rewritten[row["prompt_id"]] = {"prompt_id": row["prompt_id"], **fields}
     db.set_recorded_fields(list(rewritten.values()))
-    db.forget_item_numbers(_numbered_in_another_folder(db))
     return images
 
 
@@ -301,14 +299,6 @@ def _record_kept(video_row: dict, frame_row: dict | None) -> Record:
         image = {**recorded_block(parse_params(frame_row.get("params_json")), MediaType.IMAGE),
                  "created": frame_row.get("created_at")}
     return record_from({"video": shown, "source_image": image})
-
-
-def _numbered_in_another_folder(db) -> list[str]:
-    rows = db.list_generations()
-    numbered, frames = db.list_item_numbers(), start_frame_index(rows)
-    return [row["prompt_id"] for row in rows
-            if not made_here(row) and row["prompt_id"] in numbered
-            and numbered[row["prompt_id"]][0] != settings_folder_key(row, frames)]
 
 
 def _outside_videos_oldest_first(rows: list[dict]) -> list[dict]:

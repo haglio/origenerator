@@ -595,15 +595,20 @@ listing asks only for sources it knows.
 ## An item keeps its name for good
 
 An item's name ("<folder code> <number>", as its tile shows it) is how the
-user finds it, pastes it into an image box and names it to an agent, so a
-change to how stored items are read never renames one: an item a retired
-workflow made keeps the whole name `item_numbers` recorded for it, though it
-now sits in a folder of the workflow it is read as
-(`retired.made_by_a_retired_workflow`, `number_items`'s `named_for_good`).
-Retiring I2I SDXL (Pose Transfer) once renamed its 90 items in the preview,
-and the user's Paste of a name he knew found nothing. The one rename left is
-an item named before the image it was made from had landed, which takes its
-folder's code once it has.
+user finds it, pastes it into an image box and names it to an agent, so the
+name `item_numbers` records for an item the first time it is named is its
+name for good, and is never worked out again: the code comes from the folder
+key recorded then, not from the folder the item reads as now
+(`number_items`). A change to a saved workflow name, a folder key, a
+signature or a wording moves an item to another folder and renames none;
+only an item named for the first time takes the code of the folder it reads
+as. That one rule replaced three patches that each kept one kind of item's
+name, after the word change of 2026-12-06 renamed every image from a site
+and the user answered "an item's name in Origenerator shouldn't be connected
+to the picture vs image issue. fix the design of the code" (2026-12-09).
+The one rename left is an item named before the image it was made from had
+landed: it is not recorded while an image is in progress and its own source
+image cannot be found yet, so it takes its folder's code once the image has.
 
 A preview writes to the production library's records, so a branch that
 changes how stored rows are read is checked against those records before the

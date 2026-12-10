@@ -163,7 +163,6 @@ def test_names_taken_again_work_out_the_folder_of_only_the_rows_that_changed(db,
     names.take([changed, first], [], index, RowReadings(readings))
 
     assert asked == ["gen-two"]
-    assert names.of("gen-two").startswith(_code(changed))
 
 
 def test_each_name_is_found_by_the_name_of_the_file_its_item_was_made_as(db):
@@ -175,3 +174,28 @@ def test_each_name_is_found_by_the_name_of_the_file_its_item_was_made_as(db):
 
     assert naming.by_file == {
         "wan_loop_00042_": naming.of("gen-one"), "an example clip": naming.of("gen-two")}
+
+
+def test_a_word_saved_in_an_items_record_changing_renames_no_item(db):
+    saved = [_image("gen-one", 1), _image("gen-two", 2, prompt="a blue kite"), _image("gen-three", 3)]
+    names_before = ItemNames(db)
+    names_before.take(list(reversed(saved)), [], {})
+    reworded = [{**row, "workflow_name": "sdxl_t2i_renamed"} for row in saved]
+
+    after_a_restart = ItemNames(db)
+    after_a_restart.take(list(reversed(reworded)), [], {})
+
+    assert [after_a_restart.of(row["prompt_id"]) for row in saved] == [
+        names_before.of(row["prompt_id"]) for row in saved]
+
+
+def test_an_item_made_after_a_saved_word_changed_is_named_by_its_folder_as_it_reads_now(db):
+    first = _image("gen-one", 1)
+    ItemNames(db).take([first], [], {})
+    reworded = {**first, "workflow_name": "sdxl_t2i_renamed"}
+    newcomer = _image("gen-two", 2, workflow_name="sdxl_t2i_renamed")
+    names = ItemNames(db)
+
+    names.take([newcomer, reworded], [], {})
+
+    assert names.of("gen-two") == f"{_code(newcomer)} 000"

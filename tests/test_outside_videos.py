@@ -19,6 +19,7 @@ from origenerator.gallery import (
     SourceImageGroup,
     build_gallery_tree,
     child_groups,
+    folder_id,
     media_type_of_row,
     output_disk_files,
     output_file_reference,
@@ -711,21 +712,24 @@ def test_a_look_rewrites_no_row_whose_record_is_unchanged(tmp_path):
     assert written == []
 
 
-def test_items_numbered_in_a_folder_the_look_no_longer_files_them_in_are_numbered_afresh(
+def test_items_numbered_in_a_folder_the_look_no_longer_files_them_in_keep_their_names(
         tmp_path):
     db = _brought_in_with_records(tmp_path, {
         "c1_topaz.mp4": _made_from_words("a slow walk on the shore", "11"),
         "c2_topaz.mp4": _made_from_words("a run in the rain", "12")})
-    db.record_item_numbers({row["prompt_id"]: ("an old folder", 40 + number)
-                            for number, row in enumerate(db.list_generations())})
+    numbered = {row["prompt_id"]: ("an old folder", 40 + number)
+                for number, row in enumerate(db.list_generations())}
+    db.record_item_numbers(numbered)
 
     scan(db, _places(tmp_path), grab=_still)
 
     names = ItemNames.from_rows(db, db.list_generations())
-    assert [names.of(row["prompt_id"])[-3:] for row in db.list_generations()] == ["000"] * 4
+    assert {names.of(video["prompt_id"]) for video in _videos(db)} == {
+        f"{folder_id('an old folder')} {numbered[video['prompt_id']][1]:03d}"
+        for video in _videos(db)}
 
 
-def test_videos_moved_to_their_kinds_folder_are_numbered_afresh_in_it(tmp_path):
+def test_videos_moved_to_their_kinds_folder_keep_their_names(tmp_path):
     db = _brought_in_with_records(tmp_path, {
         "c1_topaz.mp4": _made_from_an_image("turn to the left", "a quiet shore", "22", "31"),
         "c2_topaz.mp4": _made_from_an_image("turn to the left", "a quiet shore", "22", "32"),
@@ -741,8 +745,8 @@ def test_videos_moved_to_their_kinds_folder_are_numbered_afresh_in_it(tmp_path):
     scan(db, _places(tmp_path), grab=_still)
 
     names = ItemNames.from_rows(db, db.list_generations())
-    assert sorted(names.of(video["prompt_id"])[-3:] for video in _videos(db)) == [
-        "000", "000", "001"]
+    assert sorted(names.of(video["prompt_id"]) for video in _videos(db)) == [
+        f"{folder_id('an old folder')} {40 + number:03d}" for number in range(3)]
 
 
 def _images(db) -> list[dict]:

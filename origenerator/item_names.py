@@ -9,9 +9,8 @@ from origenerator.gallery.non_ai import recorded_title
 from origenerator.gallery.output import stems_made_as
 from origenerator.gallery.tree import rows_with_a_folder
 from origenerator.row_readings import RowReadings
+from origenerator.stored_params import parse_params
 from origenerator.trash_collection import trash_items
-from origenerator.workflows.pose_transfer import made_with_it_on as made_with_pose_transfer_on
-from origenerator.workflows.retired import made_by_a_retired_workflow
 
 
 class Naming(NamedTuple):
@@ -48,8 +47,9 @@ class ItemNames:
     def work_out(self, rows: list[dict], held_rows: list[dict], image_index: dict,
                  readings: RowReadings | None = None) -> Naming:
         readings = readings or RowReadings()
-        video_of_frame = _videos_of_starting_frames(rows, held_rows, readings.looking_up(
-            "source image", gallery.source_image_id_in, image_index))
+        source_image_of = readings.looking_up("source image", gallery.source_image_id_in,
+                                              image_index)
+        video_of_frame = _videos_of_starting_frames(rows, held_rows, source_image_of)
         folder_of = readings.looking_up("settings folder", gallery.settings_folder_key,
                                         image_index)
         folders: dict[str, list[str]] = defaultdict(list)
@@ -57,10 +57,8 @@ class ItemNames:
             if row["prompt_id"] not in video_of_frame and recorded_title(row) is None:
                 folders[folder_of(row)].append(row["prompt_id"])
         recorded = self._numbers.list_item_numbers()
-        numbering = number_items(folders, recorded, {
-            row["prompt_id"] for row in (*rows, *held_rows)
-            if made_by_a_retired_workflow(row) or made_with_pose_transfer_on(row)})
-        on_its_way = {row["prompt_id"] for row in rows if gallery.is_in_progress(row)}
+        numbering = number_items(folders, recorded)
+        on_its_way = _named_for_now(rows, source_image_of)
         changed = {prompt_id: item for prompt_id, item in numbering.items()
                    if recorded.get(prompt_id) != item and prompt_id not in on_its_way}
         names = {prompt_id: item_name(item) for prompt_id, item in numbering.items()}
@@ -89,6 +87,18 @@ class ItemNames:
 
     def prompt_id_of(self, name: str) -> str | None:
         return self._wearing.get(name)
+
+
+def _named_for_now(rows: list[dict], source_image_of) -> set[str]:
+    in_progress = {row["prompt_id"] for row in rows if gallery.is_in_progress(row)}
+    if not in_progress:
+        return in_progress
+    return in_progress | {row["prompt_id"] for row in rows
+                          if _made_from_an_image(row) and source_image_of(row) is None}
+
+
+def _made_from_an_image(row: dict) -> bool:
+    return bool(parse_params(row.get("params_json")).get("input_image"))
 
 
 def _videos_of_starting_frames(rows: list[dict], held_rows: list[dict],

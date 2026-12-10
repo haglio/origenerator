@@ -307,12 +307,7 @@ class JobQueue(QObject):
 
             def on_finished(k, job, files, thumb, dur):
                 self._on_image_finished(k, job, (files, thumb, dur), workflow, video_params)
-        missing = list(dict.fromkeys(
-            name for needed in (plan, *also_needs)
-            for name in files_not_installed(needed.params, needed.workflow)))
-        if missing:
-            logger.info("Did not re-roll %s: it was made with files no longer installed", key)
-            self.failed.emit(key, made_with_files_not_installed(missing))
+        if self._needs_files_not_installed(key, (plan, *also_needs)):
             return
         self._launch(key, plan, on_finished)
 
@@ -328,7 +323,19 @@ class JobQueue(QObject):
             self._admit(job)
         return job and job.prompt_id
 
+    def _needs_files_not_installed(self, key, plans: tuple[JobPlan, ...]) -> bool:
+        missing = list(dict.fromkeys(
+            name for needed in plans
+            for name in files_not_installed(needed.params, needed.workflow)))
+        if missing:
+            logger.info("Did not start %s: it needs files no longer installed", key)
+            if _the_users_own(plans[0].source):
+                self.failed.emit(key, made_with_files_not_installed(missing))
+        return bool(missing)
+
     def _new_job(self, key, plan: JobPlan, on_finished):
+        if self._needs_files_not_installed(key, (plan,)):
+            return None
         try:
             job = GenerationJob(self._client, JobSpec(plan.workflow, plan.params, plan.source))
         except Exception as e:

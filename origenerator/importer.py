@@ -29,6 +29,7 @@ from origenerator.comfy_graph import (
     input_image_name,
     texts_read,
 )
+from origenerator.comfyui_inputs import library_original
 from origenerator.db import Database, NewGeneration
 from origenerator.gallery import (
     ENHANCE_WORKFLOW,
@@ -115,7 +116,7 @@ def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path) -
             positive_prompt=metadata.get("positive_prompt"),
             negative_prompt=metadata.get("negative_prompt"),
             seed=metadata.get("seed"),
-            params_json=json.dumps(metadata.get("params", {})),
+            params_json=json.dumps(_naming_library_originals(metadata.get("params", {}), places)),
             workflow_json=json.dumps(metadata.get("prompt_data", {})),
             source=GenerationSource.IMPORTED,
         ))
@@ -130,6 +131,11 @@ def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path) -
         imported += 1
 
     return imported
+
+
+def _naming_library_originals(params: dict, places: OutputPlaces) -> dict:
+    return {key: library_original(value, places) if isinstance(value, str) else value
+            for key, value in params.items()}
 
 
 def merge_video_sidecar_rows(db: Database) -> int:
@@ -321,6 +327,17 @@ def backfill_import_params(db: Database, places: OutputPlaces) -> int:
         db.set_params_json(row["prompt_id"], json.dumps({**params, **missing}))
         updated += 1
     return updated
+
+
+def name_start_images_by_their_library_places(db: Database, places: OutputPlaces) -> int:
+    renamed = 0
+    for row in db.list_generations():
+        params = parse_params(row.get("params_json"))
+        named = _naming_library_originals(params, places)
+        if named != params:
+            db.set_params_json(row["prompt_id"], json.dumps(named))
+            renamed += 1
+    return renamed
 
 
 def backfill_imported_video_seeds(db: Database) -> int:

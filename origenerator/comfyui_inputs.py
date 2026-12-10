@@ -8,13 +8,13 @@ import os
 import shutil
 import uuid
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 from app_support.comfy_file_refs import OUTPUT_TAG, TEMP_TAG, split_annotation
 
 from origenerator.file_refs import reference_place
-from origenerator.output_places import OutputPlaces
+from origenerator.output_places import IMAGES, OutputPlaces
 
 HANDED_OVER = "origenerator"
 FILE_INPUTS = {"LoadImage": "image", "LoadVideo": "file", "LoadAudio": "audio"}
@@ -49,6 +49,18 @@ def reachable(ref: str, folders: ComfyFolders) -> str:
         return ref
     copy = _copied_in(file, folders.temp / HANDED_OVER)
     return f"{copy.relative_to(folders.temp).as_posix()} {TEMP_TAG}"
+
+
+def library_original(ref: str, places: OutputPlaces) -> str:
+    file, tag = split_annotation(ref)
+    parts = PurePosixPath(file or "").parts
+    if tag != TEMP_TAG or len(parts) != 3 or parts[0] != HANDED_OVER:
+        return ref
+    _, content, name = parts
+    original = places.file(f"{IMAGES}/{name}")
+    if original.is_file() and _content_of(original) == content:
+        return f"{IMAGES}/{name} {OUTPUT_TAG}"
+    return ref
 
 
 def file_named_by(ref: str | None, folders: ComfyFolders) -> Path | None:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess as sp
 from pathlib import Path
@@ -19,6 +20,7 @@ from origenerator.importer import (
     backfill_shared_thumbnails,
     import_comfyui_output,
     merge_video_sidecar_rows,
+    name_start_images_by_their_library_places,
 )
 from origenerator.output_places import OutputPlaces
 from origenerator.thumbnail import animated_thumbnail_path
@@ -1401,3 +1403,45 @@ def test_the_thumbnail_repair_lists_the_thumbnails_folder_rather_than_asking_aft
 
     assert backfill_shared_thumbnails(db, places, tmp_path / "thumbs") == 0
     assert asked == []
+
+
+def _a_start_image_and_its_temp_copy(output_dir: Path) -> str:
+    start = output_dir / "image" / "start_00001_.png"
+    start.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (8, 8), (0, 90, 0)).save(start)
+    content = hashlib.sha256(start.read_bytes()).hexdigest()[:12]
+    return f"origenerator/{content}/start_00001_.png [temp]"
+
+
+def test_an_import_names_its_start_image_by_its_library_place_not_comfyuis_copy(tmp_path):
+    output_dir = tmp_path / "output"
+    copy = _a_start_image_and_its_temp_copy(output_dir)
+    _make_png_with_metadata(output_dir / "made_00001_.png",
+                            {"1": {"class_type": "LoadImage", "inputs": {"image": copy}}})
+    db = Database(tmp_path / "test.db")
+
+    import_comfyui_output(OutputPlaces.in_one_folder(output_dir), db, tmp_path / "thumbs")
+
+    [made] = [r for r in db.list_generations() if r["output_files"] and "made_" in r["output_files"]]
+    assert json.loads(made["params_json"])["input_image"] == "image/start_00001_.png [output]"
+
+
+def test_items_naming_comfyuis_copy_of_a_start_image_name_its_library_place_instead(tmp_path):
+    output_dir = tmp_path / "output"
+    copy = _a_start_image_and_its_temp_copy(output_dir)
+    db = Database(tmp_path / "test.db")
+    for prompt_id, source, start in (("re-rolled", "generated", copy), ("imported", "imported", copy),
+                                     ("from a download", "imported", "origenerator/0123456789ab/x.jpg [temp]")):
+        db.insert_generation(NewGeneration(prompt_id=prompt_id, workflow_name="wan22_i2v", workflow_version="1",
+                                           params_json=json.dumps({"input_image": start, "steps": 4}), workflow_json="{}",
+                                           source=source))
+    places = OutputPlaces.in_one_folder(output_dir)
+
+    assert name_start_images_by_their_library_places(db, places) == 2
+    assert name_start_images_by_their_library_places(db, places) == 0
+
+    def start_of(prompt_id):
+        return json.loads(db.get_generation(prompt_id)["params_json"])
+    assert start_of("re-rolled") == {"input_image": "image/start_00001_.png [output]", "steps": 4}
+    assert start_of("imported")["input_image"] == "image/start_00001_.png [output]"
+    assert start_of("from a download")["input_image"] == "origenerator/0123456789ab/x.jpg [temp]"

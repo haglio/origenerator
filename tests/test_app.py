@@ -1231,6 +1231,7 @@ _MAINTENANCE_PASSES = (
     ("origenerator.importer", "backfill_import_workflows"),
     ("origenerator.importer", "refile_enhancements_another_workflow_made"),
     ("origenerator.importer", "backfill_import_params"),
+    ("origenerator.importer", "name_start_images_by_their_library_places"),
     ("origenerator.importer", "backfill_imported_video_seeds"),
     ("origenerator.gallery", "fold_completed_enhancements"),
     ("origenerator.gallery", "enhancements_of_images_gone"),

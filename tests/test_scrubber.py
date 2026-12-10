@@ -3,7 +3,7 @@ from __future__ import annotations
 from funestra.scrubber_bar import BAR_BORDER, BAR_INSET_Y, BORDER_W, CURSOR_W
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QColor, QMouseEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QToolTip
 
 from origenerator.funscript import heatmap_colors
 from origenerator.gui.scrubber import Scrubber
@@ -154,6 +154,30 @@ def test_moving_over_the_track_without_holding_the_button_asks_for_nothing(qtbot
     qtbot.mouseMove(scrubber, QPoint(BAR_INSET_Y + 50, scrubber.height() // 2))
 
     assert heard == []
+
+
+def _hover(scrubber, x: int) -> str:
+    QToolTip.hideText()
+    pos = QPoint(x, scrubber.height() // 2)
+    QApplication.sendEvent(scrubber, QMouseEvent(
+        QEvent.Type.MouseMove, QPointF(pos), QPointF(scrubber.mapToGlobal(pos)),
+        Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
+    return QToolTip.text() if QToolTip.isVisible() else ""
+
+
+def test_hovering_the_track_names_the_time_under_the_pointer_as_the_funestras_time_text_writes_it(qtbot):
+    scrubber, _heard = _timed_scrubber(qtbot)
+    scrubber.show()
+
+    assert _hover(scrubber, BAR_INSET_Y) == "0:00"
+    assert _hover(scrubber, scrubber.width() - BAR_INSET_Y) == "0:10"
+
+
+def test_hovering_before_the_video_has_a_length_names_no_time(qtbot):
+    scrubber, _heard = _timed_scrubber(qtbot, duration_ms=0)
+    scrubber.show()
+
+    assert _hover(scrubber, BAR_INSET_Y + 50) == ""
 
 
 def test_a_click_before_the_video_has_a_length_asks_for_nothing(qtbot):

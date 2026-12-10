@@ -122,7 +122,10 @@ class Osr2MotionDriver(QObject):
             self._stop_the_clock()
             if self._active:
                 self._ask_the_broker(HOLD_VERB[self._held] if self._held else PARK)
+            if self.parked_by_the_pause:
                 self._beat.tell(self._state.phase, loop_seconds=0.0)
+            else:
+                self._beat.stop()
 
     def _ask_the_broker(self, verb: str) -> None:
         if verb != self._asked:

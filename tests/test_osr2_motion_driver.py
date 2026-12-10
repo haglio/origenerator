@@ -203,6 +203,18 @@ def test_held_still_by_a_pause_it_tells_its_beat_standing_still(qtbot):
     assert beat.last_told.loop_seconds == 0.0
 
 
+def test_with_the_osr2_switched_off_it_leaves_the_beat_to_genau(qtbot):
+    broker, clock = FakeBroker(), FakeClock()
+    beat = _telling(clock)
+    driver = Osr2MotionDriver(broker, now_source=clock, ticker_factory=FakeTicker,
+                              beat=beat)
+    driver.start()
+
+    driver.hold(OSR2_PARKED)
+
+    assert beat.last_told is None
+
+
 def test_stopped_it_leaves_no_beat_to_follow(qtbot):
     broker, clock = FakeBroker(), FakeClock()
     beat = _telling(clock)

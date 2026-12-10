@@ -1246,6 +1246,7 @@ _MAINTENANCE_PASSES = (
     ("origenerator.former_actions", "fill_in_actions"),
     ("origenerator.published_actions", "publish"),
     ("origenerator.non_ai_videos", "take_up_what_the_records_say"),
+    ("origenerator.renamed_model_files", "follow"),
     ("origenerator.favorite_reconcile", "reconcile_favorites"),
 )
 

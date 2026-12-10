@@ -193,6 +193,12 @@ def _take_up_the_non_ai_records(library: Library):
     return non_ai_videos.take_up_what_the_records_say(library.db, non_ai_videos.places_here())
 
 
+def _follow_renamed_model_files(library: Library):
+    from origenerator import renamed_model_files
+
+    return renamed_model_files.follow(library.db)
+
+
 def _reconcile_favorites(library: Library):
     from origenerator.favorite_reconcile import reconcile_favorites
 
@@ -276,6 +282,9 @@ MAINTENANCE = (
     BootPass(None, _take_up_the_non_ai_records,
              counted="Took up the name or the favorite of %d Non-AI video(s) from their records",
              failure="Reading the Non-AI videos' records failed: %s"),
+    BootPass(None, _follow_renamed_model_files,
+             counted="Named %d item(s)' renamed model files by their new names",
+             failure="Naming renamed model files anew failed: %s"),
     BootPass("Restoring folder bookmarks...", _reconcile_favorites,
              failure="Folder bookmark reconcile failed: %s"),
 )

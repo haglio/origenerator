@@ -766,7 +766,7 @@ class ParamForm(QWidget):
             return None
         self._shape = ShapeRadios(self._site_options.shapes)
         form = self._sections["Size"].content_form()
-        label_cell = LabelCell(WarningMark(), ElidingLabel("Orientation"), form.label_column)
+        label_cell = LabelCell(WarningMark(), ElidingLabel("Aspect ratio"), form.label_column)
         form.addRow(label_cell, self._field_cell(self._shape, (), None, label_cell))
         return self._shape
 

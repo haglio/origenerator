@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from funestra.playhead import clock_text
 from funestra.scrub import Scrub
 from funestra.scrubber_bar import (
     BAR_INSET_Y,
@@ -10,7 +11,7 @@ from funestra.scrubber_bar import (
 )
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QImage, QPainter
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QToolTip, QWidget
 
 from origenerator.funscript import heatmap_colors
 
@@ -30,6 +31,7 @@ class Scrubber(QWidget):
         self._duration = 0
         self._scrub = Scrub(seek=self._go_to, hold=self.held.emit)
         self.setFixedHeight(SCRUBBER_HEIGHT)
+        self.setMouseTracking(True)
 
     def set_actions(self, actions) -> None:
         self._actions = list(actions or [])
@@ -52,8 +54,13 @@ class Scrubber(QWidget):
         self._scrub.press(self._time_at(event.position().x()))
 
     def mouseMoveEvent(self, event) -> None:
+        moment = self._time_at(event.position().x())
         if event.buttons() & Qt.MouseButton.LeftButton:
-            self._scrub.drag(self._time_at(event.position().x()))
+            self._scrub.drag(moment)
+        if self._duration <= 0:
+            QToolTip.hideText()
+            return
+        QToolTip.showText(event.globalPosition().toPoint(), clock_text(moment, self._duration), self)
 
     def mouseReleaseEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:

@@ -21,6 +21,7 @@ from shared_ui.spacing import GAP_DIALOG, MARGIN_DIALOG
 
 from origenerator import gallery, search
 from origenerator.content import item_words
+from origenerator.deferred import defer
 from origenerator.gallery import sort_order
 from origenerator.gallery.collection import (
     ALL_ITEMS_KEY,
@@ -33,7 +34,6 @@ from origenerator.gallery.collection import (
 from origenerator.gui import folder_icons, icons
 from origenerator.gui.collapsible_section import FOLD, FoldHeader
 from origenerator.gui.corner_buttons import enhance_state
-from origenerator.gui.deferred import defer
 from origenerator.gui.folder_tile import FolderMarks, FolderTile
 from origenerator.gui.inflight import (
     CANCEL_TEXT,

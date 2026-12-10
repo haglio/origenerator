@@ -44,6 +44,7 @@ from origenerator.config import (
 )
 from origenerator.content import with_its_article
 from origenerator.db import Database, NewSeedUse
+from origenerator.deferred import defer
 from origenerator.export_lane import UNSEND_CAPTION, lane_for
 from origenerator.gallery import (
     EnhanceSettings,
@@ -77,7 +78,6 @@ from origenerator.gui.action_row import ActionRow
 from origenerator.gui.collapsible_section import line_up_the_labels
 from origenerator.gui.combination import Combination
 from origenerator.gui.corner_buttons import enhance_state
-from origenerator.gui.deferred import defer
 from origenerator.gui.drawn_images import as_qimage
 from origenerator.gui.drop_zone import DropZone, DropZones
 from origenerator.gui.eliding import ElidingLabel

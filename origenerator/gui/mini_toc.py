@@ -11,8 +11,8 @@ from PySide6.QtWidgets import (
 )
 from shared_ui.spacing import GAP_SMALL, MARGIN_STANDARD
 
+from origenerator.deferred import defer
 from origenerator.gui.collapsible_section import CollapsibleSection
-from origenerator.gui.deferred import defer
 from origenerator.gui.eliding import ElidingButton
 
 GENERATION_SETTINGS = "Generation settings"

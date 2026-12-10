@@ -9,7 +9,7 @@ import shiboken6
 from PySide6.QtCore import QObject, QTimer
 from PySide6.QtWidgets import QWidget
 
-from origenerator.gui.deferred import defer
+from origenerator.deferred import defer
 
 
 def _pump(qtbot, ms=100):

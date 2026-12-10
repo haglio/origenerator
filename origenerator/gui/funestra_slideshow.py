@@ -45,8 +45,8 @@ from shared_ui.message_shape import (
     shows_beside_his_words,
 )
 
+from origenerator.deferred import defer
 from origenerator.gui.action_presses import ActionPresses
-from origenerator.gui.deferred import defer
 from origenerator.gui.funestra_outbox import FunestraOutbox
 from origenerator.gui.funestra_transport import FunestraTransport
 from origenerator.gui.off_thread import run_off_thread

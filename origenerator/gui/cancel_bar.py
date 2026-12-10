@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QApplication
 
-from origenerator.gui.deferred import defer
+from origenerator.deferred import defer
 from origenerator.gui.inflight import CANCEL_TEXT
 from origenerator.gui.progress_bar import ProgressBar
 

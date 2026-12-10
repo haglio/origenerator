@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QStyle, QStyleOptionComboBox, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
+from shared_ui.entry_area import entry_area
 from shared_ui.spacing import GAP_SMALL
 
 from origenerator.gallery import sort_order
@@ -58,11 +59,7 @@ class SortBy(QWidget):
 
 
 def _wide_enough_for_every_choice(dropdown) -> int:
-    option = QStyleOptionComboBox()
-    dropdown.initStyleOption(option)
-    text_room = dropdown.style().subControlRect(
-        QStyle.ComplexControl.CC_ComboBox, option, QStyle.SubControl.SC_ComboBoxEditField,
-        dropdown).width()
+    text_room = entry_area(dropdown).width()
     widest = max(dropdown.fontMetrics().horizontalAdvance(dropdown.itemText(index))
                  for index in range(dropdown.count()))
     return max(dropdown.sizeHint().width(), dropdown.width() - text_room + widest)

@@ -23,7 +23,6 @@ from funestra.testing import broker_pressed
 from origenerator.osr2 import (
     Osr2Broker,
     ask_for_the_turn_off_reminder,
-    device,
     format_position,
     listen_to_the_broker,
     press_the_broker,
@@ -93,20 +92,21 @@ def test_an_app_that_does_not_want_the_osr2_sends_it_nothing(the_brokers_slot):
 
 
 def test_no_broker_means_the_osr2_is_off_and_the_broker_is_down(tmp_path):
-    assert device(what_the_broker_says(state_dir=tmp_path)) == (Osr2Mode.OFF, None, False)
+    assert what_the_broker_says(state_dir=tmp_path) is None
 
 
 def test_the_osr2_is_what_the_broker_says_it_is(tmp_path):
     a_broker_says(tmp_path, Osr2Mode.CONTROLLED)
 
-    assert device(what_the_broker_says(state_dir=tmp_path)) == (Osr2Mode.CONTROLLED, None, True)
+    said = what_the_broker_says(state_dir=tmp_path)
+    assert (said.mode, said.trouble, said.running) == (Osr2Mode.CONTROLLED, None, True)
 
 
 def test_a_broker_that_cannot_find_the_osr2_says_why_it_is_unheard_and_still_runs(tmp_path):
     a_broker_says(tmp_path, Osr2Mode.OFF, trouble=Osr2Trouble.NOT_FOUND, connected=False)
 
-    assert device(what_the_broker_says(state_dir=tmp_path)) == (
-        Osr2Mode.OFF, Osr2Trouble.NOT_FOUND, True)
+    said = what_the_broker_says(state_dir=tmp_path)
+    assert (said.mode, said.trouble, said.running) == (Osr2Mode.OFF, Osr2Trouble.NOT_FOUND, True)
 
 
 def test_listening_to_the_broker_hears_what_it_says_next(tmp_path):

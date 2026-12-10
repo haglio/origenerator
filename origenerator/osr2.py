@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from app_support import broker_state, osr2_device
+from app_support import broker_state
 from app_support.broker_state import BrokerState, BrokerStateFile
 from app_support.osr2_hold import ask_the_broker
 from app_support.osr2_slot import Osr2Sender
@@ -29,12 +29,6 @@ def what_the_broker_says(*, state_dir=None) -> BrokerState | None:
 def listen_to_the_broker(on_news: Callable[[], None], *,
                          state_dir=None) -> BrokerStateFile:
     return BrokerStateFile(_state_dir(state_dir) / BROKER_STATE, on_news=on_news)
-
-
-def device(said: BrokerState | None) -> tuple[osr2_device.Osr2Mode, osr2_device.Osr2Trouble | None, bool]:
-    if said is None:
-        return osr2_device.Osr2Mode.OFF, None, False
-    return said.mode, said.trouble, said.running
 
 
 def press_the_broker(*, state_dir=None, checkout: Path | None = None) -> None:

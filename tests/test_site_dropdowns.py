@@ -470,3 +470,12 @@ def test_picking_another_quality_and_the_first_again_puts_back_what_an_images_re
     _pick(form, "quality", "Top")
 
     assert form.get_values() == as_recorded
+
+
+def test_a_video_from_an_image_shows_the_start_image_it_is_given_and_holds_it(
+        form_of_a_video_from_an_image):
+    form = form_of_a_video_from_an_image
+    form.set_values({**A_VIDEO_FROM_AN_IMAGE, "input_image": "a pear.png"})
+
+    assert _row(form, "input_image").isVisibleTo(form)
+    assert form.get_values()["input_image"] == "a pear.png"

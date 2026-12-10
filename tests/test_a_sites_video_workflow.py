@@ -69,3 +69,14 @@ def test_a_longer_duration_is_a_folder_of_its_own():
 
 def test_a_model_the_site_has_renamed_is_no_file_that_is_not_installed():
     assert files_not_installed(RECORDED, FROM_TEXT) == []
+
+
+def test_a_sites_video_from_an_image_has_the_start_image_row_every_video_from_an_image_has(
+        monkeypatch, tmp_path):
+    write_a_site_that_makes_videos_from_images(monkeypatch, tmp_path)
+
+    from_an_image = OutsideWorkflow("a-site", MediaType.VIDEO, VideoKind.IMAGE_TO_VIDEO)
+    from_a_prompt = OutsideWorkflow("a-site", MediaType.VIDEO, VideoKind.TEXT_TO_VIDEO)
+
+    assert from_an_image.input_params == (("input_image", "Start image"),)
+    assert from_a_prompt.input_params == ()

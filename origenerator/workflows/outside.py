@@ -11,6 +11,7 @@ from origenerator.workflows.base import ParamDef, ParamType, WorkflowTemplate
 
 OUTSIDE_MODEL_KEYS = ("model",)
 OUTSIDE_LORA_KEYS = ("style",)
+START_IMAGE = "input_image"
 
 class VideoKind(StrEnum):
     IMAGE_TO_VIDEO = "I2V"
@@ -91,10 +92,12 @@ class OutsideWorkflow(MadeElsewhereWorkflow):
         return f"{self.kind} {site}" if self.kind else site
 
     def param_definitions(self) -> list[ParamDef]:
-        recorded = {*PLACES[self.output_type].values(), sites.DURATION}
+        recorded = {*PLACES[self.output_type].values(), sites.DURATION,
+                    *((START_IMAGE,) if self.starts_from_an_image() else ())}
         return [pd for pd in (
             ParamDef("positive_prompt", "Positive prompt", ParamType.STR, "", multiline=True),
             ParamDef("negative_prompt", "Negative prompt", ParamType.STR, "", multiline=True),
+            ParamDef(START_IMAGE, "Start image", ParamType.IMAGE, ""),
             ParamDef("seed", "Seed", ParamType.SEED, None),
             *self._settings_rows(),
         ) if pd.key in recorded]
@@ -148,7 +151,7 @@ class OutsideWorkflow(MadeElsewhereWorkflow):
         return True
 
     def kept_apart_by(self, params: dict) -> dict:
-        return {} if params.get("positive_prompt") else {"input_image": params.get("input_image")}
+        return {} if params.get("positive_prompt") else {START_IMAGE: params.get(START_IMAGE)}
 
     def starts_from_an_image(self) -> bool:
         return self.kind == VideoKind.IMAGE_TO_VIDEO

@@ -641,8 +641,11 @@ class ParamForm(QWidget):
         return tuple(w for w in self._widgets.values() if isinstance(w, DropZone))
 
     def drop_zones_for_the_whole_tab(self) -> tuple[DropZone, ...]:
-        return tuple(w for key, w in self._widgets.items()
-                     if isinstance(w, DropZone) and key != STRUCTURE_IMAGE)
+        return tuple(zone for zone in self.drop_zones() if zone is not self.structure_image_zone())
+
+    def structure_image_zone(self) -> DropZone | None:
+        zone = self._widgets.get(STRUCTURE_IMAGE)
+        return zone if isinstance(zone, DropZone) else None
 
     def _has_param(self, key: str) -> bool:
         return key in self._defs

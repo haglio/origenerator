@@ -6,13 +6,22 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QMovie, QPixmap
-from PySide6.QtWidgets import QApplication, QLabel, QMenu, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QLabel,
+    QMenu,
+    QSizePolicy,
+    QToolTip,
+    QVBoxLayout,
+    QWidget,
+)
 from shared_ui.colors import TEXT_PRIMARY
 from shared_ui.icons import icon_pixmap
 from shared_ui.spacing import GAP_SMALL
 
 from origenerator.content import an_item, item_words
 from origenerator.gui import icons, tile_shape
+from origenerator.gui.change_tip import comparison_tip
 from origenerator.gui.corner_buttons import CornerButtonFace, corner_inset, size_a_corner_button
 from origenerator.gui.drags import under_way
 from origenerator.gui.drop_style import AIMED, BROWSING, LIT
@@ -135,6 +144,7 @@ class DropZone(DropZones):
         self._current_id: str | None = None
         self._movie: QMovie | None = None
         self._pointer_over = False
+        self._made_with: Callable[[str], str | None] | None = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -163,6 +173,18 @@ class DropZone(DropZones):
         self._render()
         under_way.started.connect(self._light_for)
         under_way.ended.connect(self._put_out_for_the_drag)
+
+    def compare_with(self, made_with: Callable[[str], str | None]) -> None:
+        self._made_with = made_with
+
+    def event(self, event):
+        if (event.type() == QEvent.Type.ToolTip and self._made_with is not None
+                and self._current_id is not None and self.isEnabled()):
+            QToolTip.showText(event.globalPos(), comparison_tip(
+                self._preview(self._current_id)[0], self._made_with(self._current_id),
+                self.toolTip()), self)
+            return True
+        return super().event(event)
 
     def current_id(self) -> str | None:
         return self._current_id

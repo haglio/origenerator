@@ -163,9 +163,11 @@ from origenerator.workflows import (
     WORKFLOW_REGISTRY,
     grouped_by_item_type,
     offered_workflows,
+    pose_transfer,
     workflow_named,
 )
 from origenerator.workflows.base import ParamType
+from origenerator.workflows.pose_transfer import STRUCTURE_IMAGE
 
 logger = logging.getLogger(__name__)
 
@@ -703,8 +705,18 @@ class GenerateTab(DropZones):
                         seed_history=SeedHistory(self._seed_uses, self._looping_preview),
                         items=self._zone_items()),
             parent=self._form_host, in_steps=in_steps)
+        structure_image = form.structure_image_zone()
+        if structure_image is not None:
+            structure_image.compare_with(self._thumbnail_made_with_the_structure_image)
         form.hide()
         return form
+
+    def _thumbnail_made_with_the_structure_image(self, held: str) -> str | None:
+        shown = self._shown_row() or {}
+        made_with = gallery.parse_params(shown.get("params_json"))
+        if not pose_transfer.is_on(made_with) or made_with[STRUCTURE_IMAGE] != held:
+            return None
+        return shown.get("thumbnail_path")
 
     def _say_why_there_are_no_settings(self, why: str | None) -> None:
         self._no_settings_note.setText(why or "")

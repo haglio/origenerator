@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app_support import broker_state
 from funestra.main_hud import OSR2_CONTROL_UNANSWERED
 from funestra.osr2_controls_host import Osr2ControlsHost
 from funestra.osr2_part_painter import Osr2PartPainter
@@ -105,6 +106,7 @@ class Osr2Controls(PressableDrawing):
         return True
 
     def _device(self):
-        said = self._hearing.latest if self._hearing is not None else osr2.what_the_broker_says()
-        return osr2.device(said)
+        said = (self._hearing.latest if self._hearing is not None
+                else osr2.what_the_broker_says()) or broker_state.NO_BROKER
+        return said.mode, said.trouble, said.running
 

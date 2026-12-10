@@ -247,6 +247,7 @@ def _watch_for_fun_time(window, state_dir, library_state_dir):
                          showing_on=window.slideshow_showing_on,
                          library_state_dir=library_state_dir)
     window.handed_back.connect(watch.renew)
+    window.slideshows_moved.connect(watch.slideshow_moved)
     return watch
 
 

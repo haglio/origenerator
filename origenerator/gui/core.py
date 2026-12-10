@@ -166,6 +166,7 @@ class SatellitesServedFirst:
 
 class Core(QMainWindow):
     handed_back = Signal()
+    slideshows_moved = Signal()
 
     def __init__(self, client: ComfyUIClient, db: Database, app_state: AppState,
                  *, fun_time: FunTimeSession | None = None, launch: Launch | None = None,
@@ -262,6 +263,7 @@ class Core(QMainWindow):
         quit_shortcut = QShortcut(QKeySequence("Ctrl+Alt+Q"), self)
         quit_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
         quit_shortcut.activated.connect(self.close)
+        self._gallery_view.slideshows_moved.connect(self.slideshows_moved)
         self._gallery_view.quit_asked.connect(self._close_if_sure)
 
     def _take_up_the_session(self) -> None:

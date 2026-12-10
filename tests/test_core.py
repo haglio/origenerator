@@ -414,6 +414,17 @@ def test_ctrl_alt_q_in_a_fun_time_session_quits_without_asking(qtbot, tmp_path):
     assert not win.isVisible()
 
 
+def test_the_window_says_when_the_gallerys_slideshows_move(qtbot, tmp_path):
+    win = _window(qtbot, tmp_path)
+
+    heard: list[bool] = []
+    win.slideshows_moved.connect(lambda: heard.append(True))
+
+    win._gallery_view._slideshows_moved()
+
+    assert heard == [True]
+
+
 def test_a_window_a_session_handed_back_asks_again(qtbot, tmp_path, monkeypatch):
     asked = _answer_the_close_question(monkeypatch, QMessageBox.StandardButton.No)
     win = _window(qtbot, tmp_path)

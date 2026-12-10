@@ -1087,6 +1087,18 @@ def test_a_window_handed_back_by_a_session_is_offered_to_the_next_one(qapp):
     window.handed_back.connect.assert_called_once_with(watch.return_value.renew)
 
 
+def test_the_watch_hears_at_once_when_a_slideshow_moves(qapp):
+    window = MagicMock()
+    watch = MagicMock()
+    with _a_faked_boot([], **{
+        "origenerator.gui.core.Core": MagicMock(return_value=window),
+        "origenerator.gui.fun_time_watch.FunTimeWatch": watch,
+    }):
+        assert main([]) == 0
+
+    window.slideshows_moved.connect.assert_called_once_with(watch.return_value.slideshow_moved)
+
+
 @pytest.fixture
 def library(tmp_path, monkeypatch):
     state = tmp_path / "state"

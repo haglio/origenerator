@@ -4,14 +4,15 @@ from dataclasses import dataclass
 
 from funestra.hud_kinds import HudFacts, HudKind, slideshow_title
 from funestra.hud_title import IN_ORDER_LABELS, LATEST_LABEL
-from funestra.inclusion_pair import media_pair
+from funestra.inclusion_pair import media_pair, orientation_pair
 from funestra.loop_cycle import SEED
 from funestra.satellite_hud import HudCell, HudModel, place_rects
 
 from origenerator.gui.slideshow_set import thumb_of
 
 THE_SLIDESHOWS_OWN = frozenset({
-    *(verb.removeprefix("_") for verb in media_pair("").asked),
+    *(verb.removeprefix("_") for pair in (media_pair(""), orientation_pair(""))
+      for verb in pair.asked),
     "favorites", "enhanced", "reset", "shuffle", "latest", "no_loop", "seed_loop",
     "action_loop", "loop", "more_seeds", "play_video", "lock_video", "filter",
     "no_filter", "nav_left", "nav_right", "nav_up", "nav_down", "cycle_seed",
@@ -48,6 +49,7 @@ def slideshow_hud_model(orientation: str, slideshow, placement: HudPlacement = U
     if shown is None:
         return None
     action_filter = slideshow.hud_action_filter
+    portrait, landscape = slideshow.hud_orientations
     placed = place_rects(origin=(0, 0), place_w=0, seeds=len(shown.seeds),
                          actions=len(shown.column))
     facts = HudFacts(
@@ -55,6 +57,7 @@ def slideshow_hud_model(orientation: str, slideshow, placement: HudPlacement = U
         favorites=slideshow.hud_favorites_filter, enhanced=slideshow.hud_enhanced_filter,
         latest=slideshow.hud_order_label in IN_ORDER_LABELS, in_order=_in_order(slideshow),
         media=slideshow.hud_media,
+        plays_portrait=portrait, plays_landscape=landscape,
         hosted=placement.hosted,
         has_other_versions=slideshow.has_other_versions, clip_seconds=slideshow.clip_seconds,
         has_osr2=placement.drives_the_osr2 or slideshow.transport.has_osr2,

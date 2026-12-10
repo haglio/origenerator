@@ -684,6 +684,7 @@ class SlideshowDirector:
             favorite=self._host.favorite_generation,
             is_favorite=self._is_favorite,
             is_enhanced=self._is_enhanced,
+            orientation_of=self._orientation_of_item,
             unfavorite=partial(self._host.favorite_generation, favorite=False),
             lock=partial(lock_held, LockedOn(self._row_for, self._host.show_generation,
                                              self._host.favorite_generation), self.items_of,
@@ -1531,6 +1532,10 @@ class SlideshowDirector:
 
     def _is_enhanced(self, prompt_id: str) -> bool:
         return self._library().is_enhanced_id(prompt_id)
+
+    def _orientation_of_item(self, prompt_id: str) -> str | None:
+        row = self._library().row_for(prompt_id)
+        return None if row is None else row_orientation(row)
 
 
 _COLLECTION_SWITCHES = tuple(found.slideshow_filter for found in ALL_COLLECTIONS

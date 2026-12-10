@@ -491,8 +491,9 @@ def test_the_filters_read_back_as_they_were_saved():
     assert SlideshowFilters.restored({"favorites": 1, "act": ["alpha"]}) == SlideshowFilters()
 
 
-def test_images_only_and_videos_only_read_back_as_they_were_saved():
-    for filters in (SlideshowFilters(videos=False), SlideshowFilters(images=False)):
+def test_one_kind_or_one_orientation_alone_reads_back_as_it_was_saved():
+    for filters in (SlideshowFilters(videos=False), SlideshowFilters(images=False),
+                    SlideshowFilters(landscape=False), SlideshowFilters(portrait=False)):
         assert SlideshowFilters.restored(json.loads(json.dumps(filters.saved()))) == filters
 
 
@@ -515,7 +516,7 @@ def test_filters_saved_before_original_only_existed_read_back_with_it_off():
 def test_the_action_filter_is_saved_under_the_key_older_copies_of_the_app_read():
     assert SlideshowFilters(action="alpha").saved() == {
         "favorites": False, "enhanced": False, "act": "alpha",
-        "images": True, "videos": True}
+        "images": True, "videos": True, "portrait": True, "landscape": True}
     assert SlideshowFilters.restored({"act": "alpha"}) == SlideshowFilters(action="alpha")
 
 

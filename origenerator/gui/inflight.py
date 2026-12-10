@@ -215,6 +215,12 @@ def stop_populate_tooltip() -> str:
     return "Throw this run away and switch Populate off"
 
 
+def leading_job(items: list[InFlightItem]) -> InFlightItem | None:
+    if items and not items[0].foreign_ahead:
+        return items[0]
+    return None
+
+
 def queue_wait_text(foreign_ahead: int | None, starts_at: float | None = None, *,
                     now=JOB_QUEUE_CLOCK) -> str | None:
     if foreign_ahead:

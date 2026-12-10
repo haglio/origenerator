@@ -44,6 +44,7 @@ from origenerator.gui.inflight import (
     foreign_queue_text,
     jobs_to_cancel,
     jobs_to_shield,
+    leading_job,
     movable,
     queue_lead_mark,
     queue_lead_text,
@@ -481,7 +482,7 @@ class JobQueueView(QWidget):
         return [row.key for row in self.rows()]
 
     def set_items(self, items: list, foreign_queued: int = 0):
-        leader = items[0] if items and not items[0].foreign_ahead else None
+        leader = leading_job(items)
         self._running.show_item(leader)
         self._clear.setVisible(bool(foreign_queued))
         self._clear.setToolTip(clear_queue_tooltip(foreign_queued))

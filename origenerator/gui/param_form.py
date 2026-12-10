@@ -173,6 +173,7 @@ class ParamForm(QWidget):
         self.training = TrainingRows()
         self._heights = helpers.heights
         self._seed_history = helpers.seed_history
+        self._made_with_the_structure_image = helpers.made_with_the_structure_image
         self._items = helpers.items or FilesOnly(
             places=OUTPUT_PLACES, input_dir=COMFYUI_INPUT_DIR)
         self._item_seeds: dict[str, int] = {}
@@ -857,6 +858,8 @@ class ParamForm(QWidget):
         widget = self._kind(pd).make(pd)
         if isinstance(widget, DropZone):
             widget.activated.connect(self.item_activated)
+            if pd.key == STRUCTURE_IMAGE and self._made_with_the_structure_image is not None:
+                widget.compare_with(self._made_with_the_structure_image)
         if isinstance(widget, PromptBoxes):
             widget.boxes_changed.connect(self.text_fields_changed)
         return widget

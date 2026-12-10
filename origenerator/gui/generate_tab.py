@@ -703,11 +703,9 @@ class GenerateTab(DropZones):
                            generates_here=wf.generates_here),
             FormHelpers(heights=self._heights,
                         seed_history=SeedHistory(self._seed_uses, self._looping_preview),
-                        items=self._zone_items()),
+                        items=self._zone_items(),
+                        made_with_the_structure_image=self._thumbnail_made_with_the_structure_image),
             parent=self._form_host, in_steps=in_steps)
-        structure_image = form.structure_image_zone()
-        if structure_image is not None:
-            structure_image.compare_with(self._thumbnail_made_with_the_structure_image)
         form.hide()
         return form
 

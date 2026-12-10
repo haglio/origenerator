@@ -39,6 +39,7 @@ from origenerator.gallery import (
     row_output_files,
     workflow_output_type,
 )
+from origenerator.gallery.moments import stored_stamp
 from origenerator.gallery.output import place_of_its_own
 from origenerator.generation_state import GenerationSource, GenerationStatus
 from origenerator.media import MediaType, media_type_from_filename, sibling_of_type
@@ -99,6 +100,7 @@ def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path) -
         metadata = _extract_metadata(fpath, fpath.suffix.lower(),
                                      media_type_from_filename(play_path.name))
         prompt_id = str(uuid.uuid4())
+        filed = datetime.fromtimestamp(fpath.stat().st_mtime, tz=UTC)
 
         thumb_path = None
         try:
@@ -119,13 +121,14 @@ def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path) -
             params_json=json.dumps(_naming_library_originals(metadata.get("params", {}), places)),
             workflow_json=json.dumps(metadata.get("prompt_data", {})),
             source=GenerationSource.IMPORTED,
+            created_at=stored_stamp(filed),
         ))
         db.update_generation(
             prompt_id,
             status=GenerationStatus.COMPLETED,
             output_files=json.dumps([entry]),
             thumbnail_path=thumb_path,
-            completed_at=datetime.fromtimestamp(fpath.stat().st_mtime, tz=UTC).isoformat(),
+            completed_at=filed.isoformat(),
         )
         existing.add(_record_key(entry))
         imported += 1

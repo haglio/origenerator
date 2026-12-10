@@ -14,3 +14,7 @@ def moment_of(stamp: str | None) -> datetime:
         return BEFORE_EVERY_RECORD
     moment = datetime.fromisoformat(stamp)
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def stored_stamp(moment: datetime) -> str:
+    return moment.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S")

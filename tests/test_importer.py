@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess as sp
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -102,6 +104,19 @@ def test_an_imported_video_has_its_thumbnail_ready_to_animate(tmp_path):
 
     row = db.list_generations()[0]
     assert animated_thumbnail_path(tmp_path / "thumbs", row["prompt_id"]).exists()
+
+
+def test_an_item_made_for_a_found_file_is_dated_by_the_file_never_by_the_day_it_was_found(tmp_path):
+    video = tmp_path / "output" / "video" / "video one.mp4"
+    write_mp4(video)
+    november = datetime(2026, 11, 3, 21, 15, 40, tzinfo=UTC).timestamp()
+    os.utime(video, (november, november))
+    db = Database(tmp_path / "test.db")
+
+    import_comfyui_output(OutputPlaces.in_one_folder(tmp_path / "output"), db, tmp_path / "thumbs")
+
+    assert db.list_generations()[0]["created_at"] == "2026-11-03 21:15:40", (
+        "dated by the day it was found, a November video moved into the folders showed as the newest item")
 
 
 def test_backfill_fills_the_model_and_lora_an_imports_graph_loaded(tmp_path):

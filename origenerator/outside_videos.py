@@ -19,6 +19,7 @@ from funestra.video_families import seed_group_and_seed
 from origenerator import config
 from origenerator.evolver_export import could_be_a_finished_video
 from origenerator.evolver_upscales import filed_under, filed_upscales
+from origenerator.gallery.moments import stored_stamp
 from origenerator.gallery.output import generations_by_stem, parse_file_list
 from origenerator.gallery.signatures import parse_params
 from origenerator.gallery.source_image import videos_from_source_image
@@ -420,7 +421,7 @@ def made_at(made: Made, filed: datetime) -> str:
     except ValueError:
         when = filed
     when = when if when.tzinfo else when.replace(tzinfo=UTC)
-    return when.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S")
+    return stored_stamp(when)
 
 
 def leave_out_for_good(db, row: dict) -> None:

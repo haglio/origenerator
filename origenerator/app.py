@@ -536,11 +536,15 @@ def _open_the_library(boot, client) -> Library:
     from origenerator.db import Database
     from origenerator.evolver_export import default_inbox
     from origenerator.inflight import in_flight_at
+    from origenerator.names_given_back import NAMES_GIVEN_BACK, give_back_the_names_in
     from origenerator.warm_gun_records import PhoneRecords
 
     boot.say(OPENING_THE_LIBRARY)
     boot.logger.info("Library: %s", DB_PATH)
     db = Database(DB_PATH)
+    given_back = give_back_the_names_in(NAMES_GIVEN_BACK, db)
+    if given_back:
+        boot.logger.info("Gave %d items back the names they had", given_back)
     library = Library(db=db, client=client, places=OUTPUT_PLACES, thumb_dir=THUMB_DIR,
                       log_dir=COMFYUI_LOG_DIR, inbox=default_inbox(), in_flight=in_flight_at(db))
     run_maintenance(library, boot.maintenance_before_the_window(), boot.say, boot.logger)

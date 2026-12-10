@@ -162,6 +162,7 @@ from origenerator.workflows import (
     offered_workflows,
     workflow_named,
 )
+from origenerator.workflows.base import ParamType
 
 logger = logging.getLogger(__name__)
 
@@ -273,6 +274,7 @@ class GenerateTab(DropZones):
         self._displayed_config: ConfigSnapshot | None = None
         self._modify_batch: ModifyBatch | None = None
         self._settings_source: tuple[str, str | None, str, tuple[str, ...]] = ("", None, "", ())
+        self._held_image: str | None = None
         self._source_video_row: dict | None = None
         self.lora_offers = LoraOffers(lambda: self._param_form,
                                       lambda: workflow_named(self._form_workflow_key),
@@ -659,6 +661,7 @@ class GenerateTab(DropZones):
             if carried_over:
                 self._param_form.set_values(carried_over, carried=True)
                 self._param_form.put_seeds(carried_over, is_random=False)
+            self._put_the_held_image_in(wf)
             checkpoint = self._param_form.get_values().get("checkpoint")
             if not self._loading_config:
                 self._rebase_on_the_model(None, checkpoint, keep=edited)
@@ -919,6 +922,18 @@ class GenerateTab(DropZones):
                 and self._param_form is not None
                 and prompts_differ_from(self._param_form.get_values(),
                                         self._source_video_row, workflow))
+
+    def hold_image(self, image_id: str, still: str | None) -> None:
+        self._held_image = image_id
+        self.show_combination(Combination(still, None))
+
+    def _put_the_held_image_in(self, workflow) -> None:
+        box = next((pd.key for pd in workflow.param_definitions()
+                    if pd.type == ParamType.IMAGE), None)
+        if self._held_image is None or box is None:
+            return
+        self._param_form.set_values({box: self._held_image})
+        self._held_image = None
 
     def _forget_settings_source(self) -> None:
         self._settings_source = ("", None, "", ())

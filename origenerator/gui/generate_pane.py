@@ -343,7 +343,10 @@ class GeneratePane(QTabWidget):
     def _italic_tab(self) -> GenerateTab | None:
         if self._preview_tab is not None:
             return self._preview_tab
-        return next((p for p in self.generate_tabs() if p.is_blank()), None)
+        return self._first_blank_tab()
+
+    def _first_blank_tab(self) -> GenerateTab | None:
+        return next((tab for tab in self.generate_tabs() if tab.is_blank()), None)
 
     def _sync_preview_tab(self):
         tab = self._italic_tab()
@@ -355,9 +358,7 @@ class GeneratePane(QTabWidget):
 
     def _landing_tab(self) -> GenerateTab:
         cur = self.current_generate_tab()
-        blank = cur if cur is not None and cur.is_blank() else next(
-            (p for p in self.generate_tabs() if p.is_blank()), None
-        )
+        blank = cur if cur is not None and cur.is_blank() else self._first_blank_tab()
         if blank is not None:
             self._set_preview_tab(blank)
             return blank
@@ -405,6 +406,14 @@ class GeneratePane(QTabWidget):
             return None
         tab = self._landing_tab()
         tab.prefill(workflow_name, params)
+        self.setCurrentWidget(tab)
+        return tab
+
+    def open_holding_image(self, image_id: str, still: str | None) -> GenerateTab | None:
+        if self._client is None:
+            return None
+        tab = self._first_blank_tab() or self._add_subtab()
+        tab.hold_image(image_id, still)
         self.setCurrentWidget(tab)
         return tab
 

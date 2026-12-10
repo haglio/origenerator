@@ -587,6 +587,15 @@ def test_switching_workflow_carries_over_the_users_edits(blank_panel):
     assert values["cfg_high"] == i2v_defaults["cfg_high"]
 
 
+def test_an_image_held_before_any_workflow_goes_into_the_picked_workflows_image_box(blank_panel):
+    tab = blank_panel
+    tab.hold_image("img1", None)
+
+    tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "wan22_i2v"))
+
+    assert tab._param_form.get_values()["input_image"] == "img1"
+
+
 def test_i2v_workflow_form_gets_the_derived_size_deriver(blank_panel):
     tab = blank_panel
     tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "wan22_i2v"))

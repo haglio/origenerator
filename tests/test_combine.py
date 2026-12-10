@@ -164,8 +164,7 @@ def test_grayed_generate_and_edit_say_what_they_still_need(qtbot):
 
     combine.image_zone.set_item("img1")
 
-    needs_action_or_video = "Pick an action or drop a video first"
-    assert (combine._generate_btn.toolTip(), combine._open_btn.toolTip()) == (needs_action_or_video, needs_action_or_video)
+    assert combine._generate_btn.toolTip() == "Pick an action or drop a video first"
 
 
 def test_once_ready_generate_drops_its_reason_and_edit_says_what_it_does(qtbot):
@@ -192,15 +191,28 @@ def test_clicking_generate_asks_for_the_dropped_pair(qtbot):
                                   intent=action_settings.VIDEO)]
 
 
-def test_open_in_generator_button_tracks_the_same_enablement_as_generate(qtbot):
+def test_edit_individual_needs_only_an_image(qtbot):
     combine = _panel(qtbot)
     assert not combine._open_btn.isEnabled()
 
     combine.image_zone.set_item("img1")
-    assert not combine._open_btn.isEnabled()
 
-    combine.video_zone.set_item("vid1")
     assert combine._open_btn.isEnabled()
+    assert not combine._generate_btn.isEnabled()
+    assert combine._open_btn.toolTip() == (
+        "Open this image in a new generate tab, and pick its workflow there.")
+
+
+def test_edit_individual_on_an_image_alone_asks_for_the_image_with_no_settings(qtbot):
+    combine = _panel(qtbot)
+    combine.image_zone.set_item("img1")
+    opened = []
+    combine.combine_requested.connect(appending_to(opened))
+
+    combine._open_btn.click()
+
+    assert opened == [CombineRequest(image_id="img1", intent=action_settings.VIDEO,
+                                     edit_first=True)]
 
 
 def test_generate_says_it_draws_a_random_seed_for_a_video_on_its_own_start_image(qtbot):

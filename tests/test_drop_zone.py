@@ -13,9 +13,10 @@ from PySide6.QtGui import (
     QDragLeaveEvent,
     QDropEvent,
     QEnterEvent,
+    QHelpEvent,
     QMovie,
 )
-from PySide6.QtWidgets import QApplication, QMenu, QPushButton
+from PySide6.QtWidgets import QApplication, QMenu, QPushButton, QToolTip
 from shared_ui.colors import TEXT_PRIMARY, hovered
 from shared_ui.icons import icon_pixmap
 from shared_ui.spacing import GAP_SMALL
@@ -588,3 +589,39 @@ def test_a_zone_keeps_one_size_whether_empty_offering_to_browse_or_holding_an_it
     _pointer_off(zone)
 
     assert (browsing, holding, zone.sizeHint()) == (empty, empty, empty)
+
+
+def _hovered_for_its_tooltip(zone) -> str:
+    zone.event(QHelpEvent(QEvent.Type.ToolTip, QPoint(1, 1), zone.mapToGlobal(QPoint(1, 1))))
+    shown = QToolTip.text()
+    QToolTip.hideText()
+    return shown
+
+
+def _png(path: Path) -> str:
+    Image.new("RGB", (40, 60), "gray").save(path)
+    return str(path)
+
+
+def test_a_compared_zone_shows_its_image_beside_what_was_made_with_it(qtbot, tmp_path):
+    held, made = _png(tmp_path / "held.png"), _png(tmp_path / "made.png")
+    zone = _zone(qtbot, lookups=replace(_NO_LOOKUPS, preview=lambda pid: (held, None),
+                                        name_of={"img1": "AB12CD34 001"}.get))
+    zone.compare_with({"img1": made}.get)
+    _drop(zone, "img1")
+
+    tip = _hovered_for_its_tooltip(zone)
+
+    assert tip.index(held) < tip.index(made) < tip.index("AB12CD34 001")
+
+
+def test_a_compared_zone_shows_a_question_mark_until_something_is_made_with_it(qtbot, tmp_path):
+    held = _png(tmp_path / "held.png")
+    zone = _zone(qtbot, lookups=replace(_NO_LOOKUPS, preview=lambda pid: (held, None)))
+    zone.compare_with(lambda held_id: None)
+    _drop(zone, "img1")
+
+    tip = _hovered_for_its_tooltip(zone)
+
+    assert held in tip
+    assert "not made" in tip

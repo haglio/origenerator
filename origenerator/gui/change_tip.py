@@ -30,6 +30,16 @@ def change_tip(before: str | None, after: str | None, change: tuple[str, str, st
     return document.toHtml()
 
 
+def comparison_tip(before: str | None, after: str | None, words: str = "") -> str:
+    document = QTextDocument()
+    cursor = QTextCursor(document)
+    _write_comparison(cursor, before, after)
+    if words:
+        cursor.insertBlock()
+        cursor.insertText(words)
+    return document.toHtml()
+
+
 def fitted(thumbnail: str | None, box: QSize) -> QTextImageFormat | None:
     size = QImageReader(thumbnail).size() if thumbnail else QSize()
     if not size.isValid():

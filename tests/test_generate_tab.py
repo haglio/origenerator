@@ -20,6 +20,7 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import (
     QColor,
     QDropEvent,
+    QHelpEvent,
     QImage,
     QPalette,
     QPixmap,
@@ -34,6 +35,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QSplitter,
+    QToolTip,
     QWidget,
 )
 from shared_ui.colors import BG_PRIMARY, BG_SECONDARY, BLUE, TEXT_MUTED, TEXT_PRIMARY, YELLOW
@@ -6001,3 +6003,41 @@ def test_a_tab_deleted_before_it_is_built_leaves_none_of_its_parts_behind(tmp_pa
 
     assert _widgets_something_still_holds() == before, (
         "a tab deleted before it was built kept the parts it had made alive for good")
+
+
+def _structure_image_tip(tab) -> str:
+    zone = tab._param_form._widgets["structure_image"]
+    zone.event(QHelpEvent(QEvent.Type.ToolTip, QPoint(1, 1), zone.mapToGlobal(QPoint(1, 1))))
+    shown = QToolTip.text()
+    QToolTip.hideText()
+    return shown
+
+
+def _made_with_a_structure_image(db, tmp_path):
+    thumbnail = tmp_path / "made thumbnail.png"
+    Image.new("RGB", (40, 60), "gray").save(thumbnail)
+    _image_row(db, pose_transfer=True, structure_image="pose one.png")
+    db.update_generation("img1", thumbnail_path=str(thumbnail))
+    return db.get_generation("img1"), str(thumbnail)
+
+
+def test_the_structure_image_tooltip_shows_the_image_made_with_it(saved_panel, tmp_path):
+    tab, db = saved_panel
+    row, thumbnail = _made_with_a_structure_image(db, tmp_path)
+
+    tab.show_saved_generation(row, [row])
+
+    assert thumbnail in _structure_image_tip(tab)
+
+
+def test_the_structure_image_tooltip_shows_no_image_made_with_another_structure_image(
+        saved_panel, tmp_path):
+    tab, db = saved_panel
+    row, thumbnail = _made_with_a_structure_image(db, tmp_path)
+    tab.show_saved_generation(row, [row])
+
+    tab._param_form.set_values({"structure_image": "pose two.png"})
+
+    tip = _structure_image_tip(tab)
+    assert thumbnail not in tip
+    assert "not made" in tip

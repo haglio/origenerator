@@ -786,6 +786,7 @@ class GalleryView(QWidget):
             self.choosing_fixes.settled_before(self.enhance.enhance_again))
         tab.set_enhance_settings(self.enhance.settings)
         tab.set_fullscreen_factory(self.slideshows.open_on_preview)
+        tab.set_pause_or_play(self.slideshows.pause_or_play_the_room)
         tab.set_setter_host(self._setter_host)
         tab.actions_saved.connect(self._folder_actions.hear)
         tab.actions_saved.connect(self.generate_pane.hear_actions)

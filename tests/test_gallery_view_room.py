@@ -758,6 +758,17 @@ def test_esc_pauses_the_room_with_the_focus_inside_a_tab(qtbot):
     assert view.osr2.control.isChecked()
 
 
+def test_a_click_on_a_tabs_viewport_pauses_the_room_and_a_second_plays_it_again(qtbot, tmp_path):
+    view, _db, _file = _shown_view_with_one_image(qtbot, tmp_path)
+    viewport = _tab_with_prompts(view)._viewport
+
+    QTest.mousePress(viewport, Qt.MouseButton.LeftButton)
+    paused_by_the_first = omnipause.frozen()
+    QTest.mousePress(viewport, Qt.MouseButton.LeftButton)
+
+    assert (paused_by_the_first, omnipause.frozen()) == (True, False)
+
+
 def _typing_in_a_text_field(qtbot, monkeypatch):
     field = QLineEdit()
     qtbot.addWidget(field)

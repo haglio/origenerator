@@ -102,6 +102,7 @@ class Viewport(QWidget):
         self._media: tuple | None = None
         self._live = False
         self._fullscreen = self._open_fullscreen_view = None
+        self._pause_or_play = None
         self._generation = self._actions_id = None
         self.drag_out = DragOut()
         self._playing_before_the_scrub = False
@@ -475,13 +476,18 @@ class Viewport(QWidget):
             self._scrubber.set_actions([])
             self._scrubber.hide()
 
+    def set_pause_or_play(self, pause_or_play) -> None:
+        self._pause_or_play = pause_or_play
+
     def mousePressEvent(self, event) -> None:
         if self._generation is not None:
             self.drag_out.note_press(event)
+        self._pause_or_play_on(event)
 
     def mouseMoveEvent(self, event) -> None:
         if self._generation is None or not self.drag_out.should_start(event):
             return
+        self._pause_or_play_room()
         self._start_drag(self._generation)
 
     def _start_drag(self, prompt_id: str) -> None:
@@ -498,7 +504,16 @@ class Viewport(QWidget):
         self._open_fullscreen_view = make
 
     def mouseDoubleClickEvent(self, event) -> None:
+        self._pause_or_play_on(event)
         self.open_fullscreen()
+
+    def _pause_or_play_on(self, click) -> None:
+        if click.button() == Qt.MouseButton.LeftButton:
+            self._pause_or_play_room()
+
+    def _pause_or_play_room(self) -> None:
+        if self._pause_or_play is not None:
+            self._pause_or_play()
 
     def open_fullscreen(self):
         if self._media is None and not self._live:

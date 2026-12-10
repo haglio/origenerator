@@ -73,6 +73,9 @@ class _Stage(QWidget):
     def clear(self):
         self.shown.append(None)
 
+    def set_pause_or_play(self, pause_or_play):
+        self.pause_or_play = pause_or_play
+
 
 def _drawn(path, size=(40, 60), color="gray"):
     Image.new("RGB", size, color).save(path)
@@ -843,6 +846,15 @@ def test_esc_pauses_or_plays_everything_and_leaves_the_tool_open(window):
     gestures.press_key(made, Qt.Key.Key_Escape)
 
     assert (asked, made.isVisible()) == (["pause or play"], True)
+
+
+def test_a_click_on_the_items_shown_pauses_or_plays_like_esc(window):
+    asked = []
+    _made, _store, stage = window("first", pause_or_play=lambda: asked.append("pause or play"))
+
+    stage.pause_or_play()
+
+    assert asked == ["pause or play"]
 
 
 def test_esc_in_the_tool_opened_on_its_own_pauses_and_plays_its_own_videos(window):

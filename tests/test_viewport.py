@@ -438,7 +438,7 @@ def test_double_click_opens_fullscreen_on_the_shown_generation(make_preview, tmp
     png = _make_png(tmp_path / "p.png")
     w.show_image(png, "gen1")
 
-    w.mouseDoubleClickEvent(None)
+    _double_click(w)
 
     assert (built[0].media, built[0].generation) == ((png, "image"), "gen1")
     assert w._fullscreen is built[0]
@@ -774,9 +774,16 @@ def drags(monkeypatch):
     return started
 
 
-def _press(w, x=0, y=0):
+def _press(w, x=0, y=0, button=Qt.MouseButton.LeftButton):
     w.mousePressEvent(QMouseEvent(
         QEvent.Type.MouseButtonPress, QPointF(x, y), QPointF(x, y),
+        button, button, Qt.KeyboardModifier.NoModifier,
+    ))
+
+
+def _double_click(w):
+    w.mouseDoubleClickEvent(QMouseEvent(
+        QEvent.Type.MouseButtonDblClick, QPointF(0, 0), QPointF(0, 0),
         Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton,
         Qt.KeyboardModifier.NoModifier,
     ))
@@ -1651,3 +1658,52 @@ def test_an_image_shown_after_a_zoomed_video_leaves_the_video_unzoomed(qtbot, tm
     w.show_image(_make_png(tmp_path / "p.png"))
 
     assert w._video.rootObject().scale() == 1
+
+
+def _paused_by_clicks(w):
+    asked = []
+    w.set_pause_or_play(lambda: asked.append("pause or play"))
+    return asked
+
+
+def test_a_click_on_a_shown_item_pauses_or_plays_like_a_click_on_a_slideshow(make_preview, tmp_path):
+    w = make_preview()
+    asked = _paused_by_clicks(w)
+    w.show_image(_make_png(tmp_path / "p.png"), "gen1")
+
+    _press(w)
+
+    assert asked == ["pause or play"]
+
+
+def test_a_right_click_opens_the_menu_without_pausing(make_preview, tmp_path):
+    w = make_preview()
+    asked = _paused_by_clicks(w)
+    w.show_image(_make_png(tmp_path / "p.png"), "gen1")
+
+    _press(w, button=Qt.MouseButton.RightButton)
+
+    assert asked == []
+
+
+def test_a_double_click_opens_the_slideshow_and_leaves_the_pause_as_it_was(make_preview, tmp_path):
+    w = make_preview()
+    built = _arm(w)
+    asked = _paused_by_clicks(w)
+    w.show_image(_make_png(tmp_path / "p.png"), "gen1")
+
+    _press(w)
+    _double_click(w)
+
+    assert asked == ["pause or play", "pause or play"]
+    assert w._fullscreen is built[0]
+
+
+def test_dragging_an_item_out_leaves_the_pause_as_it_was(make_preview, tmp_path, drags):
+    w = make_preview()
+    asked = _paused_by_clicks(w)
+    w.show_image(_make_png(tmp_path / "p.png"), "gen1")
+
+    _drag_out(w)
+
+    assert asked == ["pause or play", "pause or play"]

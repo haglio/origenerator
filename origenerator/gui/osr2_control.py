@@ -21,6 +21,7 @@ class Osr2Control(QObject):
         self._engaged = False
         self._session_has_it = False
         self._max_intensity = FULL_INTENSITY
+        self._funscripts_on = True
 
     def drive_with(self, motion, script) -> None:
         self._engage(False)
@@ -35,6 +36,17 @@ class Osr2Control(QObject):
     def set_max_intensity(self, level: int) -> None:
         self._max_intensity = within_full_intensity(level)
         self._hold_the_drivers_to_the_max_intensity()
+        self.changed.emit()
+
+    @property
+    def funscripts_on(self) -> bool:
+        return self._funscripts_on
+
+    def set_funscripts_on(self, on: bool) -> None:
+        if on == self._funscripts_on:
+            return
+        self._funscripts_on = on
+        logger.info("FunScripts %s", "on" if on else "off")
         self.changed.emit()
 
     def _hold_the_drivers_to_the_max_intensity(self) -> None:

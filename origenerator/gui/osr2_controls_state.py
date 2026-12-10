@@ -7,6 +7,7 @@ from app_support.osr2_device import Osr2Mode, Osr2Trouble
 from funestra import drive_layout
 from funestra.main_hud import (
     BROKER_PRESS,
+    FUNSCRIPTS_ON_OFF,
     HUMAN_INSPIRED_ON,
     NEXT_WAVEFORM,
     OSR2_CONTROL_BUTTONS,
@@ -79,6 +80,7 @@ class Osr2Situation:
     control: str = OSR2_CONTROL_UNANSWERED
     script: object = None
     broker_running: bool = True
+    funscripts_on: bool = True
 
 
 USUAL_SITUATION = Osr2Situation()
@@ -116,7 +118,8 @@ def osr2_controls_state(motion, situation: Osr2Situation = USUAL_SITUATION) -> O
     return Osr2ControlsState(
         osr2_rows=(aim_row(learned=motion.state.learned.active,
                            shape=motion.state.state.shape.value, control=control,
-                           off=motion.state.state.off),),
+                           off=motion.state.state.off,
+                           funscripts=situation.funscripts_on),),
         osr2_controls=osr2_controls(broker_running=broker_running),
         osr2=Osr2State.of(device, funscript_driving=scripted, trouble=trouble),
         drive=(script_hud(script, motion.state) if scripted
@@ -156,6 +159,8 @@ def post_device_action(action: str, *, motion, control=None) -> bool:
         step[0](step[1])
     elif action in OSR2_CONTROL_BY_COMMAND:
         _ask_for_control(OSR2_CONTROL_BY_COMMAND[action], motion, control)
+    elif action == FUNSCRIPTS_ON_OFF and control is not None:
+        control.set_funscripts_on(not control.funscripts_on)
     elif action == BROKER_PRESS:
         osr2.press_the_broker()
     elif action == HUMAN_INSPIRED_ON:

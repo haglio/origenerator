@@ -107,6 +107,7 @@ SESSION_UI_STATE = (
      _combine(CombineController.restore)),
     ("osr2_enabled", _osr2(Osr2Driving.state), _osr2(Osr2Driving.restore_state)),
     ("max_intensity", _osr2(Osr2Driving.max_intensity), _osr2(Osr2Driving.set_max_intensity)),
+    ("funscripts_on", _osr2(Osr2Driving.funscripts_on), _osr2(Osr2Driving.set_funscripts_on)),
     ("motion", _osr2(Osr2Driving.motion_settings), _osr2(Osr2Driving.set_motion_settings)),
     ("experiments_enabled", GalleryView.experiments_enabled, GalleryView.set_experiments_enabled),
     ("audio_enabled", GalleryView.radio_enabled, GalleryView.set_radio_enabled),
@@ -133,7 +134,8 @@ _PROMPT_HEIGHTS_KEY = "prompt_heights"
 _PANE_SIZES_KEY = "pane_sizes"
 _CORE_ON_KEY = "core_on"
 _KEYS_THE_SESSION_OWNS = frozenset(
-    {"audio_enabled", "osr2_enabled", "mic_enabled", "max_intensity", "motion", "slideshows"})
+    {"audio_enabled", "osr2_enabled", "mic_enabled", "max_intensity", "funscripts_on", "motion",
+     "slideshows"})
 
 _ONLY_CORE_SHOWS = frozenset({"generate_tabs"})
 _THE_SATELLITES_LISTS_NEED = frozenset({"toc_shapes", "session_slideshows"})

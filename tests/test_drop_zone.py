@@ -13,14 +13,13 @@ from PySide6.QtGui import (
     QDragLeaveEvent,
     QDropEvent,
     QEnterEvent,
-    QHelpEvent,
     QMovie,
 )
 from PySide6.QtWidgets import QApplication, QMenu, QPushButton, QToolTip
 from shared_ui.colors import TEXT_PRIMARY, hovered
 from shared_ui.icons import icon_pixmap
 from shared_ui.spacing import GAP_SMALL
-from shared_ui.testing import appending_to, ground
+from shared_ui.testing import appending_to, ground, hover
 
 from origenerator.gui import drop_zone
 from origenerator.gui.corner_buttons import corner_inset
@@ -592,7 +591,7 @@ def test_a_zone_keeps_one_size_whether_empty_offering_to_browse_or_holding_an_it
 
 
 def _hovered_for_its_tooltip(zone) -> str:
-    zone.event(QHelpEvent(QEvent.Type.ToolTip, QPoint(1, 1), zone.mapToGlobal(QPoint(1, 1))))
+    hover(zone)
     shown = QToolTip.text()
     QToolTip.hideText()
     return shown

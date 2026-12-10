@@ -20,7 +20,6 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import (
     QColor,
     QDropEvent,
-    QHelpEvent,
     QImage,
     QPalette,
     QPixmap,
@@ -41,7 +40,7 @@ from PySide6.QtWidgets import (
 from shared_ui.colors import BG_PRIMARY, BG_SECONDARY, BLUE, TEXT_MUTED, TEXT_PRIMARY, YELLOW
 from shared_ui.icons import inline_icon
 from shared_ui.spacing import GAP_MEDIUM
-from shared_ui.testing import appending_to
+from shared_ui.testing import appending_to, hover
 from shared_ui.tick_control import TickControl
 
 import origenerator.setting_advice as advice_module
@@ -6006,8 +6005,7 @@ def test_a_tab_deleted_before_it_is_built_leaves_none_of_its_parts_behind(tmp_pa
 
 
 def _structure_image_tip(tab) -> str:
-    zone = tab._param_form._widgets["structure_image"]
-    zone.event(QHelpEvent(QEvent.Type.ToolTip, QPoint(1, 1), zone.mapToGlobal(QPoint(1, 1))))
+    hover(tab._param_form._widgets["structure_image"])
     shown = QToolTip.text()
     QToolTip.hideText()
     return shown
@@ -6023,6 +6021,21 @@ def _made_with_a_structure_image(db, tmp_path):
 
 def test_the_structure_image_tooltip_shows_the_image_made_with_it(saved_panel, tmp_path):
     tab, db = saved_panel
+    row, thumbnail = _made_with_a_structure_image(db, tmp_path)
+
+    tab.show_saved_generation(row, [row])
+
+    assert thumbnail in _structure_image_tip(tab)
+
+
+def test_the_structure_image_tooltip_shows_the_image_made_with_it_on_a_form_made_ahead(
+        qtbot, tmp_path, installed_models, monkeypatch):
+    db = Database(tmp_path / "t.db")
+    tab = GenerateTab(ComfyUIClient(folders=SUITE_FOLDERS), db, views=NO_VIEWS)
+    qtbot.addWidget(tab)
+    tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "flux_t2i_upscaled"))
+    tab._viewport.show_media = MagicMock()
+    _every_other_form_made_ahead(tab, qtbot, monkeypatch)
     row, thumbnail = _made_with_a_structure_image(db, tmp_path)
 
     tab.show_saved_generation(row, [row])

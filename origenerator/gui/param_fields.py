@@ -44,6 +44,7 @@ class FormHelpers:
     heights: object = None
     seed_history: SeedHistory | None = None
     items: object = None
+    made_with_the_structure_image: Callable[[str], str | None] | None = None
 
 
 NO_TRAITS = WorkflowTraits()

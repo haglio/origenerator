@@ -29,7 +29,7 @@ from origenerator.one_at_a_time import WAIT_S, Turn
 from origenerator.one_look import looking_once, stat_of
 from origenerator.output_files import library_paths_in
 from origenerator.reorganized_homes import enhanced_and_made_by_a_model
-from origenerator.starting_frames import FrameFolders, saved_frame
+from origenerator.starting_frames import FrameFolders, filed_frame
 from origenerator.thumbnail import (
     first_frame_of,
     generate_animated_thumbnail,
@@ -356,7 +356,7 @@ class Lent(NamedTuple):
 
 def rows_bringing_in(video: OutsideVideo, record: Record, folders: FrameFolders, *,
                      grab=first_frame_of, lent: Lent | None = None) -> list[dict]:
-    frames_dir, thumb_dir = folders
+    thumb_dir = folders.thumb_dir
     image, kind = lent or Lent()
     frame = grab(video.path)
     if frame is None:
@@ -365,13 +365,8 @@ def rows_bringing_in(video: OutsideVideo, record: Record, folders: FrameFolders,
     video_id = str(uuid.uuid4())
     if image is None:
         frame_id = str(uuid.uuid4())
-        frame_path = saved_frame(frame, frames_dir / f"{frame_id}.jpg")
-        frames = [{**_frame_fields(record, filed, video.source), **_as_brought_in(),
-                   "prompt_id": frame_id,
-                   "output_files": json.dumps([{"filename": frame_path.name,
-                                                "path": str(frame_path)}]),
-                   "thumbnail_path": str(generate_thumbnail(frame_path, MediaType.IMAGE,
-                                                            thumb_dir, name=frame_id))}]
+        frame_path, frame_row = filed_frame(frame, frame_id, f"{frame_id}.jpg", folders)
+        frames = [{**_frame_fields(record, filed, video.source), **_as_brought_in(), **frame_row}]
     else:
         frame_path, frames = Path(_kept_file(image)), []
     generate_animated_thumbnail(video.path, thumb_dir, name=video_id)

@@ -62,17 +62,23 @@ def starting_frame_row(video: dict, places, folders: FrameFolders, *,
     frame = grab(output_file_path(files[0], places))
     if frame is None:
         return None
-    frame_id = str(uuid.uuid4())
-    frame_path = saved_frame(frame, folders.frames_dir / starting_frame_name(video["prompt_id"]))
+    _, filed = filed_frame(frame, str(uuid.uuid4()), starting_frame_name(video["prompt_id"]),
+                           folders)
     return {**{key: video.get(key) for key in _TAKEN_FROM_THE_VIDEO},
-            "source": GenerationSource.STARTING_FRAME,
-            "workflow_name": NO_WORKFLOW_MADE_IT,
-            "status": GenerationStatus.COMPLETED,
-            "workflow_json": "{}",
-            "prompt_id": frame_id,
-            "output_files": json.dumps([{"filename": frame_path.name, "path": str(frame_path)}]),
-            "thumbnail_path": str(generate_thumbnail(frame_path, MediaType.IMAGE,
-                                                     folders.thumb_dir, name=frame_id))}
+            "source": GenerationSource.STARTING_FRAME, "workflow_name": NO_WORKFLOW_MADE_IT,
+            **filed}
+
+
+def filed_frame(frame: Image.Image, frame_id: str, file_name: str,
+                folders: FrameFolders) -> tuple[Path, dict]:
+    frame_path = saved_frame(frame, folders.frames_dir / file_name)
+    return frame_path, {
+        "status": GenerationStatus.COMPLETED,
+        "workflow_json": "{}",
+        "prompt_id": frame_id,
+        "output_files": json.dumps([{"filename": frame_path.name, "path": str(frame_path)}]),
+        "thumbnail_path": str(generate_thumbnail(frame_path, MediaType.IMAGE,
+                                                 folders.thumb_dir, name=frame_id))}
 
 
 def _owes_one(video: dict) -> bool:

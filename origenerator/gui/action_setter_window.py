@@ -156,6 +156,7 @@ class ActionSetterWindow(QWidget):
 
         self._stage = stage if stage is not None else _a_viewport()
         self._stage.setMinimumSize(320, 320)
+        self._stage.set_pause_or_play(pause_or_play)
         self._previously = kept_room_while_hidden(QLabel(PREVIOUSLY, objectName=PREVIOUSLY_LINE))
         color_text(self._previously, YELLOW)
         self._status = QLabel(objectName=STATUS_LINE)

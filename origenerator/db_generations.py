@@ -69,6 +69,7 @@ class NewGeneration:
     source: str = GenerationSource.GENERATED
     provenance: str | None = None
     shielded: bool = False
+    created_at: str | None = None
 
 
 def was_sent(row: dict) -> bool:
@@ -134,11 +135,12 @@ class GenerationStore(Store):
                 """INSERT INTO generations
                    (prompt_id, source, workflow_name, workflow_version,
                     positive_prompt, negative_prompt, seed,
-                    params_json, workflow_json, provenance, shielded)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    params_json, workflow_json, provenance, shielded, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))""",
                 (new.prompt_id, new.source, new.workflow_name, new.workflow_version,
                  _read_whole(new.positive_prompt), _read_whole(new.negative_prompt), new.seed,
-                 new.params_json, new.workflow_json, new.provenance, 1 if new.shielded else 0),
+                 new.params_json, new.workflow_json, new.provenance, 1 if new.shielded else 0,
+                 new.created_at),
             )
 
     def update_generation(self, prompt_id: str, **fields):

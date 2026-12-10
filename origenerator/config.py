@@ -131,7 +131,7 @@ COMFYUI_HOST = "127.0.0.1"
 COMFYUI_PORT = 8188
 
 
-CUSTOM_POSES_DIR = LIBRARY_ROOT / "images" / "custom_poses"
+CUSTOM_POSES_DIR = RECORDS_DIR / "custom_poses"
 
 VOICE_MODEL_NAME = "vosk-model-en-us-0.22-lgraph"  # the vosk model Fun Time listens with; cached under ~/.cache/vosk
 # Windows has made a dead headset microphone the default input before.

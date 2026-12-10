@@ -276,6 +276,10 @@ class FunTimeBridge(QObject):
         if taking_a_request == was_taking_a_request:
             return
         self._request_orientation = orientation if taking_a_request else None
+        logger.info("Request %s on the %s Satellite, %s",
+                    "opened" if taking_a_request else "closed", orientation,
+                    "when said is unknown" if said_at is None
+                    else f"{time.time() - said_at:.1f} s after it was said")
         self._tell_the_room(spelled_for(orientation, REQUEST_OPEN if taking_a_request
                                         else REQUEST_CLOSED))
 

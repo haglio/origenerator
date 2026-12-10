@@ -21,6 +21,8 @@ from origenerator.gui.related_media import (
 )
 from origenerator.gui.source_tile import SourceTile
 from origenerator.gui.trash_box import TrashBox
+from origenerator.media import MediaType
+from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.non_ai import non_ai_workflow
 from tests.change_marks import shows_the_delta
 from tests.related_links import (
@@ -142,6 +144,20 @@ def test_a_video_another_source_made_from_words_alone_points_at_no_source(relate
     related.show_row(video, [_hidden_frame()])
 
     assert no_sources(related)
+
+
+@pytest.mark.parametrize("workflow_name", [
+    name for name, workflow in WORKFLOW_REGISTRY.items()
+    if workflow.output_type == MediaType.VIDEO and not workflow.starts_from_an_image()])
+def test_a_video_made_here_from_words_alone_is_linked_to_nothing_by_its_own_starting_frame(
+        make_related, workflow_name):
+    video = {**_video_row(), "workflow_name": workflow_name, "params_json": "{}"}
+    own_frame = {**_image_row("frame1", "vid1.jpg"), "source": GenerationSource.STARTING_FRAME}
+    related = make_related(video)
+
+    related.show_row(video, [own_frame])
+
+    assert _links(related._animations) == []
 
 
 def test_a_video_made_here_from_a_hidden_starting_frame_points_back_at_the_frame(related):

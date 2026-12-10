@@ -241,7 +241,8 @@ class RelatedMedia(QWidget):
         if trimmed is not None:
             return trimmed
         frame = start_image_of(row)
-        return frame if frame is not None and was_made_from(row, frame) else None
+        return (frame if frame is not None and was_made_from(row, frame)
+                and not was_taken_from(frame, row) else None)
 
     def _made_from(self, row: dict, start_image_of, videos: list[dict]):
         trimmed = self._trimmed_from(row)

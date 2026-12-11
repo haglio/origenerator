@@ -12,6 +12,7 @@ from origenerator.workflows.base import (
 )
 from origenerator.workflows.frame_rate import MAX_PLAYBACK_FPS, NATIVE_FPS
 from origenerator.workflows.lora_rows import picked_loras
+from origenerator.workflows.model_files import NO_LORA
 from origenerator.workflows.prompt_readers import UMT5
 from origenerator.workflows.video_writer import video_writer
 from origenerator.workflows.wan_experts import (
@@ -52,8 +53,8 @@ class Wan22Flf2vLoopWorkflow(WorkflowTemplate):
             "frame_count": 21,
             "scene_frames": [21],
             "batch_size": 1,
-            "steps": 4,
-            "cfg": 1.0,
+            "steps": 20,
+            "cfg": 3.5,
             "sampler_name": "euler",
             "scheduler": "simple",
             "shift_high": 5.0,
@@ -66,8 +67,8 @@ class Wan22Flf2vLoopWorkflow(WorkflowTemplate):
             "vae_name": "wan_2.1_vae.safetensors",
             "unet_high": "wan22EnhancedNSFWSVICamera_nolightningSVICfFp8H.safetensors",
             "unet_low": "wan22EnhancedNSFWSVICamera_nolightningSVICfFp8L.safetensors",
-            "lora_high": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
-            "lora_low": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+            "lora_high": NO_LORA,
+            "lora_low": NO_LORA,
             **wan_expert_lora_defaults(),
             "enable_audio": False,
             "audio_prompt": "",

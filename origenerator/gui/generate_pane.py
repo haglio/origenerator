@@ -409,11 +409,12 @@ class GeneratePane(QTabWidget):
         self.setCurrentWidget(tab)
         return tab
 
-    def open_holding_image(self, image_id: str, still: str | None) -> GenerateTab | None:
+    def open_holding_image(self, image_id: str, still: str | None,
+                           made: ItemType) -> GenerateTab | None:
         if self._client is None:
             return None
         tab = self._first_blank_tab() or self._add_subtab()
-        tab.hold_image(image_id, still)
+        tab.hold_image(image_id, still, made)
         self.setCurrentWidget(tab)
         return tab
 

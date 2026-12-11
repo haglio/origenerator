@@ -25,6 +25,7 @@ from origenerator.gui.inflight import WaitNote
 from origenerator.gui.saved_tabs import parse_tabs_state
 from origenerator.item_names import ItemNames
 from origenerator.library_views import TabViews
+from origenerator.media import ItemType
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests.comfyui_folders import SUITE_FOLDERS
 from tests.qt_exec import faking_exec
@@ -538,7 +539,7 @@ def test_an_image_alone_opens_a_tab_with_no_workflow_picked_beside_a_used_one(ta
     used = tabs.currentWidget()
     used.prefill("sdxl_t2i", {})
 
-    tabs.open_holding_image("img1", None)
+    tabs.open_holding_image("img1", None, ItemType.VIDEO)
 
     tab = tabs.currentWidget()
     assert (tabs.count(), tab is used, tab._workflow_dropdown.currentData()) == (2, False, None)

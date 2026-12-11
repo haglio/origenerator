@@ -257,7 +257,8 @@ class CombineController(QObject):
                 self._open_category(request.image_id, name, request.intent)
             elif not request.video_id:
                 self._generate_pane_of().open_holding_image(
-                    request.image_id, self._image_still(request.image_id))
+                    request.image_id, self._image_still(request.image_id),
+                    action_settings.made_in(request.intent))
             else:
                 self._open_combination(request.image_id, request.video_id,
                                        intent=request.intent, checked=request.checked)

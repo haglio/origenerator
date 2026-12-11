@@ -67,6 +67,7 @@ class CombinationView(QWidget):
         self._movie: QMovie | None = None
         self._pixmap: QPixmap | None = None
         self._has_video = False
+        self._video_to_pick = False
         self._enclosed = False
 
         layout = QHBoxLayout(self)
@@ -99,10 +100,12 @@ class CombinationView(QWidget):
             self.image_label.clear()
         self.image_label.setVisible(self._pixmap is not None)
         self._has_video = bool(self._video_path and Path(self._video_path).is_file())
+        self._video_to_pick = combination.video_to_pick and not self._has_video
         if not self._has_video:
             self.video_label.clear()
-        self.video_label.setVisible(self._has_video)
-        self.plus_label.setVisible(self._pixmap is not None and self._has_video)
+        self.video_label.setVisible(self._has_video or self._video_to_pick)
+        self.plus_label.setVisible(self._pixmap is not None
+                                   and (self._has_video or self._video_to_pick))
         self._show_parentheses(combination.prompt_edited)
         if self._has_video:
             self._movie = play_gray_in(self.video_label, self._video_path, self._side_size())
@@ -121,13 +124,14 @@ class CombinationView(QWidget):
         self._stop_movie()
         self._image_path = self._video_path = None
         self._pixmap = None
-        self._has_video = self._enclosed = False
+        self._has_video = self._video_to_pick = self._enclosed = False
         self.image_label.clear()
         self.video_label.clear()
 
     def _side(self) -> int:
         room = QSize(self.width() - 2 * _MARGIN, int(self.height() * _HEIGHT_SHARE))
-        return pair_side(room, self._pixmap is not None and self._has_video, self._enclosed)
+        both = self._pixmap is not None and (self._has_video or self._video_to_pick)
+        return pair_side(room, both, self._enclosed)
 
     def _side_size(self) -> QSize:
         side = self._side()
@@ -144,6 +148,8 @@ class CombinationView(QWidget):
             target = fit_size(self._video_path, QSize(side, side))
             if target is not None:
                 self._movie.setScaledSize(target)
+        if self._video_to_pick:
+            self.video_label.setPixmap(icon_pixmap("question", side, TEXT_MUTED))
         for label in (self.image_label, self.video_label):
             label.setFixedWidth(side)
         self.plus_label.setPixmap(icon_pixmap("plus", plus_width(side), TEXT_MUTED))

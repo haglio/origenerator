@@ -539,6 +539,18 @@ def test_in_a_reorganized_library_an_item_follows_its_video_to_the_enhanced_vers
         before["prompt_id"], str(enhanced))
 
 
+def test_in_a_reorganized_library_an_item_follows_its_video_to_an_enhanced_version_evolver_named_for_its_models(tmp_path):
+    db, places = Database(tmp_path / "test.db"), _reorganized(tmp_path)
+    write_mp4(tmp_path / "library" / FILED.format("originals", "videos", "full") / "video one.mp4")
+    write_mp4(tmp_path / "library" / FILED.format("originals", "videos", "full") / "video two.mp4")
+    scan(db, places)
+    enhanced = write_mp4(tmp_path / "library" / FILED.format("enhanced", "videos", "full") / "video one_apo8_iris2.mp4")
+
+    assert scan(db, places) == 0
+    assert sorted(json.loads(row["output_files"])[0]["filename"] for row in _videos(db)) == [
+        enhanced.name, "video two.mp4"]
+
+
 def test_in_a_reorganized_library_a_vr_video_is_under_vr_and_its_category(tmp_path):
     db, places = Database(tmp_path / "test.db"), _reorganized(tmp_path)
     write_mp4(tmp_path / "library/items/originals/videos/VR/equirect_180_sbs/non_AI/full/sample/video one.mp4")

@@ -4,9 +4,10 @@ import itertools
 import json
 import uuid
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 
 from app_support import favorites, library_layout, library_plays, video_ids
@@ -140,12 +141,13 @@ def take_up_what_the_records_say(db, places: NonAiPlaces) -> int:
 
 
 def follow_enhanced_copies(db) -> int:
+    enhanced_copies_in = cache(_enhanced_copies_in)
     followed = 0
     for row in db.list_generations():
         if not made_by_no_model(row):
             continue
         files = json.loads(row["output_files"] or "[]")
-        now = [_the_copy_that_plays(entry) for entry in files]
+        now = [_the_copy_that_plays(entry, enhanced_copies_in) for entry in files]
         if now != files:
             db.update_generation(row["prompt_id"], output_files=json.dumps(now))
             followed += 1
@@ -202,20 +204,29 @@ def _take_the_place_of(db, keeper: dict, folded: dict) -> None:
          FOLDER_KEY: json.loads(folded["params_json"])[FOLDER_KEY]}))
 
 
-def _the_copy_that_plays(entry: dict) -> dict:
-    enhanced = _enhanced_version_that_plays_in_place_of(Path(entry["library_path"]))
+def _the_copy_that_plays(entry: dict, enhanced_copies_in: Callable[[Path], dict[Path, Path]]) -> dict:
+    enhanced = _enhanced_version_that_plays_in_place_of(Path(entry["library_path"]), enhanced_copies_in)
     if enhanced is None:
         return entry
     return {**entry, "filename": enhanced.name, "library_path": str(enhanced)}
 
 
-def _enhanced_version_that_plays_in_place_of(video: Path) -> Path | None:
-    enhanced = video.with_name(f"{video.stem}{UPSCALE_SUFFIX}{video.suffix}")
+def _enhanced_version_that_plays_in_place_of(video: Path,
+                                             enhanced_copies_in: Callable[[Path], dict[Path, Path]]) -> Path | None:
     filed = library_layout.place_filed_at(video)
     if filed is None:
+        enhanced = video.with_name(f"{video.stem}{UPSCALE_SUFFIX}{video.suffix}")
         return enhanced if not video.exists() and enhanced.is_file() else None
-    among_the_enhanced = library_layout.filed_again(enhanced, stage=library_layout.ENHANCED)
-    return among_the_enhanced if filed.stage == library_layout.ORIGINALS and among_the_enhanced.is_file() else None
+    if filed.stage != library_layout.ORIGINALS:
+        return None
+    among_the_enhanced = library_layout.filed_again(video, stage=library_layout.ENHANCED).parent
+    return enhanced_copies_in(among_the_enhanced).get(video.with_suffix(""))
+
+
+def _enhanced_copies_in(folder: Path) -> dict[Path, Path]:
+    copies = sorted(copy for copy in folder.iterdir() if copy.is_file()) if folder.is_dir() else []
+    return {original.with_suffix(""): copy for copy in copies
+            if (original := library_layout.original_of(copy)) is not None}
 
 
 def _take_up_the_records(db, places: NonAiPlaces) -> int:

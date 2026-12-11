@@ -4,9 +4,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPoint, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QMovie, QPixmap
-from PySide6.QtWidgets import QApplication, QLabel, QMenu, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QMenu, QSizePolicy, QVBoxLayout, QWidget
 from shared_ui.colors import TEXT_PRIMARY
 from shared_ui.icons import icon_pixmap
 from shared_ui.spacing import GAP_SMALL
@@ -32,6 +32,18 @@ def paste_label(name: str) -> str:
 
 def placeholder_for(kind: str) -> str:
     return f"Drop {an_item(kind)}"
+
+
+class _ThumbnailSizedLabel(QLabel):
+    def sizeHint(self) -> QSize:
+        margins = self.contentsMargins()
+        return THUMBNAIL_BOX.grownBy(margins)
+
+    def minimumSizeHint(self) -> QSize:
+        return self.sizeHint()
+
+    def hasHeightForWidth(self) -> bool:
+        return False
 
 
 class DropZones(QWidget):
@@ -99,6 +111,7 @@ class ZoneLookups:
 
 class DropZone(DropZones):
     changed = Signal()
+    removed = Signal()
     activated = Signal(str)
 
     def __init__(
@@ -127,24 +140,25 @@ class DropZone(DropZones):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(GAP_SMALL)
         # A plain QWidget subclass paints no stylesheet border without WA_StyledBackground.
-        self._label = QLabel(placeholder_for(kind))
+        self._label = _ThumbnailSizedLabel(placeholder_for(kind))
         self._label.setObjectName("dropZone")
         self._label.setProperty(LIT, False)
         self._label.setProperty(AIMED, False)
         self._label.setProperty(BROWSING, False)
         self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._label.setWordWrap(True)
-        self._label.setMinimumHeight(THUMBNAIL_BOX.height())
         layout.addWidget(self._label)
         self._caption = QLabel()
         self._caption.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
         self._caption.setWordWrap(True)
         tile_shape.style_caption(self._caption)
+        self._caption.setMinimumHeight(self._caption.maximumHeight())
+        self._caption.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         layout.addWidget(self._caption)
         self._item_type_icon = ItemTypeIcon(kind, self)
         self._length = VideoLength("", self._item_type_icon)
         self._remove = CornerButtonFace(self, lambda armed: icons.corner_remove_icon(armed=armed))
-        self._remove.clicked.connect(self.clear)
+        self._remove.clicked.connect(self._remove_what_is_held)
         self._label.installEventFilter(self)
         self._render()
         under_way.started.connect(self._light_for)
@@ -171,6 +185,10 @@ class DropZone(DropZones):
         self._current_id = None
         self._render()
         self.changed.emit()
+
+    def _remove_what_is_held(self) -> None:
+        self.clear()
+        self.removed.emit()
 
     def _stop_movie(self):
         if self._movie is not None:

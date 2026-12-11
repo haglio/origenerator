@@ -574,3 +574,17 @@ def test_the_length_goes_when_the_zone_is_emptied_or_holds_one_whose_length_is_n
     zone.clear()
 
     assert [*shown, _length_shown(zone)] == [None, "1:05", None, "1:05", None]
+
+
+def test_a_zone_keeps_one_size_whether_empty_offering_to_browse_or_holding_an_item(qtbot):
+    zone = _zone(qtbot, lookups=replace(_NO_LOOKUPS, browse=lambda: None,
+                                        name_of=lambda held: "AB12CD34 001"))
+    zone.setStyleSheet(build_stylesheet())
+    empty = zone.sizeHint()
+    _pointer_over(zone)
+    browsing = zone.sizeHint()
+    zone.set_item("img1")
+    holding = zone.sizeHint()
+    _pointer_off(zone)
+
+    assert (browsing, holding, zone.sizeHint()) == (empty, empty, empty)

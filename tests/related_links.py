@@ -3,6 +3,7 @@ from __future__ import annotations
 from origenerator.gui.related_media import (
     ANIMATED_FROM,
     ANIMATED_FROM_STARTING_FRAME_OF,
+    STRUCTURE_IMAGE_HEADING,
     TRIMMED_FROM,
 )
 from origenerator.gui.source_tile import SourceTile
@@ -43,7 +44,8 @@ def settings_used_for(related) -> list[tuple[str, str]]:
             for tile in _tiles(related, _SETTINGS_USED_FOR)]
 
 
-POINTING_BACK = ("Requested from", "Batch-modified from", *_MADE_FROM, *_USING_SETTINGS_OF)
+POINTING_BACK = ("Requested from", "Batch-modified from", STRUCTURE_IMAGE_HEADING,
+                 *_MADE_FROM, *_USING_SETTINGS_OF)
 
 
 def settings_used_for_tiles(related) -> list:

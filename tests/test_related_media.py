@@ -239,7 +239,7 @@ def _drawn_links(related, row, image_rows):
     shown = row["prompt_id"]
     drawn = set()
     for section in (related._requests, related._batch_modified,
-                    related._animations, related._trims):
+                    related._animations, related._trims, related._structures):
         drawn |= {(other, shown) if heading in POINTING_BACK else (shown, other)
                   for heading, other in _links(section)}
     return drawn
@@ -255,15 +255,16 @@ def test_every_link_is_drawn_on_both_of_the_items_it_ties(make_related):
     asked_of_trash = _image_row("img4", "sdxl_t2i_img4.png")
     taken_out_of = _taken_out_of("vid3")
     from_its_frame = _video_row("vid4", input_image="frame1.jpg")
+    posed = _posed_row("posed1", structure_image="sdxl_t2i_img2.png")
     related = make_related(kept, cut, combined, taken_out_of, from_its_frame,
-                           rows=[image, twin, requested, asked_of_trash],
+                           rows=[image, twin, requested, asked_of_trash, posed],
                            held=[trashed, combined_in_trash, modified],
                            requests=[_request("img2", "img1", asked="two dogs"),
                                      _request("img3", "img1"),
                                      _request("img4", "img3", asked="two cats")])
     items = [image, twin, kept, trashed, cut, combined, combined_in_trash, requested,
-             modified, asked_of_trash, taken_out_of, from_its_frame]
-    image_rows = [image, twin, requested, asked_of_trash, _hidden_frame()]
+             modified, asked_of_trash, taken_out_of, from_its_frame, posed]
+    image_rows = [image, twin, requested, asked_of_trash, posed, _hidden_frame()]
 
     drawn = {item["prompt_id"]: _drawn_links(related, item, image_rows) for item in items}
 
@@ -272,7 +273,7 @@ def test_every_link_is_drawn_on_both_of_the_items_it_ties(make_related):
                  if (made_from, made_into) not in drawn[made_into if made_from == shown
                                                           else made_from]]
     assert one_ended == []
-    assert sum(map(len, drawn.values())) == 2 * 11
+    assert sum(map(len, drawn.values())) == 2 * 12
 
 
 def test_an_image_lists_the_videos_in_the_trash_it_was_animated_into(make_related):
@@ -640,6 +641,44 @@ def test_every_kind_of_link_sits_in_the_one_section_headed_links(make_related):
     assert (section.title(), section.isHidden()) == ("Links", False)
     assert all(section.isAncestorOf(row) for row in (
         related._requests, related._batch_modified, related._animations, related._trims))
+
+
+def _posed_row(prompt_id="posed1", structure_image="sdxl_t2i_img1.png", switched_on=True):
+    return {**_image_row(prompt_id, f"sdxl_t2i_{prompt_id}.png"),
+            "params_json": json.dumps({"pose_transfer": switched_on,
+                                       "structure_image": structure_image})}
+
+
+def test_an_item_points_at_its_structure_image_under_structure_image(make_related):
+    image, posed = _image_row(), _posed_row()
+    related = make_related(rows=[image, posed])
+
+    related.show_row(posed, [image, posed])
+
+    assert _links(related._structures) == [("Structure image", "img1")]
+
+
+def test_a_structure_image_points_at_each_item_it_was_used_for(make_related):
+    image, posed, posed_video = _image_row(), _posed_row(), {
+        **_video_row("vid9"), "params_json": json.dumps(
+            {"pose_transfer": True, "structure_image": "sdxl_t2i_img1.png"})}
+    related = make_related(posed_video, rows=[image, posed])
+
+    related.show_row(image, [image, posed])
+
+    assert _links(related._structures) == [("Used as Structure image for", "posed1"),
+                                           ("Used as Structure image for", "vid9")]
+
+
+def test_a_structure_image_left_on_the_form_with_pose_transfer_off_links_nothing(make_related):
+    image, posed = _image_row(), _posed_row(switched_on=False)
+    related = make_related(rows=[image, posed])
+
+    related.show_row(posed, [image, posed])
+    on_the_item = _links(related._structures)
+    related.show_row(image, [image, posed])
+
+    assert (on_the_item, _links(related._structures)) == ([], [])
 
 
 def test_a_row_animated_into_nothing_shows_no_animations(make_related):

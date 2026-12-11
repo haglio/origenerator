@@ -138,6 +138,7 @@ class _FollowedChannel(QObject):
         self.write_playlist = channel.write_playlist
         self.send = channel.send
         self.send_all = channel.send_all
+        self.status_written = channel.status_written
 
     def status(self) -> dict[str, str]:
         fields = self._channel.status()

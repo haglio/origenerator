@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from typing import NamedTuple
 
 import shiboken6
-from funestra.file_channel import consume_command_file
+from funestra.file_channel import consume_command_file, publish_whole
 from funestra.hud_title import FAVORITES_LABEL
 from funestra.main_hud import OSR2_PARKED, OSR2_RETRACTED
 from funestra.messages import read_message
@@ -543,8 +543,8 @@ def _the_funestra_says(slideshow, *, idle: bool = False, **fields) -> None:
     lines = {**status_fields(FunestraStatus(video=shown, **fields)), "loads": "1",
              "asked_load": "0", "asked_step": "0", "idle": "1" if idle else "0",
              "showing": shown}
-    slideshow.channel.status_file.write_text(
-        "".join(f"{key}={value}\n" for key, value in lines.items()), encoding="utf-8")
+    publish_whole(slideshow.channel.status_file,
+                  "".join(f"{key}={value}\n" for key, value in lines.items()))
 
 
 def _session_with_dashboard(tmp_path):

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from app_support import origenerator_handoff as handoff
+from app_support.bell import WrittenSinceAsked
 from app_support.file_channel import read_key_values
 from funestra.file_channel import append_command
 from funestra.playlist import write_playlist
@@ -237,6 +238,9 @@ class FunestraChannel:
             return read_key_values(self.status_file)
         except OSError:
             return {}
+
+    def status_written(self) -> WrittenSinceAsked:
+        return WrittenSinceAsked(self.status_file)
 
 
 @dataclass(frozen=True)

@@ -1101,6 +1101,20 @@ def test_a_comfyui_not_running_yet_at_opening_is_no_warning(qtbot, tmp_path, cap
     assert _what_the_queue_logged(caplog) == [logging.INFO]
 
 
+def test_a_job_comfyui_refuses_is_told_to_him_and_logged_as_no_warning(qtbot, tmp_path, caplog):
+    client = _client()
+    queue = JobQueue(Database(tmp_path / "test.db"), client)
+    client.submit_job = MagicMock(side_effect=RuntimeError("LoraLoader can't find a.safetensors"))
+    said = []
+    queue.failed.connect(lambda key, message: said.append(message))
+
+    with caplog.at_level(logging.INFO, logger=job_queue_module.__name__):
+        _launch_video(queue, "k1", seed=1)
+
+    assert (said, _what_the_queue_logged(caplog)) == (
+        ["LoraLoader can't find a.safetensors"], [logging.INFO])
+
+
 def test_a_running_comfyui_whose_queue_cannot_be_read_is_warned_of(qtbot, tmp_path, caplog):
     queue = _a_queue_that_cannot_read_comfyui(tmp_path, listening=True)
 

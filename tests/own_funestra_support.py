@@ -81,6 +81,14 @@ class _Window:
         self.minimized = False
 
 
+class _ReadEachTime:
+    def __call__(self) -> bool:
+        return True
+
+    def close(self) -> None:
+        pass
+
+
 class _HandedStraightAcross:
     waits_on_the_disk = False
 
@@ -105,6 +113,9 @@ class _HandedStraightAcross:
         for verb in verbs:
             self.send(verb)
         return True
+
+    def status_written(self) -> _ReadEachTime:
+        return _ReadEachTime()
 
     def status(self) -> dict[str, str]:
         funestra = self._program.funestra

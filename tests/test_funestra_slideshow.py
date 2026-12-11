@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from funestra.file_channel import consume_command_file
+from funestra.file_channel import consume_command_file, publish_whole
 from funestra.funestra_verbs import play_file, set_speed
 from funestra.hud_title import LATEST_LABEL, SHUFFLE_LABEL
 from funestra.messages import SaidMessage, read_message
@@ -119,8 +119,25 @@ def _funestra_says(channel: FunestraChannel, *, loads: int = 1, idle: bool = Fal
              "asked_load": str(asked[0]), "asked_step": str(asked[1]),
              "idle": "1" if idle else "0", "has_funscript": "1" if has_funscript else "0",
              "showing": fields.get("video", "") if showing is None else showing}
-    channel.status_file.write_text(
-        "".join(f"{key}={value}\n" for key, value in lines.items()), encoding="utf-8")
+    publish_whole(channel.status_file, "".join(f"{key}={value}\n" for key, value in lines.items()))
+
+
+def test_a_slideshow_reads_its_funestras_status_only_once_the_funestra_has_published_it(
+        qtbot, tmp_path, monkeypatch):
+    read = []
+    status = FunestraChannel.status
+    monkeypatch.setattr(FunestraChannel, "status",
+                        lambda channel: read.append(channel.status_file.name) or status(channel))
+    slideshow = _slideshow(qtbot, tmp_path)
+    read_on_opening = len(read)
+
+    for _ in range(3):
+        slideshow.tick()
+    read_unpublished = len(read) - read_on_opening
+    _says(slideshow, video="example.mp4")
+    slideshow.tick()
+
+    assert (read_unpublished, len(read) - read_on_opening) == (0, 1)
 
 
 def _recording_the_lock_into(asked: list) -> SlideshowActions:
@@ -3158,7 +3175,8 @@ def test_a_tick_reads_the_funestras_status_off_the_window_thread_one_read_at_a_t
     slideshow = _slideshow(qtbot, tmp_path)
     held, read_here = _reads_held(monkeypatch), _status_read_here(monkeypatch)
 
-    for _tick in range(3):
+    for video in ("one.png", "two.png", "three.png"):
+        _says(slideshow, video=video)
         slideshow.tick()
 
     assert read_here == []
@@ -3169,8 +3187,8 @@ def test_the_item_the_funestra_moved_to_reaches_the_hud_as_soon_as_its_status_is
         qtbot, tmp_path, monkeypatch):
     slideshow = _slideshow(qtbot, tmp_path)
     held = _reads_held(monkeypatch)
-    slideshow.tick()
     _says(slideshow, video="two.png")
+    slideshow.tick()
 
     work, done = held.pop()
     done(work())

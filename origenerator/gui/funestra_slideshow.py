@@ -149,6 +149,7 @@ class FunestraSlideshow(QObject):
         self._hand_over(land=opened_on_a_slide)
         self._lock(playing.locked)
         defer(self, self._look_for_scripts_from_now_on)
+        self._status_written = self.channel.status_written()
         self._timer = QTimer(self)
         self._timer.setInterval(_POLL_MS)
         self._timer.timeout.connect(self.tick)
@@ -280,7 +281,7 @@ class FunestraSlideshow(QObject):
     def tick(self) -> None:
         if not self._open:
             return
-        if self._reading_the_status:
+        if self._reading_the_status or not self._status_written():
             self._publish()
             return
         self._reading_the_status = True
@@ -1001,6 +1002,7 @@ class FunestraSlideshow(QObject):
             self._send(HOLD_OFF)
         slide = self._set.playlist.current()
         self._timer.stop()
+        self._status_written.close()
         self.shown.gone()
         self._frames.forget_all()
         self.closed.emit(self)

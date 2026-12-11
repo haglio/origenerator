@@ -464,7 +464,7 @@ class JobQueue(QObject):
                                "the app closed: %s", key, error)
                 self._drop(key, job)
             else:
-                logger.warning("Re-roll submission failed for %s: %s", key, error)
+                logger.info("ComfyUI refused the job for %s: %s", key, error)
                 self._refuse(key, job, str(error))
             return False
         if job.state == JobState.FINISHED:

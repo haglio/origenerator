@@ -2,8 +2,23 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QColor, QDragEnterEvent, QDragLeaveEvent, QDragMoveEvent, QDropEvent
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QStyle, QVBoxLayout, QWidget
+from PySide6.QtGui import (
+    QColor,
+    QDragEnterEvent,
+    QDragLeaveEvent,
+    QDragMoveEvent,
+    QDropEvent,
+    QEnterEvent,
+)
+from PySide6.QtWidgets import (
+    QApplication,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QStyle,
+    QVBoxLayout,
+    QWidget,
+)
 from shared_ui.colors import BG_SECONDARY, BLUE, hovered
 from shared_ui.spacing import BUTTON_GAP, BUTTON_GROUP_GAP
 from shared_ui.testing import appending_to, ground
@@ -25,6 +40,7 @@ from origenerator.gui.item_type_icon import ItemTypeIcon
 from origenerator.gui.recent_videos import RecentVideo
 from origenerator.gui.stylesheet import build_stylesheet
 from origenerator.gui.thumbnail_dropdown import THUMBNAILS_ROLE
+from origenerator.gui.tile_rules import CORNER_FACE
 from origenerator.media import ItemType
 
 TOOLTIP = Qt.ItemDataRole.ToolTipRole
@@ -665,6 +681,21 @@ def test_each_lane_keeps_its_own_dropped_video(qtbot):
 
     _pick_lane(combine, action_settings.GENAU)
     assert combine.video_zone.current_id() == "vid2"
+
+
+@pytest.mark.parametrize(("emptied", "other"), [(action_settings.VIDEO, action_settings.GENAU),
+                                               (action_settings.GENAU, action_settings.VIDEO)])
+def test_a_lane_whose_video_was_removed_stays_empty_across_the_switch(qtbot, emptied, other):
+    combine = _panel(qtbot)
+    _pick_lane(combine, emptied)
+    combine.video_zone.set_item("vid1")
+    combine.video_zone.enterEvent(QEnterEvent(QPointF(1, 1), QPointF(1, 1), QPointF(1, 1)))
+
+    qtbot.mouseClick(combine.video_zone.findChild(QPushButton, CORNER_FACE), Qt.MouseButton.LeftButton)
+    _pick_lane(combine, other)
+    _pick_lane(combine, emptied)
+
+    assert (combine.video_zone.current_id(), combine.dropped_videos()) == (None, {})
 
 
 def _listed_under_recent(combine):

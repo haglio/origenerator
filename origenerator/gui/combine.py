@@ -100,6 +100,7 @@ class Combine(QWidget):
         self._between.setFixedHeight(BUTTON_GAP + BUTTON_GROUP_GAP)
         self.image_zone.changed.connect(self._sync)
         self.video_zone.changed.connect(self._on_video_changed)
+        self.video_zone.removed.connect(self._forget_the_lanes_video)
         self.image_zone.activated.connect(self.item_activated)
         self.video_zone.activated.connect(self.item_activated)
         self._dropped: dict[str, str] = {}
@@ -312,6 +313,9 @@ class Combine(QWidget):
                 self.video_used.emit(lane, video)
             self._category.setCurrentIndex(0)
         self._sync()
+
+    def _forget_the_lanes_video(self) -> None:
+        self._dropped.pop(self.selected_intent(), None)
 
     def _recent_rows(self) -> list[RecentVideo]:
         held = self.video_zone.current_id()

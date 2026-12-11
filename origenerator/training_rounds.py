@@ -57,6 +57,7 @@ class Machine:
     def __init__(self, comfyui: str, holder: str = ""):
         self._comfyui = comfyui
         self._holder = holder
+        self._sessions = live_session_mark.SessionNews()
 
     def graphics_card_held_by_another(self) -> bool:
         return card_claim.held_by_another(os.getpid())
@@ -101,13 +102,12 @@ class Machine:
     def sleep(self, seconds: float) -> None:
         time.sleep(seconds)
 
+    def wait_for_a_session(self, seconds: float) -> bool:
+        return self._sessions.began_within(seconds)
+
 
 def machine_of(job: dict) -> Machine:
     return Machine(job["comfyui"], f"{job['display_name']} training")
-
-
-def _gives_way(machine) -> bool:
-    return machine.jobs_waiting() not in (0, None) or machine.session_is_live()
 
 
 def wait_for_idle(job: dict, machine) -> None:
@@ -217,8 +217,7 @@ def train(job: dict, machine, rounds: Rounds, popen=subprocess.Popen, kill=end_p
         progress.start()
         gave_way = False
         while process.poll() is None:
-            machine.sleep(POLL_SECONDS)
-            if _gives_way(machine):
+            if machine.wait_for_a_session(POLL_SECONDS) or machine.jobs_waiting() not in (0, None):
                 print("== ComfyUI has a job or a Funestra is playing; stopping the trainer until the "
                       "graphics card is idle again", flush=True)
                 kill(process)

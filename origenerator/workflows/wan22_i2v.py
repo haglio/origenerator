@@ -17,6 +17,7 @@ from origenerator.workflows.frame_rate import MAX_PLAYBACK_FPS, NATIVE_FPS
 from origenerator.workflows.lora_rows import picked_loras
 from origenerator.workflows.model_arch import WAN_S2V
 from origenerator.workflows.model_dropdowns import model_dropdown
+from origenerator.workflows.model_files import NO_LORA
 from origenerator.workflows.prompt_readers import UMT5
 from origenerator.workflows.video_writer import video_writer
 from origenerator.workflows.wan_experts import (
@@ -81,8 +82,8 @@ class Wan22I2vWorkflow(WorkflowTemplate):
             "clip_vision_name": "clip_vision_h.safetensors",
             "unet_high": "split_files\\diffusion_models\\wan2.2_i2v_high_noise_14B_fp16.safetensors",
             "unet_low": "split_files\\diffusion_models\\wan2.2_i2v_low_noise_14B_fp16.safetensors",
-            "lora_high": "wan22-f4c3spl4sh-100epoc-high-k3nk.safetensors",
-            "lora_low": "wan22-f4c3spl4sh-154epoc-low-k3nk.safetensors",
+            "lora_high": NO_LORA,
+            "lora_low": NO_LORA,
             **wan_expert_lora_defaults(),
             "enable_audio": False,
             "audio_prompt": "",

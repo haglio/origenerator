@@ -49,6 +49,7 @@ def _below_the_top(scroll, tile) -> int:
 
 
 def bring_into_view(scroll, tile) -> None:
+    _lay_out_what_holds(scroll)
     lay_out_now(scroll)
     bar = scroll.verticalScrollBar()
     seen = scroll.viewport().rect().height()
@@ -56,6 +57,14 @@ def bring_into_view(scroll, tile) -> None:
     room = min(REVEAL_MARGIN, max(0, seen - tall) // 2)
     top = tile.mapTo(scroll.widget(), QPoint(0, 0)).y()
     bar.setValue(min(max(bar.value(), top + tall + room - seen), top - room))
+
+
+def _lay_out_what_holds(scroll) -> None:
+    holder = scroll.parentWidget()
+    while holder is not None:
+        if holder.layout() is not None:
+            holder.layout().activate()
+        holder = holder.parentWidget()
 
 
 def lay_out_now(scroll) -> None:

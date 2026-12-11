@@ -209,7 +209,7 @@ class DropZone(DropZones):
             self._label.setPixmap(grayscale_pixmap(thumbnail) if self._grayscale else thumbnail)
         else:
             self._label.setText("")
-            self._label.setPixmap(icon_pixmap("check", 2 * self._label.fontMetrics().height(),
+            self._label.setPixmap(icon_pixmap("broken_image", 2 * self._label.fontMetrics().height(),
                                               TEXT_PRIMARY))
 
     def _leads_somewhere(self) -> bool:

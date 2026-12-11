@@ -102,6 +102,16 @@ def test_the_plus_shows_only_with_both_halves(qtbot, tmp_path):
     assert alone.plus_label.isHidden()
 
 
+def test_a_video_still_to_be_picked_stands_beside_the_image_as_a_question_mark(qtbot, tmp_path):
+    view = _view(qtbot, Combination(_image(tmp_path / "frame.png"), video_to_pick=True))
+
+    shown = (view.image_label.isHidden(), view.plus_label.isHidden(),
+             view.video_label.isHidden(), view.video_label.pixmap().isNull())
+
+    assert shown == (False, False, False, False)
+    assert view.video_label.width() == view.image_label.width()
+
+
 def test_each_half_takes_a_share_of_the_panes_height_short_of_its_margins(qtbot, tmp_path):
     frame = _image(tmp_path / "frame.png", size=(80, 80))
     view = _view(qtbot, Combination(frame, _image(tmp_path / "video.png", size=(80, 80))))

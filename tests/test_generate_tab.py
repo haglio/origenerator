@@ -587,9 +587,48 @@ def test_switching_workflow_carries_over_the_users_edits(blank_panel):
     assert values["cfg_high"] == i2v_defaults["cfg_high"]
 
 
+def _offered_types(tab) -> set:
+    dropdown = tab._workflow_dropdown
+    return {WORKFLOW_REGISTRY[dropdown.itemData(i)].item_type
+            for i in range(dropdown.count()) if dropdown.itemData(i)}
+
+
+@pytest.mark.parametrize("made", [ItemType.VIDEO, ItemType.FLICK])
+def test_an_image_held_for_one_type_offers_only_that_types_workflows(blank_panel, made):
+    tab = blank_panel
+    tab.hold_image("img1", None, made)
+    before = _offered_types(tab)
+
+    tab._workflow_dropdown.setCurrentIndex(1)
+
+    assert (before, _offered_types(tab)) == ({made}, {made})
+
+
+def test_an_image_held_shows_beside_a_question_mark_before_and_after_the_pick(
+        blank_panel, tmp_path):
+    tab, still = blank_panel, tmp_path / "still.png"
+    Image.new("RGB", (8, 8)).save(still)
+    viewport = tab._viewport
+
+    def shows_the_question_mark() -> bool:
+        pair = viewport._combination
+        return (viewport._stack.currentWidget() is pair and not pair.video_label.isHidden()
+                and not pair.image_label.isHidden())
+
+    tab.hold_image("img1", str(still), ItemType.VIDEO)
+    before = shows_the_question_mark()
+    tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "wan22_i2v"))
+
+    assert (before, shows_the_question_mark()) == (True, True)
+
+    tab._become_the_item_being_made("a run", None)
+    tab.stop_watching()
+    assert not shows_the_question_mark()
+
+
 def test_an_image_held_before_any_workflow_goes_into_the_picked_workflows_image_box(blank_panel):
     tab = blank_panel
-    tab.hold_image("img1", None)
+    tab.hold_image("img1", None, ItemType.VIDEO)
 
     tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "wan22_i2v"))
 

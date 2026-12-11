@@ -17,6 +17,7 @@ class Combination(NamedTuple):
     image: str | None = None
     source_video: str | None = None
     prompt_edited: bool = False
+    video_to_pick: bool = False
 
 
 def pair_side(size: QSize, both: bool, enclosed: bool) -> int:

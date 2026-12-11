@@ -166,6 +166,13 @@ from origenerator.workflows.base import ParamType
 
 logger = logging.getLogger(__name__)
 
+
+@dataclasses.dataclass
+class StartedFromAnImage:
+    made: ItemType
+    image_id: str | None
+    shown: Combination | None
+
 _CAPTION_DELAY_MS = 250
 TYPICAL_TIME = "Typical time"
 _RANDOM_SEED_TIP = (
@@ -274,7 +281,7 @@ class GenerateTab(DropZones):
         self._displayed_config: ConfigSnapshot | None = None
         self._modify_batch: ModifyBatch | None = None
         self._settings_source: tuple[str, str | None, str, tuple[str, ...]] = ("", None, "", ())
-        self._held_image: str | None = None
+        self._started_from: StartedFromAnImage | None = None
         self._source_video_row: dict | None = None
         self.lora_offers = LoraOffers(lambda: self._param_form,
                                       lambda: workflow_named(self._form_workflow_key),
@@ -923,17 +930,20 @@ class GenerateTab(DropZones):
                 and prompts_differ_from(self._param_form.get_values(),
                                         self._source_video_row, workflow))
 
-    def hold_image(self, image_id: str, still: str | None) -> None:
-        self._held_image = image_id
-        self.show_combination(Combination(still, None))
+    def hold_image(self, image_id: str, still: str | None, made: ItemType) -> None:
+        self._started_from = StartedFromAnImage(made, image_id,
+                                                Combination(still, video_to_pick=True))
+        self._offer_workflows(makes=made.filed_as, holding=None)
+        self.show_combination(self._started_from.shown)
 
     def _put_the_held_image_in(self, workflow) -> None:
         box = next((pd.key for pd in workflow.param_definitions()
                     if pd.type == ParamType.IMAGE), None)
-        if self._held_image is None or box is None:
+        started = self._started_from
+        if started is None or started.image_id is None or box is None:
             return
-        self._param_form.set_values({box: self._held_image})
-        self._held_image = None
+        self._param_form.set_values({box: started.image_id})
+        started.image_id = None
 
     def _forget_settings_source(self) -> None:
         self._settings_source = ("", None, "", ())
@@ -1084,6 +1094,9 @@ class GenerateTab(DropZones):
     def show_recent_preview(self):
         if self._autoshow_held or self._being_made is not None:
             return
+        if self._started_from is not None and self._started_from.shown is not None:
+            self.show_combination(self._started_from.shown)
+            return
         row = self._recent_matching_row()
         if row is not None and resolve_preview(row, OUTPUT_PLACES) is not None:
             self._display_result(row, self._image_rows())
@@ -1163,6 +1176,7 @@ class GenerateTab(DropZones):
             self._fresh_form = False
             self._end_modify_batch()
             self._forget_watch()
+            self._started_from = None
             workflow = workflow_named(workflow_name)
             if workflow is not None:
                 self._offer_workflows(makes=workflow.output_type, holding=workflow_name)
@@ -1175,7 +1189,8 @@ class GenerateTab(DropZones):
     def _offer_workflows(self, *, makes: MediaType | None, holding: str | None) -> None:
         dropdown = self._workflow_dropdown
         current = dropdown.currentData()
-        offered = offered_workflows(makes=makes)
+        offered = [workflow for workflow in offered_workflows(makes=makes)
+                   if self._started_from is None or self._started_from.made is workflow.item_type]
         if holding is not None and holding not in {workflow.name for workflow in offered}:
             offered.append(workflow_named(holding))
         headings = item_type_labels()
@@ -1386,6 +1401,8 @@ class GenerateTab(DropZones):
             return
         before = made.shown_before if made is not None else self._displayed_row
         self._being_made = _BeingMade(key, row, before)
+        if self._started_from is not None:
+            self._started_from.shown = None
         self._set_displayed_row(None)
         self._hide_footer()
         if row is not None:

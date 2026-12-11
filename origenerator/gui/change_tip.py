@@ -2,10 +2,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import (
-    QFont,
-    QImage,
     QImageReader,
-    QPainter,
     QTextCursor,
     QTextDocument,
     QTextImageFormat,
@@ -17,13 +14,10 @@ from shared_ui.spacing import GAP_SMALL
 
 from origenerator import config
 from origenerator.gui.diff_text import write_request_change
+from origenerator.gui.not_made import not_made_pixmap
 from origenerator.gui.thumbnail_box import THUMBNAIL_BOX
 
 _COMPARED = THUMBNAIL_BOX * 2
-_NOT_MADE = "?"
-_MARK_SHARE = 0.7
-_NOT_MADE_FILL = TEXT_MUTED
-_NOT_MADE_INK = TEXT_PRIMARY
 
 
 def change_tip(before: str | None, after: str | None, change: tuple[str, str, str, str],
@@ -66,21 +60,11 @@ def _write_comparison(cursor: QTextCursor, *thumbnails: str | None) -> None:
 
 
 def _not_made(size: QSize) -> QTextImageFormat:
-    drawn = f"{size.width()}x{size.height()} {_NOT_MADE_FILL.name()[1:]} {_NOT_MADE_INK.name()[1:]}"
-    path = config.STATE_DIR / "not made" / f"not made {drawn}.png"
+    drawn = f"{size.width()}x{size.height()} {TEXT_MUTED.name()[1:]} {TEXT_PRIMARY.name()[1:]}"
+    path = config.STATE_DIR / "not made" / f"not made question {drawn}.png"
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        stand_in = QImage(size, QImage.Format.Format_RGB32)
-        stand_in.fill(_NOT_MADE_FILL)
-        painter = QPainter(stand_in)
-        font = QFont()
-        font.setPixelSize(round(min(size.width(), size.height()) * _MARK_SHARE))
-        font.setWeight(QFont.Weight.Bold)
-        painter.setFont(font)
-        painter.setPen(_NOT_MADE_INK)
-        painter.drawText(stand_in.rect(), Qt.AlignmentFlag.AlignCenter, _NOT_MADE)
-        painter.end()
-        stand_in.save(str(path))
+        not_made_pixmap(size).save(str(path))
     image_format = QTextImageFormat()
     image_format.setName(str(path))
     image_format.setWidth(size.width())

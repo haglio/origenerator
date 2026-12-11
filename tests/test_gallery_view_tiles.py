@@ -893,6 +893,23 @@ def test_a_favorite_from_a_slideshow_marks_its_tile_without_rebuilding_the_galle
     assert rebuilds == []
 
 
+def test_a_favorite_from_a_slideshow_reads_no_rows_back_to_mark_the_tiles(qtbot, monkeypatch):
+    db = database_of([_image("i1", "a cat", 50, 1), _image("i2", "a dog", 50, 2)])
+    view = GalleryView(db, actions=FakeActions())
+    qtbot.addWidget(view)
+    view.refresh()
+    view._tree.setCurrentItem(_collection(view, ALL_ITEMS_KEY))
+    read_back = []
+    monkeypatch.setattr(db, "list_generations", lambda: read_back.append("the whole list") or [])
+    monkeypatch.setattr(db, "get_generations", lambda ids: read_back.append(list(ids)) or {})
+
+    view.favorite_generation("i1")
+
+    assert read_back == []
+    assert view._gallery_pane._thumb_widgets["i1"]._favorite is True
+    assert view._gallery_pane._thumb_widgets["i2"]._favorite is False
+
+
 def test_the_favorites_count_follows_a_favorite_without_rebuilding_the_gallery(qtbot, monkeypatch):
     db = database_of([_image("i1", "a cat", 50, 1), _image("i2", "a dog", 50, 2)])
     view = GalleryView(db, actions=FakeActions())

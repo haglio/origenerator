@@ -792,10 +792,13 @@ class GalleryPane(QObject):
             tile.set_selected(key == prompt_id)
 
     def show_live_frame(self, prompt_id: str, frame: bytes):
+        self._change_inflight(prompt_id, lambda item: replace(
+            item, reading=replace(item.reading, frame=frame)))
+
+    def _change_inflight(self, prompt_id: str, change: Callable[[InFlightItem], InFlightItem]):
         item, tile = self._inflight_by_key.get(prompt_id), self._inflight_tiles.get(prompt_id)
         if item is not None and tile is not None:
-            item = replace(item, reading=replace(item.reading, frame=frame))
-            self._inflight_by_key[prompt_id] = item
+            item = self._inflight_by_key[prompt_id] = change(item)
             tile.update_item(item)
 
     def inflight_items(self, listed: JobRows | None = None, requests=None) -> list:
@@ -1162,3 +1165,9 @@ class GalleryPane(QObject):
                 tile.set_enhance(self._enhance_state(row))
                 tile.set_favorite(bool(row.get("favorite")))
         self.refresh_inflight()
+
+    def mark_favorite(self, prompt_ids, favorite: bool) -> None:
+        for prompt_id in prompt_ids:
+            if (tile := self._thumb_widgets.get(prompt_id)) is not None:
+                tile.set_favorite(favorite)
+            self._change_inflight(prompt_id, lambda item: replace(item, favorite=favorite))

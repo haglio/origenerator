@@ -2362,7 +2362,7 @@ class GalleryView(QWidget):
             if row["prompt_id"] in ids:
                 row["favorite"] = 1 if favorite else 0
         if not self._redrew_the_favorites_collection():
-            self._gallery_pane.refresh_corners()
+            self._gallery_pane.mark_favorite(ids, favorite)
         self.generate_pane.reconcile_previews(self.library.live_ids)
         if ids & self._gallery_pane.selected_ids:
             self._re_aim_every_button()

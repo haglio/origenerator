@@ -6,8 +6,7 @@ from datetime import UTC, datetime
 
 from PIL import Image
 
-from origenerator import reorganized_homes
-from origenerator.completion import mark_generation_completed
+from origenerator.completion import home_of_what_it_makes, mark_generation_completed
 from origenerator.gallery.output import output_file_path
 from origenerator.gallery.signatures import parse_params
 from origenerator.generation_state import GenerationSource, GenerationStatus
@@ -18,6 +17,7 @@ from origenerator.outside_videos import Made as Recorded
 from origenerator.outside_videos import made_at, recorded_fields
 from origenerator.site_generation import Made
 from origenerator.thumbnail import generate_thumbnail
+from origenerator.workflows import workflow_named
 from origenerator.workflows.outside import outside_source
 
 KINDS = {"WEBP": ".webp", "PNG": ".png", "JPEG": ".jpg"}
@@ -49,8 +49,7 @@ def take_in(db, prompt_id: str, made: Made, image: bytes, folders: OutputFolders
     files = file_into_library(
         [{"filename": name, "subfolder": waiting.relative_to(places.comfyui).as_posix(),
           "type": "output"}], places, prompt_id,
-        home_of=None if places.reorganized_library is None else reorganized_homes.home_of_a_sites_images(
-            site, orientation_of=reorganized_homes.orientation_of_a_saved_file))
+        home_of=home_of_what_it_makes(workflow_named(row["workflow_name"]), folders, {}))
     thumb_dir.mkdir(parents=True, exist_ok=True)
     thumbnail = generate_thumbnail(output_file_path(files[0], places), MediaType.IMAGE, thumb_dir,
                                    name=prompt_id)

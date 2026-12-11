@@ -9,7 +9,9 @@ from PIL import Image
 from origenerator import library_move
 from origenerator.db import Database, NewGeneration
 from origenerator.funscript import funscript_path_for
+from origenerator.media import MediaType
 from origenerator.output_places import OutputPlaces
+from origenerator.workflows.outside import outside_workflow
 
 
 def _listed(*files):
@@ -57,6 +59,18 @@ def test_a_video_made_here_is_planned_among_the_videos_and_a_file_with_a_place_o
 
     assert [home.relative_to(tmp_path / "library").parts[:8] for _was, home in moves] == [
         ("items", "originals", "videos", "2D", "landscape", "AI", "origenerator", "I2V_WAN_2.2")]
+
+
+def test_an_image_a_site_made_is_planned_among_the_originals_under_that_site_as_it_is_filed_when_made(tmp_path):
+    places = OutputPlaces.in_one_folder(tmp_path / "output")
+    library = tmp_path / "library"
+
+    moves = library_move.moves_of_what_was_made_here(
+        [_row(outside_workflow("madeup", MediaType.IMAGE), ("image", "madeup_image_00001_.webp"), orientation="portrait")],
+        places, library, thumb_dir=tmp_path / "records" / "thumbnails")
+
+    assert moves == [(tmp_path / "output" / "image" / "madeup_image_00001_.webp",
+                      library / "items/originals/images/2D/portrait/AI/external_site/madeup/madeup_image_00001_.webp")]
 
 
 def test_a_file_of_a_workflow_no_longer_known_is_planned_into_the_trash_under_that_workflows_name(tmp_path):

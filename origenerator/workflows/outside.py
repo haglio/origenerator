@@ -100,6 +100,10 @@ class OutsideWorkflow(MadeElsewhereWorkflow):
         ) if pd.key in recorded]
 
     @property
+    def site_that_made_its_images(self) -> str | None:
+        return self.source if self.output_type == MediaType.IMAGE else None
+
+    @property
     def makes_on_its_site(self) -> bool:
         return self.output_type == MediaType.IMAGE and sites.makes_images(self.source)
 

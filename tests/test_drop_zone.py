@@ -16,7 +16,8 @@ from PySide6.QtGui import (
     QMovie,
 )
 from PySide6.QtWidgets import QApplication, QMenu, QPushButton
-from shared_ui.colors import hovered
+from shared_ui.colors import TEXT_PRIMARY, hovered
+from shared_ui.icons import icon_pixmap
 from shared_ui.spacing import GAP_SMALL
 from shared_ui.testing import appending_to, ground
 
@@ -249,6 +250,20 @@ def test_an_ordinary_zone_keeps_its_color(qtbot, tmp_path):
     _drop(zone, "img1")
 
     assert zone._label.pixmap().toImage().pixelColor(2, 2).red() > 150
+
+
+@pytest.mark.parametrize("thumbnail", ["gone", "unreadable"])
+def test_an_item_whose_image_cannot_be_shown_shows_the_broken_image_icon(qtbot, tmp_path, thumbnail):
+    path = tmp_path / "thumb.png"
+    if thumbnail == "unreadable":
+        path.write_bytes(b"not an image")
+    zone = _zone(qtbot, lookups=replace(_NO_LOOKUPS, preview=lambda pid: (str(path), None)))
+
+    _drop(zone, "img1")
+
+    shown = zone._label.pixmap()
+    drawn = icon_pixmap("broken_image", shown.width(), TEXT_PRIMARY)
+    assert shown.toImage() == drawn.toImage()
 
 
 def test_a_zone_lights_while_a_drag_it_would_take_is_under_way(qtbot):

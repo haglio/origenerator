@@ -5,8 +5,10 @@ from PySide6.QtCore import QSize, QTimer
 from PySide6.QtWidgets import QApplication, QPushButton
 from shared_ui.colors import TEXT_SECONDARY
 from shared_ui.icons import CANVAS, icon_pixmap
+from shared_ui.spacing import BUTTON_SIZE
 
 from origenerator.gui.copy_button import CopyButton
+from origenerator.gui.square_buttons import draw_in_fun_time, landing
 
 
 @pytest.fixture(autouse=True)
@@ -35,6 +37,18 @@ def test_is_a_button_tagged_for_styling_and_lookup(qtbot):
     qtbot.addWidget(btn)
     assert isinstance(btn, QPushButton)
     assert btn.objectName() == "copyButton"
+
+
+@pytest.mark.parametrize("in_fun_time", [False, True])
+def test_is_a_square_the_size_of_every_other_icon_button(qtbot, in_fun_time):
+    draw_in_fun_time(in_fun_time)
+    try:
+        btn = CopyButton("x")
+        qtbot.addWidget(btn)
+        edge = landing(BUTTON_SIZE)
+        assert (btn.minimumSize(), btn.maximumSize()) == (QSize(edge, edge), QSize(edge, edge))
+    finally:
+        draw_in_fun_time(False)
 
 
 def test_wears_the_familys_copy_mark(qtbot):

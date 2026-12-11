@@ -1945,6 +1945,10 @@ def test_a_levels_facts_sit_one_gap_after_their_longest_key_as_a_field_after_its
     assert {value.x() - (key.x() + longest) for key, value in zip(keys, values, strict=True)} == {GAP_MEDIUM}
 
 
+def _natural_height(cell) -> int:
+    return min(max(cell.sizeHint().height(), cell.minimumHeight()), cell.maximumHeight())
+
+
 def test_a_levels_fact_that_wraps_keeps_its_key_and_buttons_at_its_middle(saved_panel):
     tab, db = saved_panel
     image = _enhanced_image_row(db)
@@ -1960,10 +1964,10 @@ def test_a_levels_fact_that_wraps_keeps_its_key_and_buttons_at_its_middle(saved_
     value = facts.itemAtPosition(line, 1).widget()
     beside = [cell for cell in cells if cell is not value]
 
-    assert value.height() > max(cell.sizeHint().height() for cell in beside)
+    assert value.height() > max(_natural_height(cell) for cell in beside)
     middle = value.geometry().center().y()
     assert all(abs(cell.geometry().center().y() - middle) <= 1
-               and cell.height() == cell.sizeHint().height() for cell in beside), (
+               and cell.height() == _natural_height(cell) for cell in beside), (
         "a key and a button sit at the middle of a line the value has grown taller than")
 
 

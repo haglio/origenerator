@@ -148,7 +148,7 @@ _DIMENSION_KEYS = ("width", "height")
 
 def _copy_room() -> QWidget:
     room = QWidget()
-    room.setFixedSize(CopyButton("").sizeHint())
+    room.setFixedSize(CopyButton("").minimumSize())
     return room
 
 

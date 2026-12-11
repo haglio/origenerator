@@ -11,6 +11,7 @@ from origenerator.db import Database, NewGeneration
 from origenerator.funscript import funscript_path_for
 from origenerator.media import MediaType
 from origenerator.output_places import OutputPlaces
+from origenerator.starting_frames import NO_WORKFLOW_MADE_IT
 from origenerator.workflows.outside import outside_workflow
 
 
@@ -82,6 +83,18 @@ def test_a_file_of_a_workflow_no_longer_known_is_planned_into_the_trash_under_th
 
     assert moves == [(tmp_path / "output" / "image" / "old.png", tmp_path / "library/items/trash/images/2D/landscape"
                       / "AI/origenerator/a_retired_workflow/old.png")]
+
+
+def test_a_starting_frame_is_never_planned_into_the_trash_as_a_retired_workflows_file(tmp_path):
+    frame = tmp_path / "records" / "starting frames" / "frame.png"
+    starting_frame = {"workflow_name": NO_WORKFLOW_MADE_IT, "shape": "landscape", "params_json": "{}",
+                      "output_files": json.dumps([{"filename": frame.name, "path": str(frame)}])}
+
+    moves = library_move.moves_of_what_was_made_here(
+        [starting_frame], OutputPlaces.in_one_folder(tmp_path / "output"), tmp_path / "library",
+        thumb_dir=tmp_path / "records" / "thumbnails")
+
+    assert moves == []
 
 
 def test_an_enhanced_version_is_planned_among_the_enhanced_filed_as_its_image_is(tmp_path):

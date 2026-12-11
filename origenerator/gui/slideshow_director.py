@@ -24,6 +24,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QWidget
 from shared_ui.foreground import bring_to_front
 from shared_ui.message_shape import FAVORITE, INFO, WARNING
+from shared_ui.orientation import LANDSCAPE, PORTRAIT
 
 from origenerator import gallery
 from origenerator.config import FRAMES_BEING_MADE_DIR, OUTPUT_PLACES, STATE_DIR
@@ -746,6 +747,8 @@ class SlideshowDirector:
     def _note_filters(self, filters: SlideshowFilters) -> None:
         self._filters = filters
         self._slideshows_moved()
+        if self._fun_time is None and filters.portrait != filters.landscape:
+            self.two_screens.put_the_slideshow_on(PORTRAIT if filters.portrait else LANDSCAPE)
 
     def pause_or_play_the_room(self) -> None:
         if self._fun_time is None:

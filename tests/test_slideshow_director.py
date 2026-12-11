@@ -1060,6 +1060,20 @@ def test_a_slideshow_opening_on_the_monitor_core_is_on_sends_core_to_the_other(
     assert director.two_screens.core_on() == PORTRAIT
 
 
+@pytest.mark.parametrize(("opened_on", "kept", "monitor", "cores"), [
+    (LANDSCAPE, SlideshowFilters(landscape=False), PORTRAIT_MONITOR, LANDSCAPE),
+    (PORTRAIT, SlideshowFilters(portrait=False), LANDSCAPE_MONITOR, PORTRAIT)])
+def test_a_slideshow_left_with_one_orientation_trades_monitors_with_core_to_reach_its_own(
+        slideshows, opened_on, kept, monitor, cores):
+    director, _host, made = slideshows()
+    director.open([("a.png", "image", "g1", None)], orientation=opened_on)
+
+    made[0].actions.filters_changed(kept)
+
+    assert _placed(made[0]) == (_on(monitor), True)
+    assert director.two_screens.core_on() == cores
+
+
 def test_a_switch_moves_the_slideshow_up_to_the_monitor_core_left(slideshows):
     director, _host, made = slideshows()
     director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)

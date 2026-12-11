@@ -198,7 +198,7 @@ def test_a_tick_asks_comfyui_only_inside_the_read_it_hands_off(qtbot, tmp_path):
     comfyui.fetch_history.return_value = {}
     comfyui.foreign_backlog.return_value = None
     comfyui.executing_prompts.return_value = []
-    comfyui.foreign_queue.return_value = ForeignQueue(running=[], pending=[])
+    comfyui.foreign_queue.return_value = ForeignQueue(running=[], pending=[], names=())
     view._client = view._jobs._client = comfyui
     for job in view._jobs.all_jobs:
         job._client = comfyui

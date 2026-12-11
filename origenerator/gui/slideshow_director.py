@@ -1408,9 +1408,9 @@ class SlideshowDirector:
         for surface in self.surfaces():
             surface.note_enhancing(statuses, frames)
 
-    def note_queue(self, items, foreign_total: int) -> None:
+    def note_queue(self, items, foreign: tuple[str | None, ...]) -> None:
         for slideshow in self.surfaces():
-            slideshow.shown.set_queue(items, foreign_total)
+            slideshow.shown.set_queue(items, foreign)
 
     def show_his_words(self, words: str) -> None:
         if self._slideshow is not None:

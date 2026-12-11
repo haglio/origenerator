@@ -49,6 +49,7 @@ from origenerator.slideshow import SlideshowFilters
 from origenerator.trash import Trash
 from tests.alert_windows import message_of, open_alerts
 from tests.comfyui_folders import SUITE_FOLDERS
+from tests.foreign_jobs import job_names, said_by
 from tests.gallery_view_support import (
     _NO_MOD,
     _REROLL_HISTORY,
@@ -796,25 +797,27 @@ def _waiting_view(qtbot, tmp_path, backlog):
 
 
 def test_a_run_stuck_behind_another_app_says_how_much_is_ahead(qtbot, tmp_path):
-    view, _client = _waiting_view(qtbot, tmp_path, backlog=3)
+    view, _client = _waiting_view(qtbot, tmp_path, backlog=job_names(3))
 
     view._poll()
 
-    assert _viewport_of(view)._image_label.text() == "Waiting on 3 jobs from another app"
+    assert said_by(_viewport_of(view)._image_label) == "Waiting on 3 jobs from another app"
+    assert _viewport_of(view).toolTip() == "job 0\njob 1\njob 2"
 
 
 def test_the_wait_text_follows_the_queue_as_it_drains(qtbot, tmp_path):
-    view, client = _waiting_view(qtbot, tmp_path, backlog=3)
+    view, client = _waiting_view(qtbot, tmp_path, backlog=job_names(3))
     view._poll()
 
-    client.foreign_backlog = MagicMock(return_value=1)
+    client.foreign_backlog = MagicMock(return_value=job_names(1))
     view._poll()
 
-    assert _viewport_of(view)._image_label.text() == "Waiting on 1 job from another app"
+    assert said_by(_viewport_of(view)._image_label) == "Waiting on 1 job from another app"
+    assert _viewport_of(view).toolTip() == "job 0"
 
 
 def test_a_queue_of_the_users_own_jobs_leaves_the_plain_waiting_note(qtbot, tmp_path):
-    view, _client = _waiting_view(qtbot, tmp_path, backlog=0)
+    view, _client = _waiting_view(qtbot, tmp_path, backlog=job_names(0))
 
     view._poll()
 
@@ -826,7 +829,7 @@ def test_a_queue_of_the_users_own_jobs_leaves_the_plain_waiting_note(qtbot, tmp_
 def test_a_run_waiting_out_the_minute_after_an_image_says_when_it_starts(
         qtbot, tmp_path, monkeypatch):
     clear_of_a_rollover = 0.5
-    view, _client = _waiting_view(qtbot, tmp_path, backlog=0)
+    view, _client = _waiting_view(qtbot, tmp_path, backlog=job_names(0))
     waiting, = view._live_jobs.values()
     monkeypatch.setattr(view._jobs, "starts_at",
                         lambda prompt_id: time.monotonic() + 42 + clear_of_a_rollover
@@ -856,7 +859,7 @@ def test_start_now_on_the_job_queue_starts_the_video_waiting_out_the_minute(qtbo
 
 
 def test_a_streamed_frame_ends_the_wait_text(qtbot, tmp_path):
-    view, client = _waiting_view(qtbot, tmp_path, backlog=3)
+    view, client = _waiting_view(qtbot, tmp_path, backlog=job_names(3))
     view._poll()
     job = next(iter(view._live_jobs.values()))
     client.preview_image.emit(job.prompt_id, _png_bytes())
@@ -2429,7 +2432,7 @@ def test_a_row_standing_in_for_an_image_waits_in_front_of_the_videos(qtbot, tmp_
 class _QueueClient(ComfyUIClient):
     def __init__(self, foreign=None, fail=None):
         super().__init__(folders=SUITE_FOLDERS)
-        self._foreign = foreign if foreign is not None else ForeignQueue(running=[], pending=[])
+        self._foreign = foreign if foreign is not None else ForeignQueue(running=[], pending=[], names=())
         self._fail = fail
         self.cleared = 0
 
@@ -2441,7 +2444,7 @@ class _QueueClient(ComfyUIClient):
             raise self._fail
         self.cleared += 1
         gone = self._foreign.total
-        self._foreign = ForeignQueue(running=[], pending=[])
+        self._foreign = ForeignQueue(running=[], pending=[], names=())
         return gone
 
 
@@ -2453,7 +2456,7 @@ def _queue_view(qtbot, client):
 
 
 def test_the_strip_names_another_apps_queue_before_generate_is_pressed(qtbot):
-    client = _QueueClient(ForeignQueue(running=["r"], pending=["a", "b"]))
+    client = _QueueClient(ForeignQueue(running=["r"], pending=["a", "b"], names=("job 0", "job 1", "job 2")))
     view = _queue_view(qtbot, client)
 
     view._poll()
@@ -2477,19 +2480,19 @@ def test_an_unreadable_queue_claims_nothing_rather_than_a_stale_count(qtbot):
         def foreign_queue(self):
             raise OSError("connection refused")
 
-    view = _queue_view(qtbot, _QueueClient(ForeignQueue(running=[], pending=["a"])))
+    view = _queue_view(qtbot, _QueueClient(ForeignQueue(running=[], pending=["a"], names=("job 0",))))
     view._poll()
     assert not view.job_queue.view._clear.isHidden()
 
     view._client = Wedged()
     view._poll()
 
-    assert view.job_queue.now()[1] == 0
+    assert view.job_queue.now()[1] == ()
     assert view.job_queue.view._clear.isHidden()
 
 
 def test_clearing_wipes_the_other_apps_jobs_off_comfyui(qtbot, monkeypatch):
-    client = _QueueClient(ForeignQueue(running=["r"], pending=["a", "b"]))
+    client = _QueueClient(ForeignQueue(running=["r"], pending=["a", "b"], names=("job 0", "job 1", "job 2")))
     view = _queue_view(qtbot, client)
     view._poll()
     _answer_confirmation(monkeypatch, QMessageBox.StandardButton.Yes)
@@ -2502,7 +2505,7 @@ def test_clearing_wipes_the_other_apps_jobs_off_comfyui(qtbot, monkeypatch):
 
 
 def test_clearing_can_be_declined_at_the_prompt(qtbot, monkeypatch):
-    client = _QueueClient(ForeignQueue(running=[], pending=["a"]))
+    client = _QueueClient(ForeignQueue(running=[], pending=["a"], names=("job 0",)))
     view = _queue_view(qtbot, client)
     view._poll()
     _answer_confirmation(monkeypatch, QMessageBox.StandardButton.No)
@@ -2513,7 +2516,7 @@ def test_clearing_can_be_declined_at_the_prompt(qtbot, monkeypatch):
 
 
 def test_the_prompt_says_how_many_jobs_go(qtbot):
-    client = _QueueClient(ForeignQueue(running=["r"], pending=["a", "b"]))
+    client = _QueueClient(ForeignQueue(running=["r"], pending=["a", "b"], names=("job 0", "job 1", "job 2")))
     view = _queue_view(qtbot, client)
     view._poll()
     asked = []
@@ -2532,7 +2535,7 @@ def _questions_asked(monkeypatch):
 
 
 def test_the_prompt_says_what_the_user_queued_is_left_alone(qtbot, monkeypatch):
-    client = _QueueClient(ForeignQueue(running=["r"], pending=["a"]))
+    client = _QueueClient(ForeignQueue(running=["r"], pending=["a"], names=("job 0", "job 1")))
     view = _queue_view(qtbot, client)
     view._poll()
     asked = _questions_asked(monkeypatch)
@@ -2546,7 +2549,7 @@ def test_the_prompt_says_what_the_user_queued_is_left_alone(qtbot, monkeypatch):
 
 
 def test_a_failed_clear_is_surfaced_not_swallowed(qtbot, alerts_answered_by):
-    client = _QueueClient(ForeignQueue(running=[], pending=["a"]),
+    client = _QueueClient(ForeignQueue(running=[], pending=["a"], names=("job 0",)),
                           fail=OSError("ComfyUI is not responding"))
     view = _queue_view(qtbot, client)
     view._poll()
@@ -2560,7 +2563,7 @@ def test_a_failed_clear_is_surfaced_not_swallowed(qtbot, alerts_answered_by):
 
 
 def test_a_cleared_queue_blanks_the_bar_without_waiting_for_a_poll(qtbot):
-    client = _QueueClient(ForeignQueue(running=[], pending=["a", "b"]))
+    client = _QueueClient(ForeignQueue(running=[], pending=["a", "b"], names=("job 0", "job 1")))
     view = _queue_view(qtbot, client)
     view._poll()
     view.job_queue.confirm_clear = lambda total: True

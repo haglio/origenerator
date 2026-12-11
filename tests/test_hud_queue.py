@@ -9,7 +9,7 @@ import pytest
 from funestra.hud import HUD_ALPHA, Hud, load_font, text_width
 from funestra.satellite_hud import ELLIPSIS, WORD_PAD, map_block_width
 from PIL import Image, ImageDraw
-from shared_ui.palette import RED, TEXT_PRIMARY, YELLOW
+from shared_ui.palette import BLUE_LIGHT, RED, TEXT_PRIMARY, YELLOW
 from shared_ui.spacing import BUTTON_ICON_INSET
 from shared_ui.type_scale import SIZE_TINY
 
@@ -33,6 +33,7 @@ from origenerator.gui.hud_queue import (
 )
 from origenerator.gui.inflight import InFlightItem, RunReading
 from origenerator.workflows import derived_size
+from tests.foreign_jobs import job_names
 
 
 def _item(key="j1", caption="Alpha Workflow \u203a a paper kite", status="queued", **kw):
@@ -48,7 +49,7 @@ def _item(key="j1", caption="Alpha Workflow \u203a a paper kite", status="queued
 
 
 def test_another_apps_backlog_alone_draws_its_head_and_no_empty_line_under_it():
-    image, _targets = _painted(queue_section([], 3))
+    image, _targets = _painted(queue_section([], job_names(3)))
 
     assert _inked(image.crop((0, 0, image.width, _FRAME)))
     assert not _inked(image.crop((0, _FRAME, image.width, image.height))), (
@@ -57,10 +58,10 @@ def test_another_apps_backlog_alone_draws_its_head_and_no_empty_line_under_it():
 
 def test_the_job_queue_keeps_one_size_whatever_is_in_flight():
     sizes = {queue_section(items, foreign).size() for items, foreign in (
-        ([], 0),
-        ([], 3),
-        ([_item("running-one", status="running", started_at=0.0, typical_seconds=30)], 0),
-        ([_item(f"j{index}", typical_seconds=30) for index in range(7)], 2),
+        ([], ()),
+        ([], job_names(3)),
+        ([_item("running-one", status="running", started_at=0.0, typical_seconds=30)], ()),
+        ([_item(f"j{index}", typical_seconds=30) for index in range(7)], job_names(2)),
     )}
 
     assert len(sizes) == 1, (
@@ -72,7 +73,7 @@ def test_the_job_queue_fits_the_width_the_hud_already_has():
     long_line = [_item("j1", caption="Alpha Workflow \u203a " + "a paper kite " * 40,
                        typical_seconds=30)]
 
-    assert queue_section(long_line, 0).size()[0] == 0
+    assert queue_section(long_line, ()).size()[0] == 0
 
 
 def _inked(image) -> bool:
@@ -82,7 +83,7 @@ def _inked(image) -> bool:
 def test_every_job_in_flight_is_a_row_of_its_own():
     section = queue_section([_item("running-one", status="running", job_kind="Image",
                                    typical_seconds=30),
-                             _item("waiting-one", job_kind="Video", typical_seconds=600)], 0)
+                             _item("waiting-one", job_kind="Video", typical_seconds=600)], ())
 
     assert [line.key for line in section.drawn] == ["running-one", "waiting-one"]
     assert section.drawn[1].lead == "~10 min"
@@ -93,7 +94,7 @@ def test_a_long_queue_words_only_the_rows_the_hud_draws(monkeypatch):
     monkeypatch.setattr(hud_queue, "queue_lead_tooltip",
                         lambda item: worded.append(item.key) or "")
 
-    section = queue_section([_item(f"j{index}", typical_seconds=30) for index in range(40)], 0,
+    section = queue_section([_item(f"j{index}", typical_seconds=30) for index in range(40)], (),
                             first=10)
 
     assert [line.key for line in section.drawn] == [f"j{index}" for index in range(10, 10 + ROWS)]
@@ -105,7 +106,7 @@ def test_a_long_queue_words_only_the_rows_the_hud_draws(monkeypatch):
 def test_the_job_being_made_leads_the_block_with_its_frame_and_its_clock():
     section = queue_section([_item("running-one", status="running", frame=b"jpeg",
                                    started_at=0.0, typical_seconds=30,
-                                   progress=(5, 20))], 0)
+                                   progress=(5, 20))], ())
 
     assert section.leader.key == "running-one"
     assert section.leader.frame == b"jpeg"
@@ -114,7 +115,7 @@ def test_the_job_being_made_leads_the_block_with_its_frame_and_its_clock():
 
 
 def test_a_video_waiting_at_the_head_of_the_line_leads_the_block():
-    section = queue_section([_item("waiting-one", job_kind="Video")], 0)
+    section = queue_section([_item("waiting-one", job_kind="Video")], ())
 
     assert section.leader.key == "waiting-one"
     assert section.idle_note == ""
@@ -125,13 +126,13 @@ CLEAR_OF_A_ROLLOVER = 0.5
 
 def test_a_video_waiting_out_the_minute_after_an_image_says_when_it_starts():
     section = queue_section([_item("waiting-one", job_kind="Video",
-                                   starts_at=time.monotonic() + 42 + CLEAR_OF_A_ROLLOVER)], 0)
+                                   starts_at=time.monotonic() + 42 + CLEAR_OF_A_ROLLOVER)], ())
 
     assert section.leader.wait == "Starts in 0:43"
 
 
 def test_with_nothing_of_ours_in_flight_the_block_names_another_apps_backlog():
-    section = queue_section([], 3)
+    section = queue_section([], job_names(3))
 
     assert section.leader is None
     assert section.idle_note == "3 jobs from another app are queued on ComfyUI"
@@ -143,17 +144,17 @@ def _painted(section, width=400):
 
 
 def test_our_job_waiting_behind_another_apps_leaves_the_block_to_that_apps_jobs():
-    section = queue_section([_item("ours", foreign_ahead=1)], 1)
+    section = queue_section([_item("ours", foreign_ahead=job_names(1))], job_names(1))
 
     assert section.leader is None
     assert section.idle_note == "1 job from another app is queued on ComfyUI"
     assert [line.key for line in section.drawn] == ["ours"]
 
 
-@pytest.mark.parametrize("ours", [[], [_item("ours", foreign_ahead=1)]],
+@pytest.mark.parametrize("ours", [[], [_item("ours", foreign_ahead=job_names(1))]],
                          ids=["nothing of ours", "ours waiting behind it"])
 def test_another_apps_jobs_get_the_bar_whether_or_not_we_have_jobs(ours):
-    image, _targets = _painted(queue_section(ours, 1))
+    image, _targets = _painted(queue_section(ours, job_names(1)))
 
     top_edge = [image.getpixel((x, 10))[3] for x in range(20, 200, 10)]
     assert all(top_edge), "the bar's top edge runs along the block's top"
@@ -165,7 +166,7 @@ def _posted(targets) -> list[str]:
 
 def test_a_video_waiting_out_the_minute_offers_start_now_beside_its_countdown():
     section = queue_section([_item("waiting-one", job_kind="Video",
-                                   starts_at=time.monotonic() + 42 + CLEAR_OF_A_ROLLOVER)], 0)
+                                   starts_at=time.monotonic() + 42 + CLEAR_OF_A_ROLLOVER)], ())
 
     _image, targets = _painted(section)
 
@@ -177,13 +178,13 @@ def test_start_now_is_offered_only_while_a_countdown_runs():
     for leader in (_item("running-one", status="running", started_at=0.0, typical_seconds=30),
                    _item("waiting-one", job_kind="Video"),
                    _item("due-one", job_kind="Video", starts_at=time.monotonic() - 1)):
-        _image, targets = _painted(queue_section([leader], 0))
+        _image, targets = _painted(queue_section([leader], ()))
         assert START_NOW not in _posted(targets)
 
 
 def test_a_row_carries_the_button_that_throws_its_job_away():
     section = queue_section([_item("j1", cancel=lambda: None),
-                             _item("j2", cancel=lambda: None, populating=True)], 0)
+                             _item("j2", cancel=lambda: None, populating=True)], ())
 
     _image, targets = _painted(section)
 
@@ -195,7 +196,7 @@ def test_a_row_carries_the_button_that_throws_its_job_away():
 
 def test_a_row_leads_with_an_up_and_a_down_arrow_ahead_of_its_shield():
     section = queue_section([_item("j1", cancel=lambda: None, shield=lambda _on: None,
-                                   move_up=None, move_down=lambda: None)], 0)
+                                   move_up=None, move_down=lambda: None)], ())
 
     _image, targets = _painted(section)
 
@@ -211,7 +212,7 @@ def test_a_row_leads_with_an_up_and_a_down_arrow_ahead_of_its_shield():
 def test_a_rows_shield_sits_just_left_of_its_cancel_lit_while_shielded():
     section = queue_section([_item("j1", cancel=lambda: None, shield=lambda _on: None,
                                    shielded=True),
-                             _item("j2", cancel=lambda: None, shield=lambda _on: None)], 0)
+                             _item("j2", cancel=lambda: None, shield=lambda _on: None)], ())
 
     _image, targets = _painted(section)
 
@@ -225,7 +226,7 @@ def test_a_rows_shield_sits_just_left_of_its_cancel_lit_while_shielded():
 
 def test_a_rows_shield_and_cancel_are_grayed_where_its_job_cannot_take_them():
     section = queue_section([_item("j1"), _item("j2", cancel=lambda: None,
-                                                shield=lambda _on: None)], 0)
+                                                shield=lambda _on: None)], ())
 
     _image, targets = _painted(section)
 
@@ -238,7 +239,7 @@ def test_a_rows_shield_and_cancel_are_grayed_where_its_job_cannot_take_them():
 def test_the_block_stacks_shield_all_over_cancel_all_at_the_right_end_of_its_top_line():
     section = queue_section([_item("j1", status="running", cancel=lambda: None,
                                    shield=lambda _on: None),
-                             _item("j2", cancel=lambda: None, shield=lambda _on: None)], 0)
+                             _item("j2", cancel=lambda: None, shield=lambda _on: None)], ())
 
     image, targets = _painted(section)
 
@@ -272,7 +273,7 @@ def test_a_usual_line_reads_in_full_across_the_portrait_satellites_hud(monkeypat
     width = map_block_width("portrait")
     section = queue_section([_item("j1", status="running", typical_seconds=30),
                              _item("j2", job_kind="Video", typical_seconds=600,
-                                   cancel=lambda: None, shield=lambda _on: None)], 0)
+                                   cancel=lambda: None, shield=lambda _on: None)], ())
 
     _image, targets = _painted(section, width)
 
@@ -283,7 +284,7 @@ def test_a_usual_line_reads_in_full_across_the_portrait_satellites_hud(monkeypat
 
 
 def test_with_nothing_of_ours_in_flight_shield_all_and_cancel_all_are_left_off():
-    _image, targets = _painted(queue_section([], 3))
+    _image, targets = _painted(queue_section([], job_names(3)))
 
     assert not {SHIELD_ALL, CANCEL_ALL} & set(_posted(targets)), (
         "the user's answer for the Job Queue, and so here beside another app's backlog")
@@ -296,8 +297,8 @@ def _brightest(image, rect) -> int:
 
 def test_shield_all_is_grayed_out_while_no_job_is_left_for_it_to_shield():
     shielded = _item("j1", status="running", shield=lambda _on: None, shielded=True)
-    grayed = queue_section([shielded, _item("j2")], 0)
-    lit = queue_section([shielded, _item("j2", shield=lambda _on: None)], 0)
+    grayed = queue_section([shielded, _item("j2")], ())
+    lit = queue_section([shielded, _item("j2", shield=lambda _on: None)], ())
 
     for section, dim in ((grayed, True), (lit, False)):
         image, targets = _painted(section)
@@ -318,7 +319,7 @@ def test_shield_all_shows_the_shield_and_then_its_word(monkeypatch):
         real_draw_icon(image, name, rect, ink)
 
     monkeypatch.setattr(hud_queue, "draw_icon", draw_icon)
-    section = queue_section([_item("j1", status="running", shield=lambda _on: None)], 0)
+    section = queue_section([_item("j1", status="running", shield=lambda _on: None)], ())
 
     image, targets = _painted(section)
 
@@ -342,7 +343,7 @@ def test_a_row_starts_with_the_icon_of_what_its_job_makes(monkeypatch):
     monkeypatch.setattr(hud_queue, "draw_icon", draw_icon)
     section = queue_section([_item("j1", status="running", job_kind="Flick"),
                              _item("j2", job_kind="Video"), _item("j3", job_kind="Enhance"),
-                             _item("j4", job_kind="Training")], 0)
+                             _item("j4", job_kind="Training")], ())
 
     _image, targets = _painted(section)
 
@@ -359,8 +360,8 @@ def test_a_row_starts_with_the_icon_of_what_its_job_makes(monkeypatch):
 
 
 def test_cancel_all_is_grayed_out_while_no_job_can_be_canceled():
-    grayed = queue_section([_item("j1", status="running"), _item("j2")], 0)
-    lit = queue_section([_item("j1", status="running"), _item("j2", cancel=lambda: None)], 0)
+    grayed = queue_section([_item("j1", status="running"), _item("j2")], ())
+    lit = queue_section([_item("j1", status="running"), _item("j2", cancel=lambda: None)], ())
 
     for section, dim in ((grayed, True), (lit, False)):
         image, targets = _painted(section)
@@ -371,7 +372,7 @@ def test_cancel_all_is_grayed_out_while_no_job_can_be_canceled():
 
 
 def test_a_row_is_a_way_into_the_folder_its_job_will_land_in():
-    section = queue_section([_item("j1")], 0)
+    section = queue_section([_item("j1")], ())
 
     _image, targets = _painted(section)
 
@@ -398,7 +399,7 @@ def _head(section) -> tuple[Image.Image, tuple]:
 
 def test_until_a_frame_streams_the_head_shows_what_its_job_is_made_from(tmp_path):
     start = _png(tmp_path / "start.png", RED[:3])
-    section = queue_section([_item("j1", status="running", source_image=start)], 0)
+    section = queue_section([_item("j1", status="running", source_image=start)], ())
 
     image, head = _head(section)
 
@@ -421,7 +422,7 @@ def _icons_pasted(monkeypatch) -> list:
 
 def _dots_under_the_rows(pasted, line) -> list[bool]:
     pasted.clear()
-    _image, targets = _painted(queue_section(line, 0))
+    _image, targets = _painted(queue_section(line, ()))
     last_row_foot = max(y + height for (_x, y, _w, height), button in targets
                         if button.command.startswith(f"{OPEN}|"))
     return [frame[1] >= last_row_foot for name, frame in pasted if name == "more"]
@@ -440,7 +441,7 @@ def test_three_dots_under_the_rows_say_the_line_runs_on_past_the_rows_drawn(monk
 
 def test_the_three_dots_under_the_rows_are_drawn_the_size_the_map_draws_its_own(monkeypatch):
     pasted = _icons_pasted(monkeypatch)
-    _painted(queue_section([_item(f"j{number}") for number in range(ROWS + 1)], 0))
+    _painted(queue_section([_item(f"j{number}") for number in range(ROWS + 1)], ()))
 
     assert [frame[2:] for name, frame in pasted if name == "more"] == [(ELLIPSIS, ELLIPSIS)], (
         "the three dots under the rows are drawn in a frame of funestra's ELLIPSIS, the figure the"
@@ -476,7 +477,7 @@ def test_a_source_video_whose_prompt_was_edited_stands_in_parentheses_at_the_hea
 
 
 def test_the_word_that_throws_a_job_away_is_drawn_in_the_huds_own_ink():
-    section = queue_section([_item("j1", cancel=lambda: None)], 0)
+    section = queue_section([_item("j1", cancel=lambda: None)], ())
 
     image, _targets = _painted(section)
 
@@ -484,7 +485,7 @@ def test_the_word_that_throws_a_job_away_is_drawn_in_the_huds_own_ink():
 
 
 class _Host:
-    def __init__(self, items, foreign=0):
+    def __init__(self, items, foreign=()):
         self.hud_queue = (items, foreign)
         self.moved = []
         self.cleared = 0
@@ -508,7 +509,7 @@ class _Host:
         self.menus.append(key)
 
 
-def _pointer_over(items, foreign=0):
+def _pointer_over(items, foreign=()):
     host = _Host(items, foreign)
     pointer = QueuePointer(host)
     _painted(queue_section(items, foreign, first=pointer.first, drop_at=pointer.drop,
@@ -607,7 +608,7 @@ class TestThePointerOnTheBlock:
         assert opened == ["j1"]
 
     def test_clear_drops_another_apps_work(self):
-        pointer, host = _pointer_over([], 3)
+        pointer, host = _pointer_over([], job_names(3))
 
         pointer.press(*_middle_of(pointer, CLEAR))
 
@@ -623,7 +624,7 @@ class TestThePointerOnTheBlock:
 
     def test_start_now_sits_under_the_bar_and_clear_keeps_the_bars_row(self):
         pointer, _host = _pointer_over([_item("v1", job_kind="Video",
-                                              starts_at=time.monotonic() + 42 + CLEAR_OF_A_ROLLOVER)], 3)
+                                              starts_at=time.monotonic() + 42 + CLEAR_OF_A_ROLLOVER)], job_names(3))
         frame_x, _y, frame_width, _h = pointer.where(f"{FRAME}|v1")
         start_x, start_y, _w, _h = pointer.where(START_NOW)
         _x, clear_y, _w, _h = pointer.where(CLEAR)
@@ -743,7 +744,7 @@ def test_a_press_on_the_heads_frame_opens_its_folder():
 
 
 def test_a_rows_cancel_pads_its_word_as_every_hud_word_button_does():
-    section = queue_section([_item("j1", cancel=lambda: None)], 0)
+    section = queue_section([_item("j1", cancel=lambda: None)], ())
 
     _image, targets = _painted(section)
 
@@ -755,7 +756,7 @@ def test_nothing_the_job_queue_draws_lets_the_slideshow_show_through_the_hud(tmp
     not_yet_made = tmp_path / "not yet made.png"
     section = queue_section([_item("j1", status="running", progress=(3, 10),
                                    pass_progress=(1, 4)),
-                             _item("j2", folder_thumbnails=[not_yet_made] * 4)], 0)
+                             _item("j2", folder_thumbnails=[not_yet_made] * 4)], ())
     painted = JobQueueFile(tmp_path / "portrait_hud.json", "portrait").of(section)
     hud = Hud(painted.width + 40, painted.height + 20)
     painted.paint(hud.image, 10, 10, painted.width, None)
@@ -859,10 +860,29 @@ def test_a_long_queue_looks_for_the_source_images_of_the_rows_it_draws_alone(mon
     items = [_item(f"j{index}", source_image=f"frame_{index}.png [output]", typical_seconds=30)
              for index in range(40)]
 
-    section = queue_section(items, 0, first=10)
+    section = queue_section(items, (), first=10)
     section.thumbnails()
 
     assert sorted(set(looked_for)) == sorted(
         ["frame_0.png [output]", *(f"frame_{index}.png [output]" for index in range(10, 14))]), (
         "a slideshow's HUD builds its Job Queue each time it hears its Funestra, and looking for "
         "the source image of all forty waiting jobs on the disk held the window's thread")
+
+
+def test_the_huds_line_about_another_apps_jobs_names_each_one_on_hover():
+    _image, targets = _painted(queue_section([], ("backfill audio", None)))
+
+    assert [button.tooltip for _rect, button in targets if not button.command] == [
+        "backfill audio\n(no name)"]
+
+
+def test_the_hud_lights_its_words_for_another_apps_jobs():
+    lit, _targets = _painted(queue_section([], job_names(2)))
+    unlit, _targets = _painted(queue_section([_item("his")], ()))
+
+    assert _has(lit, BLUE_LIGHT)
+    assert not _has(unlit, BLUE_LIGHT)
+
+
+def _has(image, color) -> bool:
+    return any(pixel[:3] == tuple(color) for _count, pixel in image.convert("RGB").getcolors(1 << 24))

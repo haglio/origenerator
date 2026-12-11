@@ -29,7 +29,7 @@ def places_on_this_computer(old_audio: Path | None) -> Places:
 
 def asked_of_comfyui(places: Places) -> AskedOfComfyUI:
     api = ComfyUIApi(config.COMFYUI_HOST, config.COMFYUI_PORT, folders=ComfyFolders(
-        config.COMFYUI_INPUT_DIR, places.output, places.temp))
+        config.COMFYUI_INPUT_DIR, places.output, places.temp), job_name="backfill audio")
     return AskedOfComfyUI(api, Machine(api.base_url, "audio for videos"), places.output.run)
 
 

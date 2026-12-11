@@ -9,10 +9,11 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QEnterEvent
 from PySide6.QtWidgets import QApplication
 
-from origenerator.gui.inflight import InFlightItem, RunReading, cancel_tooltip, foreign_queue_text
+from origenerator.gui.inflight import InFlightItem, RunReading, cancel_tooltip
 from origenerator.gui.inflight_tile import InFlightTile
 from origenerator.gui.item_type_icon import ItemTypeIcon
 from origenerator.gui.tile_rules import SELECTED
+from tests.foreign_jobs import job_names, said_by
 
 
 def _png_bytes(color=(200, 50, 50)):
@@ -110,9 +111,10 @@ def test_update_item_refreshes_caption_frame_and_stage_in_place(qtbot):
 
 
 def test_tile_names_another_apps_hold_instead_of_a_bare_queued(qtbot):
-    tile = InFlightTile(_item(status="queued", foreign_ahead=2))
+    tile = InFlightTile(_item(status="queued", foreign_ahead=job_names(2)))
     qtbot.addWidget(tile)
-    assert tile._status_scrim.text() == "Waiting on 2 jobs from another app", (
+    assert tile.toolTip() == "job 0\njob 1"
+    assert said_by(tile._status_scrim) == "Waiting on 2 jobs from another app", (
         "a bare Queued is the mystery: queued after what? Another app's jobs are the part nothing "
         "else in this app explains")
 
@@ -137,7 +139,7 @@ def test_the_countdown_advances_between_polls(qtbot):
 
 
 def test_a_queue_of_the_users_own_jobs_says_nothing_extra(qtbot):
-    tile = InFlightTile(_item(status="queued", foreign_ahead=0))
+    tile = InFlightTile(_item(status="queued", foreign_ahead=()))
     qtbot.addWidget(tile)
     assert tile._status_scrim.text() == "Queued…", (
         "a wait on the user's own queue is no mystery")
@@ -262,11 +264,6 @@ def test_an_enhancement_on_its_way_offers_no_corner_icons(qtbot):
         "an enhancement is no item of its own, so there is nothing to favorite or trash")
 
 
-def test_foreign_queue_text_counts_the_whole_of_somebody_elses_queue():
-    assert foreign_queue_text(6) == "6 jobs from another app are queued on ComfyUI"
-    assert foreign_queue_text(1) == "1 job from another app is queued on ComfyUI"
-    assert foreign_queue_text(0) is None
-    assert foreign_queue_text(None) is None
 
 
 

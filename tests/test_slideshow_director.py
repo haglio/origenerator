@@ -317,8 +317,8 @@ class FakeSessionsFunestra:
     def __init__(self) -> None:
         self.queue_set = None
 
-    def set_queue(self, items, foreign_total):
-        self.queue_set = (list(items), foreign_total)
+    def set_queue(self, items, foreign):
+        self.queue_set = (list(items), foreign)
 
 
 class FakeRect:
@@ -1925,7 +1925,7 @@ def test_a_slideshow_for_a_side_the_session_still_plays_waits_for_the_session_to
 def test_a_slideshow_handed_to_a_sessions_funestra_opens_with_what_is_in_flight(slideshows):
     host = FakeHost()
     waiting = _being_made("g-waiting", frame=None)
-    host.queue = ([waiting], 3)
+    host.queue = ([waiting], ("backfill audio", None, None))
     gallery_pane = FakeGalleryPane(collections={ALL_PORTRAIT: [_row("g4")]})
     director, _host, made = slideshows(
         host, gallery_pane=gallery_pane,
@@ -1933,7 +1933,7 @@ def test_a_slideshow_handed_to_a_sessions_funestra_opens_with_what_is_in_flight(
 
     director.fill_the_region(PORTRAIT)
 
-    assert made[0].actions.queue_now() == ([waiting], 3)
+    assert made[0].actions.queue_now() == ([waiting], ("backfill audio", None, None))
 
 
 def test_what_is_in_flight_reaches_a_slideshow_on_a_sessions_funestra(slideshows):
@@ -1943,9 +1943,9 @@ def test_what_is_in_flight_reaches_a_slideshow_on_a_sessions_funestra(slideshows
     director.fill_the_region(PORTRAIT)
     waiting = _being_made("g-waiting", frame=None)
 
-    director.note_queue([waiting], 2)
+    director.note_queue([waiting], ("backfill audio", None))
 
-    assert made[0].shown.queue_set == ([waiting], 2)
+    assert made[0].shown.queue_set == ([waiting], ("backfill audio", None))
 
 
 def test_a_region_already_holding_a_slideshow_is_left_alone(slideshows):
@@ -2396,12 +2396,12 @@ def test_nothing_to_play_opens_no_slideshow_at_all(slideshows):
 def test_the_queue_block_comes_up_filled_rather_than_blank(slideshows):
     host = FakeHost()
     waiting = _being_made("g-waiting", frame=None)
-    host.queue = ([waiting], 3)
+    host.queue = ([waiting], ("backfill audio", None, None))
     director, _host, made = slideshows(host)
 
     director.open([("a.png", "image", "g1", None)])
 
-    assert made[0].actions.queue_now() == ([waiting], 3)
+    assert made[0].actions.queue_now() == ([waiting], ("backfill audio", None, None))
 
 
 def test_the_blocks_clear_drops_another_apps_work(slideshows):

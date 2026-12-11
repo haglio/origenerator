@@ -44,7 +44,7 @@ def main(argv=None) -> int:
         print("re-run with --apply to generate them")
         return 0
 
-    client = ComfyUIClient(folders=COMFYUI_FOLDERS)
+    client = ComfyUIClient(folders=COMFYUI_FOLDERS, job_name="remake unenhanced images")
     done = failed = 0
     for i, row in enumerate(rows, 1):
         workflow = WORKFLOW_REGISTRY[row["workflow_name"]]

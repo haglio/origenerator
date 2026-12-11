@@ -26,7 +26,7 @@ def test_the_job_queue_told_of_the_same_jobs_again_tells_no_one(qtbot):
     queue.update()
     queue.update()
 
-    assert told == [(["a", "b"], 0)], (
+    assert told == [(["a", "b"], ())], (
         "the gallery asks after every poll, every second and a half, and each telling "
         "builds every Satellite's HUD again on the window's thread")
 
@@ -39,14 +39,14 @@ def test_the_job_queue_tells_of_a_job_that_moved_on(qtbot):
     progress[0] = (2, 10)
     queue.update()
 
-    assert told == [(["a"], 0), (["a"], 0)]
+    assert told == [(["a"], ()), (["a"], ())]
 
 
 def test_the_job_queue_tells_of_another_apps_jobs_coming_and_going(qtbot):
     queue, told = _told(qtbot, lambda **_kw: [])
     queue.update()
 
-    queue.take_foreign(ForeignQueue(running=[], pending=["theirs"]))
+    queue.take_foreign(ForeignQueue(running=[], pending=["theirs"], names=("job 0",)))
     queue.update()
 
-    assert told == [([], 0), ([], 1)]
+    assert told == [([], ()), ([], ("job 0",))]

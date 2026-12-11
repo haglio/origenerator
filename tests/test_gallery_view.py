@@ -2963,11 +2963,11 @@ def test_the_poll_fetch_asks_only_what_each_jobs_state_deserves():
 
         def foreign_backlog(self, prompt_id):
             calls.append(("backlog", prompt_id))
-            return 2
+            return ("job 0", "job 1")
 
         def foreign_queue(self):
             calls.append(("queue", None))
-            return ForeignQueue(running=[], pending=[])
+            return ForeignQueue(running=[], pending=[], names=())
 
         def executing_prompts(self):
             calls.append(("executing", None))
@@ -2980,7 +2980,7 @@ def test_the_poll_fetch_asks_only_what_each_jobs_state_deserves():
     assert calls == [("history", "q1"), ("backlog", "q1"),
                      ("history", "r1"), ("executing", None), ("queue", None)]
     assert set(facts.histories) == {"q1", "r1"}
-    assert facts.backlogs == {"q1": 2}
+    assert facts.backlogs == {"q1": ("job 0", "job 1")}
     assert facts.executing == {"q1"}
 
 
@@ -3015,7 +3015,7 @@ def test_a_poll_of_many_waiting_jobs_reads_comfyui_s_queue_once(monkeypatch):
 
     assert len(asked) == 1, asked
     assert facts.histories == {}
-    assert facts.backlogs == {"q1": 0, "q2": 0, "q3": 0}
+    assert facts.backlogs == {"q1": (), "q2": (), "q3": ()}
     assert facts.executing == {"r1"}
     assert facts.foreign.total == 0
 
@@ -3026,7 +3026,7 @@ def test_the_poll_asks_nothing_of_what_comfyui_is_making_while_no_job_waits_ther
             return {}
 
         def foreign_queue(self):
-            return ForeignQueue(running=[], pending=[])
+            return ForeignQueue(running=[], pending=[], names=())
 
         def executing_prompts(self):
             raise AssertionError("asked with nothing waiting on the server")

@@ -87,6 +87,7 @@ from origenerator.gui.gallery_view_parts import Shared
 from origenerator.gui.generate_button import GenerateButton
 from origenerator.gui.generate_tab import TYPICAL_TIME, GenerateTab
 from origenerator.gui.generation_drag import generation_mime
+from origenerator.gui.inflight import WaitNote
 from origenerator.gui.label_cells import LabelCell
 from origenerator.gui.look_training_controller import LookTrainingController
 from origenerator.gui.mini_toc import MiniToc
@@ -817,8 +818,8 @@ def test_a_wait_text_already_on_show_is_not_painted_again(tab):
     painted = []
     tab._viewport.show_message = lambda text, **_kwargs: painted.append(text)
 
-    tab.watch_folder("k", None, note="Loading the model")
-    tab.show_live_wait("Loading the model")
+    tab.watch_folder("k", None, note=WaitNote("Loading the model"))
+    tab.show_live_wait(WaitNote("Loading the model"))
 
     assert painted == ["Loading the model"]
 

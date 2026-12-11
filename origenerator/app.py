@@ -29,7 +29,7 @@ from origenerator.boot_steps import (
     boot_steps,
     hosted_boot_steps,
 )
-from origenerator.branch_session import shown_as
+from origenerator.branch_session import comfyui_job_name, shown_as
 
 _CLIENT_ID_KEY = "comfyui_client_id"
 
@@ -600,6 +600,7 @@ def _boot_and_run(app, app_args, preview) -> int:
         host=COMFYUI_HOST, port=COMFYUI_PORT,
         client_id=resolve_comfyui_client_id(app_state),
         folders=COMFYUI_FOLDERS,
+        job_name=comfyui_job_name(),
     )
 
     from origenerator.gui.loading_screen import LoadingCanceled

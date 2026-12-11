@@ -31,10 +31,11 @@ class ComfyUIClient(QThread):
     preview_image = Signal(str, bytes)
 
     def __init__(self, host: str = "127.0.0.1", port: int = 8188,
-                 client_id: str | None = None, parent=None, *, folders: ComfyFolders):
+                 client_id: str | None = None, parent=None, *, folders: ComfyFolders,
+                 job_name: str | None = None):
         super().__init__(parent)
         # ComfyUI sends a job's messages only to the websocket client id that submitted it.
-        self.api = ComfyUIApi(host, port, client_id, folders=folders)
+        self.api = ComfyUIApi(host, port, client_id, folders=folders, job_name=job_name)
         self._running = False
         self._loop = None
         self._task = None
@@ -76,7 +77,7 @@ class ComfyUIClient(QThread):
     def executing_prompts(self) -> set[str]:
         return self.api.executing_prompts()
 
-    def foreign_backlog(self, prompt_id: str) -> int | None:
+    def foreign_backlog(self, prompt_id: str) -> tuple[str | None, ...] | None:
         return self.api.foreign_backlog(prompt_id)
 
     def foreign_queue(self) -> ForeignQueue:

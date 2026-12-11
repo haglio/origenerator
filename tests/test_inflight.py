@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import pytest
+from shared_ui.colors import BLUE_LIGHT
 
 from origenerator.gallery.collection import ENHANCED_KEY, Glyph, collection
 from origenerator.gui.generation_job import JobState
 from origenerator.gui.inflight import (
     InFlightItem,
     RunReading,
+    around_the_foreign_jobs,
     cancel_tooltip,
     clear_queue_tooltip,
+    foreign_jobs_tooltip,
     foreign_queue_text,
     leading_job,
     queue_lead_mark,
@@ -20,7 +23,9 @@ from origenerator.gui.inflight import (
     stop_populate_text,
     stop_populate_tooltip,
 )
+from origenerator.gui.lit_foreign_jobs import lit_foreign_jobs
 from origenerator.media import ItemType, icon_name
+from tests.foreign_jobs import job_names
 
 
 def _item(**over) -> InFlightItem:
@@ -34,7 +39,7 @@ def _item(**over) -> InFlightItem:
 def test_the_first_job_leads_the_left_part_unless_another_apps_jobs_are_ahead_of_it():
     ours = _item()
     assert leading_job([ours, _item(key="p2")]) is ours
-    assert leading_job([_item(foreign_ahead=1), _item(key="p2")]) is None
+    assert leading_job([_item(foreign_ahead=job_names(1)), _item(key="p2")]) is None
     assert leading_job([]) is None
 
 
@@ -168,12 +173,12 @@ def test_the_menu_carries_the_act_the_button_has_no_room_for():
 def test_a_wait_on_the_users_own_jobs_earns_no_line():
     assert queue_wait_text(None) is None, (
         "a line about a wait on the user's own jobs would send them hunting for jobs that are theirs")
-    assert queue_wait_text(0) is None
+    assert queue_wait_text(()) is None
 
 
 def test_a_wait_on_another_app_counts_its_jobs_and_says_job_or_jobs():
-    assert queue_wait_text(1) == "Waiting on 1 job from another app"
-    assert queue_wait_text(4) == "Waiting on 4 jobs from another app"
+    assert queue_wait_text(("backfill audio",)) == "Waiting on 1 job from another app"
+    assert queue_wait_text(("a", "b", None, "d")) == "Waiting on 4 jobs from another app"
 
 
 def test_a_video_waiting_out_the_minute_after_an_image_counts_down_to_its_start():
@@ -201,8 +206,25 @@ def test_a_row_that_is_not_a_job_yet_says_it_is_not_in_the_line():
 
 
 def test_the_line_to_read_before_pressing_generate_counts_the_foreign_queue():
-    assert foreign_queue_text(None) is None
-    assert foreign_queue_text(0) is None
-    assert foreign_queue_text(1) == "1 job from another app is queued on ComfyUI", (
+    assert foreign_queue_text(()) is None
+    assert foreign_queue_text(("backfill audio",)) == "1 job from another app is queued on ComfyUI", (
         "ComfyUI is shared, and can hold work this session never launched")
-    assert foreign_queue_text(6) == "6 jobs from another app are queued on ComfyUI"
+    assert foreign_queue_text(("a",) * 6) == "6 jobs from another app are queued on ComfyUI"
+
+
+def test_hovering_over_the_other_apps_jobs_lists_each_one_by_its_name():
+    assert foreign_jobs_tooltip(("backfill audio", None, 'Demo for "new I2V workflow"')) == (
+        'backfill audio\n(no name)\nDemo for "new I2V workflow"'), (
+        "a job queued by a program older than names says so rather than vanishing from the list")
+
+
+def test_only_the_words_for_the_other_apps_jobs_are_lit():
+    said = foreign_queue_text(("backfill audio", None))
+
+    assert around_the_foreign_jobs(said, ("backfill audio", None)) == (
+        "", "2 jobs from another app", " are queued on ComfyUI")
+    assert BLUE_LIGHT.name() in lit_foreign_jobs(said, ("backfill audio", None))
+
+
+def test_a_line_about_his_own_jobs_is_left_unlit():
+    assert lit_foreign_jobs("Starts in 0:43", ()) == "Starts in 0:43"

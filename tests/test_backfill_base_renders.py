@@ -511,7 +511,7 @@ def test_the_tool_reports_what_it_would_do_and_touches_nothing(tmp_path, capsys)
 
 def test_the_tool_folds_each_repair_into_the_row_it_belongs_to(tmp_path, monkeypatch):
     db = _repairable_db(tmp_path)
-    monkeypatch.setattr(backfill_tool, "ComfyUIClient", lambda folders: object())
+    monkeypatch.setattr(backfill_tool, "ComfyUIClient", lambda folders, job_name: object())
     monkeypatch.setattr(backfill_tool, "render_base_now",
                         lambda client, workflow, params: [_file("base.png")])
 
@@ -536,7 +536,7 @@ def test_a_run_stopped_partway_keeps_what_it_folded_and_offers_only_the_rest(
             raise KeyboardInterrupt
         return [_file("base.png")]
 
-    monkeypatch.setattr(backfill_tool, "ComfyUIClient", lambda folders: object())
+    monkeypatch.setattr(backfill_tool, "ComfyUIClient", lambda folders, job_name: object())
     monkeypatch.setattr(backfill_tool, "render_base_now", stopped_on_the_second)
 
     with pytest.raises(KeyboardInterrupt):
@@ -551,7 +551,7 @@ def test_a_run_stopped_partway_keeps_what_it_folded_and_offers_only_the_rest(
 def test_the_tool_reports_a_repair_that_produced_nothing_rather_than_folding_it(
         tmp_path, monkeypatch, capsys):
     db = _repairable_db(tmp_path)
-    monkeypatch.setattr(backfill_tool, "ComfyUIClient", lambda folders: object())
+    monkeypatch.setattr(backfill_tool, "ComfyUIClient", lambda folders, job_name: object())
     monkeypatch.setattr(backfill_tool, "render_base_now",
                         lambda client, workflow, params: [])
 

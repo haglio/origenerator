@@ -41,6 +41,7 @@ from origenerator.gui.inflight import (
     cancel_tooltip,
     clear_queue_tooltip,
     first_movable,
+    foreign_jobs_tooltip,
     foreign_queue_text,
     jobs_to_cancel,
     jobs_to_shield,
@@ -54,6 +55,7 @@ from origenerator.gui.inflight import (
     shield_every_job,
     starting_row_text,
 )
+from origenerator.gui.lit_foreign_jobs import lit_foreign_jobs
 from origenerator.gui.progress_bar import BAR_HEIGHT, ProgressBar
 from origenerator.gui.queue_row_menu import picks_cancel_below
 from origenerator.gui.queue_thumbs import QueueThumbs
@@ -136,6 +138,7 @@ class RunningPreview(OpensAFolder, QWidget):
         under_the_bar = QHBoxLayout(self._under_the_bar)
         under_the_bar.setContentsMargins(0, 0, 0, 0)
         under_the_bar.setSpacing(_HALVES_GAP)
+        self._said = ""
         self._caption = QLabel()
         self._caption.setObjectName("mutedLabel")
         self._caption.setWordWrap(True)
@@ -156,15 +159,17 @@ class RunningPreview(OpensAFolder, QWidget):
 
         self.show_item(None)
 
-    def show_foreign(self, text: str):
-        self._caption.setText(text)
+    def show_foreign(self, text: str, foreign: tuple[str | None, ...] = ()):
+        self._said = text
+        self._caption.setText(lit_foreign_jobs(text, foreign))
+        self._caption.setToolTip(foreign_jobs_tooltip(foreign))
         self._under_the_bar.setVisible(bool(text) or self._item is None)
         if self._item is None:
             self._progress.show_progress("", None)
             self._progress.setVisible(bool(text))
 
     def status_text(self) -> str:
-        return self._caption.text() or (
+        return self._said or (
             self._progress.caption() if self._item is not None else ""
         )
 
@@ -481,15 +486,15 @@ class JobQueueView(QWidget):
     def keys(self) -> list[str]:
         return [row.key for row in self.rows()]
 
-    def set_items(self, items: list, foreign_queued: int = 0):
+    def set_items(self, items: list, foreign: tuple[str | None, ...] = ()):
         leader = leading_job(items)
         self._running.show_item(leader)
-        self._clear.setVisible(bool(foreign_queued))
-        self._clear.setToolTip(clear_queue_tooltip(foreign_queued))
+        self._clear.setVisible(bool(foreign))
+        self._clear.setToolTip(clear_queue_tooltip(len(foreign)))
         free_half = ""
         if leader is None:
-            free_half = foreign_queue_text(foreign_queued) or ""
-            self._running.show_foreign(free_half)
+            free_half = foreign_queue_text(foreign) or ""
+            self._running.show_foreign(free_half, foreign)
         self._hint.setVisible(not items)
         self._for_all.setVisible(bool(items))
         self._running.setVisible(bool(items) or bool(free_half))

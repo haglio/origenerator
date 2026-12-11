@@ -486,6 +486,17 @@ folder of those names that a save created would read to its startup repair as
 every image having vanished from a folder that still holds files. Removing
 them is safe only once no checkout that old can be started.
 
+## Every job queued on ComfyUI says what it is
+
+Every job this repo's code hands ComfyUI carries a short name saying what the
+work is and who asked for it (`ComfyUIApi(job_name=...)`), and a connection
+with no name refuses to submit (`Unnamed`): the Job Queue lists the jobs of
+other programs by those names when he hovers over its line about them (his
+request, 2026-12-11). So a script an agent writes to make demo jobs for a new
+workflow names them `Demo for "<the session's title>"`, and a new program
+that queues work gives itself a name the same way; a job with none shows as
+"(no name)".
+
 ## Generate on a site's image asks the site, in a Chrome nobody sees
 
 A site's image whose site has an image page named in the settings all of

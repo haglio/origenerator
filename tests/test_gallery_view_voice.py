@@ -196,7 +196,7 @@ class _VoiceSurface:
         self.locked = locked
         return True
 
-    def set_queue(self, items, foreign_queued=0):
+    def set_queue(self, items, foreign=()):
         self.queued = list(items)
 
     def holds(self, prompt_id):

@@ -98,9 +98,12 @@ from origenerator.gui.how_many import GenerateWithHowMany, HowManyDropdown
 from origenerator.gui.inflight import (
     ALREADY_MAKING_ONE_TIP,
     CANCEL_TEXT,
+    WaitNote,
     cancel_tooltip,
+    foreign_jobs_tooltip,
 )
 from origenerator.gui.item_area import ItemArea
+from origenerator.gui.lit_foreign_jobs import lit_foreign_jobs
 from origenerator.gui.lora_offers import LoraOffers
 from origenerator.gui.metadata_section import MetadataSection, wrappable
 from origenerator.gui.mini_toc import (
@@ -176,7 +179,7 @@ _FLOOR_CAP = 330
 
 _MODIFIED_MESSAGE = "(not yet generated with modifications)"
 
-_WAITING_NOTE = "Waiting for preview…"
+_WAITING_NOTE = WaitNote("Waiting for preview…")
 
 _MODIFY_BATCH_GUARD = "Rewrite the prompt first"
 
@@ -186,7 +189,7 @@ class _BeingMade(NamedTuple):
     key: str | None
     row: dict | None
     shown_before: dict | None
-    note: str | None = None
+    note: WaitNote | None = None
     source: Combination | None = None
 
 
@@ -1355,7 +1358,7 @@ class GenerateTab(DropZones):
         return self._being_made.key if self._being_made is not None else None
 
     def watch_folder(self, key: str, being_made: dict | None, frame: bytes | None = None,
-                     note: str | None = None, made_from: Combination | None = None):
+                     note: WaitNote | None = None, made_from: Combination | None = None):
         self._become_the_item_being_made(key, being_made)
         if frame:
             self.show_live_frame(frame)
@@ -1397,12 +1400,13 @@ class GenerateTab(DropZones):
         self._being_made = made._replace(note=None, source=None)
         self._viewport.show_frame(frame, generation=prompt_id or _prompt_id_of(made))
 
-    def show_live_wait(self, note: str | None):
-        made, text = self._being_made, note or _WAITING_NOTE
-        if made is None or text == made.note:
+    def show_live_wait(self, note: WaitNote | None):
+        made, note = self._being_made, note or _WAITING_NOTE
+        if made is None or note == made.note:
             return
-        self._being_made = made._replace(note=text, source=None)
-        self._viewport.show_message(text, live=True)
+        self._being_made = made._replace(note=note, source=None)
+        self._viewport.show_message(lit_foreign_jobs(note.text, note.foreign), live=True,
+                                    tooltip=foreign_jobs_tooltip(note.foreign))
 
     def is_awaiting_frame(self) -> bool:
         return self._being_made is not None and self._being_made.note is not None

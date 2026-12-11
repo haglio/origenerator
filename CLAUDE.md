@@ -606,9 +606,12 @@ as. That one rule replaced three patches that each kept one kind of item's
 name, after the word change of 2026-12-06 renamed every image from a site
 and the user answered "an item's name in Origenerator shouldn't be connected
 to the picture vs image issue. fix the design of the code" (2026-12-09).
-The one rename left is an item named before the image it was made from had
-landed: it is not recorded while an image is in progress and its own source
-image cannot be found yet, so it takes its folder's code once the image has.
+A name is recorded the first time it is shown, a tile still being made
+included, so an item named before the image it was made from had landed
+keeps that name, and pointing an item at another start image keeps it too
+(his ruling, 2026-12-10: "once an item receives a name, it should never
+change names ever again"). A run deleted before it made anything was never
+an item, so deleting it forgets its number (`Database.delete_generation`).
 
 A preview writes to the production library's records, so a branch that
 changes how stored rows are read is checked against those records before the

@@ -19,6 +19,7 @@ from origenerator.gui.combination import (
     plus_width,
 )
 from origenerator.gui.looping_preview import fit_size, play_gray_in, put_down
+from origenerator.gui.not_made import not_made_pixmap
 from origenerator.gui.queue_thumbs import fitted_cell
 
 _HEIGHT_SHARE = 0.8
@@ -149,7 +150,7 @@ class CombinationView(QWidget):
             if target is not None:
                 self._movie.setScaledSize(target)
         if self._video_to_pick:
-            self.video_label.setPixmap(icon_pixmap("question", side, TEXT_MUTED))
+            self.video_label.setPixmap(not_made_pixmap(QSize(side, side)))
         for label in (self.image_label, self.video_label):
             label.setFixedWidth(side)
         self.plus_label.setPixmap(icon_pixmap("plus", plus_width(side), TEXT_MUTED))

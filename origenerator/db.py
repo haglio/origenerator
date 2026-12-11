@@ -15,6 +15,7 @@ from origenerator.db_schema import SCHEMA, create
 from origenerator.db_seed_uses import NewSeedUse, SeedUseStore
 from origenerator.db_trash import TrashStore
 from origenerator.db_unstarted_asks import UnstartedAskStore
+from origenerator.output_files import produced_output
 
 
 class Database:
@@ -150,7 +151,10 @@ class Database:
         return self.generations.highest_id_issued()
 
     def delete_generation(self, prompt_id: str):
-        return self.generations.delete_generation(prompt_id)
+        row = self.generations.get_generation(prompt_id)
+        self.generations.delete_generation(prompt_id)
+        if row is not None and not produced_output(row):
+            self.item_numbers.forget_item_numbers([prompt_id])
 
     def restore_generation(self, row: dict):
         return self.generations.restore_generation(row)

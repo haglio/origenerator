@@ -53,9 +53,11 @@ def test_an_item_still_being_made_already_wears_the_name_it_keeps(db):
 def test_a_run_canceled_before_it_finished_leaves_its_number_to_the_next_item(db):
     finished = _image("gen-one", 1)
     canceled = _image("gen-two", 2, status="pending", output_files=None)
+    db.insert_rows([{**canceled, "workflow_json": "{}"}])
     names = ItemNames(db)
     names.take([canceled, finished], [], {})
 
+    db.delete_generation("gen-two")
     names.take([_image("gen-three", 3), finished], [], {})
 
     assert names.of("gen-three") == f"{_code(finished)} 001", (
@@ -199,3 +201,44 @@ def test_an_item_made_after_a_saved_word_changed_is_named_by_its_folder_as_it_re
     names.take([newcomer, reworded], [], {})
 
     assert names.of("gen-two") == f"{_code(newcomer)} 000"
+
+
+def _video_from(prompt_id: str, id_: int, start_image: str) -> dict:
+    return {
+        "id": id_, "prompt_id": prompt_id, "workflow_name": "wan22_i2v",
+        "workflow_version": "v1", "status": "completed", "source": "generated", "seed": id_,
+        "params_json": json.dumps({"positive_prompt": "made up dance", "seed": id_,
+                                   "input_image": start_image}),
+        "output_files": json.dumps([{"filename": f"{prompt_id}.mp4", "subfolder": ""}]),
+    }
+
+
+def test_a_video_named_before_its_start_image_landed_keeps_that_name(db):
+    image_on_its_way = _image("gen-image", 1, status="running", output_files=None)
+    video = _video_from("gen-video", 2, "gen-image.png")
+    waiting = [video, image_on_its_way]
+    names = ItemNames(db)
+    names.take(waiting, [], gallery.start_frame_index(waiting))
+    first_name = names.of("gen-video")
+
+    landed = [video, _image("gen-image", 1)]
+    names.take(landed, [], gallery.start_frame_index(landed))
+
+    assert first_name
+    assert names.of("gen-video") == first_name, (
+        "once an item receives a name, it never changes names (his ruling, 2026-12-10)")
+
+
+def test_pointing_a_video_at_another_start_image_keeps_its_name(db):
+    video = _video_from("gen-video", 2, "missing in downloads.jpg")
+    names = ItemNames(db)
+    names.take([video], [], {})
+    first_name = names.of("gen-video")
+
+    pointed = {**video, "params_json": video["params_json"].replace(
+        "missing in downloads.jpg", "found in the library.jpg")}
+    after_a_restart = ItemNames(db)
+    after_a_restart.take([pointed], [], {})
+
+    assert _code(pointed) != _code(video), "pointing it elsewhere moves the video to another folder"
+    assert after_a_restart.of("gen-video") == first_name

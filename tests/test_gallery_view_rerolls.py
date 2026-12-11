@@ -1584,10 +1584,20 @@ def test_a_turn_whose_change_would_make_an_image_already_made_shows_that_image_f
     assert (_generate_offered(exchange), exchange._made_of(0).item) == (False, "already")
 
 
-def test_a_requests_generate_writes_the_library_once(qtbot, tmp_path):
+def test_a_requests_generate_writes_the_library_once(qtbot, tmp_path, monkeypatch):
     view = _tab_asked_for_two_cats(qtbot, tmp_path)
-    written = []
-    view._db.when_changed(lambda: written.append(1))
+    written, reading = [], []
+    prepare = view.library.prepare
+
+    def preparing_off_the_window_thread(*args):
+        reading.append(True)
+        try:
+            return prepare(*args)
+        finally:
+            reading.pop()
+
+    monkeypatch.setattr(view.library, "prepare", preparing_off_the_window_thread)
+    view._db.when_changed(lambda: reading or written.append(1))
 
     view._on_generate_requested("sdxl_t2i", [{"seed": 9, "positive_prompt": "two cats"}])
 

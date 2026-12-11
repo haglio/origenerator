@@ -9,7 +9,6 @@ from origenerator.gallery.non_ai import recorded_title
 from origenerator.gallery.output import stems_made_as
 from origenerator.gallery.tree import rows_with_a_folder
 from origenerator.row_readings import RowReadings
-from origenerator.stored_params import parse_params
 from origenerator.trash_collection import trash_items
 
 
@@ -58,9 +57,8 @@ class ItemNames:
                 folders[folder_of(row)].append(row["prompt_id"])
         recorded = self._numbers.list_item_numbers()
         numbering = number_items(folders, recorded)
-        on_its_way = _named_for_now(rows, source_image_of)
         changed = {prompt_id: item for prompt_id, item in numbering.items()
-                   if recorded.get(prompt_id) != item and prompt_id not in on_its_way}
+                   if recorded.get(prompt_id) != item}
         names = {prompt_id: item_name(item) for prompt_id, item in numbering.items()}
         names.update({row["prompt_id"]: title for row in rows
                       if (title := recorded_title(row)) is not None})
@@ -87,18 +85,6 @@ class ItemNames:
 
     def prompt_id_of(self, name: str) -> str | None:
         return self._wearing.get(name)
-
-
-def _named_for_now(rows: list[dict], source_image_of) -> set[str]:
-    in_progress = {row["prompt_id"] for row in rows if gallery.is_in_progress(row)}
-    if not in_progress:
-        return in_progress
-    return in_progress | {row["prompt_id"] for row in rows
-                          if _made_from_an_image(row) and source_image_of(row) is None}
-
-
-def _made_from_an_image(row: dict) -> bool:
-    return bool(parse_params(row.get("params_json")).get("input_image"))
 
 
 def _videos_of_starting_frames(rows: list[dict], held_rows: list[dict],

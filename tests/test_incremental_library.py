@@ -92,7 +92,7 @@ def test_an_image_landing_works_out_again_only_the_folders_of_what_it_touches(tm
     snapshot = LibrarySnapshot(rows, previous=snapshot)
     names.take(snapshot.rows, snapshot.held_rows, snapshot.image_index, snapshot.readings)
 
-    assert names.of("vid-late") != before, "the video waiting on the image moves to its folder"
+    assert names.of("vid-late") == before, "the video waiting on the image keeps its name"
     assert sorted(worked_out) == ["late", "vid-late"], (
         "an image landing adds its frames to the image index; only the rows that look one of "
         "them up, and the row that changed, are worked out again")

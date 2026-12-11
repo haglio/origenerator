@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import chain
 
+from app_support.comfy_file_refs import frame_name
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 from shared_ui.flow_layout import FlowLayout
@@ -11,8 +12,10 @@ from shared_ui.spacing import GAP_MEDIUM
 
 from origenerator.content import as_sentence, item_words, non_ai_clip_heading
 from origenerator.gallery import (
+    images_named_among,
     item_type_of,
     media_type_of_row,
+    parse_params,
     source_image_of,
     start_images_among,
     videos_from_source_image,
@@ -20,13 +23,16 @@ from origenerator.gallery import (
     was_taken_from,
 )
 from origenerator.gallery.non_ai import alternate_versions, started_from_no_image
+from origenerator.gallery.output import frame_names_of
 from origenerator.gui.change_tip import change_tip
 from origenerator.gui.collapsible_section import CollapsibleSection
 from origenerator.gui.source_tile import SourceTile
 from origenerator.gui.trash_box import TILE_GAP, place_tiles
+from origenerator.kept_for_the_same_rows import KeptForTheSameRows
 from origenerator.media import MediaType
 from origenerator.output_files import produced_output
 from origenerator.voice.dictation import words_of
+from origenerator.workflows.pose_transfer import STRUCTURE_IMAGE, is_on
 
 
 def _is_request(record: dict | None) -> bool:
@@ -52,6 +58,26 @@ TRIMMED_FROM = "Trimmed from"
 TRIMMED_INTO = "Trimmed into"
 FULL_VIDEO = "Full video"
 ALTERNATE_VERSION_OF = "Alternate version of"
+STRUCTURE_IMAGE_HEADING = "Structure image"
+USED_AS_STRUCTURE_IMAGE_FOR = "Used as Structure image for"
+
+
+def structure_image_named_by(row: dict) -> str | None:
+    params = parse_params(row.get("params_json"))
+    return params.get(STRUCTURE_IMAGE) if is_on(params) else None
+
+
+def _by_structure_image(items: list[dict]) -> dict[str, list[dict]]:
+    by_name: dict[str, list[dict]] = {}
+    for item in items:
+        named = structure_image_named_by(item)
+        if named:
+            by_name.setdefault(frame_name(named), []).append(item)
+    return by_name
+
+
+_BY_STRUCTURE_IMAGE: KeptForTheSameRows[list[dict], dict[str, list[dict]]] = (
+    KeptForTheSameRows(lists_kept=4))
 
 
 def animated_using_settings_of(lender: dict) -> str:
@@ -133,6 +159,7 @@ class RelatedMedia(QWidget):
         self._animations = _LinkRow(self._movie_of)
         self._trims = _LinkRow(self._movie_of)
         self._versions = _LinkRow(self._movie_of)
+        self._structures = _LinkRow(self._movie_of)
         for row in self._rows():
             row.activated.connect(self.link_clicked)
             rows.addWidget(row)
@@ -171,7 +198,23 @@ class RelatedMedia(QWidget):
             self._name_of, self._trashed())
         self._versions.show_links([(ALTERNATE_VERSION_OF, version) for version in alternates],
                                   self._name_of, self._trashed())
+        self._structures.show_links(
+            self._structure_links(row, (image_rows, held, *in_the_library_and_held)),
+            self._name_of, self._trashed())
         self._follow_the_rows()
+
+    @staticmethod
+    def _structure_links(row: dict, lists: tuple[list[dict], ...]) -> list[tuple[str, dict]]:
+        images, held_images = lists[:2]
+        named = structure_image_named_by(row)
+        structure = images_named_among(images)(named) or images_named_among(held_images)(named)
+        here = [(STRUCTURE_IMAGE_HEADING, structure)] if structure is not None else []
+        if media_type_of_row(row) != MediaType.IMAGE:
+            return here
+        return here + [(USED_AS_STRUCTURE_IMAGE_FOR, item)
+                       for items in lists
+                       for name in frame_names_of(row.get("output_files"))
+                       for item in _BY_STRUCTURE_IMAGE.of(items, _by_structure_image).get(name, [])]
 
     def folds(self) -> dict[str, bool]:
         return {LINKS: self._section.is_collapsed()}
@@ -183,7 +226,7 @@ class RelatedMedia(QWidget):
 
     def _rows(self) -> tuple[_LinkRow, ...]:
         return (self._requests, self._batch_modified, self._animations, self._trims,
-                self._versions)
+                self._versions, self._structures)
 
     def clear(self) -> None:
         for row in self._rows():

@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QPushButton, QWidget
 from shared_ui.colors import TEXT_SECONDARY
 from shared_ui.copied import show_the_check_mark
 from shared_ui.icons import CANVAS, icon_pixmap
-from shared_ui.spacing import BUTTON_ICON_INSET, BUTTON_PAD_H_TIGHT
 
 from origenerator.gui.kept_room import kept_room_while_hidden
+from origenerator.gui.square_buttons import square
 
 HIDE_AFTER_LEAVING_MS = 150
 
@@ -19,9 +19,8 @@ class IconButton(QPushButton):
         super().__init__(parent)
         self.setObjectName(name)
         self.setIcon(icon)
-        self.setIconSize(QSize(14, 14))
+        square(self)
         self.setToolTip(tooltip)
-        self.setStyleSheet(f"padding: {BUTTON_ICON_INSET}px {BUTTON_PAD_H_TIGHT}px;")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
 

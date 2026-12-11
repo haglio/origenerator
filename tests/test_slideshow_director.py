@@ -2967,6 +2967,18 @@ def test_a_lock_held_on_a_video_in_standalone_is_counted_in_fun_times_watch_stat
     assert [counts["locks"] for counts in load_watch_stats(stats).values()] == [1]
 
 
+def test_a_lock_on_a_video_the_slideshow_plays_by_its_path_is_counted(tmp_path, monkeypatch):
+    stats = tmp_path / "watch_stats.json"
+    monkeypatch.setattr(slideshow_lock, "WATCH_STATS", stats)
+
+    video = tmp_path / "v1.mp4"
+    video.write_bytes(b"")
+
+    slideshow_lock.count_the_lock(video)
+
+    assert [counts["locks"] for counts in load_watch_stats(stats).values()] == [1]
+
+
 def test_a_lock_the_session_is_told_of_is_left_to_the_session_to_count(
         slideshows, tmp_path, monkeypatch):
     stats = tmp_path / "watch_stats.json"

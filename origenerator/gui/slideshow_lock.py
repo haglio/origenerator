@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import NamedTuple
 
 from funestra.watch_stats import record_watch_event, watch_stats_path
@@ -12,8 +13,8 @@ from origenerator.osr2 import SHARED_STATE_DIR
 WATCH_STATS = watch_stats_path(SHARED_STATE_DIR)
 
 
-def count_the_lock(video: str) -> None:
-    record_watch_event(WATCH_STATS, video, "lock")
+def count_the_lock(video: str | Path) -> None:
+    record_watch_event(WATCH_STATS, str(video), "lock")
 
 
 class LockedOn(NamedTuple):

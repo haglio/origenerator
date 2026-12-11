@@ -41,6 +41,24 @@ def test_a_comfyui_not_up_yet_is_said_once_and_never_warned_of(qtbot, caplog, mo
     assert [level for level, _ in said] == [logging.INFO]
     assert "not answering" in said[0][1]
 
+def test_a_comfyui_too_busy_to_answer_a_ping_keeps_its_connection(qtbot, monkeypatch):
+    import websockets  # noqa: PLC0415
+    monkeypatch.setattr(comfyui_client, "RECONNECT_S", 0.01)
+    asked = []
+
+    def connect(url, **options):
+        asked.append(options)
+        raise OSError("refused")
+
+    monkeypatch.setattr(websockets, "connect", connect)
+    client = ComfyUIClient(host="127.0.0.1", port=a_free_port(), folders=SUITE_FOLDERS)
+    client.start()
+    wait_until(lambda: asked, pump=QApplication.processEvents)
+    client.stop()
+    client.wait()
+
+    assert asked[0].get("ping_interval", "pinged") is None
+
 def test_parse_ws_executing_none_signals_completion():
     client = ComfyUIClient.__new__(ComfyUIClient)
     messages = []

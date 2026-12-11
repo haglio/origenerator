@@ -116,7 +116,7 @@ class GenerationJob(QObject):
         self._last_stage = ""
         self._last_preview: bytes | None = None
         self._started_at: float | None = None
-        self._foreign_ahead: int | None = None
+        self._foreign_ahead: tuple[str | None, ...] | None = None
 
     @property
     def state(self) -> JobState:
@@ -163,10 +163,10 @@ class GenerationJob(QObject):
         return self._started_at
 
     @property
-    def foreign_ahead(self) -> int | None:
+    def foreign_ahead(self) -> tuple[str | None, ...] | None:
         return self._foreign_ahead
 
-    def take_backlog(self, foreign_ahead: int | None) -> None:
+    def take_backlog(self, foreign_ahead: tuple[str | None, ...] | None) -> None:
         self._foreign_ahead = foreign_ahead if self._state == JobState.QUEUED else None
 
     def take_executing(self, executing: bool) -> None:

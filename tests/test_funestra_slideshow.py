@@ -1153,7 +1153,7 @@ def _published_with_core(qtbot, tmp_path, *, minimized: bool):
     tmp_path.mkdir(exist_ok=True)
     core = _Core(minimized=minimized)
     slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(core_window=lambda: core))
-    slideshow.shown.set_queue([_inflight("j1")], 0)
+    slideshow.shown.set_queue([_inflight("j1")], ())
     return _published_foot(slideshow)
 
 
@@ -1177,11 +1177,11 @@ def test_a_slideshow_on_a_sessions_funestra_leaves_the_job_queue_off_its_hud_whi
 def test_the_job_queues_painted_file_goes_once_core_comes_into_view(qtbot, tmp_path):
     core = _Core(minimized=True)
     slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(core_window=lambda: core))
-    slideshow.shown.set_queue([_inflight("j1")], 0)
+    slideshow.shown.set_queue([_inflight("j1")], ())
     painted = Path(_published_foot(slideshow).file)
 
     core._minimized = False
-    slideshow.shown.set_queue([_inflight("j1")], 0)
+    slideshow.shown.set_queue([_inflight("j1")], ())
 
     assert _published_foot(slideshow) is None
     assert not painted.exists()

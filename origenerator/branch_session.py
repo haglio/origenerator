@@ -14,6 +14,10 @@ def is_branch_session(environ=os.environ) -> bool:
     return environ.get(ENV_FLAG) == "1"
 
 
+def comfyui_job_name(environ=os.environ) -> str:
+    return "Origenerator preview" if is_branch_session(environ) else "Origenerator"
+
+
 def the_librarys_checkout(roots: tuple[Path, ...] | None = None) -> Path:
     return siblings.project_dir("origenerator", haglio_settings.project_roots() if roots is None else roots)
 

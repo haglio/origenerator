@@ -92,7 +92,8 @@ def the_default_animation_settings_window(*, pause_or_play=None):
             AcceptedSettings(),
             pinned=action_settings.pinned_settings),
         look,
-        _launcher(db, ComfyUIClient(host=COMFYUI_HOST, port=COMFYUI_PORT, folders=COMFYUI_FOLDERS)),
+        _launcher(db, ComfyUIClient(host=COMFYUI_HOST, port=COMFYUI_PORT, folders=COMFYUI_FOLDERS,
+                                    job_name="default animation settings samples")),
         make_loop=lambda sample: gallery.make_animated_preview(sample, OUTPUT_PLACES, THUMB_DIR),
         pause_or_play=pause_or_play or omnipause.pause_or_play,
     )

@@ -33,16 +33,16 @@ def read_foreign_queue(client) -> ForeignQueue | None:
         return client.foreign_queue()
     except Exception as e:
         logger.debug("Could not read ComfyUI's queue: %s", e)
-        return ForeignQueue(running=[], pending=[])
+        return ForeignQueue(running=[], pending=[], names=())
 
 
-def _as_shown(items: list, foreign_total: int) -> tuple:
-    return foreign_total, tuple(
+def _as_shown(items: list, foreign: tuple[str | None, ...]) -> tuple:
+    return foreign, tuple(
         tuple(value for value in vars(item).values() if not callable(value)) for item in items)
 
 
 class ShownJobQueue(QObject):
-    changed = Signal(object, int)
+    changed = Signal(object, object)
 
     def __init__(self, jobs, client, *, starting, in_flight: Callable[..., list],
                  listed: Callable[[], tuple[JobRows, list]], asks_over: QWidget,
@@ -55,7 +55,7 @@ class ShownJobQueue(QObject):
         self._listed = listed
         self._asks_over = asks_over
         self._cursor = cursor
-        self._foreign = ForeignQueue(running=[], pending=[])
+        self._foreign = ForeignQueue(running=[], pending=[], names=())
         self._told_of: tuple | None = None
         self.view = JobQueueView()
         self.view.move_requested.connect(jobs.move)
@@ -79,20 +79,20 @@ class ShownJobQueue(QObject):
             self.update()
         return replace(item, cancel=cancel_and_redraw)
 
-    def now(self) -> tuple[list, int]:
+    def now(self) -> tuple[list, tuple[str | None, ...]]:
         listed, requests = self._listed()
         items = (self.items(listed, requests) if listed.holds_all(self._jobs.queue_order)
                  else self.items())
-        return items, self._foreign.total
+        return items, self._foreign.names
 
     def update(self, items=None) -> None:
         items = self.items() if items is None else items
-        shown = _as_shown(items, self._foreign.total)
+        shown = _as_shown(items, self._foreign.names)
         if shown == self._told_of:
             return
         self._told_of = shown
-        self.view.set_items(items, self._foreign.total)
-        self.changed.emit(items, self._foreign.total)
+        self.view.set_items(items, self._foreign.names)
+        self.changed.emit(items, self._foreign.names)
 
     def take_foreign(self, queue: ForeignQueue | None) -> None:
         if queue is not None:

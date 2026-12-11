@@ -10,6 +10,7 @@ from shared_ui.preview import Preview
 from origenerator.branch_session import (
     ENV_FLAG,
     THIS_CHECKOUT,
+    comfyui_job_name,
     is_branch_session,
     production_checkout,
     shown_as,
@@ -78,3 +79,8 @@ def test_a_new_previews_first_click_shows_the_snapshots_an_earlier_preview_left(
 
     primary = _REPO_ROOT.parents[2]
     assert Path(report.value("images")) == primary / "state" / "origenerator_launcher.screen" / "preview"
+
+
+def test_a_previews_jobs_on_comfyui_are_named_apart_from_productions():
+    assert comfyui_job_name({ENV_FLAG: "1"}) == "Origenerator preview"
+    assert comfyui_job_name({}) == "Origenerator"

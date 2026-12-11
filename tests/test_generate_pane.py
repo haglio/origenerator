@@ -21,6 +21,7 @@ from origenerator.gui.combination import Combination
 from origenerator.gui.eliding_tab_bar import ElidingTabBar
 from origenerator.gui.generate_pane import GeneratePane
 from origenerator.gui.generate_tab import GenerateTab
+from origenerator.gui.inflight import WaitNote
 from origenerator.gui.saved_tabs import parse_tabs_state
 from origenerator.item_names import ItemNames
 from origenerator.library_views import TabViews
@@ -853,7 +854,7 @@ def test_watching_a_folder_with_no_frame_yet_shows_a_waiting_note(tabs):
     tab._viewport.show_message = MagicMock()
     tab.watch_folder("image/sdxl_t2i/abc", None, None)
     said = tab._viewport.show_message.call_args_list
-    assert said == [(("Waiting for preview…",), {"live": True})], (
+    assert said == [(("Waiting for preview…",), {"live": True, "tooltip": ""})], (
         "marked live, so the preview can be double-clicked open before the first frame")
     assert tab.watched_key() == "image/sdxl_t2i/abc"
     assert tab.is_awaiting_frame()
@@ -892,24 +893,24 @@ def test_a_run_made_from_nothing_still_says_it_is_waiting(tabs, made_from):
 
     tab.watch_folder("k", None, None, None, made_from)
 
-    tab._viewport.show_message.assert_called_once_with("Waiting for preview…", live=True)
+    tab._viewport.show_message.assert_called_once_with("Waiting for preview…", live=True, tooltip="")
 
 
 def test_watching_prefers_a_given_wait_note(tabs):
     tab = tabs.currentWidget()
     tab._viewport.show_message = MagicMock()
-    tab.watch_folder("k", None, None, "Waiting on 3 jobs from another app")
-    assert tab._viewport.show_message.call_args.args[0] == "Waiting on 3 jobs from another app"
+    tab.watch_folder("k", None, None, WaitNote("Waiting on 3 jobs"))
+    assert tab._viewport.show_message.call_args.args[0] == "Waiting on 3 jobs"
 
 
 def test_a_wait_note_is_repainted_only_when_it_changes(tabs):
     tab = tabs.currentWidget()
     tab._viewport.show_message = MagicMock()
     tab._viewport.show_frame = MagicMock()
-    tab.watch_folder("k", None, None, "Waiting on 3 jobs from another app")
-    tab.show_live_wait("Waiting on 3 jobs from another app")
+    tab.watch_folder("k", None, None, WaitNote("Waiting on 3 jobs"))
+    tab.show_live_wait(WaitNote("Waiting on 3 jobs"))
     assert tab._viewport.show_message.call_count == 1
-    tab.show_live_wait("Waiting on 1 job from another app")
+    tab.show_live_wait(WaitNote("Waiting on 1 job"))
     assert tab._viewport.show_message.call_count == 2
 
     tab.show_live_frame(b"frame")

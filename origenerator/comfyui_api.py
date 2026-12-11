@@ -49,6 +49,7 @@ def one_queue_read() -> Iterator[None]:
 class ForeignQueue(NamedTuple):
     running: list[str]
     pending: list[str]
+    names: tuple[str | None, ...]
 
     @property
     def total(self) -> int:
@@ -127,10 +128,37 @@ def _queue_number(item):
 
 
 _EXTRA_DATA_AT = 3
+_JOB_NAME_KEY = "haglio_job_name"
+
+
+class Unnamed(ValueError):
+    pass
+
+
+def with_job_name(extra_data: dict, job_name: str | None) -> dict:
+    if not job_name:
+        raise Unnamed("A job queued on ComfyUI needs a name saying what it is and who asked for it")
+    return {**extra_data, _JOB_NAME_KEY: job_name}
+
+
+def job_name_in(extra_data) -> str | None:
+    return extra_data.get(_JOB_NAME_KEY) if isinstance(extra_data, dict) else None
+
+
+def _queue_extra_data(item):
+    return item[_EXTRA_DATA_AT] if isinstance(item, (list, tuple)) and len(item) > _EXTRA_DATA_AT else None
+
+
+def _ids_of(items) -> list[str]:
+    return [pid for item in items if (pid := _queue_prompt_id(item)) is not None]
+
+
+def _names_of(items) -> tuple[str | None, ...]:
+    return tuple(job_name_in(_queue_extra_data(item)) for item in items)
 
 
 def _queue_client_id(item):
-    extra = item[_EXTRA_DATA_AT] if isinstance(item, (list, tuple)) and len(item) > _EXTRA_DATA_AT else None
+    extra = _queue_extra_data(item)
     return extra.get("client_id") if isinstance(extra, dict) else None
 
 
@@ -163,10 +191,11 @@ class _RealClock:
 class ComfyUIApi:
     def __init__(self, host: str = "127.0.0.1", port: int = 8188,
                  client_id: str | None = None, *, folders: ComfyFolders,
-                 clock=None):
+                 job_name: str | None = None, clock=None):
         self.host = host
         self.port = port
         self.client_id = client_id or str(uuid.uuid4())
+        self.job_name = job_name
         self.folders = folders
         clock = clock or _RealClock()
         self._clock = clock
@@ -178,9 +207,10 @@ class ComfyUIApi:
 
     def submit_job(self, workflow_payload: dict, prompt_id: str) -> str:
         # ComfyUI honors a caller-supplied prompt_id, so its websocket signals and /history key on ours
+        extra_data = with_job_name(_NO_STILL_BESIDE_A_VIDEO, self.job_name)
         workflow_payload = within_reach(workflow_payload, self.folders)
         try:
-            self._post_prompt(workflow_payload, prompt_id)
+            self._post_prompt(workflow_payload, prompt_id, extra_data)
         except Exception as e:
             if not _timed_out(e):
                 raise
@@ -253,12 +283,12 @@ class ComfyUIApi:
         with urllib.request.urlopen(req, timeout=_HTTP_TIMEOUT_S) as resp:
             resp.read()
 
-    def _post_prompt(self, workflow_payload: dict, prompt_id: str) -> dict:
+    def _post_prompt(self, workflow_payload: dict, prompt_id: str, extra_data: dict) -> dict:
         body = json.dumps({
             "prompt": workflow_payload,
             "client_id": self.client_id,
             "prompt_id": prompt_id,
-            "extra_data": _NO_STILL_BESIDE_A_VIDEO,
+            "extra_data": extra_data,
         }).encode()
         req = urllib.request.Request(
             f"{self.base_url}/prompt",
@@ -304,7 +334,7 @@ class ComfyUIApi:
     def executing_prompts(self) -> set[str]:
         return self._queue_ids("queue_running", timeout=_POLL_TIMEOUT_S)
 
-    def foreign_backlog(self, prompt_id: str) -> int | None:
+    def foreign_backlog(self, prompt_id: str) -> tuple[str | None, ...] | None:
         data = self._fetch_queue_data(timeout=_POLL_TIMEOUT_S)
         pending = data.get("queue_pending", [])
         mine = next((it for it in pending if _queue_prompt_id(it) == prompt_id), None)
@@ -320,12 +350,14 @@ class ComfyUIApi:
                 it for it in pending
                 if (n := _queue_number(it)) is not None and n < number
             ]
-        return sum(1 for it in ahead if _queue_client_id(it) != self.client_id)
+        return _names_of(self._theirs(ahead))
 
     def foreign_queue(self) -> ForeignQueue:
         data = self._fetch_queue_data(timeout=_POLL_TIMEOUT_S)
-        return ForeignQueue(running=self._their_ids(data, "queue_running"),
-                            pending=self._their_ids(data, "queue_pending"))
+        running = self._theirs(data.get("queue_running", []))
+        pending = self._theirs(data.get("queue_pending", []))
+        in_order = running + sorted(pending, key=lambda it: _queue_number(it) or 0)
+        return ForeignQueue(running=_ids_of(running), pending=_ids_of(pending), names=_names_of(in_order))
 
     def clear_foreign_queue(self) -> int:
         foreign = self.foreign_queue()
@@ -335,19 +367,12 @@ class ComfyUIApi:
             self.interrupt(prompt_id)
         return foreign.total
 
-    def _their_ids(self, data: dict, section: str) -> list[str]:
-        return [
-            pid for item in data.get(section, [])
-            if (pid := _queue_prompt_id(item)) is not None
-            and _queue_client_id(item) != self.client_id
-        ]
+    def _theirs(self, items) -> list:
+        return [item for item in items if _queue_client_id(item) != self.client_id]
 
     def _queue_ids(self, *sections: str, timeout: float = _HTTP_TIMEOUT_S) -> set[str]:
         data = self._fetch_queue_data(timeout=timeout)
-        return {
-            pid for key in sections for item in data.get(key, [])
-            if (pid := _queue_prompt_id(item)) is not None
-        }
+        return {pid for key in sections for pid in _ids_of(data.get(key, []))}
 
     def _fetch_queue_data(self, timeout: float = _HTTP_TIMEOUT_S) -> dict:
         read = _QUEUE_READ_THIS_POLL.get()

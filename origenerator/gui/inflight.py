@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from origenerator.content import an_item, as_sentence
 from origenerator.gallery import JobKind, job_kind_said, made_by_a_job
@@ -32,7 +33,7 @@ class InFlightItem:
     shielded: bool = False
     populating: bool = False
     stop_populate: Callable[[], None] | None = None
-    foreign_ahead: int | None = None
+    foreign_ahead: tuple[str | None, ...] | None = None
     starts_at: float | None = None
     job_kind: str = ""
     requested: bool = False
@@ -221,11 +222,10 @@ def leading_job(items: list[InFlightItem]) -> InFlightItem | None:
     return None
 
 
-def queue_wait_text(foreign_ahead: int | None, starts_at: float | None = None, *,
-                    now=JOB_QUEUE_CLOCK) -> str | None:
+def queue_wait_text(foreign_ahead: tuple[str | None, ...] | None,
+                    starts_at: float | None = None, *, now=JOB_QUEUE_CLOCK) -> str | None:
     if foreign_ahead:
-        return (f"Waiting on {foreign_ahead} job{'' if foreign_ahead == 1 else 's'}"
-                " from another app")
+        return f"Waiting on {_jobs_from_another_app(foreign_ahead)}"
     if (left := seconds_until_start(starts_at, now=now)) is not None:
         return f"Starts in {clock_duration(math.ceil(left))}"
     return None
@@ -241,8 +241,28 @@ def starting_row_text(starting: bool) -> str | None:
     return "Starting…" if starting else None
 
 
-def foreign_queue_text(total: int | None) -> str | None:
-    if not total:
+def foreign_queue_text(names: tuple[str | None, ...]) -> str | None:
+    if not names:
         return None
-    return (f"{total} job{'' if total == 1 else 's'} from another app "
-            f"{'is' if total == 1 else 'are'} queued on ComfyUI")
+    return (f"{_jobs_from_another_app(names)} "
+            f"{'is' if len(names) == 1 else 'are'} queued on ComfyUI")
+
+
+def _jobs_from_another_app(names: tuple[str | None, ...]) -> str:
+    return f"{len(names)} job{'' if len(names) == 1 else 's'} from another app"
+
+
+class WaitNote(NamedTuple):
+    text: str
+    foreign: tuple[str | None, ...] = ()
+
+
+def around_the_foreign_jobs(text: str, foreign: tuple[str | None, ...]) -> tuple[str, str, str]:
+    return text.partition(_jobs_from_another_app(foreign)) if foreign else (text, "", "")
+
+
+NO_JOB_NAME = "(no name)"
+
+
+def foreign_jobs_tooltip(names: tuple[str | None, ...] | None) -> str:
+    return "\n".join(name or NO_JOB_NAME for name in names or ())

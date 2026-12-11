@@ -357,8 +357,8 @@ class OnItsOwnFunestra(QObject):
         elif self._collapse is not None:
             self._collapse(COLLAPSES[action])
 
-    def set_queue(self, items, foreign_queued: int = 0) -> None:
-        self.queue_foot.set(items, foreign_queued)
+    def set_queue(self, items, foreign: tuple[str | None, ...] = ()) -> None:
+        self.queue_foot.set(items, foreign)
         self.hud_changed()
 
     def press_the_queue(self, verb: str, payload: str) -> None:

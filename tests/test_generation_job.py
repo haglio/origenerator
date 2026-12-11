@@ -762,24 +762,27 @@ def test_a_waiting_job_comfyui_says_it_is_making_is_being_made(qtbot, tmp_path):
         "whole sampler step, so ComfyUI's own word for what it is making counts")
 
 
-def test_take_backlog_holds_another_apps_count_while_the_job_waits(qtbot, tmp_path):
+_THREE_NAMED = ("backfill audio", None, "remake unenhanced images")
+
+
+def test_take_backlog_holds_the_other_apps_jobs_while_the_job_waits(qtbot, tmp_path):
     job, _client = _started_job(tmp_path)
 
-    job.take_backlog(3)
+    job.take_backlog(_THREE_NAMED)
 
-    assert job.foreign_ahead == 3, (
+    assert job.foreign_ahead == _THREE_NAMED, (
         "ComfyUI serves other apps too, and a wait behind their work, left unexplained, looks like a hang")
 
 
 def test_a_job_comfyui_has_started_waits_on_nothing(qtbot, tmp_path):
     job, client = _started_job(tmp_path)
-    job.take_backlog(3)
+    job.take_backlog(_THREE_NAMED)
 
     client.progress.emit("comfy-A", "s", 1, 50)
 
     assert job.state == "running"
     assert job.foreign_ahead is None
-    job.take_backlog(3)
+    job.take_backlog(_THREE_NAMED)
     assert job.foreign_ahead is None
 
 
@@ -827,8 +830,8 @@ def test_a_job_taken_back_reports_the_run_it_is_finally_given(qtbot, tmp_path):
 
 def test_an_unreachable_queue_leaves_no_stale_count(qtbot, tmp_path):
     job, _client = _started_job(tmp_path)
-    job.take_backlog(2)
-    assert job.foreign_ahead == 2
+    job.take_backlog(_THREE_NAMED[:2])
+    assert job.foreign_ahead == _THREE_NAMED[:2]
 
     job.take_backlog(None)
 

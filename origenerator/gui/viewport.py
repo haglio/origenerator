@@ -188,6 +188,7 @@ class Viewport(QWidget):
             self.set_actions(None)
         self._media, self._generation = media, generation
         self._live = live
+        self.setToolTip("")
 
     def show_media(self, path, media_type: str, generation: str | None = None, *,
                    past_black_margins: bool = False) -> None:
@@ -281,8 +282,9 @@ class Viewport(QWidget):
         self._inline_gallery.show_files(files)
         self._stack.setCurrentWidget(self._inline_gallery)
 
-    def show_message(self, text: str, *, live: bool = False) -> None:
+    def show_message(self, text: str, *, live: bool = False, tooltip: str = "") -> None:
         self._take_the_pane(None, live=live)
+        self.setToolTip(tooltip)
         self._image_label.setText(text)
         self._stack.setCurrentWidget(self._image_label)
 

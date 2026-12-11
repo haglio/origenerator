@@ -459,7 +459,7 @@ def _core_as(*, over: bool, minimized: bool = False, **dressed):
     core = _Core(place if over else place.translated(place.width() + 50, 0), minimized=minimized)
     window = _dressed(actions=SlideshowActions(core_window=lambda: core), **dressed)
     assert window.over_the_funestra.frameGeometry() == place
-    window.set_queue([_inflight("j1", job_kind="Image", typical_seconds=30)], 0)
+    window.set_queue([_inflight("j1", job_kind="Image", typical_seconds=30)], ())
     return window
 
 
@@ -470,7 +470,7 @@ def _queue_keys(window) -> list[str]:
 class TestTheQueueOnTheOneHud:
     def test_what_is_in_flight_is_a_block_of_the_hud(self, qtbot):
         window = _dressed()
-        window.set_queue([_inflight("j1", job_kind="Image", typical_seconds=30)], 0)
+        window.set_queue([_inflight("j1", job_kind="Image", typical_seconds=30)], ())
 
         assert _queue_keys(window) == ["j1"], (
             "a slideshow covers the lower strip, and a slideshow is when the user keeps adding "
@@ -500,14 +500,14 @@ class TestTheQueueOnTheOneHud:
 
     def test_a_hud_over_an_idle_job_queue_leaves_it_off(self, qtbot):
         window = _dressed()
-        window.set_queue([], 0)
+        window.set_queue([], ())
 
         assert _published(window).foot is None, (
             "he wants the Job Queue gone rather than showing its empty line (2026-11-17)")
 
     def test_another_apps_backlog_alone_still_shows_the_job_queue(self, qtbot):
         window = _dressed()
-        window.set_queue([], 3)
+        window.set_queue([], ("backfill audio", None, None))
 
         assert _published(window).foot is not None
 
@@ -516,7 +516,7 @@ class TestTheQueueOnTheOneHud:
         sizes = set()
         for items in ([_inflight("j1", job_kind="Image", typical_seconds=30)],
                       [_inflight(f"j{index}", typical_seconds=30) for index in range(7)]):
-            covering_core.set_queue(items, 0)
+            covering_core.set_queue(items, ())
             sizes.add(_hud(covering_core)[2].shape)
 
         assert len(sizes) == 1
@@ -535,7 +535,7 @@ class TestTheQueueOnTheOneHud:
         stopped = []
         window = _dressed()
         window.set_queue([_inflight("j1", cancel=lambda: stopped.append("j1"),
-                                    typical_seconds=30)], 0)
+                                    typical_seconds=30)], ())
         x, y, width, height = window.queue_foot.pointer.where(f"{CANCEL}|j1")
 
         window.press(f"foot_press|{x + width // 2}|{y + height // 2}")
@@ -546,7 +546,7 @@ class TestTheQueueOnTheOneHud:
         opened = []
         window = _dressed()
         window.set_queue([_inflight("j1", reveal=lambda: opened.append("j1"),
-                                    typical_seconds=30)], 0)
+                                    typical_seconds=30)], ())
         foot = hud_targets(window).foot
         row = window.queue_foot.pointer.where(f"{OPEN}|j1")
 
@@ -556,7 +556,7 @@ class TestTheQueueOnTheOneHud:
 
     def test_the_wheel_over_the_block_scrolls_the_line(self, qtbot):
         window = _dressed()
-        window.set_queue([_inflight(f"j{index}", typical_seconds=30) for index in range(7)], 0)
+        window.set_queue([_inflight(f"j{index}", typical_seconds=30) for index in range(7)], ())
         x, y, width, height = window.queue_foot.pointer.where(f"{OPEN}|j2")
 
         window.press(f"foot_wheel|-1|{x + width // 2}|{y + height // 2}")

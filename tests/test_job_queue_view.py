@@ -36,6 +36,7 @@ from origenerator.gui.job_queue_view import (
 )
 from origenerator.gui.stylesheet import build_stylesheet
 from origenerator.media import ItemType
+from tests.foreign_jobs import job_names, said_by
 from tests.marked_words import words
 from tests.qt_exec import faking_exec
 
@@ -158,7 +159,7 @@ def test_the_live_half_stands_down_when_it_has_nothing_in_it(queue):
 
 
 def test_the_live_half_keeps_its_place_to_report_another_apps_backlog(queue):
-    queue.set_items([], foreign_queued=2)
+    queue.set_items([], foreign=job_names(2))
     QApplication.processEvents()
 
     hint_left = queue._hint.mapTo(queue, queue._hint.rect().topLeft()).x()
@@ -416,7 +417,7 @@ def test_the_rule_stands_midway_between_the_bar_and_the_icons_leading_the_rows(q
 
 
 def test_no_rule_stands_beside_another_apps_backlog_with_nothing_of_ours_in_it(queue):
-    queue.set_items([], foreign_queued=2)
+    queue.set_items([], foreign=job_names(2))
 
     assert queue.head_rule() == []
 
@@ -456,10 +457,10 @@ def test_the_rule_rides_up_with_the_head_row_as_the_line_scrolls(dressed, qtbot)
 
 
 def test_our_first_job_beside_another_apps_backlog_brings_its_rule(dressed, qtbot):
-    dressed.set_items([], foreign_queued=2)
+    dressed.set_items([], foreign=job_names(2))
     _settled(dressed)
 
-    dressed.set_items([_item(status="queued", foreign_ahead=2)], foreign_queued=2)
+    dressed.set_items([_item(status="queued", foreign_ahead=job_names(2))], foreign=job_names(2))
 
     qtbot.waitUntil(lambda: _rule_on_screen(dressed))
 
@@ -829,7 +830,7 @@ def test_clicking_cancel_does_not_also_reveal_the_folder(queue):
 
 
 def test_the_left_half_shows_the_other_apps_job_comfyui_is_on_not_ours_waiting_behind_it(queue):
-    queue.set_items([_item(key="ours", status="queued", foreign_ahead=3)], foreign_queued=3)
+    queue.set_items([_item(key="ours", status="queued", foreign_ahead=job_names(3))], foreign=job_names(3))
     QApplication.processEvents()
 
     assert queue._running.key is None
@@ -840,21 +841,21 @@ def test_the_left_half_shows_the_other_apps_job_comfyui_is_on_not_ours_waiting_b
 
 
 def test_the_row_does_not_repeat_the_wait(queue):
-    queue.set_items([_item(status="queued", foreign_ahead=3)], foreign_queued=3)
+    queue.set_items([_item(status="queued", foreign_ahead=job_names(3))], foreign=job_names(3))
     assert queue.rows()[0]._note_text == ""
 
 
-@pytest.mark.parametrize("ours", [[], [_item(status="queued", foreign_ahead=1)]],
+@pytest.mark.parametrize("ours", [[], [_item(status="queued", foreign_ahead=job_names(1))]],
                          ids=["nothing of ours", "ours waiting behind it"])
 def test_another_apps_job_sweeps_the_bar_with_the_line_under_it_whether_or_not_we_have_jobs(
         queue, ours):
-    queue.set_items(ours, foreign_queued=1)
+    queue.set_items(ours, foreign=job_names(1))
     QApplication.processEvents()
     half = queue._running
 
     assert half._progress.isVisible()
     assert half._progress.maximum() == 0
-    assert half._caption.text() == "1 job from another app is queued on ComfyUI"
+    assert said_by(half._caption) == "1 job from another app is queued on ComfyUI"
     assert half._caption.mapTo(half, QPoint(0, 0)).y() > half._progress.y()
 
 
@@ -908,7 +909,7 @@ def test_pressing_start_now_asks_for_the_waiting_video(queue):
 
 def test_start_now_sits_under_the_bar_just_right_of_the_countdown(queue):
     queue.set_items([_item(status="queued", starts_at=time.monotonic() + 42 + CLEAR_OF_A_ROLLOVER)],
-                    foreign_queued=2)
+                    foreign=job_names(2))
     QApplication.processEvents()
     bar, caption, start_now = (queue._running._progress, queue._running._caption,
                                queue._running._start_now)
@@ -925,7 +926,7 @@ def test_start_now_sits_under_the_bar_just_right_of_the_countdown(queue):
 
 
 def test_a_line_too_long_for_the_bar_wraps_at_the_bars_width(queue):
-    queue.set_items([_item(status="queued", foreign_ahead=3)])
+    queue.set_items([_item(status="queued", foreign_ahead=job_names(3))])
     queue._running.show_foreign("Waiting on 3 jobs from another app. " * 4)
     QApplication.processEvents()
     bar, caption = queue._running._progress, queue._running._caption
@@ -935,8 +936,8 @@ def test_a_line_too_long_for_the_bar_wraps_at_the_bars_width(queue):
 
 
 def test_the_users_own_queue_needs_no_explaining(queue):
-    queue.set_items([_item(key="a", foreign_ahead=0),
-                     _item(key="b", status="queued", foreign_ahead=0)])
+    queue.set_items([_item(key="a", foreign_ahead=()),
+                     _item(key="b", status="queued", foreign_ahead=())])
     assert [row._note_text for row in queue.rows()] == ["", ""]
     assert _timing(queue) == ""
     assert queue._clear.isHidden(), (
@@ -991,7 +992,7 @@ def test_another_apps_backlog_takes_the_slot_back_when_ours_empties(queue):
                            typical_seconds=725.0)])
     assert "left" in _timing(queue)
 
-    queue.set_items([], foreign_queued=2)
+    queue.set_items([], foreign=job_names(2))
 
     assert _timing(queue) == "2 jobs from another app are queued on ComfyUI"
 
@@ -1472,3 +1473,10 @@ def test_an_empty_half_keeps_the_line_under_its_bar_up(queue):
 
     assert not queue._running._under_the_bar.isHidden(), (
         "with no job of ours shown, the line holds the space its bar has stood down from")
+
+
+def test_the_line_about_another_apps_jobs_names_each_one_on_hover(queue):
+    queue.set_items([], foreign=("backfill audio", 'Demo for "new I2V workflow"'))
+
+    assert queue._running._caption.toolTip() == 'backfill audio\nDemo for "new I2V workflow"'
+

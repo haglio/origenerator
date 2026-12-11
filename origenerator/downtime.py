@@ -146,7 +146,8 @@ def main() -> int:
     from origenerator.db import Database  # noqa: PLC0415
 
     db = Database(config.LIBRARY_STATE_DIR / "origenerator.db")
-    client = ComfyUIClient(folders=comfyui_folders.COMFYUI_FOLDERS)
+    client = ComfyUIClient(folders=comfyui_folders.COMFYUI_FOLDERS,
+                           job_name="Origenerator's work while closed")
     copies = Copies(config.LIBRARY_STATE_DIR)
     ui = AppState(config.UI_STATE_PATH)
 

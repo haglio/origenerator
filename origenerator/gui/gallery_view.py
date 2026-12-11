@@ -155,6 +155,7 @@ from origenerator.gui.header_parts import HeadingOverParts, with_at_its_right_en
 from origenerator.gui.inflight import (
     ALREADY_MAKING_ONE_TIP,
     CANCEL_TEXT,
+    WaitNote,
     cancel_tooltip,
     queue_wait_text,
     stop_populate_text,
@@ -2068,11 +2069,12 @@ class GalleryView(QWidget):
         self._gallery_pane.clear_thumbnail_selection()
         self._gallery_pane.select_run(self._live_jobs[key].prompt_id)
 
-    def _wait_note(self, key: str) -> str | None:
+    def _wait_note(self, key: str) -> WaitNote | None:
         job = self._live_jobs.get(key)
         if job is None:
             return None
-        return queue_wait_text(job.foreign_ahead, self._jobs.starts_at(job.prompt_id))
+        text = queue_wait_text(job.foreign_ahead, self._jobs.starts_at(job.prompt_id))
+        return WaitNote(text, job.foreign_ahead or ()) if text else None
 
     def _refresh_wait_note(self):
         for tab in self.generate_pane.generate_tabs():
@@ -2200,9 +2202,9 @@ class GalleryView(QWidget):
     def listed_prompt_ids(self) -> list[str]:
         return self._gallery_pane.listed_prompt_ids()
 
-    def _tell_of_the_queue(self, items: list, foreign_total: int) -> None:
+    def _tell_of_the_queue(self, items: list, foreign: tuple[str | None, ...]) -> None:
         self.generate_pane.note_in_flight(items)
-        self.slideshows.note_queue(items, foreign_total)
+        self.slideshows.note_queue(items, foreign)
         self.slideshows.note_in_flight(items)
 
     def selected_folder(self) -> str | None:

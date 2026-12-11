@@ -10,8 +10,15 @@ from origenerator.gui import icons, palette, tile_shape
 from origenerator.gui.blurred import blurred_backdrop
 from origenerator.gui.cancel_bar import CancelBar
 from origenerator.gui.corner_buttons import CornerButtons, bar_between_the_bottom_corners
-from origenerator.gui.inflight import TICK_MS, InFlightItem, cancel_tooltip, queue_wait_text
+from origenerator.gui.inflight import (
+    TICK_MS,
+    InFlightItem,
+    cancel_tooltip,
+    foreign_jobs_tooltip,
+    queue_wait_text,
+)
 from origenerator.gui.item_type_icon import ItemTypeIcon
+from origenerator.gui.lit_foreign_jobs import lit_foreign_jobs
 from origenerator.gui.live_frames import pixmap_of
 from origenerator.gui.style_property import set_style_property
 from origenerator.gui.tile_rules import ITEM_TILE, SELECTED
@@ -146,7 +153,10 @@ class InFlightTile(QWidget):
                     item.reading.status, "Queued…"))
 
     def _render_timing(self):
-        self._status_scrim.cover(self._image, self._stage_message(self._item), inset=_BORDER_PX)
+        foreign = self._item.foreign_ahead or ()
+        self._status_scrim.cover(
+            self._image, lit_foreign_jobs(self._stage_message(self._item), foreign), inset=_BORDER_PX)
+        self.setToolTip(foreign_jobs_tooltip(foreign))
         self._bar.raise_()
         self._controls.place(self._image.geometry())
         self._bar.show_progress(

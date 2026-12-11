@@ -71,9 +71,11 @@ from origenerator.gui.inflight import (
     SHIELD_TIP,
     START_NOW_TEXT,
     START_NOW_TOOLTIP,
+    around_the_foreign_jobs,
     cancel_tooltip,
     clear_queue_tooltip,
     first_movable,
+    foreign_jobs_tooltip,
     foreign_queue_text,
     jobs_to_cancel,
     jobs_to_shield,
@@ -207,7 +209,7 @@ class QueueSection:
     drawn: tuple[JobLine, ...] = ()
     count: int = 0
     leader: Leader | None = None
-    foreign: int = 0
+    foreign: tuple[str | None, ...] = ()
     any_to_shield: bool = False
     any_to_cancel: bool = False
     first: int = 0
@@ -270,7 +272,7 @@ class QueueSection:
         if self.foreign:
             room = max(0, room - _GAP - self._paint_word(
                 canvas, column + room, y,
-                Button(CLEAR, CLEAR_TEXT, clear_queue_tooltip(self.foreign))))
+                Button(CLEAR, CLEAR_TEXT, clear_queue_tooltip(len(self.foreign)))))
         leader = self.leader
         under_the_bar = leader.wait if leader is not None else self.idle_note
         if leader is None and not under_the_bar:
@@ -279,6 +281,10 @@ class QueueSection:
         if under_the_bar:
             middle = y + _BAR_H + BLOCK_GAP + _line_height() / 2
             said = self._say(draw, column, middle, room, under_the_bar)
+            if leader is None and self.foreign:
+                height = _line_height()
+                canvas.targets.append(((column, round(middle - height / 2), said, height),
+                                       Button("", "", foreign_jobs_tooltip(self.foreign))))
             if leader is not None and leader.start_now:
                 word = _word_width(START_NOW_TEXT)
                 self._paint_word(canvas, column + said + _GAP + word,
@@ -292,7 +298,10 @@ class QueueSection:
 
     def _say(self, draw, x, y, room, text) -> int:
         fitted = fit_text(_tiny(), text, room)
-        draw.text((x, y), fitted, font=_tiny(), anchor="lm", fill=(*TEXT_MUTED, 255))
+        before, jobs, after = around_the_foreign_jobs(fitted, self.foreign)
+        for part, color in ((before, TEXT_MUTED), (jobs, BLUE_LIGHT), (after, TEXT_MUTED)):
+            draw.text((x, y), part, font=_tiny(), anchor="lm", fill=(*color, 255))
+            x += text_width(_tiny(), part)
         return text_width(_tiny(), fitted)
 
     def _paint_bar(self, draw, x, y, width) -> None:
@@ -510,7 +519,7 @@ def core_shows_the_queue(core, beside) -> bool:
     return beside is None or not beside.frameGeometry().contains(core.frameGeometry().center())
 
 
-def queue_section(items, foreign: int = 0, *, first: int = 0,
+def queue_section(items, foreign: tuple[str | None, ...] = (), *, first: int = 0,
                   drop_at: int | None = None,
                   pointer: QueuePointer | None = None) -> QueueSection:
     first = max(0, min(first, len(items) - ROWS))
@@ -529,17 +538,17 @@ class QueueFoot:
         self._actions = actions
         self._beside = beside
         self._items: list = []
-        self._foreign = 0
+        self._foreign: tuple[str | None, ...] = ()
         self.pointer = QueuePointer(self)
         if actions.queue_now is not None:
             self.set(*actions.queue_now())
 
-    def set(self, items, foreign: int = 0) -> None:
+    def set(self, items, foreign: tuple[str | None, ...] = ()) -> None:
         self._items = list(items)
         self._foreign = foreign
 
     @property
-    def hud_queue(self) -> tuple[list, int]:
+    def hud_queue(self) -> tuple[list, tuple[str | None, ...]]:
         return self._items, self._foreign
 
     def section(self) -> QueueSection | None:

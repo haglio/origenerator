@@ -15,10 +15,13 @@ from origenerator.comfyui_api import (
     _POLL_TIMEOUT_S,
     ComfyUIApi,
     Refused,
+    Unnamed,
     comfyui_responding,
     format_execution_error,
     format_prompt_error,
+    job_name_in,
     one_queue_read,
+    with_job_name,
 )
 from origenerator.comfyui_inputs import ComfyFolders
 from origenerator.output_places import OutputPlaces
@@ -34,7 +37,7 @@ def _mock_response(status: int, body: bytes):
     return resp
 
 def test_a_submitted_job_keeps_the_prompt_id_this_app_chose_for_it():
-    client = ComfyUIApi(client_id="test-client", folders=SUITE_FOLDERS)
+    client = ComfyUIApi(client_id="test-client", job_name="a test job", folders=SUITE_FOLDERS)
 
     mock_response = MagicMock()
     mock_response.read.return_value = json.dumps(
@@ -55,7 +58,7 @@ def test_a_submitted_job_keeps_the_prompt_id_this_app_chose_for_it():
 
 
 def test_a_submitted_job_asks_the_video_node_to_save_no_still_beside_its_video():
-    client = ComfyUIApi(client_id="test-client", folders=SUITE_FOLDERS)
+    client = ComfyUIApi(client_id="test-client", job_name="a test job", folders=SUITE_FOLDERS)
 
     with patch("urllib.request.urlopen", return_value=_mock_response(200, b'{"prompt_id": "our-id"}')) as urlopen:
         client.submit_job({"1": {"class_type": "Test", "inputs": {}}}, "our-id")
@@ -65,7 +68,7 @@ def test_a_submitted_job_asks_the_video_node_to_save_no_still_beside_its_video()
 
 
 def test_submit_job_surfaces_comfyui_node_validation_detail_on_400():
-    client = ComfyUIApi(client_id="test-client", folders=SUITE_FOLDERS)
+    client = ComfyUIApi(client_id="test-client", job_name="a test job", folders=SUITE_FOLDERS)
     body = json.dumps({
         "error": {"message": "Prompt outputs failed validation"},
         "node_errors": {
@@ -128,6 +131,10 @@ def _queue_client(body: dict, client_id="ours-client"):
 def _entry(number, prompt_id, client_id):
     return [number, prompt_id, {}, {"client_id": client_id}, []]
 
+def _named(number, prompt_id, name):
+    return [number, prompt_id, {}, {"client_id": "some-other-app", **with_job_name({}, name)}, []]
+
+
 def test_foreign_backlog_counts_only_another_apps_work():
     client, urlopen = _queue_client({
         "queue_running": [_entry(0, "theirs", "some-other-app")],
@@ -135,7 +142,7 @@ def test_foreign_backlog_counts_only_another_apps_work():
                           _entry(2, "ours", "ours-client")],
     })
     with urlopen:
-        assert client.foreign_backlog("ours") == 2
+        assert len(client.foreign_backlog("ours")) == 2
 
 def test_our_own_queue_is_not_a_foreign_wait():
     client, urlopen = _queue_client({
@@ -144,7 +151,7 @@ def test_our_own_queue_is_not_a_foreign_wait():
                           _entry(2, "ours", "ours-client")],
     })
     with urlopen:
-        assert client.foreign_backlog("ours") == 0
+        assert len(client.foreign_backlog("ours")) == 0
 
 def test_foreign_backlog_orders_by_queue_number_not_list_position():
     client, urlopen = _queue_client({
@@ -154,7 +161,17 @@ def test_foreign_backlog_orders_by_queue_number_not_list_position():
                           _entry(1, "sooner", "some-other-app")],
     })
     with urlopen:
-        assert client.foreign_backlog("ours") == 1
+        assert len(client.foreign_backlog("ours")) == 1
+
+def test_foreign_backlog_names_the_jobs_from_other_apps_ahead_of_ours():
+    client, urlopen = _queue_client({
+        "queue_running": [_named(0, "running", "backfill audio")],
+        "queue_pending": [_entry(2, "ours", "ours-client"),
+                          _named(1, "sooner", "remake unenhanced images"),
+                          _named(3, "after-ours", "Origenerator preview")],
+    })
+    with urlopen:
+        assert client.foreign_backlog("ours") == ("backfill audio", "remake unenhanced images")
 
 def test_foreign_backlog_is_none_once_comfyui_starts_it():
     client, urlopen = _queue_client({
@@ -175,7 +192,7 @@ def test_foreign_backlog_falls_back_to_what_is_executing_when_unnumbered():
         "queue_pending": [_entry("?", "ours", "ours-client")],
     })
     with urlopen:
-        assert client.foreign_backlog("ours") == 1
+        assert len(client.foreign_backlog("ours")) == 1
 
 def test_an_entry_with_no_client_id_counts_as_someone_elses():
     client, urlopen = _queue_client({
@@ -183,7 +200,7 @@ def test_an_entry_with_no_client_id_counts_as_someone_elses():
         "queue_pending": [_entry(1, "ours", "ours-client")],
     })
     with urlopen:
-        assert client.foreign_backlog("ours") == 1
+        assert len(client.foreign_backlog("ours")) == 1
 
 def test_foreign_queue_separates_theirs_running_from_theirs_pending():
     client, urlopen = _queue_client({
@@ -198,6 +215,38 @@ def test_foreign_queue_separates_theirs_running_from_theirs_pending():
     assert foreign.running == ["theirs-running"]
     assert foreign.pending == ["theirs-next", "theirs-later"]
     assert foreign.total == 3
+
+def test_a_job_carries_the_name_its_program_gave_it_into_comfyuis_queue():
+    client = ComfyUIApi(client_id="test-client", job_name="backfill audio", folders=SUITE_FOLDERS)
+
+    with patch("urllib.request.urlopen", return_value=_mock_response(200, b'{"prompt_id": "our-id"}')) as urlopen:
+        client.submit_job({"1": {"class_type": "Test", "inputs": {}}}, "our-id")
+
+    posted = json.loads(urlopen.call_args[0][0].data)
+    assert job_name_in(posted["extra_data"]) == "backfill audio"
+
+
+def test_a_job_with_no_name_is_refused_before_it_reaches_comfyui():
+    client = ComfyUIApi(client_id="test-client", folders=SUITE_FOLDERS)
+
+    with patch("urllib.request.urlopen") as urlopen, pytest.raises(Unnamed):
+        client.submit_job({"1": {"class_type": "Test", "inputs": {}}}, "our-id")
+
+    urlopen.assert_not_called()
+
+
+def test_foreign_queue_names_their_jobs_in_the_order_comfyui_runs_them():
+    client, urlopen = _queue_client({
+        "queue_running": [_named(0, "running", "backfill audio")],
+        "queue_pending": [_named(5, "later", 'Demo for "new I2V workflow"'),
+                          _entry(2, "ours", "ours-client"),
+                          _entry(3, "older-program", "some-other-app")],
+    })
+    with urlopen:
+        foreign = client.foreign_queue()
+
+    assert foreign.names == ("backfill audio", None, 'Demo for "new I2V workflow"')
+
 
 def test_foreign_queue_is_empty_when_the_queue_is_all_ours():
     client, urlopen = _queue_client({
@@ -314,7 +363,7 @@ def test_cancel_prompt_deletes_from_queue():
     assert json.loads(req.data) == {"delete": ["comfy-X"]}
 
 def test_every_http_call_carries_a_timeout():
-    client = ComfyUIApi(client_id="test-client", folders=SUITE_FOLDERS)
+    client = ComfyUIApi(client_id="test-client", job_name="a test job", folders=SUITE_FOLDERS)
     body = json.dumps({"pid": {}, "queue_running": [], "queue_pending": []}).encode()
     calls = [
         lambda: client.submit_job({"1": {"class_type": "T", "inputs": {}}}, "pid"),
@@ -368,7 +417,7 @@ def test_no_test_can_reach_the_comfyui_running_on_this_machine(monkeypatch):
     monkeypatch.setattr(socket, "create_connection", dial)
 
     with pytest.raises(urllib.error.URLError):
-        ComfyUIApi(folders=SUITE_FOLDERS).submit_job({}, "a-prompt-id")
+        ComfyUIApi(job_name="a test job", folders=SUITE_FOLDERS).submit_job({}, "a-prompt-id")
 
     assert dialed == []
 
@@ -409,7 +458,7 @@ class _Clock:
 
 
 def _client_on(clock: _Clock) -> ComfyUIApi:
-    return ComfyUIApi(client_id="ours-client", clock=clock, folders=SUITE_FOLDERS)
+    return ComfyUIApi(client_id="ours-client", job_name="a test job", clock=clock, folders=SUITE_FOLDERS)
 
 
 def test_a_submit_answered_too_late_stands_once_comfyui_lists_the_prompt():
@@ -467,7 +516,7 @@ def test_a_submit_refused_outright_is_not_waited_on():
 
 
 def test_free_memory_asks_comfyui_to_unload_its_models():
-    client = ComfyUIApi(client_id="test-client", folders=SUITE_FOLDERS)
+    client = ComfyUIApi(client_id="test-client", job_name="a test job", folders=SUITE_FOLDERS)
     with patch("urllib.request.urlopen", return_value=_mock_response(200, b"")) as mock_urlopen:
         client.free_memory()
     req = mock_urlopen.call_args[0][0]
@@ -496,7 +545,7 @@ def _posted_prompt(mock_urlopen) -> dict:
 
 def test_submit_job_hands_comfyui_a_run_it_can_open(tmp_path):
     image = _image_elsewhere(tmp_path)
-    client = ComfyUIApi(client_id="test-client", folders=_folders(tmp_path))
+    client = ComfyUIApi(client_id="test-client", job_name="a test job", folders=_folders(tmp_path))
     payload = {"1": {"class_type": "LoadImage", "inputs": {"image": str(image)}}}
 
     with patch("urllib.request.urlopen",

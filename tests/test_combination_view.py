@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from PIL import Image
 from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QImage
 from shared_ui.spacing import MARGIN_STANDARD
 
 from origenerator.gui.combination import Combination
 from origenerator.gui.combination_view import CombinationView, combination_pixmap
+from origenerator.gui.not_made import not_made_pixmap
 
 
 def _image(path, size=(60, 40), color=(0, 0, 255)):
@@ -110,6 +112,17 @@ def test_a_video_still_to_be_picked_stands_beside_the_image_as_a_question_mark(q
 
     assert shown == (False, False, False, False)
     assert view.video_label.width() == view.image_label.width()
+
+
+def test_a_video_still_to_be_picked_wears_the_gray_question_mark_box_of_a_thumbnail_never_made(
+        qtbot, tmp_path):
+    view = _view(qtbot, Combination(_image(tmp_path / "frame.png"), video_to_pick=True))
+
+    drawn = view.video_label.pixmap()
+
+    as_argb = QImage.Format.Format_ARGB32
+
+    assert drawn.toImage().convertToFormat(as_argb) == not_made_pixmap(drawn.size()).toImage().convertToFormat(as_argb)
 
 
 def test_each_half_takes_a_share_of_the_panes_height_short_of_its_margins(qtbot, tmp_path):

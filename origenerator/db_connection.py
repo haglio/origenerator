@@ -6,6 +6,8 @@ import weakref
 from contextlib import contextmanager
 from pathlib import Path
 
+from app_support import bell
+
 
 class SqliteFile:
     def __init__(self, path: Path | str):
@@ -37,9 +39,11 @@ class SqliteFile:
                 self._in_a_transaction = False
                 self._transaction_thread = None
             written = conn.total_changes != before
-        if written and tells_of_writes:
-            for told in list(self._told_of_writes):
-                told()
+        if not (written and tells_of_writes):
+            return
+        bell.ring(self.path)
+        for told in list(self._told_of_writes):
+            told()
 
     @contextmanager
     def reading(self):

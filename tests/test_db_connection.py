@@ -5,6 +5,7 @@ import threading
 from contextlib import closing
 
 import pytest
+from app_support.bell import ListeningBell
 
 from origenerator.db_connection import SqliteFile
 
@@ -104,3 +105,19 @@ def test_a_read_inside_a_block_sees_what_the_block_has_written(file):
         conn.execute("INSERT INTO notes (body) VALUES ('example')")
         with file.reading() as reader:
             assert reader.execute("SELECT COUNT(*) FROM notes").fetchone()[0] == 1
+
+
+def test_the_other_apps_hear_each_write_once_it_is_kept_and_no_read(file):
+    listening = ListeningBell(file.path)
+    try:
+        with file.connect() as conn:
+            conn.execute("INSERT INTO notes (body) VALUES ('scene one')")
+        after_a_write = listening.wait(0)
+        with file.connect() as conn:
+            conn.execute("SELECT body FROM notes").fetchall()
+        after_a_read = listening.wait(0)
+    finally:
+        listening.close()
+
+    assert after_a_write
+    assert not after_a_read

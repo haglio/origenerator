@@ -72,5 +72,6 @@ def test_with_every_bell_taken_the_wait_still_takes_its_time_and_looks_at_the_ma
 
 
 def test_the_trainers_listen_on_the_very_bells_a_beginning_session_rings():
-    assert live_session_mark.BEGAN_BELLS == tuple(bell.bell_name(live_session.BEGAN, slot)
-                                                  for slot in range(bell.LISTENERS_PER_PATH))
+    rung = tuple(bell.bell_name(live_session.BEGAN, slot) for slot in range(bell.LISTENERS_PER_PATH))
+
+    assert rung == live_session_mark.BEGAN_BELLS

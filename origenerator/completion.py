@@ -50,6 +50,8 @@ def home_of_what_it_makes(workflow, folders: OutputFolders, params: dict, *,
     places, thumb_dir = folders
     if places.reorganized_library is None:
         return None
+    if workflow.site_that_made_its_images is not None:
+        return reorganized_homes.home_of_a_sites_images(workflow.site_that_made_its_images, orientation_of=orientation_of)
     _one_flick, many_flicks = content.genau_flick_words()
     filed_under = workflow_named(params.get(IMAGE_MADE_BY)) or workflow
     return reorganized_homes.home_of_what_a_workflow_makes(

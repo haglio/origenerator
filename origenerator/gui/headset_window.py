@@ -183,7 +183,8 @@ class HeadsetWindow(QObject):
         super().__init__(parent)
         self._window = window
         self._off_the_loop = off_the_loop or BehindTheLoop()
-        self._presses = self._off_the_loop.follow(partial(_presses_in, session.input_file))
+        self._presses = self._off_the_loop.follow(partial(_presses_in, session.input_file),
+                                                  rung_by=[session.input_file])
         self._frames = FrameWriter(session.frames_file, max_pixels=CAP_PX * CAP_PX)
         self._pointer = QPoint(0, 0)
         self._pressed: QWidget | None = None

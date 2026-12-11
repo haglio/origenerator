@@ -5,6 +5,7 @@ import struct
 import threading
 
 import shiboken6
+from app_support.bell import ring
 from app_support.frame_channel import LOOK_AGAIN_AFTER_S
 from app_support.threading_utils import wait_until
 from funestra.file_channel import append_command, consume_command_file
@@ -58,6 +59,7 @@ def test_presses_the_channel_cannot_read_name_themselves(tmp_path, qtbot, caplog
     window.show()
     headset = HeadsetWindow(window, a_headset_session_publishing_into(tmp_path))
     (tmp_path / "input.txt").write_bytes(b"\xff\xfe press 1 1")
+    ring(tmp_path / "input.txt")
     try:
         with caplog.at_level(logging.WARNING):
             wait_until(lambda: "input.txt" in caplog.text)
@@ -616,3 +618,23 @@ class TestWhatOpensOverTheWindow:
             dialog.close()
 
         assert pressed == []
+
+
+def test_presses_are_read_when_the_headset_rings_their_file_not_on_a_clock(tmp_path, qtbot):
+    class Listening(AtOnce):
+        def __init__(self) -> None:
+            self.rung_by: list = []
+
+        def follow(self, read, *, rung_by=None):
+            self.rung_by.append(rung_by)
+            return super().follow(read, rung_by=rung_by)
+
+    window = QWidget()
+    qtbot.addWidget(window)
+    session = a_headset_session_publishing_into(tmp_path)
+    listening = Listening()
+    headset = HeadsetWindow(window, session, off_the_loop=listening)
+    headset.close()
+
+    assert listening.rung_by == [[session.input_file]], (
+        "the presses were followed on a clock, not when Fun Time VR rings their file")

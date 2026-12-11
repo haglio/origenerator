@@ -39,6 +39,10 @@ class TrainingMachine:
     def sleep(self, seconds):
         self.slept.append(seconds)
 
+    def wait_for_a_session(self, seconds):
+        self.sleep(seconds)
+        return False
+
 
 class _SomethingComesOnceAStateIsSaved(TrainingMachine):
     def __init__(self, state: Path):
@@ -57,7 +61,8 @@ class _SomethingComesOnceAStateIsSaved(TrainingMachine):
 
 
 class AFunestraStartsPlayingOnceAStateIsSaved(_SomethingComesOnceAStateIsSaved):
-    def session_is_live(self):
+    def wait_for_a_session(self, seconds):
+        self.sleep(seconds)
         return self._comes_now()
 
 

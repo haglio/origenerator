@@ -108,7 +108,7 @@ class ComfyUIClient(QThread):
         try:
             while self._running:
                 try:
-                    async with websockets.connect(self.ws_url) as ws:
+                    async with websockets.connect(self.ws_url, ping_interval=None) as ws:
                         not_answering_said = False
                         self.connected.emit()
                         logger.info("WebSocket connected to %s", self.ws_url)

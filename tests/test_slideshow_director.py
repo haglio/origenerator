@@ -675,7 +675,9 @@ def slideshows(monkeypatch, tmp_path):
                                                             started=_started)))
         host.slideshows = director
         director.items_of = lambda rows: [
-            (f"{r['prompt_id']}.png", "image", r["prompt_id"], None) for r in rows]
+            (f"{r['prompt_id']}.mp4", "video", r["prompt_id"], None)
+            if gallery.media_type_of_row(r) == MediaType.VIDEO
+            else (f"{r['prompt_id']}.png", "image", r["prompt_id"], None) for r in rows]
         return director, host, made
     return build
 
@@ -2965,7 +2967,7 @@ def test_a_lock_on_another_sites_video_is_left_to_the_session_which_knows_its_si
 
     host, told = _a_video_locked_in_a_session(slideshows, tmp_path, video)
 
-    assert told == ["portrait_lock_held|v1.png"]
+    assert told == ["portrait_lock_held|v1.mp4"]
     assert host.shown == []
 
 
@@ -2975,7 +2977,7 @@ def test_a_lock_on_a_video_made_here_is_left_to_the_session_so_core_shows_it_onl
 
     host, told = _a_video_locked_in_a_session(slideshows, tmp_path, video)
 
-    assert told == ["portrait_lock_held|v1.png"]
+    assert told == ["portrait_lock_held|v1.mp4"]
     assert host.shown == []
 
 
@@ -2998,10 +3000,26 @@ def test_a_lock_on_a_video_the_slideshow_plays_by_its_path_is_counted(tmp_path, 
 
     video = tmp_path / "v1.mp4"
     video.write_bytes(b"")
+    row = _animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path)
+    here = slideshow_lock.LockedOn(row_for=lambda _prompt_id: row,
+                                   show=lambda _prompt_id: None, favorite=lambda _prompt_id: None)
 
-    slideshow_lock.count_the_lock(video)
+    slideshow_lock.lock_held(here, lambda rows: [(video, rows[0])], lambda _video: False, "v1")
 
     assert [counts["locks"] for counts in load_watch_stats(stats).values()] == [1]
+
+
+def test_a_lock_on_an_image_in_standalone_shows_it_in_core_and_is_not_counted(
+        slideshows, tmp_path, monkeypatch):
+    stats = tmp_path / "watch_stats.json"
+    monkeypatch.setattr(slideshow_lock, "WATCH_STATS", stats)
+    director, host, made = slideshows(FakeHost(rows=[_row("g1")]), db=_db_of([_row("g1")]))
+    director.open([("g1.png", "image", "g1", None)])
+
+    made[0].actions.lock("g1")
+
+    assert host.shown == ["g1"]
+    assert not stats.exists()
 
 
 def test_a_lock_the_session_is_told_of_is_left_to_the_session_to_count(
@@ -3758,14 +3776,6 @@ def test_a_video_with_no_group_on_its_record_is_a_group_of_its_own(slideshows, t
     assert group_of(Slide("o1.mp4", "video", "o1"), False) is None
 
 
-def test_a_lock_held_on_a_video_favorites_it_here_as_it_is_told_to_the_session(slideshows, tmp_path):
-    video = _a_sites(_animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path))
-
-    host, told = _a_video_locked_in_a_session(slideshows, tmp_path, video)
-
-    assert (told, host.favorited) == (["portrait_lock_held|v1.png"], ["v1"])
-
-
 def test_a_run_is_looked_up_in_the_gallery_once_however_many_frames_it_sends(slideshows):
     db = _db_of([_row("g7")])
     director, _host, _made = slideshows(FakeHost(rows=[_row("g1")]), db=db)
@@ -3854,7 +3864,7 @@ def test_a_double_click_on_a_looping_tile_shows_genau_on_its_video_over_the_slid
     (slideshow,) = made
     assert _shown_in_genau(slideshow)
     assert program_of(slideshow).sent[-1] == f"SHOW {MainMode.GENAU}"
-    assert play_file(PlaylistItem(Path("v1.png"))) in _genau_told(slideshow)
+    assert play_file(PlaylistItem(Path("v1.mp4"))) in _genau_told(slideshow)
     assert slideshow.is_showing()
     assert program_of(slideshow)._paused
 

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 
+from origenerator.comfy_graph import follow
 from origenerator.config import CUSTOM_POSES_DIR
 from origenerator.workflows.base import ParamDef, ParamType
 
@@ -60,6 +62,42 @@ def pose_transfer_rows(defaults: dict, model: StructureModel) -> list[ParamDef]:
 
 def is_on(params: dict) -> bool:
     return bool(params.get(POSE_TRANSFER)) and bool(params.get(STRUCTURE_IMAGE))
+
+
+def settings_the_graph_ran_with(graph: dict) -> dict:
+    applied = next((node["inputs"] for node in graph.values()
+                    if node.get("class_type") == "ControlNetApplyAdvanced"), None)
+    if applied is None:
+        return {}
+    map_nodes = {node["class_type"]: node["inputs"] for node in _upstream(graph, applied["image"])}
+    structure = map_nodes.get("LoadImage", {}).get("image")
+    if structure is None:
+        return {}
+    model = next((node["inputs"]["control_net_name"] for node in _upstream(graph, applied["control_net"])
+                  if node["class_type"] == "ControlNetLoader"), None)
+    read = {
+        "controlnet": model,
+        "controlnet_strength": applied.get("strength"),
+        "controlnet_end": applied.get("end_percent"),
+        "depth_model": map_nodes.get("DownloadAndLoadDepthAnythingV2Model", {}).get("model"),
+        "pose_bbox_detector": map_nodes.get("DWPreprocessor", {}).get("bbox_detector"),
+        "pose_estimator": map_nodes.get("DWPreprocessor", {}).get("pose_estimator"),
+    }
+    return {
+        POSE_TRANSFER: True,
+        STRUCTURE_IMAGE: structure,
+        "control_mode": POSE if "DWPreprocessor" in map_nodes else DEPTH,
+        **{key: value for key, value in read.items() if value is not None},
+    }
+
+
+def _upstream(graph: dict, ref: list) -> Iterator[dict]:
+    node = follow(graph, ref)
+    if node is None:
+        return
+    yield node
+    for value in node["inputs"].values():
+        yield from _upstream(graph, value)
 
 
 def _read_size_nodes(image_ref: list) -> tuple[dict, list]:

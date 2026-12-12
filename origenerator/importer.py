@@ -49,6 +49,7 @@ from origenerator.record_fold import file_key, fold_record_into, lanes_owed
 from origenerator.thumbnail import animate_if_video, generate_thumbnail
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.base import SOURCE_MODEL_PREFIX, silent_copies_of
+from origenerator.workflows.pose_transfer import POSE_TRANSFER, settings_the_graph_ran_with
 
 logger = logging.getLogger(__name__)
 
@@ -326,10 +327,12 @@ def backfill_import_params(db: Database, places: OutputPlaces) -> int:
         if not (_states_its_size(params) or _states_its_size(stated)):
             stated.update(_size_from_its_own_file(_first_output_path(row, places),
                                     row.get("workflow_name") or ""))
-        missing = {k: v for k, v in stated.items() if k not in params}
-        if not missing:
+        read = {**stated, **params}
+        if stated.get(POSE_TRANSFER):
+            read.pop("input_image", None)
+        if read == params:
             continue
-        db.set_params_json(row["prompt_id"], json.dumps({**params, **missing}))
+        db.set_params_json(row["prompt_id"], json.dumps(read))
         updated += 1
     return updated
 
@@ -617,7 +620,7 @@ def _graph_params(graph: dict) -> dict:
     stated = (("positive_prompt", positive), ("negative_prompt", negative), ("seed", seed))
     return {
         **_size_params(graph),
-        **_input_image_params(graph),
+        **(settings_the_graph_ran_with(graph) or _input_image_params(graph)),
         **driving_video_params(graph),
         **sampler_params,
         **guidance_params(graph),

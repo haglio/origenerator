@@ -6,7 +6,7 @@ import pytest
 from PySide6.QtWidgets import QLabel, QRadioButton
 
 from origenerator.gallery.signatures import settings_signature
-from origenerator.gui.param_fields import WorkflowTraits
+from origenerator.gui.param_fields import FormHelpers, WorkflowTraits
 from origenerator.gui.param_form import ParamForm
 from origenerator.media import MediaType
 from origenerator.sites import DURATION, LANDSCAPE, NAMED_AS_TODAY, PORTRAIT
@@ -485,3 +485,123 @@ def test_a_video_from_an_image_shows_the_start_image_it_is_given_and_holds_it(
 
     assert _row(form, "input_image").isVisibleTo(form)
     assert form.get_values()["input_image"] == "a pear.png"
+
+
+class FakePrices:
+    def __init__(self, costs=None, tokens_left=None):
+        self.known = costs or {}
+        self.left = tokens_left
+        self.asked: list[tuple[str, str, tuple[str, ...]]] = []
+        self._told: list = []
+
+    def when_priced(self, show) -> None:
+        self._told.append(show)
+
+    def tell(self) -> None:
+        for show in self._told:
+            show()
+
+    def costs(self, model: str, duration: str) -> dict[str, int]:
+        return dict(self.known.get((model, duration), {}))
+
+    def tokens_left(self) -> int | None:
+        return self.left
+
+    def ask(self, model: str, duration: str, qualities: tuple[str, ...]) -> None:
+        self.asked.append((model, duration, tuple(qualities)))
+
+
+def _priced_form(qtbot, workflow, prices) -> ParamForm:
+    made = ParamForm(workflow.param_definitions(),
+                     WorkflowTraits(lora_keys=workflow.lora_keys, generates_here=False,
+                                    site_options=workflow.site_options),
+                     FormHelpers(site_prices=prices))
+    qtbot.addWidget(made)
+    return made
+
+
+@pytest.fixture
+def priced_image_form(qtbot, monkeypatch, tmp_path):
+    write_a_site(monkeypatch, tmp_path)
+    prices = FakePrices({("Alpha", ""): {"Low": 1, "Top": 1240}}, tokens_left=2328)
+    return _priced_form(qtbot, OutsideWorkflow("a-site", MediaType.IMAGE), prices), prices
+
+
+def test_each_quality_ends_with_what_it_costs_and_keeps_what_it_records(priced_image_form):
+    form, _prices = priced_image_form
+    form.set_values(AS_TODAY)
+
+    assert _offered(form, "quality") == ["Low (70 × 90), 1 token", "Top (700 × 900), 1,240 tokens"]
+    assert form.get_values()["quality"] == "Top"
+
+
+def _tokens_left(form) -> QLabel:
+    return form.findChild(QLabel, "tokensLeft")
+
+
+def test_the_tokens_left_show_at_the_end_of_the_quality_row(priced_image_form):
+    form, _prices = priced_image_form
+    form.set_values(AS_TODAY)
+    form._sections["Size"].fold_as_if_pressed(False)
+    form.show()
+
+    assert _tokens_left(form).text() == "of 2,328 left"
+    assert _tokens_left(form).isVisibleTo(form)
+    assert _tokens_left(form).parentWidget() is _row(form, "quality").parentWidget()
+
+
+def test_a_price_not_known_yet_shows_nothing_for_it(qtbot, monkeypatch, tmp_path):
+    write_a_site(monkeypatch, tmp_path)
+    form = _priced_form(qtbot, OutsideWorkflow("a-site", MediaType.IMAGE), FakePrices())
+    form.set_values(AS_TODAY)
+    form._sections["Size"].fold_as_if_pressed(False)
+    form.show()
+
+    assert _offered(form, "quality") == ["Low (70 × 90)", "Top (700 × 900)"]
+    assert not _tokens_left(form).isVisibleTo(form)
+
+
+def test_what_the_site_says_it_costs_never_enters_the_settings(priced_image_form, qtbot, monkeypatch,
+                                                                tmp_path):
+    form, _prices = priced_image_form
+    unpriced = _priced_form(qtbot, OutsideWorkflow("a-site", MediaType.IMAGE), FakePrices())
+    for each in (form, unpriced):
+        each.set_values({**AS_TODAY, "seed": 7})
+
+    assert form.get_values() == unpriced.get_values()
+
+
+def test_a_form_asks_for_its_models_prices_once_shown_and_again_for_a_model_picked(priced_image_form):
+    form, prices = priced_image_form
+    form.set_values(AS_TODAY)
+
+    assert prices.asked == []
+    form.show()
+    assert prices.asked[-1] == ("Alpha", "", ("Low", "Top"))
+    _pick(form, "model", "Gamma")
+    assert prices.asked[-1] == ("Gamma", "", ("Low", "Top"))
+
+
+def test_prices_read_while_a_form_is_shown_appear_in_it(qtbot, monkeypatch, tmp_path):
+    write_a_site(monkeypatch, tmp_path)
+    prices = FakePrices()
+    form = _priced_form(qtbot, OutsideWorkflow("a-site", MediaType.IMAGE), prices)
+    form.set_values(AS_TODAY)
+    form.show()
+
+    prices.known, prices.left = {("Alpha", ""): {"Top": 4}}, 5
+    prices.tell()
+
+    assert _offered(form, "quality") == ["Low (70 × 90)", "Top (700 × 900), 4 tokens"]
+    assert _tokens_left(form).text() == "of 5 left"
+
+
+def test_a_quality_that_says_no_size_ends_with_what_it_costs(qtbot, monkeypatch, tmp_path):
+    write_a_site_that_makes_videos_from_images(monkeypatch, tmp_path)
+    prices = FakePrices({("Swift", "5 seconds"): {"Fine": 55}})
+    form = _priced_form(qtbot, OutsideWorkflow("a-site", MediaType.VIDEO, VideoKind.IMAGE_TO_VIDEO),
+                        prices)
+    form.set_values(A_VIDEO_FROM_AN_IMAGE)
+
+    assert _offered(form, "quality") == ["Rough", "Fine, 55 tokens"]
+    assert form.get_values()["quality"] == "Big"

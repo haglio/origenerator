@@ -34,6 +34,7 @@ from origenerator.workflows.base import (
     ParamDef,
     ParamType,
     WorkflowTemplate,
+    chained_frames,
     chained_to,
 )
 from origenerator.workflows.derived_size import scale_to_total_pixels
@@ -1768,9 +1769,10 @@ def test_a_video_workflow_offers_its_length_in_seconds_and_reachable_frame_rates
     defs = {pd.key: pd for pd in wf.param_definitions()}
     frames, rate = defs["frame_count"], defs["frame_rate"]
     assert frames.shown_in_seconds_at == native
-    assert frames.options == [1, 5, 10, 15, 30, 60]
+    assert frames.options == [s for s in (1, 5, 10, 15, 30, 60) if s * native >= frames.min_val]
     assert frames.unit == "s"
-    assert frames.min_val == 5, "the options are seconds, while the minimum, maximum and step stay frames"
+    assert frames.min_val == (43 if name == "minimax_h3_loop" else 5), (
+        "the options are seconds, while the minimum, maximum and step stay frames")
     assert frames.step in (4, 8, 17)
     assert seconds_for_frames(frames.max_val, native, frames) >= max(DURATION_OPTIONS)
     assert rate.options == rate_options(native)
@@ -2015,6 +2017,10 @@ def _decoder_id(payload: dict) -> str:
     return _node_id(payload, "VAEDecode") or _node_id(payload, "VAEDecodeTiled")
 
 
+def _made_frames_id(payload):
+    return _node_id(payload, "ImageBatch") or _decoder_id(payload)
+
+
 @pytest.mark.parametrize("name", _VIDEO_WORKFLOWS)
 def test_a_clip_played_at_the_native_rate_carries_no_interpolation_at_all(name):
     wf = WORKFLOW_REGISTRY[name]
@@ -2022,7 +2028,7 @@ def test_a_clip_played_at_the_native_rate_carries_no_interpolation_at_all(name):
 
     assert _find_node(payload, "RIFE VFI") is None
     writer = payload[wf.output_node_id]["inputs"]
-    assert writer["images"] == [_decoder_id(payload), 0]
+    assert writer["images"] == [_made_frames_id(payload), 0]
     assert writer["frame_rate"] == wf.native_fps
 
 
@@ -2033,7 +2039,7 @@ def test_a_higher_rate_interpolates_the_decoded_frames_and_writes_at_that_rate(n
 
     rife_id = _node_id(payload, "RIFE VFI")
     rife = payload[rife_id]["inputs"]
-    assert rife["frames"] == [_decoder_id(payload), 0]
+    assert rife["frames"] == [_made_frames_id(payload), 0]
     assert rife["multiplier"] == 3
     assert rife["ckpt_name"] == RIFE_CHECKPOINT
 
@@ -2042,19 +2048,18 @@ def test_a_higher_rate_interpolates_the_decoded_frames_and_writes_at_that_rate(n
     assert writer["frame_rate"] == 3 * wf.native_fps
 
 
+_SEGMENT_MAKERS = {"WanImageToVideo", "WanFirstLastFrameToVideo", "WanAnimateToVideo",
+                   "MiniMaxH3ImageToVideo", "EmptyLTXVLatentVideo", "EmptyHunyuanLatentVideo"}
+
+
 @pytest.mark.parametrize("name", _VIDEO_WORKFLOWS)
 def test_the_frames_a_clip_generates_dont_move_when_its_rate_does(name):
     wf = WORKFLOW_REGISTRY[name]
     lengths = set()
     for rate in (wf.native_fps, 2 * wf.native_fps, 128.0):
         payload = wf.build_api_payload(dict(wf.default_params(), frame_rate=rate))
-        conditioning = (_find_node(payload, "WanImageToVideo")
-                        or _find_node(payload, "WanFirstLastFrameToVideo")
-                        or _find_node(payload, "WanAnimateToVideo")
-                        or _find_node(payload, "MiniMaxH3ImageToVideo")
-                        or _find_node(payload, "EmptyLTXVLatentVideo")
-                        or _find_node(payload, "EmptyHunyuanLatentVideo"))
-        lengths.add(conditioning["inputs"]["length"])
+        lengths.add(chained_frames([node["inputs"]["length"] for node in payload.values()
+                                    if node["class_type"] in _SEGMENT_MAKERS]))
     assert lengths == {wf.default_params()["frame_count"]}
 
 

@@ -3,30 +3,38 @@ from __future__ import annotations
 from dataclasses import replace
 
 from origenerator.media import ItemType
-from origenerator.workflows import wan22_flf2v_loop
-from origenerator.workflows.base import ParamDef
+from origenerator.workflows.base import DURATION_OPTIONS, ParamDef
 from origenerator.workflows.minimax_h3_i2v import (
+    FRAMES_PER_STEP,
     H3_FPS,
+    LONGEST_IT_WAS_TRAINED_ON,
     MiniMaxH3I2vWorkflow,
     frames_on_the_models_steps,
 )
 
-
-def _as_long_as_a_looping_wan_flick() -> int:
-    wan = wan22_flf2v_loop.Wan22Flf2vLoopWorkflow().default_params()
-    return frames_on_the_models_steps(int(wan["frame_count"] / wan["frame_rate"] * H3_FPS))
+_SHORTEST_HALF = 22
+_SHORTEST_FLICK = _SHORTEST_HALF + _SHORTEST_HALF - 1
 
 
 class MiniMaxH3LoopWorkflow(MiniMaxH3I2vWorkflow):
     name = "minimax_h3_loop"
-    version = "v001"
+    version = "v002"
     display_name = "I2V MiniMax H3 (Looping)"
     item_type = ItemType.FLICK
     ends_on_its_start_image = True
 
     def default_params(self) -> dict:
-        return {**super().default_params(), "frame_count": _as_long_as_a_looping_wan_flick(),
+        return {**super().default_params(), "frame_count": _SHORTEST_FLICK,
                 "filename_prefix": "video/minimax_h3_loop"}
 
     def param_definitions(self) -> list[ParamDef]:
-        return [replace(pd, good=None) if pd.key == "frame_count" else pd for pd in super().param_definitions()]
+        seconds = [s for s in DURATION_OPTIONS if s * H3_FPS >= _SHORTEST_FLICK]
+        return [replace(pd, good=None, min_val=_SHORTEST_FLICK, options=seconds) if pd.key == "frame_count" else pd
+                for pd in super().param_definitions()]
+
+    @staticmethod
+    def segment_lengths(frame_count: int) -> list[int]:
+        half = (frame_count + 1) // 2 - (FRAMES_PER_STEP - 1)
+        back = frames_on_the_models_steps(max(_SHORTEST_HALF, min(half, LONGEST_IT_WAS_TRAINED_ON)))
+        out = max(_SHORTEST_HALF, frame_count - back + 1)
+        return [*MiniMaxH3I2vWorkflow.segment_lengths(out), back]

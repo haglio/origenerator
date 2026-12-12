@@ -269,6 +269,7 @@ class GenerateTab(DropZones):
         super().__init__(parent=parent)
         self._heights = views.heights
         self._labels = OneChangePerFill(lambda: line_up_the_labels(self))
+        self._advice = OneChangePerFill(self._show_advice)
         self._inbox = inbox or evolver_export.EvolverInbox()
         self._client = client
         self._db = db
@@ -691,7 +692,7 @@ class GenerateTab(DropZones):
         else:
             self._clear_form()
         self._say_why_there_are_no_settings(wf.why_it_has_no_settings if wf is not None else None)
-        self._show_advice()
+        self._advice.changed()
         self._refresh_estimate()
         self.refresh_generate_caption()
         self._sync_generate()
@@ -825,7 +826,7 @@ class GenerateTab(DropZones):
         self._param_form.changed.connect(self._note_user_edit)
         self._param_form.changed.connect(self._follow_the_model)
         self._param_form.changed.connect(self._follow_the_start_image)
-        self._param_form.changed.connect(self._show_advice)
+        self._param_form.changed.connect(self._advice.changed)
         self._param_form.changed.connect(self.refresh_modified_message)
         self._param_form.changed.connect(self._mark_prompt_edits)
         self._param_form.changed.connect(self.refresh_generate_caption)
@@ -1330,7 +1331,7 @@ class GenerateTab(DropZones):
 
     @looking_once
     def show_saved_generation(self, row: dict, image_rows: list[dict]):
-        with self._labels.filling():
+        with self._labels.filling(), self._advice.filling():
             self._point_elsewhere(row)
             self._display_result(row, image_rows)
 

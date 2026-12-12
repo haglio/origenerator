@@ -5919,6 +5919,23 @@ def test_showing_a_saved_item_lists_each_folder_it_looks_in_once(saved_panel, mo
         "held the window a tenth of a second a click")
 
 
+def test_an_item_of_another_workflow_has_its_settings_advised_on_once(saved_panel, monkeypatch):
+    tab, db = saved_panel
+    image = _image_row(db)
+    tab.show_saved_generation(image, [image])
+    video = _video_row(db, input_image="frame.png [output]")
+    advised_on = []
+    real = generate_tab_module.recommended_choices
+    monkeypatch.setattr(generate_tab_module, "recommended_choices",
+                        lambda values: advised_on.append(values.get("input_image")) or real(values))
+
+    tab.show_saved_generation(video, [image])
+
+    assert advised_on == ["frame.png [output]"], (
+        "each step of filling in an item's settings had every setting advised on again, up to "
+        "seven times an item")
+
+
 def test_an_item_shown_lines_up_the_labels_once(saved_panel, monkeypatch):
     tab, db = saved_panel
     image = _image_row(db)

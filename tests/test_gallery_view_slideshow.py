@@ -229,10 +229,10 @@ def test_minimize_hud_said_standalone_minimizes_the_slideshows_hud_and_restore_h
     orientation = slideshow.shown.hud_orientation
 
     assert view.run_spoken_command("minimize HUD")
-    assert view.hud_place(orientation)[1] is True
+    assert view.hud_place(orientation).minimized is True
 
     assert view.run_spoken_command("restore HUD")
-    assert view.hud_place(orientation)[1] is False
+    assert view.hud_place(orientation).minimized is False
     slideshow.close()
 
 

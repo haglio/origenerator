@@ -12,6 +12,7 @@ from app_support.file_channel import append_command, publish_whole, read_key_val
 from app_support.threading_utils import wait_until
 from funestra.file_channel import consume_command_file
 from funestra.funestra_verbs import play_file
+from funestra.hud_place import HudPlace
 from funestra.hud_placement import HudCorner
 from funestra.playlist import PlaylistItem, read_playlist
 from funestra.radio import radio_file_for, read_radio
@@ -1136,10 +1137,10 @@ def test_the_session_says_where_each_sides_hud_sits(qtbot, tmp_path):
     append_command(view._fun_time.command_file, "portrait_hud_corner|lower_right\nportrait_hud_minimized|1")
     bridge._drain_commands()
 
-    assert view.hud_place("portrait") == (HudCorner.LOWER_RIGHT, True), (
+    assert view.hud_place("portrait") == HudPlace(corner=HudCorner.LOWER_RIGHT, minimized=True), (
         "the keys that move a HUD are the room's, so the session keeps where each side's HUD sits "
         "and tells this app")
-    assert view.hud_place("landscape") == (HudCorner.UPPER_LEFT, False)
+    assert view.hud_place("landscape") == HudPlace()
 
 
 def test_the_session_says_which_funestra_has_the_osr2_and_the_slideshow_there_hears_it(

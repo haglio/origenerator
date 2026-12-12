@@ -18,7 +18,7 @@ from app_support.file_channel import read_key_values, write_whole
 from app_support.frame_channel import _HEADER
 from app_support.threading_utils import wait_until
 from funestra.file_channel import append_command
-from funestra.hud_placement import HudCorner
+from funestra.hud_place import HudPlace
 from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED
 from funestra.robot_hand import WaveformShape
 from PIL import Image
@@ -2225,7 +2225,7 @@ def test_a_window_a_session_launched_leaves_the_standalone_slideshows_as_it_foun
     state.save()
 
     win = _window(qtbot, tmp_path, AppState(path), fun_time=_fun_time_session())
-    assert win._gallery_view.slideshows.hud_place("landscape") == (HudCorner.UPPER_LEFT, False)
+    assert win._gallery_view.slideshows.hud_place("landscape") == HudPlace()
     win.close()
 
     assert AppState(path).get("slideshows") == kept

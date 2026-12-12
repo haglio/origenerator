@@ -8,6 +8,7 @@ from functools import partial
 from pathlib import Path
 from typing import NamedTuple
 
+from funestra.hud_place import HudPlace
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QApplication,
@@ -1945,7 +1946,7 @@ class GalleryView(QWidget):
     def accept_what_the_mic_was_not_sure_of(self) -> bool:
         return self._voice.accept()
 
-    def hud_place(self, orientation: str) -> tuple:
+    def hud_place(self, orientation: str) -> HudPlace:
         return self.slideshows.hud_place(orientation)
 
     def tell_the_hud(self, orientation: str, action: str, argument: str) -> None:

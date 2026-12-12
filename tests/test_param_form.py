@@ -2597,6 +2597,7 @@ def _shown_keys(form):
 
 def test_every_warning_mark_sits_in_one_column_whether_or_not_its_row_can_warn(qtbot):
     form = _laid_out(qtbot, ParamForm(WORKFLOW_REGISTRY["wan22_i2v"].param_definitions(), WorkflowTraits(size_deriver=lambda values: (464, 912))))
+    form.set_values({"lora_high": "example_lora_high.safetensors"})
 
     outside_the_size_margin = [key for key in _shown_keys(form)
                                if param_sections.section_title(key) != "Size"]

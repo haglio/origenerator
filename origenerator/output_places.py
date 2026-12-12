@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from functools import lru_cache
@@ -98,6 +99,12 @@ class OutputPlaces:
             subfolder = self.subfolder_of(folder)
             yield from ((folder / name, subfolder) for name in names)
         yield from ((path, "") for path in _files_in(self.comfyui))
+
+    def subfolders_by_filename(self) -> dict[str, set[str]]:
+        index: dict[str, set[str]] = defaultdict(set)
+        for path, subfolder in self.files():
+            index[path.name].add(subfolder)
+        return index
 
     def _folders_of_what_was_made_here(self) -> Iterator[tuple[Path, list[str]]]:
         for home in [*self._named().values(), *self.video_folders()]:

@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import subprocess as sp
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -1518,3 +1519,25 @@ def test_items_naming_comfyuis_copy_of_a_start_image_name_its_library_place_inst
     assert start_of("re-rolled") == {"input_image": "image/start_00001_.png [output]", "steps": 4}
     assert start_of("imported")["input_image"] == "image/start_00001_.png [output]"
     assert start_of("from a download")["input_image"] == "origenerator/0123456789ab/x.jpg [temp]"
+
+
+def test_a_start_image_a_reorganized_library_files_under_its_items_is_named_there(tmp_path, monkeypatch):
+    library = tmp_path / "library"
+    kept = library / "items/enhanced/images/2D/portrait/AI/origenerator/T2I_SDXL"
+    copy = _a_start_image_and_its_temp_copy(tmp_path / "output")
+    kept.mkdir(parents=True)
+    (tmp_path / "output/image/start_00001_.png").rename(kept / "start_00001_.png")
+    db = Database(tmp_path / "test.db")
+    for prompt_id in ("one", "another"):
+        db.insert_generation(NewGeneration(prompt_id=prompt_id, workflow_name="wan22_i2v", workflow_version="1",
+                                           params_json=json.dumps({"input_image": copy}), workflow_json="{}"))
+    places = replace(OutputPlaces.in_one_folder(tmp_path / "output"), reorganized_library=library)
+    looks = []
+    listed = OutputPlaces.files
+    monkeypatch.setattr(OutputPlaces, "files", lambda self: looks.append(self) or listed(self))
+
+    assert name_start_images_by_their_library_places(db, places) == 2
+
+    assert json.loads(db.get_generation("one")["params_json"])["input_image"] == (
+        "items/enhanced/images/2D/portrait/AI/origenerator/T2I_SDXL/start_00001_.png [output]")
+    assert len(looks) == 1

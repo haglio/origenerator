@@ -154,8 +154,9 @@ class InFlightTile(QWidget):
 
     def _render_timing(self):
         foreign = self._item.foreign_ahead or ()
-        self._status_scrim.cover(
-            self._image, lit_foreign_jobs(self._stage_message(self._item), foreign), inset=_BORDER_PX)
+        message = lit_foreign_jobs(self._stage_message(self._item), foreign,
+                                   icon=self._status_scrim.fontMetrics().height())
+        self._status_scrim.cover(self._image, message, inset=_BORDER_PX)
         self.setToolTip(foreign_jobs_tooltip(foreign))
         self._bar.raise_()
         self._controls.place(self._image.geometry())

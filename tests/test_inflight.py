@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 from shared_ui.colors import BLUE_LIGHT
+from shared_ui.icons import inline_icon
 
 from origenerator.gallery.collection import ENHANCED_KEY, Glyph, collection
 from origenerator.gui.generation_job import JobState
@@ -218,13 +219,19 @@ def test_hovering_over_the_other_apps_jobs_lists_each_one_by_its_name():
         "a job queued by a program older than names says so rather than vanishing from the list")
 
 
-def test_only_the_words_for_the_other_apps_jobs_are_lit():
+def test_only_the_words_for_the_other_apps_jobs_are_lit(qapp):
     said = foreign_queue_text(("backfill audio", None))
 
     assert around_the_foreign_jobs(said, ("backfill audio", None)) == (
         "", "2 jobs from another app", " are queued on ComfyUI")
-    assert BLUE_LIGHT.name() in lit_foreign_jobs(said, ("backfill audio", None))
+    assert BLUE_LIGHT.name() in lit_foreign_jobs(said, ("backfill audio", None), icon=15)
+
+
+def test_an_info_icon_follows_the_lit_words_to_say_they_answer_a_hover(qapp):
+    lit = lit_foreign_jobs("1 job from another app is queued on ComfyUI", ("backfill audio",), icon=15)
+
+    assert f"app&nbsp;{inline_icon('info', color=BLUE_LIGHT, size=15)}</span> is queued" in lit
 
 
 def test_a_line_about_his_own_jobs_is_left_unlit():
-    assert lit_foreign_jobs("Starts in 0:43", ()) == "Starts in 0:43"
+    assert lit_foreign_jobs("Starts in 0:43", (), icon=15) == "Starts in 0:43"

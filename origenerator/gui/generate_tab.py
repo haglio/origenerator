@@ -1405,8 +1405,9 @@ class GenerateTab(DropZones):
         if made is None or note == made.note:
             return
         self._being_made = made._replace(note=note, source=None)
-        self._viewport.show_message(lit_foreign_jobs(note.text, note.foreign), live=True,
-                                    tooltip=foreign_jobs_tooltip(note.foreign))
+        self._viewport.show_message(
+            lit_foreign_jobs(note.text, note.foreign, icon=self._viewport.fontMetrics().height()),
+            live=True, tooltip=foreign_jobs_tooltip(note.foreign))
 
     def is_awaiting_frame(self) -> bool:
         return self._being_made is not None and self._being_made.note is not None

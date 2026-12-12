@@ -23,12 +23,12 @@ from PySide6.QtWidgets import (
     QStyleOptionViewItem,
 )
 from shared_ui.colors import BORDER_DEFAULT, TEXT_MUTED
-from shared_ui.icons import draw_icon_filling
 from shared_ui.spacing import GAP_SMALL
 
 from origenerator.gui.grayscale import grayscale_pixmap
 from origenerator.gui.looping_preview import looping_movie, put_down
 from origenerator.gui.no_wheel import NoWheelDropdown
+from origenerator.gui.not_made import question_mark_box
 from origenerator.gui.queue_thumbs import fitted_thumbnail
 from origenerator.gui.thumbnail_box import THUMBNAIL_BOX
 
@@ -45,17 +45,10 @@ _LIT = (QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_MouseOver
 def unmade_thumbnail(side: int, size: tuple[int, int] | None) -> QPixmap:
     width, height = size or (1, 1)
     scale = side / max(width, height)
-    orientation = QRect(0, 0, max(1, round(width * scale)), max(1, round(height * scale)))
-    thumbnail = QPixmap(orientation.size())
-    thumbnail.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(thumbnail)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.fillRect(orientation, QColor(BORDER_DEFAULT))
-    inset = min(orientation.width(), orientation.height()) * 0.1
-    draw_icon_filling(painter, "question", QColor(TEXT_MUTED),
-                      QRectF(orientation).adjusted(inset, inset, -inset, -inset))
-    painter.end()
-    return thumbnail
+    box = QSize(max(1, round(width * scale)), max(1, round(height * scale)))
+    inset = min(box.width(), box.height()) * 0.1
+    mark = QRectF(0, 0, box.width(), box.height()).adjusted(inset, inset, -inset, -inset)
+    return question_mark_box(box, BORDER_DEFAULT, TEXT_MUTED, mark)
 
 
 def _height_of(margins: QMargins) -> int:

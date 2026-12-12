@@ -75,6 +75,7 @@ from origenerator.generation_config import (
 from origenerator.generation_state import GenerationStatus, made_by_no_model
 from origenerator.gui.action_button import ActionButton
 from origenerator.gui.action_row import ActionRow
+from origenerator.gui.change_tip import Compared
 from origenerator.gui.collapsible_section import line_up_the_labels
 from origenerator.gui.combination import Combination
 from origenerator.gui.corner_buttons import enhance_state
@@ -704,17 +705,18 @@ class GenerateTab(DropZones):
             FormHelpers(heights=self._heights,
                         seed_history=SeedHistory(self._seed_uses, self._looping_preview),
                         items=self._zone_items(),
-                        made_with_the_structure_image=self._thumbnail_made_with_the_structure_image),
+                        made_with_the_structure_image=self._made_with_the_structure_image),
             parent=self._form_host, in_steps=in_steps)
         form.hide()
         return form
 
-    def _thumbnail_made_with_the_structure_image(self, held: str) -> str | None:
+    def _made_with_the_structure_image(self, held: str) -> Compared:
+        role = "Image with structure applied"
         shown = self._shown_row() or {}
         made_with = gallery.parse_params(shown.get("params_json"))
         if not pose_transfer.is_on(made_with) or made_with[STRUCTURE_IMAGE] != held:
-            return None
-        return shown.get("thumbnail_path")
+            return Compared(role)
+        return Compared(role, shown.get("thumbnail_path"), self._names.of(shown.get("prompt_id")))
 
     def _say_why_there_are_no_settings(self, why: str | None) -> None:
         self._no_settings_note.setText(why or "")

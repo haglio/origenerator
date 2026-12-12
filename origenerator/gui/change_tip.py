@@ -1,12 +1,17 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import (
+    QFont,
     QImageReader,
+    QTextCharFormat,
     QTextCursor,
     QTextDocument,
     QTextImageFormat,
     QTextLength,
+    QTextTable,
     QTextTableFormat,
 )
 from shared_ui.colors import TEXT_MUTED, TEXT_PRIMARY
@@ -20,24 +25,47 @@ from origenerator.gui.thumbnail_box import THUMBNAIL_BOX
 _COMPARED = THUMBNAIL_BOX * 2
 
 
+@dataclass(frozen=True)
+class Compared:
+    role: str
+    thumbnail: str | None = None
+    name: str = ""
+    explanation: str = ""
+
+
 def change_tip(before: str | None, after: str | None, change: tuple[str, str, str, str],
                settings=(), *, with_thumbnails: bool = True) -> str:
     document = QTextDocument()
     cursor = QTextCursor(document)
     if with_thumbnails:
-        _write_comparison(cursor, before, after)
+        _write_images(_side_by_side(cursor, 2), [before, after])
+        cursor.movePosition(QTextCursor.MoveOperation.End)
     write_request_change(cursor, *change, settings=settings)
     return document.toHtml()
 
 
-def comparison_tip(before: str | None, after: str | None, words: str = "") -> str:
+def comparison_tip(*sides: Compared) -> str:
     document = QTextDocument()
     cursor = QTextCursor(document)
-    _write_comparison(cursor, before, after)
-    if words:
-        cursor.insertBlock()
-        cursor.insertText(words)
+    table = _side_by_side(cursor, len(sides), rows=4)
+    _write_images(table, [side.thumbnail for side in sides], row=1)
+    for column, side in enumerate(sides):
+        for row, words, look in ((0, side.role, _role_look()), (2, side.name, QTextCharFormat()),
+                                 (3, side.explanation, _explanation_look())):
+            table.cellAt(row, column).firstCursorPosition().insertText(words, look)
     return document.toHtml()
+
+
+def _role_look() -> QTextCharFormat:
+    look = QTextCharFormat()
+    look.setFontWeight(QFont.Weight.Bold)
+    return look
+
+
+def _explanation_look() -> QTextCharFormat:
+    look = QTextCharFormat()
+    look.setForeground(TEXT_MUTED)
+    return look
 
 
 def fitted(thumbnail: str | None, box: QSize) -> QTextImageFormat | None:
@@ -52,21 +80,23 @@ def fitted(thumbnail: str | None, box: QSize) -> QTextImageFormat | None:
     return image_format
 
 
-def _write_comparison(cursor: QTextCursor, *thumbnails: str | None) -> None:
-    orientation = QTextTableFormat()
-    orientation.setBorder(0)
-    orientation.setCellSpacing(GAP_SMALL)
-    orientation.setColumnWidthConstraints([QTextLength(QTextLength.Type.FixedLength, _COMPARED.width())]
-                                    * len(thumbnails))
-    table = cursor.insertTable(1, len(thumbnails), orientation)
+def _side_by_side(cursor: QTextCursor, sides: int, *, rows: int = 1) -> QTextTable:
+    arrangement = QTextTableFormat()
+    arrangement.setBorder(0)
+    arrangement.setCellSpacing(GAP_SMALL)
+    arrangement.setColumnWidthConstraints([QTextLength(QTextLength.Type.FixedLength, _COMPARED.width())]
+                                        * sides)
+    return cursor.insertTable(rows, sides, arrangement)
+
+
+def _write_images(table: QTextTable, thumbnails: list[str | None], *, row: int = 0) -> None:
     image_formats = [fitted(thumbnail, _COMPARED) for thumbnail in thumbnails]
     made = next((image_format for image_format in image_formats if image_format is not None), None)
     size = (QSize(round(made.width()), round(made.height())) if made is not None
             else _COMPARED)
     for column, image_format in enumerate(image_formats):
-        cell = table.cellAt(0, column).firstCursorPosition()
+        cell = table.cellAt(row, column).firstCursorPosition()
         cell.insertImage(image_format if image_format is not None else _not_made(size))
-    cursor.movePosition(QTextCursor.MoveOperation.End)
 
 
 def _not_made(size: QSize) -> QTextImageFormat:

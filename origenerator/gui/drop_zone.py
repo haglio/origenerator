@@ -21,7 +21,7 @@ from shared_ui.spacing import GAP_SMALL
 
 from origenerator.content import an_item, item_words
 from origenerator.gui import icons, tile_shape
-from origenerator.gui.change_tip import comparison_tip
+from origenerator.gui.change_tip import Compared, comparison_tip
 from origenerator.gui.corner_buttons import CornerButtonFace, corner_inset, size_a_corner_button
 from origenerator.gui.drags import under_way
 from origenerator.gui.drop_style import AIMED, BROWSING, LIT
@@ -144,7 +144,7 @@ class DropZone(DropZones):
         self._current_id: str | None = None
         self._movie: QMovie | None = None
         self._pointer_over = False
-        self._made_with: Callable[[str], str | None] | None = None
+        self._comparison: Callable[[str], str] | None = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -174,15 +174,14 @@ class DropZone(DropZones):
         under_way.started.connect(self._light_for)
         under_way.ended.connect(self._put_out_for_the_drag)
 
-    def compare_with(self, made_with: Callable[[str], str | None]) -> None:
-        self._made_with = made_with
+    def compare_with(self, role: str, explanation: str, made_with: Callable[[str], Compared]) -> None:
+        self._comparison = lambda held: comparison_tip(
+            Compared(role, self._preview(held)[0], self.shown_name(), explanation), made_with(held))
 
     def event(self, event):
-        if (event.type() == QEvent.Type.ToolTip and self._made_with is not None
+        if (event.type() == QEvent.Type.ToolTip and self._comparison is not None
                 and self._current_id is not None and self.isEnabled()):
-            QToolTip.showText(event.globalPos(), comparison_tip(
-                self._preview(self._current_id)[0], self._made_with(self._current_id),
-                self.toolTip()), self)
+            QToolTip.showText(event.globalPos(), self._comparison(self._current_id), self)
             return True
         return super().event(event)
 

@@ -221,20 +221,29 @@ def merge_silent_copy_rows(db: Database, *, send_down) -> int:
     return merged
 
 
-def fold_audio_versions_into_their_videos(db: Database) -> int:
-    rows = db.list_generations()
-    with_graph_by_file = {file_key(files[0]): row for row in rows
-                          if (files := row_output_files(row)) and graph_of(row)}
-    folded = 0
+def _each_audio_version_and_the_videos_of_its_name(rows: list[dict]):
+    videos: dict[str, list[dict]] = {}
+    for row in rows:
+        if graph_of(row) and (video := _first_file_if(row_output_files(row), MediaType.VIDEO)):
+            videos.setdefault(video["filename"], []).append(row)
     for row in rows:
         files = row_output_files(row)
         if source_of(row) != GenerationSource.IMPORTED or len(files) != 1 or graph_of(row):
             continue
-        silent = silent_copies_of(files)
-        video = with_graph_by_file.get(file_key(silent[0])) if silent else None
-        if video is None or len(row_output_files(video)) != 1:
+        for silent in silent_copies_of(files):
+            yield row, silent, videos.get(silent["filename"], [])
+
+
+def fold_audio_versions_into_their_videos(db: Database) -> int:
+    rows = db.list_generations()
+    folded = 0
+    for row, silent, videos in _each_audio_version_and_the_videos_of_its_name(rows):
+        beside_it = [v for v in videos if file_key(row_output_files(v)[0]) == file_key(silent)]
+        if not beside_it or len(row_output_files(beside_it[-1])) != 1:
             continue
-        db.update_generation(video["prompt_id"], output_files=json.dumps(files + silent))
+        video = beside_it[-1]
+        db.update_generation(video["prompt_id"],
+                             output_files=json.dumps([*row_output_files(row), silent]))
         fold_record_into(db, rows, row, video)
         db.delete_generation(row["prompt_id"])
         folded += 1
@@ -317,9 +326,20 @@ def refile_enhancements_another_workflow_made(db: Database) -> int:
     return refiled
 
 
+def _settings_of_the_video_each_audio_version_is_of(rows: list[dict]) -> dict[str, dict]:
+    settings = {}
+    for row, _silent, videos in _each_audio_version_and_the_videos_of_its_name(rows):
+        of_its_workflow = [v for v in videos if v["workflow_name"] == row["workflow_name"]]
+        if len(of_its_workflow) == 1:
+            settings[row["prompt_id"]] = parse_params(of_its_workflow[0].get("params_json"))
+    return settings
+
+
 def backfill_import_params(db: Database, places: OutputPlaces) -> int:
     updated = 0
-    for row in db.list_generations():
+    rows = db.list_generations()
+    from_its_video = _settings_of_the_video_each_audio_version_is_of(rows)
+    for row in rows:
         if source_of(row) != GenerationSource.IMPORTED:
             continue
         params = parse_params(row.get("params_json"))
@@ -327,6 +347,7 @@ def backfill_import_params(db: Database, places: OutputPlaces) -> int:
         if not (_states_its_size(params) or _states_its_size(stated)):
             stated.update(_size_from_its_own_file(_first_output_path(row, places),
                                     row.get("workflow_name") or ""))
+        stated = {**from_its_video.get(row["prompt_id"], {}), **stated}
         read = {**stated, **params}
         if stated.get(POSE_TRANSFER):
             read.pop("input_image", None)

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import (
     QFont,
     QImageReader,
+    QPixmap,
     QTextCharFormat,
     QTextCursor,
     QTextDocument,
@@ -19,10 +21,12 @@ from shared_ui.spacing import GAP_SMALL
 
 from origenerator import config
 from origenerator.gui.diff_text import write_request_change
-from origenerator.gui.not_made import not_made_pixmap
+from origenerator.gui.not_made import broken_image_pixmap, not_made_pixmap
 from origenerator.gui.thumbnail_box import THUMBNAIL_BOX
 
 _COMPARED = THUMBNAIL_BOX * 2
+_NOT_MADE = ("not made question", not_made_pixmap)
+_BROKEN = ("broken image", broken_image_pixmap)
 
 
 @dataclass(frozen=True)
@@ -94,17 +98,18 @@ def _write_images(table: QTextTable, thumbnails: list[str | None], *, row: int =
     made = next((image_format for image_format in image_formats if image_format is not None), None)
     size = (QSize(round(made.width()), round(made.height())) if made is not None
             else _COMPARED)
-    for column, image_format in enumerate(image_formats):
+    for column, (thumbnail, image_format) in enumerate(zip(thumbnails, image_formats, strict=True)):
+        stand_in = _NOT_MADE if thumbnail is None else _BROKEN
         cell = table.cellAt(row, column).firstCursorPosition()
-        cell.insertImage(image_format if image_format is not None else _not_made(size))
+        cell.insertImage(image_format if image_format is not None else _gray_box(size, *stand_in))
 
 
-def _not_made(size: QSize) -> QTextImageFormat:
+def _gray_box(size: QSize, kept_as: str, draw: Callable[[QSize], QPixmap]) -> QTextImageFormat:
     drawn = f"{size.width()}x{size.height()} {TEXT_MUTED.name()[1:]} {TEXT_PRIMARY.name()[1:]}"
-    path = config.STATE_DIR / "not made" / f"not made question {drawn}.png"
+    path = config.STATE_DIR / "not made" / f"{kept_as} {drawn}.png"
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        not_made_pixmap(size).save(str(path))
+        draw(size).save(str(path))
     image_format = QTextImageFormat()
     image_format.setName(str(path))
     image_format.setWidth(size.width())

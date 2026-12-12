@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
@@ -1339,9 +1339,8 @@ class GalleryView(QWidget):
         return self._gallery_pane.showing_search()
 
     def _on_folder_selected(self, current, _previous):
-        with one_look(self._look_for_clicks) as look, self._button_aims.filling():
+        with self._answering_from_the_polls_look(), self._button_aims.filling():
             self._show_the_selected_folder(current)
-        self._remember_what_a_click_listed(folders_listed_in(look))
 
     def _show_the_selected_folder(self, current):
         if self.toc.picked_together is not None:
@@ -2508,14 +2507,16 @@ class GalleryView(QWidget):
         return self.library.row_for(prompt_id)
 
     def _on_thumbnail_clicked(self, prompt_id: str):
-        with one_look(self._look_for_clicks) as look:
+        with self._answering_from_the_polls_look():
             if self._show_generation(prompt_id):
                 self._navigation.record(prompt_id)
-        self._remember_what_a_click_listed(folders_listed_in(look))
 
-    def _remember_what_a_click_listed(self, folders: list[Path]) -> None:
+    @contextmanager
+    def _answering_from_the_polls_look(self) -> Iterator[None]:
+        with one_look(self._look_for_clicks) as look:
+            yield
         self._folders_clicks_listed = list(dict.fromkeys(
-            [*folders, *self._folders_clicks_listed]))[:_FOLDERS_A_CLICK_KEEPS_LISTED]
+            [*folders_listed_in(look), *self._folders_clicks_listed]))[:_FOLDERS_A_CLICK_KEEPS_LISTED]
 
     def _show_generation(self, prompt_id: str) -> bool:
         row = self.row_for(prompt_id)
@@ -2534,10 +2535,10 @@ class GalleryView(QWidget):
         return (gallery.animated_preview_if_made(row, self._edits.places, thumb_dir)
                 if thumb_dir is not None else None)
 
-    @looking_once
     def follow_link(self, prompt_id: str):
-        self.search.leave()
-        self.go_to_generation(prompt_id)
+        with self._answering_from_the_polls_look():
+            self.search.leave()
+            self.go_to_generation(prompt_id)
 
     def go_to_file(self, path: str):
         prompt_id = (self.library.reading.files_made.generation_of(path)

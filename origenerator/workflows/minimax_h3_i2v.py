@@ -14,6 +14,7 @@ from origenerator.workflows.model_arch import MINIMAX_H3
 from origenerator.workflows.model_dropdowns import model_dropdown
 from origenerator.workflows.parts import Segment, frames_on_steps, lengths_of_parts
 from origenerator.workflows.prompt_readers import QWEN3VL
+from origenerator.workflows.video_start import StartsOnAnImage
 from origenerator.workflows.video_writer import video_writer
 
 H3_FPS = 24.0
@@ -31,7 +32,7 @@ def frames_on_the_models_steps(frames: int) -> int:
 _LONGEST_FRAMES = frames_on_the_models_steps(int(max(DURATION_OPTIONS) * H3_FPS))
 
 
-class MiniMaxH3I2vWorkflow(WorkflowTemplate):
+class MiniMaxH3I2vWorkflow(StartsOnAnImage, WorkflowTemplate):
     name = "minimax_h3_i2v"
     version = "v001"
     display_name = "I2V MiniMax H3"
@@ -84,14 +85,6 @@ class MiniMaxH3I2vWorkflow(WorkflowTemplate):
                      min_val=H3_FPS, max_val=min(MAX_PLAYBACK_FPS, max(rates)), step=H3_FPS,
                      options=rates, unit="fps"),
         ]
-
-    @staticmethod
-    def start_rows(defaults: dict) -> list[ParamDef]:
-        return [ParamDef("input_image", "Start image", ParamType.IMAGE, defaults["input_image"])]
-
-    @staticmethod
-    def size_rows(_defaults: dict) -> list[ParamDef]:
-        return []
 
     def derived_display_size(self, params: dict) -> tuple[int, int] | None:
         return measure_derived_size(params.get("input_image", ""), MEGAPIXELS, SIZE_STEPS)

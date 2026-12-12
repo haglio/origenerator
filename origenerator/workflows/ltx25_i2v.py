@@ -14,6 +14,7 @@ from origenerator.workflows.model_arch import LTX
 from origenerator.workflows.model_dropdowns import model_dropdown
 from origenerator.workflows.parts import Segment, frames_on_steps, lengths_of_parts
 from origenerator.workflows.prompt_readers import GEMMA4
+from origenerator.workflows.video_start import StartsOnAnImage
 from origenerator.workflows.video_writer import video_writer
 
 LTX_FPS = 24.0
@@ -38,7 +39,7 @@ def frames_on_the_models_steps(frames: int) -> int:
 _LONGEST_FRAMES = frames_on_the_models_steps(int(max(DURATION_OPTIONS) * LTX_FPS))
 
 
-class Ltx25I2vWorkflow(WorkflowTemplate):
+class Ltx25I2vWorkflow(StartsOnAnImage, WorkflowTemplate):
     name = "ltx25_i2v"
     version = "v001"
     display_name = "I2V LTX-2.5"
@@ -183,14 +184,6 @@ class Ltx25I2vWorkflow(WorkflowTemplate):
                 "image": sized.image, "upscale_method": "lanczos", "scale_by": 0.5}},
             "14": {"class_type": "GetImageSize", "inputs": {"image": ["13", 0]}},
         }, sized.image, (["14", 0], ["14", 1])
-
-    @staticmethod
-    def start_rows(defaults: dict) -> list[ParamDef]:
-        return [ParamDef("input_image", "Start image", ParamType.IMAGE, defaults["input_image"])]
-
-    @staticmethod
-    def size_rows(_defaults: dict) -> list[ParamDef]:
-        return []
 
     @staticmethod
     def _held_to_the_start_image(ids: dict, latent: str, strength: float) -> dict:

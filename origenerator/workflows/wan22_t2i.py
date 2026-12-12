@@ -10,6 +10,7 @@ from origenerator.workflows.base import (
     ParamType,
     WorkflowTemplate,
     prompt_conditioning,
+    width_and_height_rows,
 )
 from origenerator.workflows.lora_rows import keys_with_strengths, lora_defaults, picked_loras
 from origenerator.workflows.model_arch import WAN, WAN_FUN_CONTROL, WAN_T2V
@@ -105,8 +106,7 @@ class Wan22T2iWorkflow(WorkflowTemplate):
                                 accepts=(WAN_FUN_CONTROL,), expert="low")),
                 left_off=("controlnet_strength", "controlnet_end"))),
             ParamDef("noise_seed", "Seed", ParamType.SEED, defaults["noise_seed"]),
-            ParamDef("width", "Width", ParamType.INT, defaults["width"], min_val=64, max_val=2048, step=16),
-            ParamDef("height", "Height", ParamType.INT, defaults["height"], min_val=64, max_val=2048, step=16),
+            *width_and_height_rows(defaults, step=16),
             ParamDef("steps", "Steps", ParamType.INT, defaults["steps"], min_val=1, max_val=50, good=(20, 30)),
             ParamDef("cfg", "Prompt strength", ParamType.FLOAT, defaults["cfg"], min_val=0.0, max_val=30.0, step=0.1, good=(3, 5)),
             wan_expert_shift_param(defaults),

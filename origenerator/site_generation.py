@@ -30,7 +30,7 @@ _HAS_LOADED = "document.readyState === 'complete'"
 _WHAT_IT_MADE = "JSON.stringify(window.funTimeMade || null)"
 _IS_SIGNED_OUT = "window.funTimeSite ? window.funTimeSite.signedOut() : null"
 _WHAT_IT_COSTS = """(() => {
-  const note = document.getElementById("%s");
+  const note = document.getElementById("THE_SCRIPTS_NOTE");
   if (!note || !note.shadowRoot) return "null";
   const number = (shown) => {
     if (!shown) return null;
@@ -47,7 +47,7 @@ _WHAT_IT_COSTS = """(() => {
     costs: number(generate),
     left: number(document.querySelector('button[aria-label="Tokens"]')),
   });
-})()""" % THE_SCRIPTS_NOTE
+})()""".replace("THE_SCRIPTS_NOTE", THE_SCRIPTS_NOTE)
 
 
 @dataclass(frozen=True)

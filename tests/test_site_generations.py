@@ -26,8 +26,10 @@ from origenerator.site_generation import (
     TOO_FEW_TOKENS,
     WINDOW_CLOSED,
     Made,
+    Priced,
     SiteRefused,
 )
+from origenerator.site_prices import PricesOf
 from origenerator.workflows import workflow_named
 from origenerator.workflows.outside import VideoKind, outside_workflow
 from tests.media_files import write_mp4
@@ -37,14 +39,21 @@ from tests.test_site_items import _webp
 
 KEY = "made-up folder"
 ASKED = {"positive_prompt": "a red apple", "quality": "Base"}
+ALPHA = PricesOf("madeup", MediaType.IMAGE, "Alpha")
 
 
 class FakeSite:
-    def __init__(self, *answers):
+    def __init__(self, *answers, prices=None):
         self._answers = list(answers)
+        self._prices = prices or {}
         self.asked: list[str] = []
         self.asked_of_the_page: list[str] = []
+        self.priced: list[tuple[str, str]] = []
         self.closed = 0
+
+    def price(self, address: str, quality: str) -> Priced:
+        self.priced.append((address, quality))
+        return self._prices.get(quality, Priced())
 
     def make(self, address: str, *, asked: str = "") -> Made:
         self.asked.append(address)
@@ -333,3 +342,63 @@ def test_how_a_sites_item_ended_is_logged_without_the_sites_own_words(making, ca
     later.run_one()
 
     assert "madeup made no image: never answered" in caplog.text
+
+
+def test_a_forms_prices_are_read_off_the_windows_thread_and_kept(making):
+    site = FakeSite(prices={"Low": Priced(1, 9), "Top": Priced(4, 9)})
+    generations, _db, later, _heard = making(site)
+    told = []
+    generations.priced.connect(lambda: told.append(True))
+
+    generations.ask_prices(ALPHA, ("Low", "Top"))
+    later.run_one()
+
+    assert generations.prices.costs(ALPHA) == {"Low": 1, "Top": 4}
+    assert generations.prices.tokens_left("madeup") == 9
+    assert [quality for _address, quality in site.priced] == ["Low", "Top"]
+    assert told == [True]
+    assert site.closed == 1
+
+
+def test_prices_asked_while_an_item_is_being_made_are_read_once_it_is_made(making):
+    site = FakeSite(Made("https://example.com/a.webp"), prices={"Top": Priced(4, 9)})
+    generations, _db, later, _heard = making(site)
+
+    generations.start_batch(KEY, _its_images(), [ASKED])
+    generations.ask_prices(ALPHA, ("Top",))
+
+    assert len(later.waiting) == 1
+    later.run_one()
+    assert site.priced == []
+    later.run_one()
+    assert generations.prices.costs(ALPHA) == {"Top": 4}
+
+
+def test_prices_already_read_are_not_read_again(making):
+    site = FakeSite(prices={"Top": Priced(4, 9)})
+    generations, _db, later, _heard = making(site)
+    generations.ask_prices(ALPHA, ("Top",))
+    later.run_one()
+
+    generations.ask_prices(ALPHA, ("Top",))
+    generations.ask_prices(PricesOf("madeup", MediaType.IMAGE, "Beta"), ("Top",))
+    generations.ask_prices(PricesOf("madeup", MediaType.IMAGE, "Beta"), ("Top",))
+
+    assert len(later.waiting) == 1
+
+
+def test_once_an_item_is_made_on_a_site_its_tokens_left_are_read_again(making):
+    site = FakeSite(Made("https://example.com/a.webp"),
+                       prices={"Low": Priced(1, 9), "Top": Priced(4, 9)})
+    generations, _db, later, _heard = making(site)
+    generations.ask_prices(ALPHA, ("Low", "Top"))
+    later.run_one()
+    generations.start_batch(KEY, _its_images(), [ASKED])
+    later.run_one()
+    site._prices = {"Low": Priced(1, 8)}
+
+    later.run_one()
+
+    assert generations.prices.tokens_left("madeup") == 8
+    assert generations.prices.costs(ALPHA) == {"Low": 1, "Top": 4}
+    assert [quality for _address, quality in site.priced] == ["Low", "Top", "Low"]

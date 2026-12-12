@@ -21,9 +21,11 @@ from origenerator.site_generation import (
     TOO_FEW_TOKENS,
     WINDOW_CLOSED,
     Made,
+    Priced,
     Site,
     SiteRefused,
 )
+from origenerator.site_prices import PricesOf, SitePrices
 from origenerator.workflows.outside import outside_workflow
 
 logger = logging.getLogger(__name__)
@@ -81,6 +83,9 @@ class _NothingToMakeItWith:
     def make(self, _address: str, *, asked: str = "") -> Made:
         raise SiteRefused(NOT_SET_UP)
 
+    def price(self, _address: str, _quality: str) -> Priced:
+        return Priced()
+
     def close(self) -> None:
         pass
 
@@ -101,6 +106,7 @@ def _off_the_window_thread(work, done, *, owner) -> None:
 class SiteGenerations(QObject):
     finished = Signal(str, str, str)
     failed = Signal(str, str, bool)
+    priced = Signal()
 
     def __init__(self, db, folders: OutputFolders, parent=None, *,
                  site: Callable = the_site_here, download: Callable[[str], bytes] = downloaded,
@@ -111,6 +117,10 @@ class SiteGenerations(QObject):
         self._site = None
         self._waiting: list[_Asked] = []
         self._making: str | None = None
+        self.prices = SitePrices()
+        self._prices_asked: list[tuple[PricesOf, tuple[str, ...]]] = []
+        self._looking_at: PricesOf | None = None
+        self._last_asked: dict[str, tuple[PricesOf, tuple[str, ...]]] = {}
 
     def start_batch(self, key: str, workflow, batch: list[dict]) -> list[str]:
         from_an_image = workflow.starts_from_an_image()
@@ -123,24 +133,58 @@ class SiteGenerations(QObject):
         self._make_the_next()
         return started
 
+    def ask_prices(self, of: PricesOf, qualities: tuple[str, ...]) -> None:
+        self._last_asked[of.site] = (of, tuple(qualities))
+        if not self.prices.knows(of):
+            self._look_again(of, tuple(qualities))
+        self._make_the_next()
+
+    def _look_again(self, of: PricesOf, qualities: tuple[str, ...]) -> None:
+        if of != self._looking_at and all(asked != of for asked, _qualities in self._prices_asked):
+            self._prices_asked.append((of, qualities))
+
     def making(self) -> set[str]:
         return {asked.prompt_id for asked in self._waiting} | (
             {self._making} if self._making else set())
 
     def close(self) -> None:
         self._waiting.clear()
+        self._prices_asked.clear()
         if self._site is not None:
             self._site.close()
 
     def _make_the_next(self) -> None:
-        if self._making or not self._waiting:
+        if self._making or self._looking_at or not (self._waiting or self._prices_asked):
+            return
+        if self._site is None:
+            self._site = self._site_here()
+        if not self._waiting:
+            of, qualities = self._prices_asked.pop(0)
+            self._looking_at = of
+            self._run_off(lambda: self._priced(of, qualities),
+                          lambda priced: self._took_prices(of, priced), owner=self)
             return
         asked = self._waiting.pop(0)
         self._making = asked.prompt_id
-        if self._site is None:
-            self._site = self._site_here()
         self._run_off(lambda: self._made_for(asked), lambda ended: self._ended(asked, ended),
                       owner=self)
+
+    def _priced(self, of: PricesOf, qualities: tuple[str, ...]) -> dict[str, Priced]:
+        try:
+            return {quality: self._site.price(sites.address_pricing(
+                of.site, of.made, of.model, quality, of.duration), quality) for quality in qualities}
+        finally:
+            self._close_when_nothing_is_left()
+
+    def _took_prices(self, of: PricesOf, priced: dict[str, Priced]) -> None:
+        self._looking_at = None
+        self.prices.take(of, priced)
+        self.priced.emit()
+        self._make_the_next()
+
+    def _close_when_nothing_is_left(self) -> None:
+        if not (self._waiting or self._prices_asked):
+            self._site.close()
 
     def _made_for(self, asked: _Asked) -> _Ended:
         start_image = None
@@ -163,8 +207,7 @@ class SiteGenerations(QObject):
             logger.warning("What a site made could not be downloaded or read: %r", failed)
             return _Ended(start_image=start_image, refused=SiteRefused(NOT_DOWNLOADED))
         finally:
-            if not self._waiting:
-                self._site.close()
+            self._close_when_nothing_is_left()
 
     def _made_at(self, address: str, *, asked: str = "") -> tuple[Made, bytes]:
         made = self._site.make(address, asked=asked)
@@ -185,6 +228,9 @@ class SiteGenerations(QObject):
                              a_session_can_work_on(reason))
         elif site_items.take_in(self._db, asked.prompt_id, *ended.made, self._folders):
             self.finished.emit(asked.key, asked.prompt_id, asked.prompt_id)
+        if asked.site in self._last_asked:
+            of, qualities = self._last_asked[asked.site]
+            self._look_again(of, qualities[:1])
         self._make_the_next()
 
     def _file_the_start_image(self, asked: _Asked, start_image: tuple[Made, bytes]) -> None:

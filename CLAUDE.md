@@ -560,12 +560,12 @@ the images one after another off the window's thread.
   asks again by itself.
 - A site whose `site_pages` entry also holds `image_options` gets dropdowns
   on its image's tab (`sites.SiteOptions`, `gui/site_dropdowns.py`): Model,
-  Style, Creativity, Quality and Aspect ratio. The options say, per model,
+  Style, Creativity, Quality and Geometry. The options say, per model,
   which sizes each Quality gives each shape and which styles the model has,
   so Style follows the Model, and Style is left off under a model that has
-  none (his decisions, 2026-11-24). Aspect ratio offers Portrait, Square and
+  none (his decisions, 2026-11-24). Geometry offers Portrait, Square and
   Landscape, whichever of them the site's sizes come in, and each Quality
-  item says its size in the Aspect ratio picked, as "High (1120 × 1440)";
+  item says its size in the Geometry picked, as "High (1120 × 1440)";
   every site form's Size section is made that one way (his ruling,
   2026-12-08). The Width and Height rows are built and hidden and keep their
   recorded keys, `resolution` under Width and `aspect_ratio` under Height,
@@ -586,7 +586,7 @@ the images one after another off the window's thread.
   (`OutsideWorkflow.makes_on_its_site`). The site answers its Generate at
   once with the id the video will have, and the script reports the video's
   address when the page shows it, minutes later (`site_generation.
-  ANSWERS_WITHIN_S`). Its tab has Model, Quality, Aspect ratio and Duration:
+  ANSWERS_WITHIN_S`). Its tab has Model, Quality, Geometry and Duration:
   Quality and Duration follow the Model, and the video form has no Style,
   Creativity, seed or negative prompt; its Creativity row is built and
   hidden, since a video's folder key has always held that setting.
@@ -608,7 +608,7 @@ the images one after another off the window's thread.
   (a frame taken from the video) is not asked for. Such a video's tab takes
   its dropdowns from the entry's `video_from_image_options`: the form that
   starts from an image names its qualities differently under each model and
-  sizes the video by the image, so the tab has no Aspect ratio and its
+  sizes the video by the image, so the tab has no Geometry and its
   Quality items say no size. An older video's Quality starts on the name that form gives
   it today (the options' `renamed_qualities`, per model's sizes), kept in
   its record under its old name until another is picked.

@@ -280,7 +280,7 @@ class QueueSection:
         self._paint_bar(draw, column, y, room)
         if under_the_bar:
             middle = y + _BAR_H + BLOCK_GAP + _line_height() / 2
-            said = self._say(draw, column, middle, room, under_the_bar)
+            said = self._say(canvas, column, middle, room, under_the_bar)
             if leader is None and self.foreign:
                 height = _line_height()
                 canvas.targets.append(((column, round(middle - height / 2), said, height),
@@ -296,13 +296,20 @@ class QueueSection:
         _paint_button(canvas, (right - word, y, word, CTRL_BTN), button)
         return word
 
-    def _say(self, draw, x, y, room, text) -> int:
-        fitted = fit_text(_tiny(), text, room)
-        before, jobs, after = around_the_foreign_jobs(fitted, self.foreign)
-        for part, color in ((before, TEXT_MUTED), (jobs, BLUE_LIGHT), (after, TEXT_MUTED)):
-            draw.text((x, y), part, font=_tiny(), anchor="lm", fill=(*color, 255))
-            x += text_width(_tiny(), part)
-        return text_width(_tiny(), fitted)
+    def _say(self, canvas, x, y, room, text) -> int:
+        names_jobs = bool(around_the_foreign_jobs(text, self.foreign)[1])
+        info = text_width(_tiny(), " ") + _line_height() if names_jobs else 0
+        before, jobs, after = around_the_foreign_jobs(
+            fit_text(_tiny(), text, max(0, room - info)), self.foreign)
+        end = x
+        for part, color, gap in ((before, TEXT_MUTED, 0), (jobs, BLUE_LIGHT, info), (after, TEXT_MUTED, 0)):
+            canvas.draw.text((end, y), part, font=_tiny(), anchor="lm", fill=(*color, 255))
+            end += text_width(_tiny(), part) + gap
+        if jobs:
+            side = _line_height()
+            left = x + text_width(_tiny(), before) + text_width(_tiny(), jobs) + info - side
+            paste_icon(canvas.image, "info", (left, round(y - side / 2), side, side), BLUE_LIGHT)
+        return end - x
 
     def _paint_bar(self, draw, x, y, width) -> None:
         draw.rounded_rectangle([x, y, x + width - 1, y + _BAR_H - 1], radius=BUTTON_RADIUS_HUD,

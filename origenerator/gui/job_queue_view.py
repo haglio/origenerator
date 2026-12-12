@@ -161,7 +161,8 @@ class RunningPreview(OpensAFolder, QWidget):
 
     def show_foreign(self, text: str, foreign: tuple[str | None, ...] = ()):
         self._said = text
-        self._caption.setText(lit_foreign_jobs(text, foreign))
+        self._caption.setText(lit_foreign_jobs(
+            text, foreign, icon=self._caption.fontMetrics().height()))
         self._caption.setToolTip(foreign_jobs_tooltip(foreign))
         self._under_the_bar.setVisible(bool(text) or self._item is None)
         if self._item is None:

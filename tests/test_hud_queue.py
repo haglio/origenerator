@@ -884,5 +884,14 @@ def test_the_hud_lights_its_words_for_another_apps_jobs():
     assert not _has(unlit, BLUE_LIGHT)
 
 
+def test_an_info_icon_on_the_hud_follows_its_lit_words():
+    image, targets = _painted(queue_section([], ("backfill audio",)))
+    (x, y, width, height), = [rect for rect, button in targets if not button.command]
+    lit_to = max(column for column in range(x, x + width) for row in range(y, y + height)
+                 if image.getpixel((column, row))[:3] == tuple(BLUE_LIGHT))
+
+    assert lit_to > x + text_width(load_font(SIZE_TINY), "1 job from another app") + 4
+
+
 def _has(image, color) -> bool:
     return any(pixel[:3] == tuple(color) for _count, pixel in image.convert("RGB").getcolors(1 << 24))

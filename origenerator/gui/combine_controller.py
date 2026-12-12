@@ -21,7 +21,7 @@ from origenerator.animation_names import (
     named,
 )
 from origenerator.combine_runs import CombineRun
-from origenerator.config import COMFYUI_INPUT_DIR, LIBRARY_VIDEOS_DIR, OUTPUT_PLACES
+from origenerator.config import COMFYUI_INPUT_DIR, OUTPUT_PLACES
 from origenerator.content import an_item, as_sentence, item_words
 from origenerator.default_animation_settings import (
     the_default_animation_settings_window,
@@ -141,7 +141,7 @@ class CombineController(QObject):
 
     def _browse_video(self) -> None:
         path = pick_a_file(self.widget, "Video", FILE_FILTERS[MediaType.VIDEO],
-                           where_to_start("", LIBRARY_VIDEOS_DIR))
+                           where_to_start("", OUTPUT_PLACES.videos_to_browse))
         if not path:
             return
         item = self._db.generation_of_file(path)

@@ -73,7 +73,7 @@ class Wan22AnimateWorkflow(WorkflowTemplate):
             ParamDef("negative_prompt", "Negative prompt", ParamType.STR, defaults["negative_prompt"], multiline=True),
             ParamDef("input_image", "Image", ParamType.IMAGE, defaults["input_image"]),
             ParamDef("video", "Video to perform", ParamType.VIDEO, defaults["video"],
-                     browse_dir=config.LIBRARY_VIDEOS_DIR),
+                     browse_dir=config.OUTPUT_PLACES.videos_to_browse),
             ParamDef("video_start", "Start in the video (s)", ParamType.FLOAT, defaults["video_start"],
                      min_val=0.0, step=1.0),
             ParamDef("seed", "Seed", ParamType.SEED, defaults["seed"]),

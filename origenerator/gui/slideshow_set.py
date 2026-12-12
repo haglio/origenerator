@@ -178,19 +178,28 @@ class SlideshowSet:
             self._tell_of_the_filters()
 
     def reorder(self, items, *, order_label: str, keep_slide: bool = False) -> None:
-        latest = order_label != SHUFFLE_LABEL
-        self._shuffle = in_order if latest else None
         self.loop = None
         self.library_moved()
         self.all_items = [Slide.of(item) for item in items]
-        self.wear(HudFacts(order_label=order_label,
-                           enhancing=self.enhance_status))
+        self._order_by(order_label)
         kept = [item for item in self.all_items if self.passes(item)]
         if not kept:
             self.filters = SlideshowFilters()
             kept = self.all_items
         self.replace_items(kept, keep_slide=keep_slide, new_set=not keep_slide,
                            loop_switched_off=keep_slide)
+
+    def take_in(self, items, filters: SlideshowFilters, *, order_label: str) -> bool:
+        before, self.all_items = self.all_items, [Slide.of(item) for item in items]
+        if not self.leaves_something(filters):
+            self.all_items = before
+            return False
+        self._order_by(order_label)
+        return True
+
+    def _order_by(self, order_label: str) -> None:
+        self._shuffle = None if order_label == SHUFFLE_LABEL else in_order
+        self.wear(HudFacts(order_label=order_label, enhancing=self.enhance_status))
 
     def passes(self, item, filters: SlideshowFilters | None = None) -> bool:
         filters = self.filters if filters is None else filters

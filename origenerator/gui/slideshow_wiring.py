@@ -19,6 +19,7 @@ class SlideshowActions:
     is_favorite: Callable[[str], bool] | None = None
     is_enhanced: Callable[[str], bool] | None = None
     orientation_of: Callable[[str], str | None] | None = None
+    orientations_chosen: Callable[[object, SlideshowFilters], None] | None = None
     unfavorite: Callable[[str], None] | None = None
     lock: Callable[[str], None] | None = None
     reset: Callable[[object], None] | None = None

@@ -589,6 +589,12 @@ class FunestraSlideshow(QObject):
         self._lock(False)
         self._set.reorder(items, order_label=order_label, keep_slide=keep_slide)
 
+    def take_in(self, items, filters: SlideshowFilters, *, order_label: str) -> bool:
+        taken = self._set.take_in(items, filters, order_label=order_label)
+        if taken:
+            self._lock(False)
+        return taken
+
     def show_item(self, path, *, lock: bool = False) -> bool:
         slide = self._set.slide_for_path(path)
         if slide is None:
@@ -750,8 +756,11 @@ class FunestraSlideshow(QObject):
 
     def set_orientations(self, included: Included) -> bool:
         portrait, landscape = included
-        return self._include(orientation_pair(""), included,
-                             replace(self._set.filters, portrait=portrait, landscape=landscape))
+        filters = replace(self._set.filters, portrait=portrait, landscape=landscape)
+        if self._actions.orientations_chosen is not None:
+            self._actions.orientations_chosen(self, filters)
+            self._set.library_moved()
+        return self._include(orientation_pair(""), included, filters)
 
     def _include(self, pair: InclusionPair, included: Included,
                  filters: SlideshowFilters) -> bool:

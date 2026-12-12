@@ -52,6 +52,7 @@ from origenerator.gallery.orientations import (
     ORIENTATIONS as _ORIENTATIONS,
 )
 from origenerator.gallery.orientations import (
+    orientation_covers,
     orientation_holds,
     the_one_orientation_on,
     the_orientation_of,
@@ -169,6 +170,13 @@ class _PlayedFrom(NamedTuple):
     orientation: str | None
     switch: str | None = None
     collection_location: object = None
+
+
+class _LibraryInOrder(NamedTuple):
+    key: str
+    rows: list[dict]
+    items: list
+    order_label: str
 
 
 @dataclass(frozen=True)
@@ -678,6 +686,10 @@ class SlideshowDirector:
             where = next((where for live, where in self._live_slideshows if live is slideshow), None)
             return shown_on is None or where == self.base_location(shown_on)
 
+        def of_what_it_plays(answer):
+            return lambda *asked: answer(*asked, orientation=(
+                orientation if self._fun_time is not None else self._standalone_orientation))
+
         return SlideshowActions(
             queue_now=self._job_queue.now,
             delete=self._host.trash_generation,
@@ -686,6 +698,7 @@ class SlideshowDirector:
             is_favorite=self._is_favorite,
             is_enhanced=self._is_enhanced,
             orientation_of=self._orientation_of_item,
+            orientations_chosen=self._play_the_orientations_chosen if self._fun_time is None else None,
             unfavorite=partial(self._host.favorite_generation, favorite=False),
             lock=partial(lock_held, LockedOn(self._row_for, self._host.show_generation,
                                              self._host.favorite_generation), self.items_of,
@@ -705,12 +718,12 @@ class SlideshowDirector:
             relief=self._host.relieve if self._fun_time is None else None,
             accept=(self._host.accept_what_the_mic_was_not_sure_of
                     if self._fun_time is None else None),
-            neighbors=partial(self.neighbors_of, orientation=orientation),
-            widen=partial(self.beyond_the_row_of, orientation=orientation),
-            actions_of=partial(self.actions_of, orientation=orientation),
+            neighbors=of_what_it_plays(self.neighbors_of),
+            widen=of_what_it_plays(self.beyond_the_row_of),
+            actions_of=of_what_it_plays(self.actions_of),
             strike_action=striking(self._db, self._host),
             weight_of=self._weight_of,
-            group_of=partial(self._groups, orientation=orientation),
+            group_of=of_what_it_plays(self._groups),
             slides=self.slides_for,
             move_hud=partial(self.move_the_hud, orientation=orientation),
             filters_changed=self._note_filters,
@@ -1268,20 +1281,37 @@ class SlideshowDirector:
             slideshow, latest=slideshow.hud_order_label in IN_ORDER_LABELS,
             keep_slide=True) is not None
 
-    def _play_the_library(self, slideshow, *, latest: bool, keep_slide: bool) -> str | None:
-        orientation = self._base_side(slideshow)
+    def _play_the_orientations_chosen(self, slideshow, filters: SlideshowFilters) -> None:
+        chosen = the_orientation_of(orientation for orientation, included in (
+            (PORTRAIT, filters.portrait), (LANDSCAPE, filters.landscape)) if included)
+        if chosen is None:
+            return
+        self._standalone_orientation = chosen
+        playing = slideshow.whole_set()
+        held = _one_orientation_of_the_set(self._rows_of(playing), playing)
+        if held is not None and orientation_covers(held, chosen):
+            return
+        library = self._library_of(chosen, latest=slideshow.hud_order_label in IN_ORDER_LABELS)
+        if slideshow.take_in(library.items, filters, order_label=library.order_label):
+            self._standalone_showing = chosen
+            self._repoint(slideshow, library.key)
+            slideshow.set_versions(self.versions_of(library.rows))
+
+    def _library_of(self, orientation: str, *, latest: bool) -> _LibraryInOrder:
         key = orientation_key(_ALL_ITEMS_KEY, orientation) if latest else self.base_location(orientation)
         rows = self.rows_at(key)
         if latest:
             rows = self._in_the_gallerys_order(rows)
-        items = self.items_of(rows)
-        if not items:
+        return _LibraryInOrder(key, rows, self.items_of(rows), self._order_label(latest, rows))
+
+    def _play_the_library(self, slideshow, *, latest: bool, keep_slide: bool) -> str | None:
+        library = self._library_of(self._base_side(slideshow), latest=latest)
+        if not library.items:
             return None
-        self._repoint(slideshow, key)
-        slideshow.set_versions(self.versions_of(rows))
-        order_label = self._order_label(latest, rows)
-        slideshow.reorder(items, order_label=order_label, keep_slide=keep_slide)
-        return order_label
+        self._repoint(slideshow, library.key)
+        slideshow.set_versions(self.versions_of(library.rows))
+        slideshow.reorder(library.items, order_label=library.order_label, keep_slide=keep_slide)
+        return library.order_label
 
     def set_room_paused(self, paused: bool) -> None:
         self._room_paused = paused

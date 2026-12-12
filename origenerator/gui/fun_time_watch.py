@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from app_support import origenerator_handoff as handoff
-from app_support.bell import ListeningBell, Wakeup, ring
+from app_support.bell import NewsListener, ring
 from app_support.file_channel import publish_whole, read_whole, retried_while_held
 from PySide6.QtCore import QObject, Signal
 
@@ -35,9 +35,7 @@ class FunTimeWatch(QObject):
         self._stands = False
         self._showing = None
         self._claimed_by: int | None = None
-        self._wakeup: Wakeup | None = None
-        self._bells: list[ListeningBell] = []
-        self._listener: threading.Thread | None = None
+        self._news: NewsListener | None = None
         self._looked.connect(self._answer)
         self.renew()
 
@@ -46,45 +44,31 @@ class FunTimeWatch(QObject):
             state_dir.mkdir(parents=True, exist_ok=True)
         self._stands = True
         self._showing = self._showing_on()
-        if self._listener is None:
+        if self._news is None:
             self._listen_for_news()
         self._answer(self._look(self._showing))
 
     def slideshow_moved(self) -> None:
         self._showing = self._showing_on()
-        if self._wakeup is not None:
-            self._wakeup.ring()
+        if self._news is not None:
+            self._news.ring()
 
     def _answer_the_session(self) -> None:
         self._answer(self._look(self._showing))
 
     def _listen_for_news(self) -> None:
-        self._wakeup = wakeup = Wakeup()
-        self._bells = [ListeningBell(state_dir / name, on_ring=wakeup.ring)
-                       for state_dir in self._state_dirs for name in _HEARD]
-        self._listener = threading.Thread(target=self._look_at_each_ring, args=(wakeup,),
-                                          daemon=True, name="Fun Time watch")
-        self._listener.start()
+        self._news = NewsListener(
+            self._look_again, name="Fun Time watch", process=lambda: self._claimed_by,
+            paths=[state_dir / name for state_dir in self._state_dirs for name in _HEARD])
 
-    def _look_at_each_ring(self, wakeup: Wakeup) -> None:
-        while self._stands:
-            wakeup.wait_for_a_ring_or_the_end_of(self._claimed_by)
-            if not self._stands:
-                return
+    def _look_again(self) -> None:
+        if self._stands:
             self._looked.emit(self._look(self._showing))
 
     def _stop_listening(self) -> None:
-        listener, self._listener = self._listener, None
-        if listener is None:
-            return
-        self._wakeup.ring()
-        if listener is not threading.current_thread():
-            listener.join()
-        for bell in self._bells:
-            bell.close()
-        self._bells = []
-        self._wakeup.close()
-        self._wakeup = None
+        news, self._news = self._news, None
+        if news is not None:
+            news.close()
 
     def stands_its_offer(self) -> bool:
         return self._stands

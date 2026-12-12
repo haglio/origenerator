@@ -151,8 +151,13 @@ def options_for(site: str, made: MediaType, *, from_an_image: bool = False) -> S
     return SiteOptions(told) if isinstance(told, dict) and makes(site, made) else None
 
 
+def address_pricing(site: str, made: MediaType, model: str, quality: str, duration: str = "") -> str:
+    return address_asking_for(site, made, {"model": model, "quality": quality, DURATION: duration},
+                              submit=False)
+
+
 def address_asking_for(site: str, made: MediaType, params: dict, *,
-                       from_an_image: bool = False) -> str:
+                       from_an_image: bool = False, submit: bool = True) -> str:
     pages = _pages_of(site)
     options = options_for(site, made, from_an_image=from_an_image)
     asked = options.as_its_form_takes(params) if options is not None else params
@@ -164,7 +169,7 @@ def address_asking_for(site: str, made: MediaType, params: dict, *,
     else:
         record = {"source_image": block}
     return page_address(record, image_page=pages.get(IMAGE, ""), video_page=pages.get(VIDEO, ""),
-                        submit=True)
+                        submit=submit)
 
 
 def asking_for_a_video_from(site: str, image_made_at: str, params: dict) -> tuple[str, str] | None:

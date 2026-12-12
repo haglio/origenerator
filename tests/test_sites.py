@@ -98,6 +98,16 @@ def test_a_video_is_asked_for_on_the_video_page_with_its_prompt_and_settings(vid
     assert taken == [["Model", "Grand"], ["Aspect ratio", "16:9"], ["Quality", "Big"]]
 
 
+def test_a_price_is_read_on_a_page_filled_with_only_the_model_the_quality_and_the_length(video_options):
+    address = sites.address_pricing("a-site", MediaType.VIDEO, "Grand", "Big", "10 seconds")
+
+    asked = _asked(address)
+    assert address.startswith(VIDEO_PAGE + "#ft=")
+    assert ("submit" in asked, asked["positive"], asked["negative"]) == (False, "", "")
+    assert [pair for pair in asked["settings"] if pair[0] != "Created"] == [
+        ["Model", "Grand"], ["Quality", "Big"], ["Duration", "10 seconds"]]
+
+
 def test_the_qualities_and_the_lengths_follow_the_model(video_options):
     assert video_options.qualities_under("Swift") == ("Small", "Mid")
     assert video_options.qualities_under("Grand") == ("Mid", "Big")

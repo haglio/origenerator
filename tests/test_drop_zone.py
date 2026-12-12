@@ -647,3 +647,18 @@ def test_a_compared_zone_shows_a_broken_image_for_an_image_it_cannot_show(qtbot,
 
     assert tip.index("broken image") < tip.index("made.png")
     assert "not made question" not in tip
+
+
+def test_a_compared_zone_keeps_each_role_on_one_line_however_wide_the_tooltip_s_letters(qtbot):
+    zone = _zone(qtbot)
+    zone.compare_with("Pose", "", lambda held_id: Compared("Image with the pose applied to it"))
+    _drop(zone, "img1")
+    document = QTextDocument()
+    document.setDefaultFont(QToolTip.font())
+    document.setHtml(_hovered_for_its_tooltip(zone))
+    document.setTextWidth(document.idealWidth())
+    document.documentLayout().documentSize()
+
+    role = document.find("Image with the pose applied to it").block()
+
+    assert role.layout().lineCount() == 1

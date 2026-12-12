@@ -31,6 +31,7 @@ from origenerator.gui.trash_box import TILE_GAP, place_tiles
 from origenerator.kept_for_the_same_rows import KeptForTheSameRows
 from origenerator.media import MediaType
 from origenerator.output_files import produced_output
+from origenerator.row_readings import RowReadings
 from origenerator.voice.dictation import words_of
 from origenerator.workflows.pose_transfer import STRUCTURE_IMAGE, is_on
 
@@ -65,15 +66,6 @@ USED_AS_STRUCTURE_IMAGE_FOR = "Used as Structure image for"
 def structure_image_named_by(row: dict) -> str | None:
     params = parse_params(row.get("params_json"))
     return params.get(STRUCTURE_IMAGE) if is_on(params) else None
-
-
-def _by_structure_image(items: list[dict]) -> dict[str, list[dict]]:
-    by_name: dict[str, list[dict]] = {}
-    for item in items:
-        named = structure_image_named_by(item)
-        if named:
-            by_name.setdefault(frame_name(named), []).append(item)
-    return by_name
 
 
 _BY_STRUCTURE_IMAGE: KeptForTheSameRows[list[dict], dict[str, list[dict]]] = (
@@ -131,6 +123,7 @@ class RelatedLookups:
     requests_about: Callable[[str], list[dict]]
     video_rows: Callable[[], list[dict]] = list
     held_rows: Callable[[], list[dict]] = list
+    readings: Callable[[], RowReadings] = RowReadings
 
 
 class RelatedMedia(QWidget):
@@ -142,6 +135,7 @@ class RelatedMedia(QWidget):
         self._row_of = lookups.row_of
         self._name_of = lookups.name_of
         self._held_rows = lookups.held_rows
+        self._readings = lookups.readings
         self._animated_preview = lookups.animated_preview
         self._request_of = lookups.request_of
         self._requests_about = lookups.requests_about
@@ -203,8 +197,16 @@ class RelatedMedia(QWidget):
             self._name_of, self._trashed())
         self._follow_the_rows()
 
-    @staticmethod
-    def _structure_links(row: dict, lists: tuple[list[dict], ...]) -> list[tuple[str, dict]]:
+    def _by_structure_image(self, items: list[dict]) -> dict[str, list[dict]]:
+        named_by = self._readings().of("structure image", structure_image_named_by)
+        by_name: dict[str, list[dict]] = {}
+        for item in items:
+            named = named_by(item)
+            if named:
+                by_name.setdefault(frame_name(named), []).append(item)
+        return by_name
+
+    def _structure_links(self, row: dict, lists: tuple[list[dict], ...]) -> list[tuple[str, dict]]:
         images, held_images = lists[:2]
         named = structure_image_named_by(row)
         structure = images_named_among(images)(named) or images_named_among(held_images)(named)
@@ -214,7 +216,7 @@ class RelatedMedia(QWidget):
         return here + [(USED_AS_STRUCTURE_IMAGE_FOR, item)
                        for items in lists
                        for name in frame_names_of(row.get("output_files"))
-                       for item in _BY_STRUCTURE_IMAGE.of(items, _by_structure_image).get(name, [])]
+                       for item in _BY_STRUCTURE_IMAGE.of(items, self._by_structure_image).get(name, [])]
 
     def folds(self) -> dict[str, bool]:
         return {LINKS: self._section.is_collapsed()}

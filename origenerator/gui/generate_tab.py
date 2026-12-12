@@ -460,6 +460,7 @@ class GenerateTab(DropZones):
             video_rows=self._video_rows,
             row_of=self._db.get_generation,
             held_rows=lambda: self._library.now().held_rows,
+            readings=lambda: self._library.now().readings,
             name_of=self._names.of, animated_preview=self._animated_preview,
             request_of=self._db.get_request,
             requests_about=self._db.requests_about))

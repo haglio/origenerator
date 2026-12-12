@@ -12,6 +12,7 @@ from shared_ui.spacing import GAP_DIALOG
 from shared_ui.testing import appending_to, hover
 
 from origenerator.generation_state import GenerationSource
+from origenerator.gui import related_media
 from origenerator.gui.looping_preview import what_plays_in
 from origenerator.gui.related_media import (
     ANIMATED_INTO,
@@ -21,6 +22,7 @@ from origenerator.gui.related_media import (
 )
 from origenerator.gui.source_tile import SourceTile
 from origenerator.gui.trash_box import TrashBox
+from origenerator.library_views import LibrarySnapshot
 from origenerator.media import MediaType
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.non_ai import non_ai_workflow
@@ -84,7 +86,7 @@ def _links(section):
 
 @pytest.fixture
 def make_related(qtbot):
-    def _make(*videos, rows=(), held=(), requests=(), movies=None):
+    def _make(*videos, rows=(), held=(), requests=(), movies=None, **lookups):
         by_id = {row["prompt_id"]: row for row in (*videos, *rows)}
         by_made = {record["prompt_id"]: record for record in requests}
         widget = RelatedMedia(RelatedLookups(
@@ -96,7 +98,7 @@ def make_related(qtbot):
             request_of=by_made.get,
             requests_about=lambda prompt_id: [
                 record for record in requests
-                if record["source_prompt_id"] == prompt_id]))
+                if record["source_prompt_id"] == prompt_id], **lookups))
         asks: list = []
         looked_up: list = []
         widget.asks = asks
@@ -684,6 +686,25 @@ def test_a_structure_image_points_at_each_item_it_was_used_for(make_related):
 
     assert _links(related._structures) == [("Used as Structure image for", "posed1"),
                                            ("Used as Structure image for", "vid9")]
+
+
+def test_an_item_made_a_favorite_has_no_other_items_structure_image_looked_up_again(
+        make_related, monkeypatch):
+    shown, posed = _image_row(), _posed_row()
+    library = [LibrarySnapshot([shown, posed])]
+    related = make_related(rows=[shown, posed], readings=lambda: library[-1].readings)
+    related.show_row(shown, library[-1].image_rows)
+    looked_up = []
+    named_by = related_media.structure_image_named_by
+    monkeypatch.setattr(related_media, "structure_image_named_by",
+                        lambda row: looked_up.append(row["prompt_id"]) or named_by(row))
+    library.append(LibrarySnapshot([{**shown, "favorite": 1}, dict(posed)], previous=library[-1]))
+
+    related.show_row(library[-1].rows[0], library[-1].image_rows)
+
+    assert _links(related._structures) == [("Used as Structure image for", "posed1")]
+    assert "posed1" not in looked_up, (
+        "every item's settings, 13,000 of them, were read through again after each favorite")
 
 
 def test_a_structure_image_left_on_the_form_with_pose_transfer_off_links_nothing(make_related):

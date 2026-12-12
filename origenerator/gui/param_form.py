@@ -859,7 +859,7 @@ class ParamForm(QWidget):
         if isinstance(widget, DropZone):
             widget.activated.connect(self.item_activated)
             if pd.key == STRUCTURE_IMAGE and self._made_with_the_structure_image is not None:
-                widget.compare_with(self._made_with_the_structure_image)
+                widget.compare_with(pd.label, self._help(pd.key), self._made_with_the_structure_image)
         if isinstance(widget, PromptBoxes):
             widget.boxes_changed.connect(self.text_fields_changed)
         return widget

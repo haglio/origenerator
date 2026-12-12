@@ -14,6 +14,7 @@ from PySide6.QtGui import (
     QDropEvent,
     QEnterEvent,
     QMovie,
+    QTextDocument,
 )
 from PySide6.QtWidgets import QApplication, QMenu, QPushButton, QToolTip
 from shared_ui.colors import TEXT_PRIMARY, hovered
@@ -22,6 +23,7 @@ from shared_ui.spacing import GAP_SMALL
 from shared_ui.testing import appending_to, ground, hover
 
 from origenerator.gui import drop_zone
+from origenerator.gui.change_tip import Compared
 from origenerator.gui.corner_buttons import corner_inset
 from origenerator.gui.drags import under_way
 from origenerator.gui.drop_style import AIMED, EDGE, LIT
@@ -602,22 +604,32 @@ def _png(path: Path) -> str:
     return str(path)
 
 
-def test_a_compared_zone_shows_its_image_beside_what_was_made_with_it(qtbot, tmp_path):
+def _words_shown(tip: str) -> list[str]:
+    document = QTextDocument()
+    document.setHtml(tip)
+    return [line for line in document.toPlainText().replace("\ufffc", "").splitlines() if line]
+
+
+def test_a_compared_zone_says_each_image_s_role_over_it_and_its_name_under_it(qtbot, tmp_path):
     held, made = _png(tmp_path / "held.png"), _png(tmp_path / "made.png")
     zone = _zone(qtbot, lookups=replace(_NO_LOOKUPS, preview=lambda pid: (held, None),
                                         name_of={"img1": "AB12CD34 001"}.get))
-    zone.compare_with({"img1": made}.get)
+    zone.compare_with("Pose", "What a pose does.",
+                      lambda held_id: Compared("Image with pose", made, "EF56AB78 002"))
     _drop(zone, "img1")
 
     tip = _hovered_for_its_tooltip(zone)
 
-    assert tip.index(held) < tip.index(made) < tip.index("AB12CD34 001")
+    assert (tip.index("Image with pose") < tip.index(held) < tip.index(made)
+            < tip.index("AB12CD34 001"))
+    assert _words_shown(tip) == ["Pose", "Image with pose", "AB12CD34 001", "EF56AB78 002",
+                                 "What a pose does."]
 
 
 def test_a_compared_zone_shows_a_question_mark_until_something_is_made_with_it(qtbot, tmp_path):
     held = _png(tmp_path / "held.png")
     zone = _zone(qtbot, lookups=replace(_NO_LOOKUPS, preview=lambda pid: (held, None)))
-    zone.compare_with(lambda held_id: None)
+    zone.compare_with("Pose", "", lambda held_id: Compared("Image with pose"))
     _drop(zone, "img1")
 
     tip = _hovered_for_its_tooltip(zone)

@@ -11,6 +11,7 @@ from shared_ui.tick_control import TickControl
 from shared_ui.toggle_switch import ToggleSwitch
 from shared_ui.tooltip_shape import shaped
 
+from origenerator.gui.change_tip import Compared
 from origenerator.gui.drop_zone import DropZone, ZoneLookups
 from origenerator.gui.file_pick import AUDIO_FILE_FILTER, FILE_FILTERS
 from origenerator.gui.no_wheel import NoWheelDoubleSpinBox, NoWheelDropdown, NoWheelSpinBox
@@ -44,7 +45,7 @@ class FormHelpers:
     heights: object = None
     seed_history: SeedHistory | None = None
     items: object = None
-    made_with_the_structure_image: Callable[[str], str | None] | None = None
+    made_with_the_structure_image: Callable[[str], Compared] | None = None
 
 
 NO_TRAITS = WorkflowTraits()

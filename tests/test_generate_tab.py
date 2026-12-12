@@ -6028,6 +6028,24 @@ def test_the_structure_image_tooltip_shows_the_image_made_with_it(saved_panel, t
     assert thumbnail in _structure_image_tip(tab)
 
 
+def test_the_structure_image_tooltip_names_both_images_and_says_what_the_box_is_for(
+        qtbot, tmp_path, installed_models):
+    db = Database(tmp_path / "t.db")
+    row, _thumbnail = _made_with_a_structure_image(db, tmp_path)
+    names = ItemNames.from_rows(db, db.list_generations())
+    tab = GenerateTab(ComfyUIClient(folders=SUITE_FOLDERS), db, views=TabViews(names=names))
+    qtbot.addWidget(tab)
+    tab._viewport.show_media = MagicMock()
+
+    tab.show_saved_generation(row, [row])
+
+    tip = _structure_image_tip(tab)
+    said = ["Structure image", "Image with structure applied", "pose one.png", names.of("img1"),
+            "The image whose pose, or whole layout, the new image copies."]
+    assert all(said)
+    assert [words for words in said if words not in tip] == []
+
+
 def test_the_structure_image_tooltip_shows_the_image_made_with_it_on_a_form_made_ahead(
         qtbot, tmp_path, installed_models, monkeypatch):
     db = Database(tmp_path / "t.db")

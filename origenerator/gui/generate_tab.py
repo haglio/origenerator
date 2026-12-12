@@ -167,6 +167,7 @@ from origenerator.workflows import (
     workflow_named,
 )
 from origenerator.workflows.base import ParamType
+from origenerator.workflows.derived_size import input_image_file
 
 logger = logging.getLogger(__name__)
 
@@ -306,6 +307,7 @@ class GenerateTab(DropZones):
         self._loading_config = 0
         self._fresh_form = False
         self._form_checkpoint = None
+        self._start_image_shown: str | None = None
         self._autoshow_held = False
         self._request_aim: RequestAim | None = None
         self._turn_being_made: int | None = None
@@ -315,16 +317,20 @@ class GenerateTab(DropZones):
         self._request_aims.answered.connect(self._on_request_answered)
         self._request_aims.loading.connect(self._on_request_loading)
         self._requests = views.requests or RequestAnswerer(db, None, client, parent=self)
-        self._go_to_folder = QAction("Go to folder", self)
-        self._go_to_folder.setToolTip(_GO_TO_FOLDER_TIP)
-        self._go_to_folder.setVisible(False)
-        self._go_to_folder.triggered.connect(self._on_go_to_folder)
+        self._go_to_folder = self._go_to_folder_action()
         self._can_go_to_folder = None
         self._built = False
         self._ui_parts = self._building_ui()
         if built_at_once:
             for _part in self.building_its_ui():
                 pass
+
+    def _go_to_folder_action(self) -> QAction:
+        action = QAction("Go to folder", self)
+        action.setToolTip(_GO_TO_FOLDER_TIP)
+        action.setVisible(False)
+        action.triggered.connect(self._on_go_to_folder)
+        return action
 
     def building_its_ui(self) -> Iterator[None]:
         yield from self._ui_parts
@@ -818,6 +824,7 @@ class GenerateTab(DropZones):
         self._param_form.text_fields_changed.connect(self.prompt_fields_changed)
         self._param_form.changed.connect(self._note_user_edit)
         self._param_form.changed.connect(self._follow_the_model)
+        self._param_form.changed.connect(self._follow_the_start_image)
         self._param_form.changed.connect(self._show_advice)
         self._param_form.changed.connect(self.refresh_modified_message)
         self._param_form.changed.connect(self._mark_prompt_edits)
@@ -1116,16 +1123,34 @@ class GenerateTab(DropZones):
         if row is not None and resolve_preview(row, OUTPUT_PLACES) is not None:
             self._display_result(row, self._image_rows())
             return
-        self._show_nothing()
+        self._show_no_item()
 
-    def _show_nothing(self) -> None:
+    def _show_no_item(self) -> None:
         self._forget_watch()
-        self._viewport.clear()
+        self._show_the_start_image()
         self._set_displayed_row(None)
         self._hide_footer()
         self._arm_preview_actions()
         self._note_displayed_config()
         self._emit_title()
+
+    def _follow_the_start_image(self) -> None:
+        showing_an_item = self._displayed_row is not None or self._being_made is not None
+        if (showing_an_item or self._autoshow_held
+                or self._picked_start_image() == self._start_image_shown):
+            return
+        self._show_the_start_image()
+
+    def _show_the_start_image(self) -> None:
+        self._start_image_shown = self._picked_start_image()
+        start_image = input_image_file(self._start_image_shown)
+        if start_image is None:
+            self._viewport.clear()
+        else:
+            self._viewport.show_image(start_image)
+
+    def _picked_start_image(self) -> str | None:
+        return self._param_form.get_values().get("input_image") if self._param_form is not None else None
 
     def _recent_matching_row(self) -> dict | None:
         library = self._library.now()
@@ -1508,7 +1533,7 @@ class GenerateTab(DropZones):
     def reconcile_preview(self, live_ids):
         shown = self._displayed_row
         if shown is not None and shown.get("prompt_id") not in live_ids:
-            self._show_nothing()
+            self._show_no_item()
         self._reread_corners()
 
     def _reread_corners(self):

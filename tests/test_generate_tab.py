@@ -637,6 +637,49 @@ def test_an_image_held_before_any_workflow_goes_into_the_picked_workflows_image_
     assert tab._param_form.get_values()["input_image"] == "img1"
 
 
+def _start_image_file(folder, name="start.png") -> str:
+    path = folder / name
+    Image.new("RGB", (64, 96), "gray").save(path)
+    return str(path)
+
+
+def test_a_form_nothing_was_made_with_yet_shows_its_start_image(blank_panel, tmp_path):
+    tab = blank_panel
+    start = _start_image_file(tmp_path)
+    tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "wan22_flf2v_loop"))
+    tab._param_form.set_values({"input_image": start})
+
+    tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "minimax_h3_loop"))
+
+    assert tab._viewport.is_showing_any([start])
+
+
+def test_picking_another_start_image_shows_it_until_something_is_made(blank_panel, tmp_path):
+    tab = blank_panel
+    tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "wan22_i2v"))
+    first, second = _start_image_file(tmp_path), _start_image_file(tmp_path, "second.png")
+
+    tab._param_form.set_values({"input_image": first})
+    assert tab._viewport.is_showing_any([first])
+
+    tab._param_form.set_values({"input_image": second})
+    assert tab._viewport.is_showing_any([second])
+
+    tab._param_form.set_values({"input_image": ""})
+    assert tab._viewport._media is None
+
+
+def test_picking_another_start_image_leaves_an_items_own_video_showing(blank_panel, tmp_path):
+    tab = blank_panel
+    tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "wan22_i2v"))
+    tab._set_displayed_row(_video_row(tab._db))
+    tab._viewport.show_image = MagicMock()
+
+    tab._param_form.set_values({"input_image": _start_image_file(tmp_path)})
+
+    tab._viewport.show_image.assert_not_called()
+
+
 def test_i2v_workflow_form_gets_the_derived_size_deriver(blank_panel):
     tab = blank_panel
     tab._workflow_dropdown.setCurrentIndex(_dropdown_index(tab, "wan22_i2v"))

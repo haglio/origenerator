@@ -118,7 +118,7 @@ def test_a_video_is_asked_for_at_the_length_picked_and_at_the_shortest_when_none
     assert ["Duration", "5 seconds"] in left["settings"]
 
 
-def test_a_video_from_before_the_site_changed_its_shapes_is_asked_for_in_the_shape_lying_the_same_way(
+def test_a_video_from_before_the_site_changed_its_orientations_is_asked_for_in_the_orientation_lying_the_same_way(
         video_options):
     tall = _asked(sites.address_asking_for("a-site", MediaType.VIDEO, {
         **VIDEO, "aspect_ratio": "7:9", "resolution": "560x720"}))
@@ -160,8 +160,8 @@ def test_a_site_makes_videos_from_images_once_the_settings_name_the_page_and_its
 def test_a_video_from_an_image_has_qualities_of_its_own_and_a_size_that_follows_the_image(
         from_an_image, video_options):
     assert from_an_image.qualities_under("Swift") == ("Rough", "Fine")
-    assert from_an_image.shapes == ()
-    assert video_options.shapes == (sites.PORTRAIT, sites.LANDSCAPE)
+    assert from_an_image.geometries == ()
+    assert video_options.geometries == (sites.PORTRAIT, sites.LANDSCAPE)
 
 
 def test_a_site_is_asked_for_a_quality_under_the_name_its_form_gives_it_today(from_an_image):

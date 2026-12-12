@@ -52,17 +52,17 @@ def _pick(form, key, shown: str) -> None:
     row.activated.emit(index)
 
 
-def _size_shown(form, shape: str) -> str:
-    return next(radio.toolTip() for radio in form._shape.findChildren(QRadioButton)
-                if radio.text() == shape)
+def _size_shown(form, geometry: str) -> str:
+    return next(radio.toolTip() for radio in form._geometry.findChildren(QRadioButton)
+                if radio.text() == geometry)
 
 
-def _shape_picked(form) -> str:
-    return next(radio.text() for radio in form._shape.findChildren(QRadioButton) if radio.isChecked())
+def _orientation_picked(form) -> str:
+    return next(radio.text() for radio in form._geometry.findChildren(QRadioButton) if radio.isChecked())
 
 
-def _shapes_offered(form) -> list[str]:
-    return [radio.text() for radio in form._shape.findChildren(QRadioButton)]
+def _orientations_offered(form) -> list[str]:
+    return [radio.text() for radio in form._geometry.findChildren(QRadioButton)]
 
 
 def _shown(form, *keys) -> list[str]:
@@ -85,8 +85,8 @@ def test_an_image_picks_portrait_square_or_landscape_in_the_place_of_a_width_and
     assert not _row(form, "resolution").isVisibleTo(form)
     assert not _row(form, "aspect_ratio").isVisibleTo(form)
     assert form._swap_dimensions_btn is None
-    assert _shapes_offered(form) == ["Portrait", "Square", "Landscape"]
-    assert _shape_picked(form) == "Portrait"
+    assert _orientations_offered(form) == ["Portrait", "Square", "Landscape"]
+    assert _orientation_picked(form) == "Portrait"
     assert form.output_size() == (700, 900)
 
 
@@ -99,7 +99,7 @@ def test_the_row_that_picks_portrait_square_or_landscape_is_labeled_geometry(for
 def test_picking_landscape_asks_for_the_images_size_lying_down(form):
     form.set_values(AS_TODAY)
 
-    form._shape.press(LANDSCAPE)
+    form._geometry.press(LANDSCAPE)
 
     values = form.get_values()
     assert (values["resolution"], values["aspect_ratio"]) == ("900x700", "9:7")
@@ -108,21 +108,21 @@ def test_picking_landscape_asks_for_the_images_size_lying_down(form):
 def test_a_square_image_shows_square_picked(form):
     form.set_values({**AS_TODAY, "aspect_ratio": "1:1", "resolution": "800x800"})
 
-    assert _shape_picked(form) == "Square"
+    assert _orientation_picked(form) == "Square"
 
 
-def test_each_quality_says_its_size_in_the_shape_picked(form):
+def test_each_quality_says_its_size_in_the_orientation_picked(form):
     form.set_values(AS_TODAY)
 
     assert _offered(form, "quality") == ["Low (70 × 90)", "Top (700 × 900)"]
 
-    form._shape.press(LANDSCAPE)
+    form._geometry.press(LANDSCAPE)
 
     assert _offered(form, "quality") == ["Low (90 × 70)", "Top (900 × 700)"]
     assert form.get_values()["quality"] == "Top"
 
 
-def test_picking_a_quality_keeps_the_shape_at_that_qualitys_size(form):
+def test_picking_a_quality_keeps_the_orientation_at_that_qualitys_size(form):
     form.set_values(AS_TODAY)
 
     _pick(form, "quality", "Low")
@@ -131,7 +131,7 @@ def test_picking_a_quality_keeps_the_shape_at_that_qualitys_size(form):
     assert (values["resolution"], values["aspect_ratio"]) == ("70x90", "7:9")
 
 
-def test_picking_a_model_of_other_shapes_keeps_the_size_standing_or_lying_as_it_was(form):
+def test_picking_a_model_of_other_orientations_keeps_the_size_standing_or_lying_as_it_was(form):
     form.set_values({**AS_TODAY, "aspect_ratio": "9:7", "resolution": "900x700"})
 
     _pick(form, "model", "Gamma")
@@ -321,12 +321,12 @@ def test_a_video_picks_portrait_or_landscape_in_the_place_of_a_width_and_a_heigh
 
     assert not _row(video_form, "resolution").isVisibleTo(video_form)
     assert not _row(video_form, "aspect_ratio").isVisibleTo(video_form)
-    assert video_form._shape.isVisibleTo(video_form)
-    assert _shape_picked(video_form) == "Portrait"
+    assert video_form._geometry.isVisibleTo(video_form)
+    assert _orientation_picked(video_form) == "Portrait"
     assert video_form._swap_dimensions_btn is None
 
 
-def test_each_shape_says_its_size_at_the_quality_picked(video_form):
+def test_each_orientation_says_its_size_at_the_quality_picked(video_form):
     video_form.set_values(A_GRAND_VIDEO)
 
     assert (_size_shown(video_form, "Portrait"), _size_shown(video_form, "Landscape")) == (
@@ -342,20 +342,20 @@ def test_picking_landscape_asks_for_the_size_lying_down(video_form):
     told = []
     video_form.changed.connect(lambda: told.append(video_form.get_values()["resolution"]))
 
-    video_form._shape.press(LANDSCAPE)
+    video_form._geometry.press(LANDSCAPE)
 
     values = video_form.get_values()
     assert (values["resolution"], values["aspect_ratio"]) == ("640x360", "16:9")
     assert told[-1] == "640x360"
-    assert _shape_picked(video_form) == "Landscape"
+    assert _orientation_picked(video_form) == "Landscape"
 
 
-def test_an_older_video_shows_its_shape_and_keeps_its_record_until_the_other_is_picked(video_form):
+def test_an_older_video_shows_its_orientation_and_keeps_its_record_until_the_other_is_picked(video_form):
     video_form.set_values(A_VIDEO_FROM_BEFORE)
 
-    assert _shape_picked(video_form) == "Portrait"
+    assert _orientation_picked(video_form) == "Portrait"
 
-    video_form._shape.press(PORTRAIT)
+    video_form._geometry.press(PORTRAIT)
 
     values = video_form.get_values()
     assert (values["resolution"], values["aspect_ratio"]) == ("720x1280", "2:3")
@@ -383,7 +383,7 @@ def test_a_video_from_an_image_offers_no_size_since_its_image_decides_it(form_of
 
     assert not _row(form, "resolution").isVisibleTo(form)
     assert not _row(form, "aspect_ratio").isVisibleTo(form)
-    assert form._shape is None
+    assert form._geometry is None
     assert form._swap_dimensions_btn is None
     assert form.get_values()["resolution"] == "560x720"
 
@@ -439,8 +439,8 @@ def test_turning_an_older_video_and_turning_it_back_puts_back_what_its_record_ho
     video_form.set_values(A_VIDEO_FROM_BEFORE)
     as_recorded = video_form.get_values()
 
-    video_form._shape.press(LANDSCAPE)
-    video_form._shape.press(PORTRAIT)
+    video_form._geometry.press(LANDSCAPE)
+    video_form._geometry.press(PORTRAIT)
 
     assert video_form.get_values() == as_recorded
 

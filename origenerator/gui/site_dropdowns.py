@@ -13,13 +13,13 @@ from origenerator.sites import (
     PORTRAIT,
     SQUARE,
     SiteOptions,
-    shape_of,
+    geometry_of,
     size_of,
 )
 
 MODEL, STYLE, QUALITY, CREATIVITY = "model", "style", "quality", "creativity"
 WIDTH_ROW, HEIGHT_ROW = "resolution", "aspect_ratio"
-_SHAPE_WORDS = {PORTRAIT: "Portrait", SQUARE: "Square", LANDSCAPE: "Landscape"}
+_ORIENTATION_WORDS = {PORTRAIT: "Portrait", SQUARE: "Square", LANDSCAPE: "Landscape"}
 
 
 def _offer(dropdown: QComboBox, shown_and_kept: list[tuple[str, str]], chosen: int) -> None:
@@ -50,40 +50,40 @@ def _offer_only_the_sites_and_the_one_held(dropdown: QComboBox, the_sites: tuple
                 dropdown.removeItem(row)
 
 
-class ShapeRadios(QWidget):
+class OrientationRadios(QWidget):
     picked = Signal(str)
 
-    def __init__(self, shapes: tuple[str, ...], parent=None):
+    def __init__(self, geometries: tuple[str, ...], parent=None):
         super().__init__(parent)
-        self._radios = {shape: QRadioButton(_SHAPE_WORDS[shape]) for shape in shapes}
+        self._radios = {geometry: QRadioButton(_ORIENTATION_WORDS[geometry]) for geometry in geometries}
         self._any = QButtonGroup(self)
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(BUTTON_GROUP_GAP)
-        for shape, radio in self._radios.items():
+        for geometry, radio in self._radios.items():
             self._any.addButton(radio)
             row.addWidget(radio)
-            radio.clicked.connect(lambda _checked, shape=shape: self.picked.emit(shape))
+            radio.clicked.connect(lambda _checked, geometry=geometry: self.picked.emit(geometry))
         row.addStretch(1)
 
-    def show_shape(self, held: str | None, sizes: dict[str, str]) -> None:
+    def show_orientation(self, held: str | None, sizes: dict[str, str]) -> None:
         self._any.setExclusive(False)
-        for shape, radio in self._radios.items():
-            radio.setChecked(shape == held)
-            radio.setEnabled(shape in sizes or shape == held)
-            radio.setToolTip(_words_of(size_of(sizes.get(shape, ""))))
+        for geometry, radio in self._radios.items():
+            radio.setChecked(geometry == held)
+            radio.setEnabled(geometry in sizes or geometry == held)
+            radio.setToolTip(_words_of(size_of(sizes.get(geometry, ""))))
         self._any.setExclusive(True)
 
-    def press(self, shape: str) -> None:
-        self._radios[shape].click()
+    def press(self, geometry: str) -> None:
+        self._radios[geometry].click()
 
 
 class SiteDropdowns:
     def __init__(self, options: SiteOptions, dropdowns: dict[str, QComboBox],
                  show_row: Callable[[str, bool], None], changed: Callable[[], None],
-                 shape: ShapeRadios | None = None):
+                 geometry: OrientationRadios | None = None):
         self._options, self._show_row, self._changed = options, show_row, changed
-        self._shape = shape
+        self._geometry = geometry
         self._model, self._style, self._quality = (dropdowns[key] for key in (MODEL, STYLE, QUALITY))
         self._width, self._height = dropdowns[WIDTH_ROW], dropdowns[HEIGHT_ROW]
         self._duration = dropdowns.get(DURATION)
@@ -95,8 +95,8 @@ class SiteDropdowns:
         self._quality.activated.connect(lambda _row: self._follow_the_model_and_quality())
         show_row(WIDTH_ROW, False)
         show_row(HEIGHT_ROW, False)
-        if shape is not None:
-            shape.picked.connect(self._on_shape_picked)
+        if geometry is not None:
+            geometry.picked.connect(self._on_orientation_picked)
         self.offer_what_the_site_allows()
 
     def filled(self, params: dict) -> None:
@@ -116,27 +116,27 @@ class SiteDropdowns:
     def size(self) -> tuple[int, int] | None:
         return size_of(self._width.currentData() or "")
 
-    def _turn(self, shape: str) -> None:
+    def _turn(self, geometry: str) -> None:
         for row in range(self._width.count()):
-            if shape_of(self._width.itemData(row) or "") == shape:
+            if geometry_of(self._width.itemData(row) or "") == geometry:
                 self._width.setCurrentIndex(row)
                 self._height.setCurrentIndex(row)
                 return
 
-    def _shape_held(self) -> str | None:
-        return shape_of(self._width.currentData() or "")
+    def _orientation_held(self) -> str | None:
+        return geometry_of(self._width.currentData() or "")
 
-    def _on_shape_picked(self, shape: str) -> None:
-        if self._shape_held() != shape:
-            self._turn(shape)
-        self._show_shape()
+    def _on_orientation_picked(self, geometry: str) -> None:
+        if self._orientation_held() != geometry:
+            self._turn(geometry)
+        self._show_orientation()
         self._changed()
 
-    def _show_shape(self) -> None:
-        if self._shape is None:
+    def _show_orientation(self) -> None:
+        if self._geometry is None:
             return
         offered = self._options.sizes_under(self._model_today(), self._quality_today())
-        self._shape.show_shape(self._shape_held(), {shape_of(size): size for size in offered.values()})
+        self._geometry.show_orientation(self._orientation_held(), {geometry_of(size): size for size in offered.values()})
 
     def _quality_today(self) -> str:
         return self._options.quality_named_today(self._model_today(), self._quality.currentData() or "")
@@ -152,7 +152,7 @@ class SiteDropdowns:
         self._offer_qualities(model)
         self._offer_durations(model)
         self._offer_sizes(self._width.currentData() or "", self._height.currentData() or "")
-        self._show_shape()
+        self._show_orientation()
 
     def _offer_qualities(self, model: str) -> None:
         held = self._quality.currentData() or ""
@@ -167,7 +167,7 @@ class SiteDropdowns:
                      if old and today(model, old) == named_today), named_today)
 
     def _with_its_size(self, model: str, quality: str) -> str:
-        size = _words_of(size_of(self._options.size_under(model, quality, self._shape_held())))
+        size = _words_of(size_of(self._options.size_under(model, quality, self._orientation_held())))
         return f"{quality} ({size})" if size else quality
 
     def _offer_durations(self, model: str) -> None:
@@ -180,20 +180,20 @@ class SiteDropdowns:
             _offer_holding(self._duration, offered, self._duration.currentData() or shortest,
                            kept_as=lambda each: "" if each == shortest else each)
 
-    def _offer_sizes(self, resolution: str, shape: str) -> None:
+    def _offer_sizes(self, resolution: str, geometry: str) -> None:
         allowed = self._options.sizes_under(self._model_today(), self._quality.currentData() or "")
         pairs = list(allowed.items())
-        if not (shape or resolution):
+        if not (geometry or resolution):
             if not pairs:
                 return
-        elif (shape, resolution) not in pairs:
-            pairs.append((shape, resolution))
-        chosen = pairs.index((shape, resolution))
-        sizes = [size_of(kept) for _shape, kept in pairs]
+        elif (geometry, resolution) not in pairs:
+            pairs.append((geometry, resolution))
+        chosen = pairs.index((geometry, resolution))
+        sizes = [size_of(kept) for _geometry, kept in pairs]
         _offer(self._width, [(str(size[0]) if size else kept, kept)
-                             for size, (_shape, kept) in zip(sizes, pairs, strict=True)], chosen)
-        _offer(self._height, [(str(size[1]) if size else shape, shape)
-                              for size, (shape, _kept) in zip(sizes, pairs, strict=True)], chosen)
+                             for size, (_geometry, kept) in zip(sizes, pairs, strict=True)], chosen)
+        _offer(self._height, [(str(size[1]) if size else geometry, geometry)
+                              for size, (geometry, _kept) in zip(sizes, pairs, strict=True)], chosen)
 
     def _on_model_picked(self, row: int) -> None:
         picked = self._model.itemText(row)
@@ -219,11 +219,11 @@ class SiteDropdowns:
             self._duration.setCurrentIndex(-1)
         allowed = self._options.sizes_under(model, self._quality.currentData() or "")
         if allowed:
-            shape = self._height.currentData() or ""
-            if shape not in allowed:
-                shape = next((s for s, kept in allowed.items() if shape_of(kept) == self._shape_held()),
+            geometry = self._height.currentData() or ""
+            if geometry not in allowed:
+                geometry = next((s for s, kept in allowed.items() if geometry_of(kept) == self._orientation_held()),
                              next(iter(allowed)))
-            self._offer_sizes(allowed[shape], shape)
+            self._offer_sizes(allowed[geometry], geometry)
         self.offer_what_the_site_allows()
         self._changed()
 

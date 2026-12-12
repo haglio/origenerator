@@ -64,6 +64,12 @@ class OutputPlaces:
                    trash=trash, down_the_lanes=down_the_lanes, library=library,
                    reorganized_library=reorganized_library)
 
+    @property
+    def videos_to_browse(self) -> Path | None:
+        if self.reorganized_library is None:
+            return self.library
+        return self.reorganized_library / library_layout.ITEMS / library_layout.ORIGINALS / library_layout.VIDEOS
+
     def folder(self, subfolder: str) -> Path:
         parts = PurePosixPath(subfolder.replace("\\", "/")).parts
         if not parts:

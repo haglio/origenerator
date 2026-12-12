@@ -223,7 +223,7 @@ def test_the_form_offers_only_models_this_graph_can_run(monkeypatch):
     assert asked["loras"] == (WAN, WAN_I2V)
     assert by_key["unet"].type == "dropdown"
     assert by_key["video"].type == "video"
-    assert by_key["video"].browse_dir == config.LIBRARY_VIDEOS_DIR
+    assert by_key["video"].browse_dir == config.OUTPUT_PLACES.videos_to_browse
     assert by_key["input_image"].type == "image"
     assert by_key["video_start"].type == "float"
     assert [pd.key for pd in Wan22AnimateWorkflow().param_definitions()].index("unet") < \

@@ -1,5 +1,6 @@
 import _winapi
 import os
+from dataclasses import replace
 from pathlib import Path
 
 from origenerator import config, output_places
@@ -165,6 +166,15 @@ def test_the_places_keep_the_video_library_they_are_told_of_wherever_the_outputs
     for settings in ({}, _library(tmp_path)):
         places = OutputPlaces.from_settings(settings, comfyui_dir=tmp_path / "ComfyUI", library=library)
         assert places.library == library
+
+
+def test_browse_for_a_video_opens_where_the_library_keeps_its_videos_before_and_after_its_folders_moved(
+        tmp_path):
+    before = OutputPlaces.in_one_folder(tmp_path / "made", library=tmp_path / "videos" / "videos")
+    after = replace(before, reorganized_library=tmp_path)
+
+    assert before.videos_to_browse == tmp_path / "videos" / "videos"
+    assert after.videos_to_browse == tmp_path / "items" / "originals" / "videos"
 
 
 def test_the_suites_comfyui_saves_in_the_suites_own_folder_where_the_gallery_looks():

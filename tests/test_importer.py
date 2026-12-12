@@ -1274,6 +1274,49 @@ def test_the_prompts_wired_to_the_sampler_beat_a_title_left_on_an_unused_one(tmp
 
 
 
+def _posed_sdxl_graph(**settings):
+    wf = WORKFLOW_REGISTRY["sdxl_t2i"]
+    return wf.build_api_payload({**wf.default_params(), "positive_prompt": "a lighthouse",
+                                 "pose_transfer": True, "structure_image": "standing.png", **settings})
+
+
+_POSED_BY_SKELETON = {"control_mode": "pose", "controlnet": "openpose_example.safetensors",
+                      "controlnet_strength": 0.85, "controlnet_end": 0.75,
+                      "pose_bbox_detector": "example_detector.onnx",
+                      "pose_estimator": "example_estimator.pt"}
+_POSED_BY_DEPTH = {"control_mode": "depth", "controlnet": "example_union.safetensors",
+                   "controlnet_strength": 0.8, "controlnet_end": 1.0,
+                   "depth_model": "example_depth.safetensors"}
+
+
+@pytest.mark.parametrize("settings", [_POSED_BY_SKELETON, _POSED_BY_DEPTH])
+def test_an_image_made_with_pose_transfer_re_imports_with_it_on(tmp_path, settings):
+    made = tmp_path / "posed.png"
+    _make_png_with_metadata(made, _posed_sdxl_graph(**settings))
+
+    params = imp._extract_metadata(made, ".png")["params"]
+
+    expected = {"pose_transfer": True, "structure_image": "standing.png", **settings}
+    assert {key: params.get(key) for key in expected} == expected
+    assert "input_image" not in params, "the image it takes its pose from is not its start image"
+
+
+def test_backfill_turns_pose_transfer_on_for_an_import_that_took_its_pose_for_a_start_image(tmp_path):
+    db = Database(tmp_path / "test.db")
+    db.insert_generation(NewGeneration(
+        prompt_id="old", workflow_name="sdxl_t2i", workflow_version="imported",
+        params_json=json.dumps({"positive_prompt": "a lighthouse", "input_image": "standing.png"}),
+        workflow_json=json.dumps(_posed_sdxl_graph()), source="imported",
+    ))
+
+    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 1
+
+    params = json.loads(db.get_generation("old")["params_json"])
+    assert (params["pose_transfer"], params["structure_image"]) == (True, "standing.png")
+    assert "input_image" not in params
+    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 0
+
+
 def test_an_import_whose_graph_states_no_size_takes_the_size_of_its_own_image(tmp_path):
     img2img = {
         "1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "model.safetensors"}},

@@ -7,8 +7,8 @@ from collections.abc import Callable
 
 LIVE_SESSION = "Local\\Haglio.LiveSession"
 _SYNCHRONIZE = 0x00100000
-BEGAN_BELLS = tuple(r"Local\Haglio_haglio_livesession_began" + ("" if slot == 0 else f"_{slot}")
-                    for slot in range(4))
+BEGAN_BELLS = tuple(r"Local\Haglio_haglio_livesession_began" + ("" if listener == 0 else f"_{listener}")
+                    for listener in range(4))
 _ERROR_ALREADY_EXISTS = 183
 _WAIT_OBJECT_0 = 0
 _INFINITE = 0xFFFFFFFF

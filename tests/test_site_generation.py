@@ -11,14 +11,18 @@ from origenerator.site_generation import (
     CHROME_FAILED,
     NEVER_ANSWERED,
     SIGNED_OUT,
+    THE_SCRIPTS_NOTE,
     TOO_FEW_TOKENS,
     WINDOW_CLOSED,
     Made,
+    Priced,
     Site,
     SiteRefused,
     made_on,
+    priced_on,
 )
 
+PRICE_SHOWN = THE_SCRIPTS_NOTE
 ADDRESS = "https://example.com/create#ft=made-up"
 SCRIPT = "// a made-up fill script"
 
@@ -30,10 +34,11 @@ def never(_condition, **_how):
 
 
 class FakePage:
-    def __init__(self, *, answers=(), signed_out=()):
+    def __init__(self, *, answers=(), signed_out=(), prices=()):
         self.did: list[tuple[str, str]] = []
         self._answers = list(answers)
         self._signed_out = list(signed_out)
+        self._prices = list(prices)
         self.loaded = True
 
     def go_to(self, address: str) -> None:
@@ -51,6 +56,8 @@ class FakePage:
         if "funTimeMade" in expression:
             answer = self._answers.pop(0) if self._answers else None
             return json.dumps(answer)
+        if PRICE_SHOWN in expression:
+            return json.dumps(self._prices.pop(0) if self._prices else None)
         answer = self._signed_out.pop(0)
         if isinstance(answer, Exception):
             raise answer
@@ -81,6 +88,22 @@ def test_a_site_passes_on_what_is_asked_of_such_a_page():
     _site(FakeChrome(page)).make(ADDRESS, asked="ft=made-up")
 
     assert ("run", 'window.funTimeAsked = "ft=made-up"') in page.did
+
+
+def test_a_qualitys_price_and_the_tokens_left_are_read_once_the_script_has_filled_the_page():
+    page = FakePage(prices=[None, {"filled": ["Alpha", "Top"], "costs": 4, "left": 1240}])
+
+    priced = priced_on(page, ADDRESS, SCRIPT, "Top", until=without_waiting)
+
+    assert priced == Priced(costs=4, tokens_left=1240)
+    assert page.did == [("go to", "about:blank"), ("left the last page", ""), ("go to", ADDRESS),
+                        ("run", SCRIPT)]
+
+
+def test_a_price_shown_when_the_script_could_not_pick_the_quality_is_no_price_of_that_quality():
+    page = FakePage(prices=[{"filled": ["Alpha"], "costs": 4, "left": 1240}])
+
+    assert priced_on(page, ADDRESS, SCRIPT, "Top", until=without_waiting) == Priced(tokens_left=1240)
 
 
 def test_a_video_the_page_says_it_made_is_read_the_same_way():
@@ -222,6 +245,41 @@ def test_a_chrome_that_will_not_start_is_a_refusal_and_is_closed():
 
     assert refused.value.reason == CHROME_FAILED
     assert chrome.closed == 1
+
+
+def test_a_site_reads_prices_in_the_unseen_chrome_it_makes_items_in():
+    page = FakePage(prices=[{"filled": ["Top"], "costs": 4, "left": 9},
+                            {"filled": ["Low"], "costs": 1, "left": 9}],
+                    answers=[{"image": "https://example.com/a.webp"}])
+    chrome = FakeChrome(page)
+    site = _site(chrome)
+
+    priced = [site.price(ADDRESS, "Top"), site.price(ADDRESS, "Low")]
+    site.make(ADDRESS)
+
+    assert priced == [Priced(4, 9), Priced(1, 9)]
+    assert chrome.opened == [("about:blank", False)]
+
+
+def test_a_price_the_page_never_shows_is_no_price_and_never_asks_for_a_sign_in():
+    chrome = FakeChrome(FakePage())
+    site = Site(chrome, lambda: SCRIPT, until=never)
+
+    assert site.price(ADDRESS, "Top") == Priced()
+    assert chrome.opened == [("about:blank", False)]
+
+
+def test_a_chrome_that_fails_while_reading_a_price_is_no_price_and_is_closed():
+    page = FakePage()
+    page.go_to = _refuses
+    chrome = FakeChrome(page)
+
+    assert _site(chrome).price(ADDRESS, "Top") == Priced()
+    assert chrome.closed == 1
+
+
+def _refuses(_address):
+    raise ChromeRefused("gone")
 
 
 def test_closing_a_site_closes_its_chrome():

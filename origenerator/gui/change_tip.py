@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from math import ceil
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import (
@@ -16,6 +17,7 @@ from PySide6.QtGui import (
     QTextTable,
     QTextTableFormat,
 )
+from PySide6.QtWidgets import QToolTip
 from shared_ui.colors import TEXT_MUTED, TEXT_PRIMARY
 from shared_ui.spacing import GAP_SMALL
 
@@ -51,13 +53,24 @@ def change_tip(before: str | None, after: str | None, change: tuple[str, str, st
 def comparison_tip(*sides: Compared) -> str:
     document = QTextDocument()
     cursor = QTextCursor(document)
-    table = _side_by_side(cursor, len(sides), rows=4)
+    table = _side_by_side(cursor, len(sides), rows=4, width=_room_for([side.role for side in sides]))
     _write_images(table, [side.thumbnail for side in sides], row=1)
     for column, side in enumerate(sides):
         for row, words, look in ((0, side.role, _role_look()), (2, side.name, QTextCharFormat()),
                                  (3, side.explanation, _explanation_look())):
             table.cellAt(row, column).firstCursorPosition().insertText(words, look)
     return document.toHtml()
+
+
+def _room_for(roles: list[str]) -> int:
+    return max(_COMPARED.width(), *(_width_drawn(role) for role in roles))
+
+
+def _width_drawn(role: str) -> int:
+    alone = QTextDocument()
+    alone.setDefaultFont(QToolTip.font())
+    QTextCursor(alone).insertText(role, _role_look())
+    return ceil(alone.idealWidth())
 
 
 def _role_look() -> QTextCharFormat:
@@ -84,12 +97,12 @@ def fitted(thumbnail: str | None, box: QSize) -> QTextImageFormat | None:
     return image_format
 
 
-def _side_by_side(cursor: QTextCursor, sides: int, *, rows: int = 1) -> QTextTable:
+def _side_by_side(cursor: QTextCursor, sides: int, *, rows: int = 1,
+                  width: int = _COMPARED.width()) -> QTextTable:
     arrangement = QTextTableFormat()
     arrangement.setBorder(0)
     arrangement.setCellSpacing(GAP_SMALL)
-    arrangement.setColumnWidthConstraints([QTextLength(QTextLength.Type.FixedLength, _COMPARED.width())]
-                                        * sides)
+    arrangement.setColumnWidthConstraints([QTextLength(QTextLength.Type.FixedLength, width)] * sides)
     return cursor.insertTable(rows, sides, arrangement)
 
 

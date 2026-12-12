@@ -268,6 +268,7 @@ class GenerateTab(DropZones):
                  parent: QWidget | None = None):
         super().__init__(parent=parent)
         self._heights = views.heights
+        self._site_prices = views.site_prices
         self._labels = OneChangePerFill(lambda: line_up_the_labels(self))
         self._advice = OneChangePerFill(self._show_advice)
         self._inbox = inbox or evolver_export.EvolverInbox()
@@ -714,7 +715,9 @@ class GenerateTab(DropZones):
             FormHelpers(heights=self._heights,
                         seed_history=SeedHistory(self._seed_uses, self._looping_preview),
                         items=self._zone_items(),
-                        made_with_the_structure_image=self._made_with_the_structure_image),
+                        made_with_the_structure_image=self._made_with_the_structure_image,
+                        site_prices=self._site_prices(wf) if self._site_prices and wf.site_options
+                        else None),
             parent=self._form_host, in_steps=in_steps)
         form.hide()
         return form

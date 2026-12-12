@@ -7,7 +7,7 @@ import pytest
 from app_support.threading_utils import wait_until
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QDropEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QLabel
 
 from origenerator import site_items
 from origenerator.comfyui_client import ComfyUIClient
@@ -15,6 +15,7 @@ from origenerator.db import Database, NewGeneration
 from origenerator.generation_state import GenerationSource
 from origenerator.gui.generate_tab import GenerateTab
 from origenerator.gui.generation_drag import generation_mime
+from origenerator.library_views import NO_VIEWS, TabViews
 from origenerator.media import MediaType
 from origenerator.workflows.outside import VideoKind, outside_workflow
 from tests.comfyui_folders import SUITE_FOLDERS
@@ -29,6 +30,10 @@ ANOTHER_IMAGE = {"positive_prompt": "a purple plum on a slate shelf", "model": "
 
 @pytest.fixture
 def tab_on_an_older_video(qtbot, tmp_path, monkeypatch, installed_models):
+    return _tab_on_an_older_video(qtbot, tmp_path, monkeypatch)
+
+
+def _tab_on_an_older_video(qtbot, tmp_path, monkeypatch, views=NO_VIEWS):
     write_a_site_that_makes_videos_from_images(monkeypatch, tmp_path)
     db = Database(tmp_path / "t.db")
     name = outside_workflow("a-site", MediaType.VIDEO, VideoKind.IMAGE_TO_VIDEO)
@@ -45,11 +50,33 @@ def tab_on_an_older_video(qtbot, tmp_path, monkeypatch, installed_models):
         source=GenerationSource.OUTSIDE))
     db.update_generation("another", status="completed", output_files=json.dumps(
         [{"filename": "a plum.png", "subfolder": "image"}]))
-    tab = GenerateTab(ComfyUIClient(folders=SUITE_FOLDERS), db)
+    tab = GenerateTab(ComfyUIClient(folders=SUITE_FOLDERS), db, views=views)
     qtbot.addWidget(tab)
     tab._viewport.show_media = MagicMock()
     tab.show_saved_generation(db.get_generation("older"), [])
     return tab
+
+
+class _TokensLeftOnly:
+    def costs(self, _model: str, _duration: str) -> dict[str, int]:
+        return {}
+
+    def tokens_left(self) -> int:
+        return 2328
+
+    def ask(self, _model: str, _duration: str, _qualities: tuple[str, ...]) -> None:
+        pass
+
+    def when_priced(self, _show) -> None:
+        pass
+
+
+def test_a_sites_tab_shows_the_tokens_its_site_says_are_left(qtbot, tmp_path, monkeypatch,
+                                                             installed_models):
+    tab = _tab_on_an_older_video(qtbot, tmp_path, monkeypatch,
+                                 TabViews(site_prices=lambda _workflow: _TokensLeftOnly()))
+
+    assert tab._param_form.findChild(QLabel, "tokensLeft").text() == "of 2,328 left"
 
 
 def _pick(tab, shown: str) -> None:

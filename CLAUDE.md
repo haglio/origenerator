@@ -580,6 +580,16 @@ the images one after another off the window's thread.
 - The fill script submits nothing when the site's form did not take a
   setting it was given, or when the account holds fewer tokens than the
   press costs; the Generation failed window says which.
+- Each Quality item ends with what it costs, and the Quality row ends with
+  the tokens the account has left (his decisions, 2026-12-11). Nothing in
+  the settings holds a price: each is read off the site's page in the
+  unseen Chrome, the form filled as for a generation but never submitted,
+  then its GENERATE and Tokens buttons read (`site_generation.priced_on`).
+  `SiteGenerations` reads them in the queue that makes the site's items,
+  since one profile runs one Chrome, once per model and duration while a
+  site's form is in sight, and the tokens again after each item of that
+  site. A video from an image has no prices, since its page opens only on
+  an image the site made, and a price not read shows nothing.
 
 - A site's video made from its prompt alone is made the same way, on the
   site's video page, once the site's entry holds `video_options`

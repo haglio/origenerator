@@ -4,7 +4,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 
 from funestra.dashboard import ALREADY_DONE
@@ -21,6 +21,7 @@ from funestra.funestra_verbs import (
 from funestra.genau_buttons import NEXT_FLICK, PREV_FLICK, TRASH_FLICK
 from funestra.genaumacher_save import LOGGED_ALREADY_WITH_NOTHING_TO_FLASH, save_a_stroke
 from funestra.hud_kinds import MODE_BUTTONS, minimize_funestra_button
+from funestra.hud_place import WORN, HudPlace
 from funestra.hud_placement import HudCorner
 from funestra.messages import MessageReader
 from funestra.modes import MainMode
@@ -78,10 +79,9 @@ USUAL_WIRING = OwnWiring()
 
 @dataclass(frozen=True)
 class HudWear:
-    corner: HudCorner = HudCorner.UPPER_LEFT
-    minimized: bool = False
+    place: HudPlace = field(default_factory=HudPlace)
     collapse: object = None
-    open_in: object = None
+    open_at: object = None
     put_in: object = None
 
 
@@ -168,8 +168,8 @@ class OnItsOwnFunestra(QObject):
         self._motion = wiring.motion
         self._clock = wiring.clock
         self._hud_orientation = orientation
-        self._corner, self._minimized = HudCorner.UPPER_LEFT, False
-        self._collapse = self._open_in = self._put_in = None
+        self._place = HudPlace()
+        self._collapse = self._open_at = self._put_in = None
         self._slideshow = None
         self._paused = False
         self._up = True
@@ -219,17 +219,17 @@ class OnItsOwnFunestra(QObject):
     def wear_the_hud(self, orientation: str, wear: HudWear = NO_WEAR) -> None:
         self._hud_orientation = orientation
         self._hud.wear(orientation)
-        self._corner, self._minimized = wear.corner, wear.minimized
-        self._collapse, self._open_in, self._put_in = wear.collapse, wear.open_in, wear.put_in
+        self._place = wear.place
+        self._collapse, self._open_at, self._put_in = wear.collapse, wear.open_at, wear.put_in
         self.hud_changed()
 
     @property
     def hud_orientation(self) -> str:
         return self._hud_orientation
 
-    def set_hud_place(self, corner, minimized: bool) -> None:
-        if (corner, minimized) != (self._corner, self._minimized):
-            self._corner, self._minimized = corner, minimized
+    def set_hud_place(self, place: HudPlace) -> None:
+        if place != self._place:
+            self._place = place
             self.hud_changed()
 
     @property
@@ -282,8 +282,7 @@ class OnItsOwnFunestra(QObject):
     def hud_changed(self) -> None:
         if self._slideshow is None or not self._up or not self._hud_orientation:
             return
-        placed = {"hud_corner": self._corner, "hud_minimized": self._minimized,
-                  "active": True}
+        placed = {**self._place.saved(WORN), "active": True}
         if self._mode is MainMode.GENAU:
             self._hud.publish_built(partial(self._genau.hud_model, self._hud_orientation), **placed)
             return
@@ -350,10 +349,10 @@ class OnItsOwnFunestra(QObject):
             return True
         return False
 
-    def _place_the_hud(self, action: str, corner: str) -> None:
+    def _place_the_hud(self, action: str, word: str) -> None:
         if action == OPENS_IN:
-            if self._open_in is not None and corner in HudCorner:
-                self._open_in(HudCorner(corner))
+            if self._open_at is not None:
+                self._open_at(word)
         elif self._collapse is not None:
             self._collapse(COLLAPSES[action])
 

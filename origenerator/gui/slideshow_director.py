@@ -9,6 +9,7 @@ from random import randrange
 from typing import NamedTuple, Protocol
 
 from app_support.gallery_rows import source_of
+from funestra.hud_place import HudPlace
 from funestra.hud_placement import HudCorner
 from funestra.hud_title import (
     IN_ORDER_LABELS,
@@ -72,18 +73,6 @@ from origenerator.gui.funestra_slideshow import (
     Seat,
 )
 from origenerator.gui.hud_nav_map import NavMapNeighbors, NavMapRow
-from origenerator.gui.hud_places import (
-    HudPlaces,
-    as_saved,
-    collapsed,
-    has_the_osr2,
-    moved,
-    opened_in,
-    place_of,
-    put_in,
-    restore,
-    told,
-)
 from origenerator.gui.on_its_own_funestra import HudWear, OnItsOwnFunestra, OwnWiring
 from origenerator.gui.region_openings import RegionOpening, RegionOpenings
 from origenerator.gui.regions_left import RegionLeft, restored_regions, saved_regions
@@ -125,6 +114,7 @@ from origenerator.slideshow import (
     SlideshowState,
     in_order,
 )
+from origenerator.slideshow_buttons import HAS_THE_OSR2
 from origenerator.voice.app_commands import AppCommand
 from origenerator.voice.dictation import words_of
 from origenerator.voice.slideshow_commands import SlideshowCommand
@@ -277,7 +267,8 @@ class SlideshowDirector:
         self._standalone_orientation: str | None = None
         self._standalone_window_orientation: str | None = None
         self._standalone_showing: str | None = None
-        self._huds = HudPlaces()
+        self._huds: dict[str, HudPlace] = {}
+        self._has_osr2: dict[str, bool] = {}
         self._live_slideshows: list[tuple] = []
         self._regions_wanted: set[str] = set()
         self._openings = RegionOpenings(self._rows_it_opens_on, self._opening_of,
@@ -797,7 +788,7 @@ class SlideshowDirector:
         self._region_slideshows[orientation] = slideshow
         if self._room_paused:
             slideshow.set_paused(True)
-        slideshow.transport.set_has_osr2(has_the_osr2(self._huds, orientation))
+        slideshow.transport.set_has_osr2(self._has_osr2.get(orientation, False))
         return slideshow
 
     def _a_funestra_of_the_apps_own(self, items, orientation: str, showing: Showing, **kwargs):
@@ -955,20 +946,19 @@ class SlideshowDirector:
             return rows
         return self._library().one_per_stretch(rows)
 
-    def hud_place(self, orientation: str) -> tuple[HudCorner, bool]:
-        return place_of(self._huds, orientation)
+    def hud_place(self, orientation: str) -> HudPlace:
+        return self._huds.get(orientation, HudPlace())
 
     def tell_the_hud(self, orientation: str, action: str, argument: str) -> None:
-        told(self._huds, orientation, action, argument)
-        self._tell_the_slideshow_wearing_it(orientation)
+        if action == HAS_THE_OSR2:
+            self._has_osr2[orientation] = argument == "1"
+        self._place_the_hud(orientation, self.hud_place(orientation).told(action, argument))
 
     def move_the_hud(self, direction: str, *, orientation: str) -> None:
-        moved(self._huds, orientation, direction)
-        self._tell_the_slideshow_wearing_it(orientation)
+        self._place_the_hud(orientation, self.hud_place(orientation).moved(direction))
 
     def collapse_the_hud(self, minimized: bool, *, orientation: str) -> None:
-        collapsed(self._huds, orientation, minimized)
-        self._tell_the_slideshow_wearing_it(orientation)
+        self._place_the_hud(orientation, replace(self.hud_place(orientation), minimized=minimized))
 
     def press_on_the_slideshow(self, verb: str, orientation: str | None,
                                said_at: float | None = None) -> bool:
@@ -980,27 +970,28 @@ class SlideshowDirector:
         return shown.press(verb, said_at)
 
     def put_the_hud_in(self, corner: HudCorner, *, orientation: str) -> None:
-        put_in(self._huds, orientation, corner)
-        self._tell_the_slideshow_wearing_it(orientation)
+        self._place_the_hud(orientation, self.hud_place(orientation).put_in(corner))
 
-    def open_the_hud_in(self, corner: HudCorner, *, orientation: str) -> None:
-        opened_in(self._huds, orientation, corner)
+    def open_the_hud_at(self, word: str, *, orientation: str) -> None:
+        self._place_the_hud(orientation, self.hud_place(orientation).opened_at(word))
+
+    def _place_the_hud(self, orientation: str, place: HudPlace) -> None:
+        self._huds[orientation] = place
         self._tell_the_slideshow_wearing_it(orientation)
 
     def _tell_the_slideshow_wearing_it(self, orientation: str) -> None:
         for surface in self.surfaces():
             if getattr(surface.shown, "hud_orientation", "") == orientation:
-                surface.shown.set_hud_place(*self.hud_place(orientation))
+                surface.shown.set_hud_place(self.hud_place(orientation))
         slideshow = self.region_slideshow(orientation)
         if slideshow is not None:
-            slideshow.transport.set_has_osr2(has_the_osr2(self._huds, orientation))
+            slideshow.transport.set_has_osr2(self._has_osr2.get(orientation, False))
 
     def _wear_the_hud(self, shown, orientation: str) -> None:
-        corner, minimized = self.hud_place(orientation)
         shown.wear_the_hud(orientation, HudWear(
-            corner=corner, minimized=minimized,
+            place=self.hud_place(orientation),
             collapse=partial(self.collapse_the_hud, orientation=orientation),
-            open_in=partial(self.open_the_hud_in, orientation=orientation),
+            open_at=partial(self.open_the_hud_at, orientation=orientation),
             put_in=partial(self.put_the_hud_in, orientation=orientation)))
 
     @property
@@ -1056,7 +1047,7 @@ class SlideshowDirector:
         state = self._place_left()
         volume = self._volume_left_at
         return {"last_show": state.saved(),
-                "panels": as_saved(self._huds),
+                "panels": {orientation: place.saved() for orientation, place in self._huds.items()},
                 "volume": None if volume is None else asdict(volume),
                 "genau": genau_saved(self._where_genau_stands())}
 
@@ -1081,7 +1072,7 @@ class SlideshowDirector:
         self._genau_left = genau_restored(saved.get("genau"))
         self._clip_seconds.restore(saved.get("pace"))
         self._volume_left_at = _volume_saved_as(saved.get("volume"))
-        restore(self._huds, saved.get("panels"))
+        self._huds = _hud_places_saved_as(saved.get("panels"))
 
     def slideshow_showing_on(self) -> str | None:
         return None if self._slideshow is None else self._standalone_showing
@@ -1581,6 +1572,13 @@ def _collection_switches_on(filters: SlideshowFilters) -> set[str]:
 def _plays_newest_first(location) -> bool:
     collection = folder_collection(_split_collection_key(location)[0])
     return collection is not None and _collection(collection.which).newest_first
+
+
+def _hud_places_saved_as(saved) -> dict[str, HudPlace]:
+    if not isinstance(saved, dict):
+        return {}
+    return {orientation: HudPlace.restored(place) for orientation, place in saved.items()
+            if isinstance(place, dict)}
 
 
 def _volume_saved_as(saved) -> VolumeHud | None:

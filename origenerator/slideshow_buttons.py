@@ -6,6 +6,7 @@ from typing import Any
 
 from funestra.funestra_verbs import NEXT_FUNSCRIPTED
 from funestra.hud_overlay import FOOT_DRAG, FOOT_MENU, FOOT_PRESS, FOOT_RELEASE, FOOT_WHEEL
+from funestra.hud_place import HUD_CORNER, HUD_MINIMIZED
 from funestra.inclusion_pair import Included, InclusionPair, media_pair, orientation_pair
 from funestra.loop_cycle import ACTION, SEED
 
@@ -77,8 +78,6 @@ _PRESSES_ABOUT_A_FILE: dict[str, Callable[[Any, str], object]] = {
     "play_video": lambda host, path: host.switch_to(path),
     "lock_video": lambda host, path: host.show_item(path, lock=True),
 }
-HUD_CORNER = "hud_corner"
-HUD_MINIMIZED = "hud_minimized"
 HAS_THE_OSR2 = "osr2"
 HUD_FACTS: dict[str, str] = {HUD_CORNER: "{corner}", HUD_MINIMIZED: "{on}", HAS_THE_OSR2: "{has}"}
 

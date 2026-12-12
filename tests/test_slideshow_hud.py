@@ -8,6 +8,7 @@ from funestra.funestra_verbs import NEXT
 from funestra.hud_controls import TRASH_ICON
 from funestra.hud_corners import CORNER_PLUS_OVERLAY_ID
 from funestra.hud_overlay import HUD_OVERLAY_ID
+from funestra.hud_place import HudPlace
 from funestra.hud_placement import HudCorner
 from funestra.satellite_hud import MARGIN, parse_hud
 from funestra.scrubber_bar import SCRUBBER_HEIGHT
@@ -42,7 +43,7 @@ def _window(items=(("scene one.png", "image"), ("scene two.png", "image")), **kw
 
 def _dressed(items=(("scene one.png", "image"), ("scene two.png", "image")),
              orientation="portrait", **kw):
-    wear = {name: kw.pop(name) for name in ("collapse", "open_in") if name in kw}
+    wear = {name: kw.pop(name) for name in ("collapse", "open_at") if name in kw}
     window = _window(items, **kw)
     window.wear_the_hud(orientation, HudWear(**wear))
     return window
@@ -341,7 +342,7 @@ class TestWhereTheSlideshowsHudSits:
     def test_the_hud_moves_to_the_corner_it_is_given(self, qtbot):
         window = self._window()
 
-        window.set_hud_place(HudCorner.LOWER_RIGHT, False)
+        window.set_hud_place(HudPlace(corner=HudCorner.LOWER_RIGHT))
 
         x, y, bgra = _hud(window)
         assert x == window.width() - MARGIN - bgra.shape[1]
@@ -351,7 +352,7 @@ class TestWhereTheSlideshowsHudSits:
         window = self._window()
         wide = _hud(window)[2].shape[1]
 
-        window.set_hud_place(HudCorner.UPPER_LEFT, True)
+        window.set_hud_place(HudPlace(minimized=True))
 
         assert _hud(window)[2].shape[1] < wide
         assert [button.command for _rect, button in hud_targets(window).buttons] == [
@@ -376,7 +377,7 @@ class TestWhereTheSlideshowsHudSits:
     def test_a_click_on_the_plus_asks_for_the_hud_back(self, qtbot):
         collapsed: list[bool] = []
         window = self._window(collapse=collapsed.append)
-        window.set_hud_place(HudCorner.UPPER_LEFT, True)
+        window.set_hud_place(HudPlace(minimized=True))
 
         window.click(button_on_screen(window, "portrait_hud_restore"))
 
@@ -384,12 +385,12 @@ class TestWhereTheSlideshowsHudSits:
 
     def _a_plus_nobody_has_pointed_at(self):
         window = self._window()
-        window.set_hud_place(HudCorner.UPPER_LEFT, True)
+        window.set_hud_place(HudPlace(minimized=True))
         return _hud(window)[2]
 
     def test_a_click_on_the_minus_leaves_the_plus_without_its_tooltip(self, qtbot):
         window = self._window(collapse=lambda minimized: window.set_hud_place(
-            HudCorner.UPPER_LEFT, minimized))
+            HudPlace(minimized=minimized)))
         minus = button_on_screen(window, "portrait_hud_minimize")
         _point_at(window, minus)
 
@@ -399,7 +400,7 @@ class TestWhereTheSlideshowsHudSits:
 
     def test_the_plus_drops_its_tooltip_when_the_pointer_leaves_the_window(self, qtbot):
         window = self._window()
-        window.set_hud_place(HudCorner.UPPER_LEFT, True)
+        window.set_hud_place(HudPlace(minimized=True))
         _point_at(window, button_on_screen(window, "portrait_hud_restore"))
         assert not np.array_equal(_hud(window)[2], self._a_plus_nobody_has_pointed_at())
 
@@ -414,8 +415,8 @@ class TestACornerTheHudIsNotIn:
         return TestWhereTheSlideshowsHudSits._window(**kw)
 
     def test_a_click_there_opens_the_hud_there(self, qtbot):
-        opened: list[HudCorner] = []
-        window = self._window(open_in=opened.append)
+        opened: list[str] = []
+        window = self._window(open_at=opened.append)
         _hud(window)
 
         window.click((window.width() - 3, window.height() - 3))
@@ -432,7 +433,7 @@ class TestACornerTheHudIsNotIn:
 
     def test_the_pointer_leaving_the_window_takes_the_plus_down(self, qtbot):
         window = self._window()
-        window.set_hud_place(HudCorner.LOWER_RIGHT, False)
+        window.set_hud_place(HudPlace(corner=HudCorner.LOWER_RIGHT))
         _hud(window)
         _point_at(window, (3, window.height() - 3))
 

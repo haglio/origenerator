@@ -11,6 +11,7 @@ from typing import NamedTuple
 import pytest
 from app_support.kino_folder import upscale_in, upscales_in
 from funestra.funestra_verbs import play_file
+from funestra.hud_place import HudPlace
 from funestra.hud_placement import HudCorner
 from funestra.hud_title import LATEST_LABEL, SHUFFLE_LABEL
 from funestra.modes import MainMode
@@ -3246,19 +3247,19 @@ def test_the_next_launch_wears_the_hud_where_the_last_one_left_it(slideshows):
     relaunched, _host, _made = slideshows()
     relaunched.remember(json.loads(json.dumps(director.remembered())))
 
-    assert relaunched.hud_place(LANDSCAPE) == (HudCorner.UPPER_RIGHT, True)
-    assert relaunched.hud_place(PORTRAIT) == (HudCorner.UPPER_LEFT, False)
+    assert relaunched.hud_place(LANDSCAPE) == HudPlace(corner=HudCorner.UPPER_RIGHT, minimized=True)
+    assert relaunched.hud_place(PORTRAIT) == HudPlace()
 
 
 def test_a_hud_opened_in_a_corner_is_there_and_open_on_the_next_launch(slideshows):
     director, _host, _made = slideshows()
     director.collapse_the_hud(True, orientation=LANDSCAPE)
 
-    director.open_the_hud_in(HudCorner.LOWER_RIGHT, orientation=LANDSCAPE)
+    director.open_the_hud_at("lower_right", orientation=LANDSCAPE)
 
     relaunched, _host, _made = slideshows()
     relaunched.remember(json.loads(json.dumps(director.remembered())))
-    assert relaunched.hud_place(LANDSCAPE) == (HudCorner.LOWER_RIGHT, False)
+    assert relaunched.hud_place(LANDSCAPE) == HudPlace(corner=HudCorner.LOWER_RIGHT)
 
 
 def test_the_favorites_collection_holds_f_mode_down_without_turning_it_on_for_the_next(slideshows):

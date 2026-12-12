@@ -183,6 +183,45 @@ def test_backfill_fills_a_videos_sound_settings_from_its_stored_graph(tmp_path):
     assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 0
 
 
+_A_GRAPH = json.dumps({"1": {"class_type": "WanImageToVideo", "inputs": {}}})
+
+
+def _a_video_and_its_audio_version(db, *videos, **of_the_audio_version):
+    for prompt_id, settings in videos:
+        _completed(db, prompt_id, "scene_one_00001.mp4", f"kept/{prompt_id}", workflow_name="wan22_i2v",
+                   workflow_json=_A_GRAPH, params_json=json.dumps(settings))
+    _completed(db, "with-audio", "scene_one_00001-audio.mp4", "kept/other",
+               **{"workflow_name": "wan22_i2v", "params_json": json.dumps({"steps": 12}),
+                  **of_the_audio_version})
+
+
+def test_an_audio_version_with_no_graph_takes_the_settings_of_its_video_wherever_that_is_kept(tmp_path):
+    db = Database(tmp_path / "test.db")
+    _a_video_and_its_audio_version(db, ("video", {"steps": 20, "lora_high": "look_high.safetensors"}))
+
+    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 1
+
+    settings = json.loads(db.get_generation("with-audio")["params_json"])
+    assert settings == {"steps": 12, "lora_high": "look_high.safetensors"}
+    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 0
+
+
+def test_an_audio_version_two_videos_could_be_the_source_of_takes_neithers_settings(tmp_path):
+    db = Database(tmp_path / "test.db")
+    _a_video_and_its_audio_version(db, ("one", {"lora_high": "one_high.safetensors"}),
+                                   ("another", {"lora_high": "another_high.safetensors"}))
+
+    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 0
+
+
+def test_an_audio_version_takes_nothing_from_a_video_of_another_workflow(tmp_path):
+    db = Database(tmp_path / "test.db")
+    _a_video_and_its_audio_version(db, ("video", {"lora_high": "look_high.safetensors"}),
+                                   workflow_name="wan22_flf2v_loop")
+
+    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 0
+
+
 def test_backfill_gives_an_imported_video_back_the_seed_that_added_its_noise(tmp_path):
     db = Database(tmp_path / "test.db")
     graph = {

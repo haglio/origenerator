@@ -328,7 +328,7 @@ class JobQueue(QObject):
             name for needed in plans
             for name in files_not_installed(needed.params, needed.workflow)))
         if missing:
-            logger.info("Did not start %s: it needs files no longer installed", key)
+            logger.info("Did not start %s: it needs %s, no longer installed", key, ", ".join(missing))
             if _the_users_own(plans[0].source):
                 self.failed.emit(key, made_with_files_not_installed(missing))
         return bool(missing)

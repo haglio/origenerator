@@ -145,6 +145,13 @@ def sheet_put_back_for_later_tests(qapp):
     qapp.setStyleSheet(prior)
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _the_example_actions_loras_are_installed():
+    models = ModelTree(config.COMFYUI_DIR)
+    for name in ("example-action-high.safetensors", "example-action-low.safetensors"):
+        models.add_bytes("loras", name, b"")
+
+
 @pytest.fixture
 def installed_models(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "COMFYUI_DIR", tmp_path)

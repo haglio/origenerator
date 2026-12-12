@@ -561,7 +561,7 @@ the images one after another off the window's thread.
 - A site whose `site_pages` entry also holds `image_options` gets dropdowns
   on its image's tab (`sites.SiteOptions`, `gui/site_dropdowns.py`): Model,
   Style, Creativity, Quality and Geometry. The options say, per model,
-  which sizes each Quality gives each shape and which styles the model has,
+  which sizes each Quality gives each geometry and which styles the model has,
   so Style follows the Model, and Style is left off under a model that has
   none (his decisions, 2026-11-24). Geometry offers Portrait, Square and
   Landscape, whichever of them the site's sizes come in, and each Quality

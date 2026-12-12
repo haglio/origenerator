@@ -14,7 +14,7 @@ SETTING = "site_pages"
 NAMED_AS_TODAY = "site_names_as_of_today"
 DURATION = "duration"
 SQUARE = "square"
-SHAPES_AND_SQUARE = (PORTRAIT, SQUARE, LANDSCAPE)
+ORIENTATIONS_AND_SQUARE = (PORTRAIT, SQUARE, LANDSCAPE)
 VIDEO_FROM_AN_IMAGE = "video_from_image"
 _NAME_OF_WHAT_A_SITE_MADE = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
 
@@ -29,7 +29,7 @@ def seconds_of(duration: str) -> float:
     return float(number) if number.replace(".", "", 1).isdigit() else 0.0
 
 
-def shape_of(resolution: str) -> str | None:
+def geometry_of(resolution: str) -> str | None:
     size = size_of(resolution)
     if size is None:
         return None
@@ -102,15 +102,15 @@ class SiteOptions:
         named = self.told.get("models", {}).get(model, {}).get("sizes")
         return dict(self.told.get("sizes", {}).get(named, {}).get(quality, {}))
 
-    def size_under(self, model: str, quality: str, shape: str | None) -> str:
+    def size_under(self, model: str, quality: str, geometry: str | None) -> str:
         return next((size for size in self.sizes_under(model, quality).values()
-                     if shape_of(size) == shape), "")
+                     if geometry_of(size) == geometry), "")
 
     @property
-    def shapes(self) -> tuple[str, ...]:
-        offered = {shape_of(size) for named in self.told.get("sizes", {}).values()
+    def geometries(self) -> tuple[str, ...]:
+        offered = {geometry_of(size) for named in self.told.get("sizes", {}).values()
                    for sizes in named.values() for size in sizes.values()}
-        return tuple(shape for shape in SHAPES_AND_SQUARE if shape in offered)
+        return tuple(geometry for geometry in ORIENTATIONS_AND_SQUARE if geometry in offered)
 
     def named_today(self, model: str) -> str:
         return self.told.get("renamed_models", {}).get(model, model)
@@ -133,13 +133,13 @@ class SiteOptions:
             return {key: value for key, value in today.items() if key != "style"}
         return today
 
-    def shape_offered(self, params: dict) -> str:
-        shape, resolution = str(params.get("aspect_ratio") or ""), str(params.get("resolution") or "")
+    def orientation_offered(self, params: dict) -> str:
+        geometry, resolution = str(params.get("aspect_ratio") or ""), str(params.get("resolution") or "")
         offered = self.sizes_under(str(params.get("model") or ""), str(params.get("quality") or ""))
-        if not offered or shape in offered:
-            return shape
-        return next((each for each, size in offered.items() if shape_of(size) == shape_of(resolution)),
-                    shape)
+        if not offered or geometry in offered:
+            return geometry
+        return next((each for each, size in offered.items() if geometry_of(size) == geometry_of(resolution)),
+                    geometry)
 
     def duration_asked(self, params: dict) -> str:
         offered = self.durations_under(str(params.get("model") or ""))
@@ -160,7 +160,7 @@ def address_asking_for(site: str, made: MediaType, params: dict, *,
     if made == MediaType.VIDEO:
         record = {"video": block if options is None else {
             **block, DURATION: options.duration_asked(asked),
-            "aspect_ratio": "" if from_an_image else options.shape_offered(asked)}}
+            "aspect_ratio": "" if from_an_image else options.orientation_offered(asked)}}
     else:
         record = {"source_image": block}
     return page_address(record, image_page=pages.get(IMAGE, ""), video_page=pages.get(VIDEO, ""),

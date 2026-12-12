@@ -107,17 +107,19 @@ def test_a_read_inside_a_block_sees_what_the_block_has_written(file):
             assert reader.execute("SELECT COUNT(*) FROM notes").fetchone()[0] == 1
 
 
-def test_the_other_apps_hear_each_write_once_it_is_kept_and_no_read(file):
+def _another_app_hears_of(file, statement: str) -> bool:
     listening = ListeningBell(file.path)
     try:
         with file.connect() as conn:
-            conn.execute("INSERT INTO notes (body) VALUES ('scene one')")
-        after_a_write = listening.wait(0)
-        with file.connect() as conn:
-            conn.execute("SELECT body FROM notes").fetchall()
-        after_a_read = listening.wait(0)
+            conn.execute(statement)
+        return listening.wait(0)
     finally:
         listening.close()
 
-    assert after_a_write
-    assert not after_a_read
+
+def test_the_other_apps_hear_a_write_once_it_is_kept(file):
+    assert _another_app_hears_of(file, "INSERT INTO notes (body) VALUES ('scene one')")
+
+
+def test_the_other_apps_hear_nothing_of_a_read(file):
+    assert not _another_app_hears_of(file, "SELECT body FROM notes")

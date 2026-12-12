@@ -29,7 +29,7 @@ from origenerator.comfy_graph import (
     input_image_name,
     texts_read,
 )
-from origenerator.comfyui_inputs import library_original
+from origenerator.comfyui_inputs import LibraryOriginals
 from origenerator.db import Database, NewGeneration
 from origenerator.gallery import (
     ENHANCE_WORKFLOW,
@@ -79,6 +79,7 @@ def infer_workflow_name(filename: str) -> str | None:
 def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path) -> int:
     imported = 0
     existing, videos_held = _files_already_held(db)
+    originals = LibraryOriginals(places)
 
     for fpath, subfolder in places.files():
         output_type = media_type_from_filename(fpath.name)
@@ -119,7 +120,7 @@ def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path) -
             positive_prompt=metadata.get("positive_prompt"),
             negative_prompt=metadata.get("negative_prompt"),
             seed=metadata.get("seed"),
-            params_json=json.dumps(_naming_library_originals(metadata.get("params", {}), places)),
+            params_json=json.dumps(_naming_library_originals(metadata.get("params", {}), originals)),
             workflow_json=json.dumps(metadata.get("prompt_data", {})),
             source=GenerationSource.IMPORTED,
             created_at=stored_stamp(filed),
@@ -137,8 +138,8 @@ def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path) -
     return imported
 
 
-def _naming_library_originals(params: dict, places: OutputPlaces) -> dict:
-    return {key: library_original(value, places) if isinstance(value, str) else value
+def _naming_library_originals(params: dict, originals: LibraryOriginals) -> dict:
+    return {key: originals.behind(value) if isinstance(value, str) else value
             for key, value in params.items()}
 
 
@@ -339,9 +340,10 @@ def backfill_import_params(db: Database, places: OutputPlaces) -> int:
 
 def name_start_images_by_their_library_places(db: Database, places: OutputPlaces) -> int:
     renamed = 0
+    originals = LibraryOriginals(places)
     for row in db.list_generations():
         params = parse_params(row.get("params_json"))
-        named = _naming_library_originals(params, places)
+        named = _naming_library_originals(params, originals)
         if named != params:
             db.set_params_json(row["prompt_id"], json.dumps(named))
             renamed += 1

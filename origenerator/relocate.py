@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import logging
-from collections import defaultdict
 from collections.abc import Callable
 from pathlib import Path
 
@@ -13,14 +12,6 @@ from origenerator.output_places import OutputPlaces
 logger = logging.getLogger(__name__)
 
 FILE_LISTS = ("output_files", "original_files")
-
-
-# ComfyUI numbers saved files per filename prefix, so two subfolders can hold one name.
-def _by_name(places: OutputPlaces) -> dict[str, set[str]]:
-    index: dict[str, set[str]] = defaultdict(set)
-    for path, subfolder in places.files():
-        index[path.name].add(subfolder)
-    return index
 
 
 def _followed(files: list, index: dict[str, set[str]], places: OutputPlaces) -> int:
@@ -73,5 +64,5 @@ def followed_in_a_rows_file_lists(row: dict, followed_in: Callable[[list], int])
 
 
 def relocate_moved_outputs(db, places: OutputPlaces) -> int:
-    index = _by_name(places)
+    index = places.subfolders_by_filename()
     return followed_in_every_file_list(db, lambda files: _followed(files, index, places))

@@ -46,6 +46,7 @@ class TabViews:
     library: object = None
     requests: object = None
     request_aims: object = None
+    site_prices: Callable[[object], object] | None = None
 
 
 NO_VIEWS = TabViews()

@@ -402,3 +402,29 @@ def test_once_an_item_is_made_on_a_site_its_tokens_left_are_read_again(making):
     assert generations.prices.tokens_left("madeup") == 8
     assert generations.prices.costs(ALPHA) == {"Low": 1, "Top": 4}
     assert [quality for _address, quality in site.priced] == ["Low", "Top", "Low"]
+
+
+def test_a_site_forms_prices_are_asked_and_shown_through_the_sites_queue(making):
+    site = FakeSite(prices={"Top": Priced(4, 9)})
+    generations, _db, later, _heard = making(site)
+    form = generations.prices_of_form(_its_images())
+    shown = []
+    form.when_priced(lambda: shown.append(True))
+
+    form.ask("Alpha", "", ("Top",))
+    later.run_one()
+
+    assert (form.costs("Alpha", ""), form.tokens_left(), shown) == ({"Top": 4}, 9, [True])
+
+
+def test_a_form_of_a_video_from_an_image_reads_no_prices_but_shows_the_tokens_left(making):
+    site = FakeSite(prices={"Top": Priced(4, 9)})
+    generations, _db, later, _heard = making(site)
+    generations.ask_prices(ALPHA, ("Top",))
+    later.run_one()
+    form = generations.prices_of_form(workflow_named(
+        outside_workflow("madeup", MediaType.VIDEO, VideoKind.IMAGE_TO_VIDEO)))
+
+    form.ask("Swift", "5 seconds", ("Rough",))
+
+    assert (later.waiting, form.costs("Swift", "5 seconds"), form.tokens_left()) == ([], {}, 9)

@@ -691,7 +691,8 @@ class GalleryView(QWidget):
             self._client, self._db, fun_time=self._fun_time, inbox=self._inbox,
             views=TabViews(heights=self._prompt_heights, names=self._item_names, library=self.library,
                            animated_preview=self.animated_preview,
-                           requests=self._voice.requests, request_aims=RequestAims(self)))
+                           requests=self._voice.requests, request_aims=RequestAims(self),
+                           site_prices=self._sites.prices_of_form))
         self.choosing_fixes = ChoosingFixes(
             FixesBeingChosen(self._db, OUTPUT_PLACES, THUMB_DIR, off_thread=self.off_thread,
                              written=self.slideshows.show_again),

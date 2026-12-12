@@ -99,6 +99,25 @@ def the_site_here():
                 lambda: script.read_text(encoding="utf-8"))
 
 
+class FormPrices:
+    def __init__(self, generations: SiteGenerations, site: str, made: MediaType, *, reads_prices: bool):
+        self._generations, self._site, self._made = generations, site, made
+        self._reads_prices = reads_prices
+
+    def costs(self, model: str, duration: str) -> dict[str, int]:
+        return self._generations.prices.costs(PricesOf(self._site, self._made, model, duration))
+
+    def tokens_left(self) -> int | None:
+        return self._generations.prices.tokens_left(self._site)
+
+    def ask(self, model: str, duration: str, qualities: tuple[str, ...]) -> None:
+        if self._reads_prices:
+            self._generations.ask_prices(PricesOf(self._site, self._made, model, duration), qualities)
+
+    def when_priced(self, show: Callable[[], None]) -> None:
+        self._generations.priced.connect(show)
+
+
 def _off_the_window_thread(work, done, *, owner) -> None:
     run_off_thread(work, done, owner=owner, waits_long=True)
 
@@ -142,6 +161,10 @@ class SiteGenerations(QObject):
     def _look_again(self, of: PricesOf, qualities: tuple[str, ...]) -> None:
         if of != self._looking_at and all(asked != of for asked, _qualities in self._prices_asked):
             self._prices_asked.append((of, qualities))
+
+    def prices_of_form(self, workflow) -> FormPrices:
+        return FormPrices(self, workflow.source, workflow.output_type,
+                          reads_prices=not workflow.starts_from_an_image())
 
     def making(self) -> set[str]:
         return {asked.prompt_id for asked in self._waiting} | (

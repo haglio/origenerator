@@ -8,17 +8,25 @@ from shared_ui.icons import draw_icon_filling
 _MARK_SHARE = 0.576
 
 
-def question_mark_box(size: QSize, fill: QColor, ink: QColor, mark: QRectF) -> QPixmap:
+def icon_box(size: QSize, icon: str, fill: QColor, ink: QColor, mark: QRectF) -> QPixmap:
     box = QPixmap(size)
     box.fill(QColor(fill))
     painter = QPainter(box)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    draw_icon_filling(painter, "question", QColor(ink), mark)
+    draw_icon_filling(painter, icon, QColor(ink), mark)
     painter.end()
     return box
 
 
 def not_made_pixmap(size: QSize) -> QPixmap:
+    return _gray_box(size, "question")
+
+
+def broken_image_pixmap(size: QSize) -> QPixmap:
+    return _gray_box(size, "broken_image")
+
+
+def _gray_box(size: QSize, icon: str) -> QPixmap:
     side = min(size.width(), size.height()) * _MARK_SHARE
     mark = QRectF((size.width() - side) / 2, (size.height() - side) / 2, side, side)
-    return question_mark_box(size, TEXT_MUTED, TEXT_PRIMARY, mark)
+    return icon_box(size, icon, TEXT_MUTED, TEXT_PRIMARY, mark)

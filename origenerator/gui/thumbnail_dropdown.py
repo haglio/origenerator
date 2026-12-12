@@ -28,7 +28,7 @@ from shared_ui.spacing import GAP_SMALL
 from origenerator.gui.grayscale import grayscale_pixmap
 from origenerator.gui.looping_preview import looping_movie, put_down
 from origenerator.gui.no_wheel import NoWheelDropdown
-from origenerator.gui.not_made import question_mark_box
+from origenerator.gui.not_made import icon_box
 from origenerator.gui.queue_thumbs import fitted_thumbnail
 from origenerator.gui.thumbnail_box import THUMBNAIL_BOX
 
@@ -48,7 +48,7 @@ def unmade_thumbnail(side: int, size: tuple[int, int] | None) -> QPixmap:
     box = QSize(max(1, round(width * scale)), max(1, round(height * scale)))
     inset = min(box.width(), box.height()) * 0.1
     mark = QRectF(0, 0, box.width(), box.height()).adjusted(inset, inset, -inset, -inset)
-    return question_mark_box(box, BORDER_DEFAULT, TEXT_MUTED, mark)
+    return icon_box(box, "question", BORDER_DEFAULT, TEXT_MUTED, mark)
 
 
 def _height_of(margins: QMargins) -> int:

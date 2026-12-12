@@ -176,7 +176,7 @@ class DropZone(DropZones):
 
     def compare_with(self, role: str, explanation: str, made_with: Callable[[str], Compared]) -> None:
         self._comparison = lambda held: comparison_tip(
-            Compared(role, self._preview(held)[0], self.shown_name(), explanation), made_with(held))
+            Compared(role, self._preview(held)[0] or held, self.shown_name(), explanation), made_with(held))
 
     def event(self, event):
         if (event.type() == QEvent.Type.ToolTip and self._comparison is not None

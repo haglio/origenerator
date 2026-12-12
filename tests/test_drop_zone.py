@@ -636,3 +636,14 @@ def test_a_compared_zone_shows_a_question_mark_until_something_is_made_with_it(q
 
     assert held in tip
     assert "not made" in tip
+
+
+def test_a_compared_zone_shows_a_broken_image_for_an_image_it_cannot_show(qtbot, tmp_path):
+    zone = _zone(qtbot)
+    zone.compare_with("Pose", "", lambda held_id: Compared("Image with pose", _png(tmp_path / "made.png")))
+    _drop(zone, "img1")
+
+    tip = _hovered_for_its_tooltip(zone)
+
+    assert tip.index("broken image") < tip.index("made.png")
+    assert "not made question" not in tip

@@ -446,6 +446,19 @@ def test_a_click_on_a_tile_lists_no_folder_on_the_windows_thread_that_the_poll_l
         "every click, three and a half seconds in two clicks on 2026-12-03")
 
 
+def test_going_to_the_item_a_slideshow_locked_lists_no_folder_on_the_windows_thread_that_the_poll_looked_in(
+        qtbot, tmp_path, monkeypatch):
+    view = _two_images_shown(qtbot, tmp_path)
+    view.show_generation("i1")
+    listed_in = _where_folders_are_listed_after_a_poll(view, monkeypatch)
+
+    view.show_generation("i2")
+
+    assert "on the window's thread" not in listed_in, (
+        "Core opening the folder of the item a lock held listed his output folder of 20,000 "
+        "files again at every lock, though the poll had just listed it")
+
+
 def test_opening_a_folder_lists_no_folder_on_the_windows_thread_that_the_poll_looked_in(
         qtbot, tmp_path, monkeypatch):
     view = _two_images_shown(qtbot, tmp_path)

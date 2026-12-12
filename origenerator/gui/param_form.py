@@ -55,7 +55,7 @@ from origenerator.gui.preset_dropdown import PresetDropdown
 from origenerator.gui.prompt_boxes import PromptBoxes, mark_in_use, set_in_use
 from origenerator.gui.request_exchange import RequestExchange
 from origenerator.gui.scenes_editor import SPOKEN_OVER, ScenesEditor
-from origenerator.gui.site_dropdowns import OrientationRadios, SiteDropdowns
+from origenerator.gui.site_dropdowns import NO_PRICES, QUALITY, OrientationRadios, SiteDropdowns
 from origenerator.gui.stylesheet import CHOSEN
 from origenerator.gui.training_controls import TrainingRows
 from origenerator.gui.warning_mark import WarningMark
@@ -161,6 +161,7 @@ class ParamForm(QWidget):
     item_activated = Signal(str)
     _site: SiteDropdowns | None = None
     _geometry: OrientationRadios | None = None
+    _tokens_left: QLabel | None = None
 
     def __init__(
         self,
@@ -178,6 +179,7 @@ class ParamForm(QWidget):
         self._heights = helpers.heights
         self._seed_history = helpers.seed_history
         self._made_with_the_structure_image = helpers.made_with_the_structure_image
+        self._site_prices = helpers.site_prices or NO_PRICES
         self._items = helpers.items or FilesOnly(
             places=OUTPUT_PLACES, input_dir=COMFYUI_INPUT_DIR)
         self._item_seeds: dict[str, int] = {}
@@ -537,6 +539,10 @@ class ParamForm(QWidget):
             extras.append(browse)
         if pd.key in self._lora_keys:
             extras.append(self.training.controls_for(pd.key))
+        if pd.key == QUALITY and self._site_options is not None:
+            self._tokens_left = QLabel()
+            self._tokens_left.setObjectName("tokensLeft")
+            extras.append(self._tokens_left)
         return extras
 
     def _label_cell(self, key: str, label: QWidget, column: LabelColumn) -> LabelCell:
@@ -709,6 +715,16 @@ class ParamForm(QWidget):
     def showEvent(self, event):
         super().showEvent(event)
         self._position_dimension_controls()
+        if self._site is not None:
+            self._site.in_sight(True)
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        if self._site is not None:
+            self._site.in_sight(False)
+
+    def _show_site_prices(self) -> None:
+        self._site.offer_what_the_site_allows()
 
     def _position_dimension_controls(self):
         self._position_swap_button()
@@ -757,8 +773,10 @@ class ParamForm(QWidget):
         if self._site_options is None:
             return None
         site = SiteDropdowns(self._site_options, self._widgets, self._set_row_visible,
-                             self.changed.emit, self._orientation_row())
+                             self.changed.emit, self._orientation_row(), self._site_prices,
+                             self._tokens_left)
         self.changed.connect(site.offer_what_the_site_allows)
+        self._site_prices.when_priced(self._show_site_prices)
         return site
 
     def _orientation_row(self) -> OrientationRadios | None:

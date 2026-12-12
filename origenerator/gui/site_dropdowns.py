@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtCore import QSignalBlocker, Signal
-from PySide6.QtWidgets import QButtonGroup, QComboBox, QHBoxLayout, QRadioButton, QWidget
+from PySide6.QtWidgets import QButtonGroup, QComboBox, QHBoxLayout, QLabel, QRadioButton, QWidget
 from shared_ui.spacing import BUTTON_GROUP_GAP
 
 from origenerator.sites import (
@@ -41,6 +41,27 @@ def _offer_holding(dropdown: QComboBox, allowed: tuple[str, ...], held: str, *,
 
 def _words_of(size: tuple[int, int] | None) -> str:
     return f"{size[0]} × {size[1]}" if size else ""
+
+
+def _tokens(count: int) -> str:
+    return f"{count:,} token" if count == 1 else f"{count:,} tokens"
+
+
+class _NoPrices:
+    def costs(self, _model: str, _duration: str) -> dict[str, int]:
+        return {}
+
+    def tokens_left(self) -> int | None:
+        return None
+
+    def ask(self, _model: str, _duration: str, _qualities: tuple[str, ...]) -> None:
+        pass
+
+    def when_priced(self, _show: Callable[[], None]) -> None:
+        pass
+
+
+NO_PRICES = _NoPrices()
 
 
 def _offer_only_the_sites_and_the_one_held(dropdown: QComboBox, the_sites: tuple[str, ...]) -> None:
@@ -81,14 +102,15 @@ class OrientationRadios(QWidget):
 class SiteDropdowns:
     def __init__(self, options: SiteOptions, dropdowns: dict[str, QComboBox],
                  show_row: Callable[[str, bool], None], changed: Callable[[], None],
-                 geometry: OrientationRadios | None = None):
+                 geometry: OrientationRadios | None = None, prices=NO_PRICES,
+                 tokens_left: QLabel | None = None):
         self._options, self._show_row, self._changed = options, show_row, changed
-        self._geometry = geometry
+        self._geometry, self._prices, self._tokens_left = geometry, prices, tokens_left
         self._model, self._style, self._quality = (dropdowns[key] for key in (MODEL, STYLE, QUALITY))
         self._width, self._height = dropdowns[WIDTH_ROW], dropdowns[HEIGHT_ROW]
         self._duration = dropdowns.get(DURATION)
         self._creativity = dropdowns.get(CREATIVITY)
-        self._named_as_today = True
+        self._named_as_today, self._in_sight = True, False
         self._recorded_model, self._recorded_as_named_today, self._recorded_quality = "", True, ""
         show_row(CREATIVITY, bool(options.creativities))
         self._model.activated.connect(self._on_model_picked)
@@ -109,6 +131,15 @@ class SiteDropdowns:
         if self._creativity is not None:
             _offer_only_the_sites_and_the_one_held(self._creativity, self._options.creativities)
         self.offer_what_the_site_allows()
+
+    def in_sight(self, shown: bool) -> None:
+        self._in_sight = shown
+        self._ask_for_prices()
+
+    def _ask_for_prices(self) -> None:
+        model = self._model_today()
+        if self._in_sight and self._options.knows(model):
+            self._prices.ask(model, self._duration_shown(), self._options.qualities_under(model))
 
     def also_says(self) -> dict:
         return {NAMED_AS_TODAY: True} if self._named_as_today else {}
@@ -142,6 +173,7 @@ class SiteDropdowns:
         return self._options.quality_named_today(self._model_today(), self._quality.currentData() or "")
 
     def offer_what_the_site_allows(self) -> None:
+        self._show_tokens_left()
         model = self._model_today()
         if not self._options.knows(model):
             return
@@ -153,22 +185,35 @@ class SiteDropdowns:
         self._offer_durations(model)
         self._offer_sizes(self._width.currentData() or "", self._height.currentData() or "")
         self._show_orientation()
+        self._ask_for_prices()
 
     def _offer_qualities(self, model: str) -> None:
         held = self._quality.currentData() or ""
         today = self._options.quality_named_today(model, held)
         _offer_holding(self._quality, self._options.qualities_under(model), today,
                        kept_as=lambda each: self._quality_kept_for(model, each, held),
-                       shown_as=lambda each: self._with_its_size(model, each))
+                       shown_as=lambda each: self._as_offered(model, each))
 
     def _quality_kept_for(self, model: str, named_today: str, held: str) -> str:
         today = self._options.quality_named_today
         return next((old for old in (self._recorded_quality, held)
                      if old and today(model, old) == named_today), named_today)
 
-    def _with_its_size(self, model: str, quality: str) -> str:
+    def _as_offered(self, model: str, quality: str) -> str:
         size = _words_of(size_of(self._options.size_under(model, quality, self._orientation_held())))
-        return f"{quality} ({size})" if size else quality
+        shown = f"{quality} ({size})" if size else quality
+        cost = self._prices.costs(model, self._duration_shown()).get(quality)
+        return shown if cost is None else f"{shown}, {_tokens(cost)}"
+
+    def _show_tokens_left(self) -> None:
+        if self._tokens_left is None:
+            return
+        left = self._prices.tokens_left()
+        self._tokens_left.setText("" if left is None else f"of {left:,} left")
+        self._tokens_left.setVisible(left is not None)
+
+    def _duration_shown(self) -> str:
+        return self._duration.currentText() if self._duration is not None else ""
 
     def _offer_durations(self, model: str) -> None:
         if self._duration is None:
@@ -212,7 +257,7 @@ class SiteDropdowns:
         qualities = self._options.qualities_under(model)
         if qualities and self._options.quality_named_today(
                 model, self._quality.currentData() or "") not in qualities:
-            _offer(self._quality, [(self._with_its_size(model, quality), quality)
+            _offer(self._quality, [(self._as_offered(model, quality), quality)
                                    for quality in qualities], 0)
         if self._duration is not None and (
                 self._duration.currentText() not in self._options.durations_under(model)):

@@ -48,6 +48,7 @@ class FormHelpers:
     seed_history: SeedHistory | None = None
     items: object = None
     made_with_the_structure_image: Callable[[str], Compared] | None = None
+    site_prices: object = None
 
 
 NO_TRAITS = WorkflowTraits()

@@ -344,6 +344,7 @@ def router(qtbot, monkeypatch, starting, tmp_path):
                 populate=buttons.get("populate", FakeButton(tip="Populate")),
                 radio=buttons.get("radio", FakeButton(tip="Origenerator Radio")),
                 drive=buttons.get("drive", FakeButton(tip="Drive the OSR2")),
+                funscripts=buttons.get("funscripts", FakeButton()),
                 mic=buttons.get("mic", FakeButton(tip="Listen", checked=True)),
                 reference=buttons.get("reference", FakeButton(tip="Hotkeys & voice commands"))),
             enhance=buttons.get("enhance",
@@ -440,7 +441,8 @@ def test_the_mic_button_is_the_only_thing_that_opens_the_mic(router):
 
     assert voice.listener.commands_on is False
     voice.bind_the_buttons(
-        VoiceSwitches(populate=None, radio=None, drive=None, mic=FakeButton(checked=True)),
+        VoiceSwitches(populate=None, radio=None, drive=None, funscripts=None,
+                      mic=FakeButton(checked=True)),
         enhance=None, actions={}, quit=lambda: None)
     voice.sync()
     assert voice.listener.commands_on is True
@@ -630,6 +632,15 @@ def test_a_switch_that_cannot_be_flipped_here_says_so(router):
     assert slideshows.kinds == [WARNING]
 
 
+def test_funscripts_off_turns_the_funscript_switch_off(router):
+    funscripts = FakeButton(checked=True)
+    voice, _host, _slideshows = router(buttons={"funscripts": funscripts})
+
+    voice.on_command(AppCommand.FUNSCRIPTS_OFF)
+
+    assert funscripts.set_to == [False]
+
+
 def test_a_bar_word_moves_its_bar_the_way_its_key_does(router):
     motion = FakeMotion()
     voice, _host, slideshows = router(motion=motion)
@@ -750,7 +761,8 @@ def test_a_router_handed_back_from_a_session_holds_the_motion_and_switches_again
     voice, _host, _slideshows = router(motion=motion, buttons={"radio": radio})
     voice.become_hosted()
 
-    voice.become_standalone(motion, radio=radio, drive=FakeButton(), mic=FakeButton(checked=True))
+    voice.become_standalone(motion, radio=radio, drive=FakeButton(), funscripts=FakeButton(),
+                            mic=FakeButton(checked=True))
     voice.on_command(AppCommand.SPEED_UP)
     voice.on_command(AppCommand.RADIO_ON)
 

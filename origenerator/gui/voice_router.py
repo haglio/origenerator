@@ -35,6 +35,9 @@ from origenerator.voice.app_commands import (
     DRIVE_SWITCH as _DRIVE,
 )
 from origenerator.voice.app_commands import (
+    FUNSCRIPTS_SWITCH as _FUNSCRIPTS,
+)
+from origenerator.voice.app_commands import (
     MIC_SWITCH as _MIC,
 )
 from origenerator.voice.app_commands import (
@@ -188,13 +191,15 @@ class VoiceRouter(QObject):
         self._switches.update(dict.fromkeys(SWITCHES_A_HOST_HOLDS))
         self._holds = VoiceHolds()
 
-    def become_standalone(self, motion, *, radio, drive, mic) -> None:
+    def become_standalone(self, motion, *, radio, drive, funscripts, mic) -> None:
         self._hold_the_motion(motion)
-        self._switches.update({_RADIO: radio, _DRIVE: drive, _MIC: mic})
+        self._switches.update({_RADIO: radio, _DRIVE: drive, _FUNSCRIPTS: funscripts,
+                               _MIC: mic})
 
     def bind_the_buttons(self, switches: VoiceSwitches, *, actions, enhance, quit) -> None:
         self._switches = {_POPULATE: switches.populate, _RADIO: switches.radio,
-                          _DRIVE: switches.drive, _MIC: switches.mic}
+                          _DRIVE: switches.drive, _FUNSCRIPTS: switches.funscripts,
+                          _MIC: switches.mic}
         self._buttons = dict(actions)
         self._reference = switches.reference
         self._quit = quit

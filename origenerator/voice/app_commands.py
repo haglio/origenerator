@@ -42,6 +42,8 @@ class AppCommand(Enum):
     DRIVE = "drive"
     DRIVE_ON = "drive_on"
     DRIVE_OFF = "drive_off"
+    FUNSCRIPTS_ON = "funscripts_on"
+    FUNSCRIPTS_OFF = "funscripts_off"
     MIC_OFF = "mic_off"
     SWITCH = "switch"
 
@@ -111,6 +113,8 @@ _FROM_EITHER_APP = {
     either.MIC_OFF: AppCommand.MIC_OFF,
     either.PARK: AppCommand.DRIVE_OFF,
     either.UNPARK: AppCommand.DRIVE_ON,
+    either.FUNSCRIPTS_ON: AppCommand.FUNSCRIPTS_ON,
+    either.FUNSCRIPTS_OFF: AppCommand.FUNSCRIPTS_OFF,
     either.AMP_UP: AppCommand.AMP_UP,
     either.AMP_DOWN: AppCommand.AMP_DOWN,
     either.CENTER_UP: AppCommand.CENTER_UP,
@@ -177,7 +181,8 @@ MOTION_MOVES: dict[AppCommand, tuple[str, int | bool | None]] = {
     AppCommand.LEARNED_OFF: ("set_learned", False),
 }
 
-POPULATE_SWITCH, RADIO_SWITCH, DRIVE_SWITCH, MIC_SWITCH = "populate", "radio", "drive", "mic"
+POPULATE_SWITCH, RADIO_SWITCH, DRIVE_SWITCH, FUNSCRIPTS_SWITCH, MIC_SWITCH = (
+    "populate", "radio", "drive", "funscripts", "mic")
 SWITCHES: dict[AppCommand, tuple[str, bool | None, str]] = {
     AppCommand.POPULATE: (POPULATE_SWITCH, None, "Populate"),
     AppCommand.POPULATE_ON: (POPULATE_SWITCH, True, "Populate"),
@@ -188,9 +193,11 @@ SWITCHES: dict[AppCommand, tuple[str, bool | None, str]] = {
     AppCommand.DRIVE: (DRIVE_SWITCH, None, "OSR2"),
     AppCommand.DRIVE_ON: (DRIVE_SWITCH, True, "OSR2"),
     AppCommand.DRIVE_OFF: (DRIVE_SWITCH, False, "OSR2"),
+    AppCommand.FUNSCRIPTS_ON: (FUNSCRIPTS_SWITCH, True, "FunScripts"),
+    AppCommand.FUNSCRIPTS_OFF: (FUNSCRIPTS_SWITCH, False, "FunScripts"),
     AppCommand.MIC_OFF: (MIC_SWITCH, False, "mic"),
 }
-SWITCHES_A_HOST_HOLDS = (RADIO_SWITCH, DRIVE_SWITCH, MIC_SWITCH)
+SWITCHES_A_HOST_HOLDS = (RADIO_SWITCH, DRIVE_SWITCH, FUNSCRIPTS_SWITCH, MIC_SWITCH)
 _STANDALONES_ALONE = frozenset({AppCommand.SWITCH, *_FROM_EITHER_APP.values()})
 
 SPEED_BAR = "speed"

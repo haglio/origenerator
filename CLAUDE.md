@@ -624,6 +624,14 @@ keeps that name, and pointing an item at another start image keeps it too
 change names ever again"). A run deleted before it made anything was never
 an item, so deleting it forgets its number (`Database.delete_generation`).
 
+The database itself holds to that, whichever copy of the app has it open
+(`db_schema.hold_every_recorded_name`): a write that would change a recorded name,
+or drop the name of an item still there, does nothing. The code alone could not
+hold it: on 2026-12-11 a preview from a branch older than the rule opened the
+library and renamed items that had been given their old names back the day
+before. So a change that means to rename an item lifts that hold and puts it
+back in one transaction, as `names_given_back` does.
+
 A preview writes to the production library's records, so a branch that
 changes how stored rows are read is checked against those records before the
 link goes out: count, on a copy of the database, the items whose name, folder

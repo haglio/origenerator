@@ -60,7 +60,6 @@ from origenerator.comfyui_client import ComfyUIClient
 from origenerator.db import Database, NewGeneration, NewRequest
 from origenerator.db_requests import Turn
 from origenerator.fixes_being_chosen import Shown
-from origenerator.funscript import funscript_path_for
 from origenerator.gallery import media_type_of_row as gallery_media_type
 from origenerator.gallery.keys import folder_id, settings_key
 from origenerator.gallery.labels import item_type_labels
@@ -112,7 +111,7 @@ from origenerator.workflows.prompt_readers import QWEN3VL
 from tests import drops
 from tests.comfyui_folders import SUITE_FOLDERS
 from tests.conftest import _widgets_something_still_holds
-from tests.funscript_files import back_and_forth_actions, write_funscript
+from tests.funscript_files import script_a_video
 from tests.gallery_view_support import _struck_and_lit, listed_workflows, offered_in_order
 from tests.inbox_support import InboxThatKeepsAList, handed_to_evolver
 from tests.library_items import file_an_item
@@ -2511,20 +2510,11 @@ def test_video_without_a_known_source_hides_the_link(saved_panel, kept):
     assert not tab._lane_button.isHidden()
 
 
-def _script_for(video_path, output_dir=None):
-    actions = back_and_forth_actions(2.0, hz=1.0)
-    dest = (video_path.with_suffix(".funscript") if output_dir is None
-            else funscript_path_for(video_path, places=OutputPlaces.in_one_folder(output_dir)))
-    write_funscript(dest, actions)
-    return actions
-
-
 def test_showing_a_generation_emits_displayed_changed(saved_panel, tmp_path, kept):
     tab, db = saved_panel
     video = _video_row(db, "vid1", input_image="hand.png")
-    vpath = tmp_path / "vid1.mp4"
-    vpath.write_bytes(b"v")
-    _script_for(vpath)
+    vpath = file_an_item(tmp_path, "originals", "vid1.mp4")
+    script_a_video(vpath)
     video = kept(db, video, vpath)
     fired = []
     tab.displayed_changed.connect(lambda: fired.append(True))

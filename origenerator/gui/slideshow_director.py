@@ -1224,7 +1224,7 @@ class SlideshowDirector:
         self._groups.learn(videos)
         return RegionOpening(
             rows=rows, items=items, versions=self.versions_of(rows),
-            scripts={str(path): funscript_of(path, places=OUTPUT_PLACES) for path in videos},
+            scripts={str(path): funscript_of(path) for path in videos},
             lead=randrange(len(items)) if items else 0)
 
     def _with_its_lead_on_the_map(self, opening: RegionOpening, orientation: str) -> RegionOpening:

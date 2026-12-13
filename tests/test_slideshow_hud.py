@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from dataclasses import replace
 
 import numpy as np
@@ -28,6 +27,8 @@ from origenerator.gui.slideshow_hud import HudPlacement, slideshow_hud_model
 from origenerator.gui.slideshow_wiring import HudFacts, SlideshowActions
 from origenerator.slideshow import Slide, in_order
 from origenerator.slideshow_buttons import answer
+from tests.funscript_files import script_a_video
+from tests.library_items import file_an_item
 from tests.motion_doubles import FakeMotion
 from tests.own_funestra_support import VIEWPORT, standalone
 from tests.slideshow_hud_support import button_on_screen, hud_targets
@@ -645,11 +646,9 @@ class TestTheRowOnTheOneHud:
 
     @staticmethod
     def _slideshow_of(tmp_path, name, actions=None):
-        video = tmp_path / name
-        video.write_bytes(b"")
+        video = file_an_item(tmp_path, "originals", name)
         if actions is not None:
-            video.with_suffix(".funscript").write_text(
-                json.dumps({"actions": actions}), encoding="utf-8")
+            script_a_video(video, actions)
         return _dressed([(str(video), "video")], engine=FakeEngine(duration_ms=4_000))
 
     def test_the_track_is_colored_by_the_funscript_of_the_video_on_screen(

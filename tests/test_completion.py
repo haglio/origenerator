@@ -7,7 +7,6 @@ import pytest
 from PIL import Image
 
 from origenerator import completion
-from origenerator.funscript import funscript_of
 from origenerator.gallery.enhance_settings import IMAGE_MADE_BY
 from origenerator.media import MediaType
 from origenerator.output_places import OutputFolders, OutputPlaces
@@ -157,7 +156,6 @@ def test_a_finished_video_is_left_for_goblinscript_with_no_funscript_of_origener
         I2V, _video_history("19", "images", video.name), OutputFolders(OutputPlaces.in_one_folder(out), tmp_path / "thumbs"), "n1")
 
     assert files == [{"filename": video.name, "subfolder": "video"}]
-    assert funscript_of(video, places=OutputPlaces.in_one_folder(out)) is None
     assert not list(out.rglob("*.funscript"))
 
 

@@ -5,7 +5,9 @@ import threading
 from dataclasses import replace
 from pathlib import Path
 
-from origenerator import config, content, warm_gun_records
+from app_support import haglio_settings
+
+from origenerator import config, content
 from origenerator.db import Database
 from origenerator.generation_state import GenerationSource
 from origenerator.media import VideoHeader
@@ -116,13 +118,13 @@ class _Later:
 
 
 def _phone(tmp_path, db, later=None, measure=None) -> PhoneRecords:
-    return PhoneRecords(db, write_to=tmp_path / "metadata" / FILE_NAME,
+    return PhoneRecords(db, write_to=tmp_path / "warm_gun" / FILE_NAME,
                         played_from=_played_from(tmp_path), later=later or _Later(),
                         measure=measure or _sized(832, 480))
 
 
 def _written(tmp_path) -> dict:
-    return json.loads((tmp_path / "metadata" / FILE_NAME).read_text(encoding="utf-8"))
+    return json.loads((tmp_path / "warm_gun" / FILE_NAME).read_text(encoding="utf-8"))
 
 
 def test_the_file_is_written_at_once_when_the_app_starts_watching(tmp_path):
@@ -155,7 +157,7 @@ def test_the_file_is_swapped_in_whole_and_nothing_is_left_beside_it(tmp_path):
 
     assert _phone(tmp_path, db).write() == 1
 
-    assert [path.name for path in (tmp_path / "metadata").iterdir()] == [FILE_NAME]
+    assert [path.name for path in (tmp_path / "warm_gun").iterdir()] == [FILE_NAME]
 
 
 def test_with_nowhere_to_write_watching_writes_nothing(tmp_path):
@@ -213,19 +215,23 @@ def test_a_video_whose_running_time_cannot_be_read_is_full_length(tmp_path):
     (played_from.kino / "portrait" / "scene two.mp4").write_bytes(b"not really a video")
     _outside(db, "o2", played_from.kino / "portrait" / "scene two.mp4")
 
-    PhoneRecords(db, write_to=tmp_path / "metadata" / FILE_NAME, played_from=played_from).write()
+    PhoneRecords(db, write_to=tmp_path / "warm_gun" / FILE_NAME, played_from=played_from).write()
 
     assert {place.rsplit("/", 1)[-1]: record["video"]["type"]
             for place, record in _written(tmp_path).items()} == {
         "scene one.mp4": "excerpt", "scene two.mp4": "full_length"}
 
 
-def test_with_no_records_folder_in_the_library_there_is_nowhere_to_write(tmp_path, monkeypatch):
-    checkout = tmp_path / "evolver"
-    checkout.mkdir()
-    (checkout / "evolver_contract.json").write_text(
-        json.dumps({"library_record": {"folder": "no such folder"}}), encoding="utf-8")
-    monkeypatch.setattr(warm_gun_records, "evolver_checkout", lambda: checkout)
+def _the_library_in(tmp_path, monkeypatch) -> Path:
+    settings = haglio_settings.example_inside(tmp_path)
+    written = tmp_path / "haglio_settings.json"
+    written.write_text(json.dumps(settings), encoding="utf-8")
+    monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(written))
+    return Path(settings["library_root"])
+
+
+def test_where_the_library_has_no_folder_for_warm_gun_there_is_nowhere_to_write(tmp_path, monkeypatch):
+    _the_library_in(tmp_path, monkeypatch)
     later = _Later()
 
     PhoneRecords.of_this_library(Database(tmp_path / "gallery.db"), preview=False,
@@ -234,24 +240,25 @@ def test_with_no_records_folder_in_the_library_there_is_nowhere_to_write(tmp_pat
     assert later.waiting == []
 
 
-def test_the_phones_file_goes_in_the_folder_evolver_keeps_the_videos_records_in(tmp_path, monkeypatch):
-    checkout = tmp_path / "evolver"
-    checkout.mkdir()
-    (checkout / "evolver_contract.json").write_text(
-        json.dumps({"library_record": {"folder": "videos/records"}}), encoding="utf-8")
-    monkeypatch.setattr(warm_gun_records, "evolver_checkout", lambda: checkout)
-    monkeypatch.setattr(warm_gun_records, "records_folder",
-                        lambda _checkout, _root: tmp_path / "videos" / "records")
-    (tmp_path / "videos" / "records").mkdir(parents=True)
-    written = []
-    monkeypatch.setattr(PhoneRecords, "__init__",
-                        lambda self, db, **where: written.append(where) or None)
+def test_the_phones_file_goes_among_warm_guns_own_data_and_never_among_the_items_records(tmp_path, monkeypatch):
+    library = _the_library_in(tmp_path, monkeypatch)
+    (library / "app_data" / "warm_gun").mkdir(parents=True)
+    (library / "metadata").mkdir()
+
+    PhoneRecords.of_this_library(Database(tmp_path / "gallery.db"), preview=False).write()
+
+    assert [path.relative_to(library).as_posix() for path in library.rglob("*.json")] == [
+        "app_data/warm_gun/gallery_records.json"]
+
+
+def test_before_the_library_is_reorganized_the_phones_file_lists_what_plays_from_kino_and_genau(
+        tmp_path, monkeypatch):
+    listed = []
+    monkeypatch.setattr(PhoneRecords, "__init__", lambda self, db, **where: listed.append(where["played_from"]) or None)
 
     PhoneRecords.of_this_library(Database(tmp_path / "gallery.db"), preview=False)
 
-    assert written == [{"write_to": tmp_path / "videos" / "records" / FILE_NAME,
-                        "played_from": PlayedFrom(config.LIBRARY_ROOT, config.KINO_UPSCALES_DIR,
-                                                  config.GENAU_DIR)}]
+    assert listed == [PlayedFrom(config.LIBRARY_ROOT, config.KINO_UPSCALES_DIR, config.GENAU_DIR)]
 
 
 def test_with_nowhere_to_write_a_write_writes_nothing(tmp_path):
@@ -263,7 +270,7 @@ def test_with_nowhere_to_write_a_write_writes_nothing(tmp_path):
 def test_left_to_itself_the_first_write_runs_on_a_thread_of_its_own(tmp_path):
     db, written_on = Database(tmp_path / "gallery.db"), []
     done = threading.Event()
-    phone = PhoneRecords(db, write_to=tmp_path / "metadata" / FILE_NAME,
+    phone = PhoneRecords(db, write_to=tmp_path / "warm_gun" / FILE_NAME,
                          played_from=_played_from(tmp_path))
     phone.write = lambda: (written_on.append(threading.current_thread()), done.set())
 
@@ -336,7 +343,6 @@ def test_from_a_reorganized_library_the_phone_gets_the_ai_videos_kino_and_genau_
 
 def test_once_the_library_is_reorganized_the_phones_file_lists_what_plays_from_it(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "OUTPUT_PLACES", replace(config.OUTPUT_PLACES, reorganized_library=tmp_path / "library"))
-    monkeypatch.setattr(warm_gun_records, "records_folder", lambda _checkout, _root: None)
     listed = []
     monkeypatch.setattr(PhoneRecords, "__init__", lambda self, db, **where: listed.append(where["played_from"]) or None)
 

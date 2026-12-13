@@ -221,7 +221,7 @@ def test_the_command_the_document_names_for_one_rewrite_of_the_phones_file_answe
     assert json.loads(answered.stdout.strip().splitlines()[-1]) == {"done": 0, "no_row": 0}
 
 
-def test_where_the_library_keeps_no_records_folder_the_phones_file_is_written_nowhere(tmp_path):
+def test_where_the_library_has_no_folder_for_warm_gun_the_phones_file_is_written_nowhere(tmp_path):
     assert ai_video_records.this_librarys_phone_records(_the_gallery(tmp_path)).write() == 0
 
 

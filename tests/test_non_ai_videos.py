@@ -33,6 +33,7 @@ from origenerator.non_ai_videos import (
     Kept,
     NonAiPlaces,
     more_places_here,
+    put_in_the_folders_their_homes_name,
     scan,
 )
 from origenerator.output_places import OutputPlaces
@@ -374,7 +375,7 @@ def test_a_non_ai_leaf_folder_is_named_for_its_folder_on_disk(db, tmp_path):
 
     assert {folder.label: sorted(leaf.label for leaf in child_groups(folder))
             for folder in child_groups(videos)} == {
-        "Sample clips": ["clips"], "Sample full": ["set one", "set two/extra"]}
+        "Sample clips": ["Clips"], "Sample full": ["Set one", "Set two/extra"]}
 
 
 def test_a_non_ai_folder_holds_its_leaf_folders_with_no_model_or_lora_between(tmp_path):
@@ -455,7 +456,7 @@ def test_a_scan_brings_in_the_videos_of_every_place_each_under_its_own_folders(d
     [videos] = build_gallery_tree(db.list_generations())
     assert {folder.label: sorted(leaf.label for leaf in child_groups(folder))
             for folder in child_groups(videos)} == {
-        "Sample full": ["full"], "VR finished": ["finished"],
+        "Sample full": ["Full"], "VR finished": ["Finished"],
         "Sample app flicks": ["2D/non_AI", "VR"]}
 
 
@@ -504,7 +505,7 @@ def _reorganized(tmp_path) -> NonAiPlaces:
     return NonAiPlaces.in_a_reorganized_library(tmp_path / "library", tmp_path / "thumbs")
 
 
-def test_in_a_reorganized_library_a_scan_brings_a_non_ai_original_in_under_its_category_and_subcategory(tmp_path):
+def test_in_a_reorganized_library_a_scan_brings_a_non_ai_original_in_under_its_subcategory_and_category(tmp_path):
     db, places = Database(tmp_path / "test.db"), _reorganized(tmp_path)
     kept = write_mp4(tmp_path / "library" / FILED.format("originals", "videos", "full") / "video one.mp4")
     write_mp4(tmp_path / "library/items/originals/videos/2D/landscape/AI/origenerator/sample/video two.mp4")
@@ -512,7 +513,7 @@ def test_in_a_reorganized_library_a_scan_brings_a_non_ai_original_in_under_its_c
     assert (scan(db, places), scan(db, places)) == (1, 0)
     [row] = _videos(db)
     assert (json.loads(row["output_files"]), row["workflow_name"], json.loads(row["params_json"])["folder"]) == (
-        [{"filename": "video one.mp4", "library_path": str(kept)}], non_ai_workflow("full sample"), "full/sample")
+        [{"filename": "video one.mp4", "library_path": str(kept)}], non_ai_workflow("sample full"), "sample/full")
 
 
 def test_in_a_reorganized_library_a_video_with_an_enhanced_version_is_one_item_naming_that_version(tmp_path):
@@ -558,7 +559,39 @@ def test_in_a_reorganized_library_a_cut_is_one_of_genaus_items_and_a_video_is_no
     scan(db, places)
 
     assert sorted((row["workflow_name"], workflow_named(row["workflow_name"]).item_type) for row in _videos(db)) == [
-        (non_ai_workflow("full sample"), ItemType.VIDEO), (non_ai_workflow("genaumacher sample"), ItemType.FLICK)]
+        (non_ai_workflow("genaumacher"), ItemType.FLICK), (non_ai_workflow("sample full"), ItemType.VIDEO)]
+
+
+def test_in_a_reorganized_library_genaumachers_cuts_are_one_folder_holding_a_folder_for_each_subcategory_and_one_for_vr(
+        tmp_path, monkeypatch):
+    db, places = Database(tmp_path / "test.db"), _reorganized(tmp_path)
+    monkeypatch.setattr(config, "OUTPUT_PLACES", replace(config.OUTPUT_PLACES, reorganized_library=tmp_path / "library"))
+    for filed in ("2D/landscape/non_AI/genaumacher/sample/cut one", "2D/portrait/non_AI/genaumacher/other/cut two",
+                  "VR/equirect_180_sbs/non_AI/genaumacher/other/cut three",
+                  "VR/equirect_180_sbs/non_AI/genaumacher/sample/cut four"):
+        write_mp4(tmp_path / "library/items/originals/flicks" / f"{filed}.mp4")
+
+    scan(db, places)
+
+    [flicks] = build_gallery_tree(db.list_generations())
+    assert {folder.label: sorted((leaf.label, len(leaf.rows)) for leaf in child_groups(folder))
+            for folder in child_groups(flicks)} == {"Genaumacher": [("(other/unknown)", 1), ("Sample", 1), ("VR", 2)]}
+
+
+def test_an_item_already_inside_the_folder_its_videos_home_names_keeps_the_folder_it_is_in_there(tmp_path):
+    db, places = Database(tmp_path / "test.db"), _reorganized(tmp_path)
+    homes = [write_mp4(tmp_path / "library" / FILED.format("originals", "videos", "full") / f"video {n}.mp4")
+             for n in ("one", "two")]
+    scan(db, places)
+    kept, misfiled = _videos(db)
+    for row, folder in ((kept, "sample/full/set one"), (misfiled, "full/sample")):
+        db.set_params_json(row["prompt_id"], json.dumps({"folder": folder}))
+    db.set_workflow_name(misfiled["prompt_id"], non_ai_workflow("full sample"))
+
+    assert put_in_the_folders_their_homes_name(db, homes) == 1
+
+    assert {(row["workflow_name"], json.loads(row["params_json"])["folder"]) for row in _videos(db)} == {
+        (non_ai_workflow("sample full"), "sample/full/set one"), (non_ai_workflow("sample full"), "sample/full")}
 
 
 def test_in_a_reorganized_library_a_videos_record_is_read_from_the_metadata_that_mirrors_the_items(tmp_path):

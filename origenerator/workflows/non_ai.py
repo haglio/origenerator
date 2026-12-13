@@ -17,7 +17,6 @@ FOLDER_KEY = "folder"
 TITLE_KEY = "title"
 VERSION_GROUP_KEY = "version_group"
 VIDEO_ID_KEY = "video_id"
-FOLDER_PARTS_IN_A_NAME = 2
 OTHER = "other"
 
 
@@ -26,12 +25,25 @@ def non_ai_workflow(folder: str) -> str:
 
 
 def folder_named(folder: str) -> str:
-    return " ".join(PurePosixPath(folder).parts[:FOLDER_PARTS_IN_A_NAME])
+    return " ".join(_named_and_inside(folder)[0])
+
+
+def shown_inside(folder: str) -> str:
+    named, inside = _named_and_inside(folder)
+    return shown_folder("/".join(inside or named[-1:]))
+
+
+def _named_and_inside(folder: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    parts = PurePosixPath(folder).parts
+    in_the_name = 1 if parts[:1] == (library_layout.GENAUMACHER,) else 2
+    return parts[:in_the_name], parts[in_the_name:]
 
 
 def folder_of_what_is_filed_at(filed: library_layout.Place) -> str:
-    sorted_under = (filed.category, filed.subcategory)
-    return "/".join(sorted_under if filed.presentation == library_layout.FLAT else (library_layout.VR, *sorted_under))
+    flat = filed.presentation == library_layout.FLAT
+    if filed.category == library_layout.GENAUMACHER:
+        return f"{filed.category}/{filed.subcategory if flat else library_layout.VR}"
+    return f"{filed.subcategory}/{filed.category}" if flat else f"{library_layout.VR}/{filed.category}/{filed.subcategory}"
 
 
 @lru_cache(maxsize=1)
@@ -45,7 +57,7 @@ def where_genaus_flicks_are_named_from() -> Path:
 
 def genau_keeps(folder: str) -> bool:
     if config.OUTPUT_PLACES.reorganized_library is not None:
-        return library_layout.GENAUMACHER in folder.split(" ")
+        return folder == library_layout.GENAUMACHER
     return folder in _folders_named(tuple(config.GENAU_FLICKS_NO_MODEL_MADE),
                                     where_genaus_flicks_are_named_from())
 

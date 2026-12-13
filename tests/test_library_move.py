@@ -170,9 +170,9 @@ def test_a_non_ai_video_is_in_the_gallery_folder_its_new_home_names_once_it_has_
     was = tmp_path / "library/videos/non_AI/sample/full/video one.mp4"
     home = tmp_path / "library/items/originals/videos/2D/landscape/non_AI/full/sample/video one.mp4"
     gallery.insert_rows([{
-        "prompt_id": "a", "source": GenerationSource.NON_AI, "workflow_name": non_ai_workflow("sample full"),
+        "prompt_id": "a", "source": GenerationSource.NON_AI, "workflow_name": non_ai_workflow("sample set"),
         "workflow_version": "non_ai", "status": "completed", "workflow_json": "{}",
-        "params_json": json.dumps({"folder": "sample/full", "title": "Video One"}),
+        "params_json": json.dumps({"folder": "sample/set", "title": "Video One"}),
         "output_files": json.dumps([{"filename": was.name, "library_path": str(was)}])}])
     (tmp_path / "plan.json").write_text(json.dumps({"moves": [[str(was), str(home), "originals non_AI videos", 5]]}),
                                         encoding="utf-8")
@@ -184,7 +184,7 @@ def test_a_non_ai_video_is_in_the_gallery_folder_its_new_home_names_once_it_has_
         {"records that follow": 2}, {"records that follow": 0}]
     followed = gallery.get_generation("a")
     assert (followed["workflow_name"], json.loads(followed["params_json"])) == (
-        non_ai_workflow("full sample"), {"folder": "full/sample", "title": "Video One"})
+        non_ai_workflow("sample full"), {"folder": "sample/full", "title": "Video One"})
 
 
 def test_the_enhanced_version_evolver_made_of_a_video_is_recorded_at_its_home_once_it_has_moved(tmp_path, capsys):

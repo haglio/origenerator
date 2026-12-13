@@ -22,7 +22,7 @@ from origenerator.app_state import AppState
 from origenerator.base_backfill import queue_base_renders
 from origenerator.base_render_fold import TARGET_KEY as BASE_RENDER_TARGET_KEY
 from origenerator.branch_session import is_branch_session
-from origenerator.evolver_export import default_inbox
+from origenerator.evolver_export import EvolverInbox
 from origenerator.experiments.background import queue_experiments
 from origenerator.experiments.policy import ExperimentPolicy
 from origenerator.generation_state import GenerationSource
@@ -168,7 +168,7 @@ def main() -> int:
     turn = take_a_turn(Machine(
         app_open=app_open,
         keep_up_the_library=lambda: library_upkeep.keep_up(
-            library_upkeep.the_library_here(db, default_inbox()), app_open=app_open),
+            library_upkeep.the_library_here(db, EvolverInbox()), app_open=app_open),
         training_running=lambda: bool(running_trainings()),
         comfyui_busy=lambda: _comfyui_busy(client), batches_due=work_left,
         queue_batches=lambda: hand_comfyui_the_work_left(db, client, ui),

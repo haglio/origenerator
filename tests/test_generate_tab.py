@@ -7,7 +7,6 @@ from collections import Counter
 from dataclasses import FrozenInstanceError
 from datetime import datetime
 from itertools import pairwise
-from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
@@ -48,7 +47,6 @@ import origenerator.workflows.derived_size as ds
 import origenerator.workflows.model_dropdowns as model_dropdowns_module
 from origenerator import (
     config,
-    evolver_export,
     gallery,
     library_views,
     look_training,
@@ -60,7 +58,7 @@ from origenerator import export_lane as export_lane_module
 from origenerator.action_vocabulary import vocabulary
 from origenerator.box_breaks import BOX_BREAK
 from origenerator.comfyui_client import ComfyUIClient
-from origenerator.config import EVOLVER_INBOX_DIR, EVOLVER_SOURCE, GENAU_SOURCE
+from origenerator.config import EVOLVER_SOURCE
 from origenerator.db import Database, NewGeneration, NewRequest
 from origenerator.db_requests import Turn
 from origenerator.fixes_being_chosen import Shown
@@ -118,6 +116,7 @@ from tests.comfyui_folders import SUITE_FOLDERS
 from tests.conftest import _widgets_something_still_holds
 from tests.funscript_files import back_and_forth_actions, write_funscript
 from tests.gallery_view_support import _struck_and_lit, listed_workflows, offered_in_order
+from tests.inbox_support import InboxThatKeepsAList, handed_to_evolver
 from tests.marked_words import words_shown
 from tests.qt_exec import faking_exec
 from tests.real_db import database_in, kept_on_disk
@@ -4501,50 +4500,27 @@ def test_a_lane_offers_itself_for_a_video_and_not_for_an_image(saved_panel,
 
 
 @pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
-def test_a_lane_copies_the_clip_into_its_own_folder_and_remembers_the_send(
+def test_a_lane_hands_the_clip_to_evolver_and_remembers_the_send(
         saved_panel, monkeypatch, lane, tmp_path, kept):
     tab, db = saved_panel
     video_path = tmp_path / "kept" / "vid1.mp4"
-    export = MagicMock(return_value=EVOLVER_INBOX_DIR / lane.source / "vid1.mp4")
-    monkeypatch.setattr(evolver_export, "export_video", export)
+    sent = handed_to_evolver(monkeypatch)
 
     tab.show_saved_generation(kept(db, _lane_video(db, lane)), [])
     _press(tab, lane.send_caption)
 
-    export.assert_called_once_with(video_path, EVOLVER_INBOX_DIR / lane.source,
-                                   funscript=None)
+    assert sent == [video_path]
     assert tab._displayed_row[lane.flag]
     assert _lane_offers(tab) == [f"✓ {lane.sent_caption}"]
-
-
-@pytest.mark.parametrize(("lane", "brings_its_funscript"),
-                         [(export_lane_module.KINO, True),
-                          (export_lane_module.GENAU, False)],
-                         ids=lambda value: getattr(value, "name", value))
-def test_the_library_lane_sends_a_clip_with_its_funscript_and_the_genau_lane_alone(
-        saved_panel, monkeypatch, lane, brings_its_funscript, tmp_path, kept):
-    tab, db = saved_panel
-    video_path = tmp_path / "kept" / "vid1.mp4"
-    funscript = Path("C:/out/funscript/vid1.funscript")
-    monkeypatch.setattr(export_lane_module, "funscript_of",
-                        lambda video, places: funscript if video == video_path else None)
-    export = MagicMock(return_value=EVOLVER_INBOX_DIR / lane.source / "vid1.mp4")
-    monkeypatch.setattr(evolver_export, "export_video", export)
-
-    tab.show_saved_generation(kept(db, _lane_video(db, lane)), [])
-    _press(tab, lane.send_caption)
-
-    export.assert_called_once_with(video_path, EVOLVER_INBOX_DIR / lane.source,
-                                   funscript=funscript if brings_its_funscript else None)
 
 
 @pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
 def test_a_lane_lands_the_clip_in_the_inbox_this_panel_was_handed(
         qtbot, tmp_path, lane, kept):
     db = Database(tmp_path / "t.db")
-    inbox = tmp_path / "somebody elses inbox"
+    inbox = InboxThatKeepsAList()
     tab = GenerateTab(ComfyUIClient(folders=SUITE_FOLDERS), db,
-                                inbox=evolver_export.EvolverInbox(inbox))
+                                inbox=inbox)
     qtbot.addWidget(tab)
     tab._viewport.show_media = MagicMock()
     video = tmp_path / "vid1.mp4"
@@ -4553,29 +4529,7 @@ def test_a_lane_lands_the_clip_in_the_inbox_this_panel_was_handed(
     tab.show_saved_generation(kept(db, _lane_video(db, lane), video), [])
     _press(tab, lane.send_caption)
 
-    assert (inbox / lane.source / "vid1.mp4").read_bytes() == b"pixels"
-
-
-def test_a_clip_sent_to_evolver_arrives_with_the_funscript_this_app_made_for_it(
-        qtbot, tmp_path, monkeypatch):
-    output = tmp_path / "output"
-    video = output / "video" / "vid1.mp4"
-    video.parent.mkdir(parents=True)
-    video.write_bytes(b"pixels")
-    write_funscript(funscript_path_for(video, places=OutputPlaces.in_one_folder(output)), [{"at": 0, "pos": 0}])
-    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
-    db = Database(tmp_path / "t.db")
-    inbox = tmp_path / "0_inbox"
-    tab = GenerateTab(ComfyUIClient(folders=SUITE_FOLDERS), db,
-                                inbox=evolver_export.EvolverInbox(inbox))
-    qtbot.addWidget(tab)
-    tab._viewport.show_media = MagicMock()
-
-    tab.show_saved_generation(_video_row(db, "vid1"), [])
-    _press(tab, export_lane_module.KINO.send_caption)
-
-    lane = inbox / export_lane_module.KINO.source
-    assert sorted(path.name for path in lane.iterdir()) == ["vid1.funscript", "vid1.mp4"]
+    assert inbox.handed == [video]
 
 
 @pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
@@ -4583,14 +4537,13 @@ def test_a_lane_does_not_send_the_same_clip_twice(saved_panel, monkeypatch, lane
     tab, db = saved_panel
     _lane_video(db, lane)
     lane.mark(db, "vid1")
-    export = MagicMock()
-    monkeypatch.setattr(evolver_export, "export_video", export)
+    sent = handed_to_evolver(monkeypatch)
 
     tab.show_saved_generation(kept(db, db.get_generation("vid1")), [])
     assert _lane_offers(tab) == [f"✓ {lane.sent_caption}"]
     tab._on_send(lane)
 
-    export.assert_not_called()
+    assert sent == []
 
 
 @pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
@@ -4598,8 +4551,7 @@ def test_a_lane_refuses_a_send_the_row_records_even_with_its_button_still_live(
         saved_panel, monkeypatch, lane, kept):
     tab, db = saved_panel
     _lane_video(db, lane)
-    export = MagicMock()
-    monkeypatch.setattr(evolver_export, "export_video", export)
+    sent = handed_to_evolver(monkeypatch)
     tab.show_saved_generation(kept(db, db.get_generation("vid1")), [])
     assert _lane_offers(tab) == [lane.send_caption]
 
@@ -4607,7 +4559,7 @@ def test_a_lane_refuses_a_send_the_row_records_even_with_its_button_still_live(
     tab._displayed_row = db.get_generation("vid1")
     tab._on_send(lane)
 
-    assert export.call_count == 0, (
+    assert sent == [], (
         "a button is only as fresh as the last time it was drawn; the column is what "
         "survives a restart, so the row decides")
 
@@ -4615,8 +4567,7 @@ def test_a_lane_refuses_a_send_the_row_records_even_with_its_button_still_live(
 @pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
 def test_a_lane_says_so_loudly_when_the_copy_fails(saved_panel, monkeypatch, lane, kept, alerts_answered_by):
     tab, db = saved_panel
-    monkeypatch.setattr(evolver_export, "export_video",
-                        MagicMock(side_effect=OSError("inbox unreachable")))
+    handed_to_evolver(monkeypatch, refuses=OSError("inbox unreachable"))
     warn = MagicMock()
     alerts_answered_by(warn)
 
@@ -4680,7 +4631,7 @@ def test_sending_again_before_the_delete_runs_calls_it_off(saved_panel,
     tab, db = saved_panel
     _lane_video(db, lane)
     lane.mark(db, "vid1")
-    monkeypatch.setattr(evolver_export, "export_video", MagicMock())
+    handed_to_evolver(monkeypatch)
     tab.show_saved_generation(kept(db, db.get_generation("vid1")), [])
     _press(tab, export_lane_module.UNSEND_CAPTION)
 
@@ -4710,24 +4661,21 @@ def test_a_press_does_what_the_button_said_and_not_its_opposite(saved_panel,
                                                                 monkeypatch, lane, kept):
     tab, db = saved_panel
     _lane_video(db, lane)
-    export = MagicMock()
-    monkeypatch.setattr(evolver_export, "export_video", export)
+    sent = handed_to_evolver(monkeypatch)
     tab.show_saved_generation(kept(db, db.get_generation("vid1")), [])
     lane.mark(db, "vid1")
     tab._displayed_row = db.get_generation("vid1")
 
     _press(tab, lane.send_caption)
 
-    export.assert_not_called()
+    assert sent == []
     assert db.get_generation("vid1")[lane.unsent_flag] is None
 
 
-def test_every_lane_is_told_apart_by_its_folder_its_column_and_its_stamp():
+def test_every_lane_is_told_apart_by_its_column_and_its_stamp():
     lanes = _lanes()
-    assert len({lane.source for lane in lanes}) == len(lanes)
     assert len({lane.flag for lane in lanes}) == len(lanes)
     assert len({lane.unsent_flag for lane in lanes}) == len(lanes)
-    assert [lane.source for lane in lanes] == [EVOLVER_SOURCE, GENAU_SOURCE]
 
 
 def test_every_lane_stamps_a_column_the_database_actually_writes(saved_panel):
@@ -5588,8 +5536,8 @@ def test_a_finished_run_with_no_file_leaves_the_frames_standing(tab):
 def test_a_tab_the_gallery_opens_sends_into_the_inbox_the_gallery_was_handed(
         qtbot, tmp_path, kept):
     db = Database(tmp_path / "t.db")
-    inbox = tmp_path / "the gallery's inbox"
-    view = GalleryView(db, shared=Shared(inbox=evolver_export.EvolverInbox(inbox)))
+    inbox = InboxThatKeepsAList()
+    view = GalleryView(db, shared=Shared(inbox=inbox))
     qtbot.addWidget(view)
     tab = view.generate_pane.current_generate_tab()
     tab._viewport.show_media = MagicMock()
@@ -5600,7 +5548,7 @@ def test_a_tab_the_gallery_opens_sends_into_the_inbox_the_gallery_was_handed(
     tab.show_saved_generation(kept(db, _lane_video(db, lane), video), [])
     _press(tab, lane.send_caption)
 
-    assert (inbox / lane.source / "vid1.mp4").read_bytes() == b"pixels"
+    assert inbox.handed == [video]
 
 
 def test_a_run_from_a_lone_image_shows_it_where_and_as_big_as_the_frames_that_follow(

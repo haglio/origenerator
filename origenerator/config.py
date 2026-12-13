@@ -101,7 +101,6 @@ LIBRARY_VIDEOS_DIR = LIBRARY_ROOT / "videos" / "videos"
 EVOLVER_AI_DIR = LIBRARY_VIDEOS_DIR / "2D" / "AI"
 NON_AI_DIR = LIBRARY_VIDEOS_DIR / "2D" / "non_AI"
 VIDEO_RECORDS_DIR = library_layout.Filing(LIBRARY_ROOT, haglio_settings.library_is_reorganized()).records
-EVOLVER_INBOX_DIR = EVOLVER_AI_DIR / "0_inbox"
 EVOLVER_SOURCE = "origenerator"
 KINO_DIR = kino_folder.kino_dir()
 KINO_UPSCALES_DIR = kino_folder.upscales_in(KINO_DIR)

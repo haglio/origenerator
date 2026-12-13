@@ -284,12 +284,11 @@ def _refuse_a_library_of_its_own(checkout: Path, fun_time) -> int:
 def _say_what_evolver_no_longer_agrees_with(fun_time) -> None:
     from origenerator import evolver_agreement
 
-    said = evolver_agreement.disagreements(
-        evolver_agreement.our_side(), evolver_agreement.evolver_checkout())
+    said = evolver_agreement.disagreements(evolver_agreement.evolver_checkout())
     if not said:
         return
     message = ("Origenerator and Evolver no longer agree about the hand-off, so a "
-               "sent video may arrive where nothing reads it:\n\n"
+               "half-written copy may be read as a whole video:\n\n"
                + "\n".join(f"    {line}" for line in said))
     print(f"Origenerator: {message}", file=sys.stderr)
     if fun_time is None:
@@ -537,7 +536,7 @@ def main(argv: list[str] | None = None) -> int:
 def _open_the_library(boot, client) -> Library:
     from origenerator.config import DB_PATH, OUTPUT_PLACES, THUMB_DIR
     from origenerator.db import Database
-    from origenerator.evolver_export import default_inbox
+    from origenerator.evolver_export import EvolverInbox
     from origenerator.inflight import in_flight_at
     from origenerator.warm_gun_records import PhoneRecords
 
@@ -545,7 +544,7 @@ def _open_the_library(boot, client) -> Library:
     boot.logger.info("Library: %s", DB_PATH)
     db = Database(DB_PATH)
     library = Library(db=db, client=client, places=OUTPUT_PLACES, thumb_dir=THUMB_DIR,
-                      inbox=default_inbox(), in_flight=in_flight_at(db))
+                      inbox=EvolverInbox(), in_flight=in_flight_at(db))
     boot.reconnect_before_the_window(library)
     PhoneRecords.of_this_library(db, preview=boot.preview is not None).watch()
     return library

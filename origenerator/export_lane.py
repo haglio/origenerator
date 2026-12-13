@@ -5,10 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from origenerator.action_settings import lane_of, made_in
-from origenerator.config import EVOLVER_SOURCE, GENAU_SOURCE
 from origenerator.content import item_words
 from origenerator.db import Database
-from origenerator.funscript import funscript_of
 from origenerator.gallery import resolve_preview
 from origenerator.gallery_contract import LANES
 from origenerator.media import ItemType, MediaType
@@ -20,14 +18,12 @@ class ExportLane:
 
     name: str
     source_key: str
-    source: str
     mark: Callable[[Database, str], None]
     unmark: Callable[[Database, str], None]
     carries: ItemType
     send_help: str
     unsend_help: str
     withdrawn_help: str
-    hands_over_funscript: bool
 
     @property
     def noun(self) -> str:
@@ -68,10 +64,8 @@ class ExportLane:
     def failure_body(self, error) -> str:
         return f"Could not send this {self.noun} to {self.name}:\n\n{error}"
 
-    def send(self, video: Path, prompt_id: str, *, db, inbox, places) -> Path:
-        funscript = (funscript_of(video, places=places)
-                     if self.hands_over_funscript else None)
-        landed = inbox.hand_over(video, self.source, funscript=funscript)
+    def send(self, video: Path, prompt_id: str, *, db, inbox) -> Path:
+        landed = inbox.hand_over(video)
         self.mark(db, prompt_id)
         return landed
 
@@ -79,10 +73,10 @@ class ExportLane:
         shown = resolve_preview(row, places)
         if shown is None or shown[1] != MediaType.VIDEO:
             raise FileNotFoundError(f"{row['prompt_id']} has no video on disk")
-        return self.send(shown[0], row["prompt_id"], db=db, inbox=inbox, places=places)
+        return self.send(shown[0], row["prompt_id"], db=db, inbox=inbox)
 
 KINO = ExportLane(
-    name="Kino", source_key="evolver", source=EVOLVER_SOURCE,
+    name="Kino", source_key="evolver",
     mark=lambda db, prompt_id: db.mark_evolver_exported(prompt_id),
     unmark=lambda db, prompt_id: db.mark_evolver_unsent(prompt_id),
     carries=ItemType.VIDEO,
@@ -92,11 +86,10 @@ KINO = ExportLane(
                 "now. It goes on Evolver's next run.",
     withdrawn_help="An earlier copy of this {noun} is down for deletion in "
                    "Evolver. Sending puts a fresh one in its inbox.",
-    hands_over_funscript=True,
 )
 
 GENAU = ExportLane(
-    name="Genau", source_key="genau", source=GENAU_SOURCE,
+    name="Genau", source_key="genau",
     mark=lambda db, prompt_id: db.mark_genau_exported(prompt_id),
     unmark=lambda db, prompt_id: db.mark_genau_unsent(prompt_id),
     carries=ItemType.FLICK,
@@ -106,7 +99,6 @@ GENAU = ExportLane(
                 "does it on its next run.",
     withdrawn_help="An earlier copy of this {noun} is down for deletion in "
                    "Genau's folder. Sending starts a fresh one.",
-    hands_over_funscript=False,
 )
 
 EXPORT_LANES = (KINO, GENAU)

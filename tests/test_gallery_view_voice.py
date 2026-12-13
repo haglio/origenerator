@@ -16,16 +16,11 @@ from shared_ui.message_shape import INFO, WARNING
 from origenerator import (
     action_settings,
     config,
-    evolver_export,
     gallery,
     motion_engine,
 )
 from origenerator.animate_command import AnimateRequest
 from origenerator.box_breaks import BOX_BREAK
-from origenerator.config import (
-    EVOLVER_INBOX_DIR,
-    GENAU_SOURCE,
-)
 from origenerator.db import NewGeneration
 from origenerator.gallery.collection import (
     EXPERIMENTS_KEY,
@@ -69,6 +64,7 @@ from tests.gallery_view_support import (
     _set_enhance,
     _will_move_on,
 )
+from tests.inbox_support import handed_to_evolver
 from tests.marked_words import words
 from tests.real_db import keep_on_disk, kept_file, kept_on_disk
 from tests.slideshow_hud_support import tick_the_funestra
@@ -1006,15 +1002,12 @@ def test_a_spoken_loop_hands_its_finished_clip_on(qtbot, tmp_path, monkeypatch):
     view._db.mark_genau_requested("loop")
     video = tmp_path / "flf2v_loop_1.mp4"
     kept_on_disk(view._db, view._db.get_generation("loop"), video)
-    sent = []
-    monkeypatch.setattr(evolver_export, "export_video",
-                        lambda src, dest, funscript=None:
-                        sent.append((src, dest)) or dest / src.name)
+    sent = handed_to_evolver(monkeypatch)
 
     view._on_reroll_finished("k", "loop")
 
-    assert sent == [(video, EVOLVER_INBOX_DIR / GENAU_SOURCE)], (
-        "Evolver upscales what arrives under this folder's name before delivering it; "
+    assert sent == [video], (
+        "Evolver upscales what arrives in its inbox before delivering it; "
         "sent straight on, a loop out of the graph is visibly softer than the videos there")
     assert view._db.get_generation("loop")["genau_exported_at"]
 
@@ -1024,9 +1017,7 @@ def test_a_clip_already_handed_on_is_not_sent_twice(qtbot, tmp_path, monkeypatch
     view._db.mark_genau_requested("loop")
     view._db.mark_genau_exported("loop")
     kept_on_disk(view._db, view._db.get_generation("loop"), tmp_path / "flf2v_loop_1.mp4")
-    sent = []
-    monkeypatch.setattr(evolver_export, "export_video",
-                        lambda src, dest, funscript=None: sent.append(src))
+    sent = handed_to_evolver(monkeypatch)
 
     view._on_reroll_finished("k", "loop")
 
@@ -1038,10 +1029,7 @@ def test_a_failed_hand_off_leaves_the_clip_in_the_gallery(qtbot, tmp_path, monke
     view._db.mark_genau_requested("loop")
     kept_on_disk(view._db, view._db.get_generation("loop"), tmp_path / "flf2v_loop_1.mp4")
 
-    def boom(src, dest, funscript=None):
-        raise OSError("the inbox is not there")
-
-    monkeypatch.setattr(evolver_export, "export_video", boom)
+    handed_to_evolver(monkeypatch, refuses=OSError("the inbox is not there"))
 
     view._on_reroll_finished("k", "loop")
 

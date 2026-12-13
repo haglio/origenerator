@@ -458,14 +458,16 @@ from anything a link inside that folder points at (its realpath check, since
 (`library_filing.saving_into_its_run_folder`; a past output or picked image
 the run reads reaches ComfyUI the way every file kept outside its folders
 does, as a copy in its temp folder, `comfyui_inputs`), and completion files
-each finished file into the library folder its kind is kept in (`file_into_library`; the kinds are `OutputPlaces`, read from
-the settings), numbered after the highest number already there or held in
+each finished file into its home among the library's items
+(`file_into_library`; `library_homes` says which folder that is, in
+app_support's `library_layout`), numbered after the highest number any file
+among the items wears, those in Trash included, or any held in this app's own
 Trash. That last part is his rule (2026-10-24): a name another item had is
 never given out while that item can come back, and a skipped number is
 fine. A file put back from Trash whose name a newer file has anyway comes back
 under the next free number, and its item lists that name, so no two items ever
-list one file. A record keeps naming its file by kind (`image`, `video`, ...), so
-every row made before this resolves unchanged.
+list one file. A record names its file's folder from the library's root
+(`items/...`), and any other folder it names is one of ComfyUI's.
 
 A run's folder names its run, so what is saved there reaches the library only
 on that run's own row: a run ComfyUI finished and then forgot (it forgets every
@@ -478,16 +480,15 @@ passed over by the import (`library_filing.run_that_saved`). Importing such a
 file as an item of its own is how items came to name ComfyUI's temporary copy
 of their start image, October to December 2026: the graph in the file names
 the copy ComfyUI was handed, and only the run's own row names the image. So
-nothing read from a graph is ever a `[temp]` name either. The library's upkeep (`file_what_comfyui_left`) files only what
-another program left in ComfyUI's folder.
+nothing read from a graph is ever a `[temp]` name either. What
+another program saves in ComfyUI's folder stays there too, and the gallery
+reads it in place (`OutputPlaces.files`).
 
-That folder still holds four links from the old scheme (`image`, `video`,
-`audio`, `funscript`, into the library). ComfyUI refuses them, nothing of this
-app's uses them, and they stay for a checkout older than this change: such a
-copy resolves its records through them, and with them gone, the first real
-folder of those names that a save created would read to its repair of moved files as
-every image having vanished from a folder that still holds files. Removing
-them is safe only once no checkout that old can be started.
+The library's `items` folder is the only place this app looks for an item.
+The folders it kept items in before December 2026 are gone from the disk, and
+so is everything here that looked in them (his ruling, 2026-12-13: "why not
+_only_ look in the new folders?"). So no setting of this app's says where its
+images or videos are, and none is to be added.
 
 ## The library is put right by the command Evolver runs, never as the app opens
 
@@ -565,18 +566,15 @@ Only images are made this way so far; a site's video keeps its dead Generate.
 Origenerator's gallery is to hold every Haglio video and image, the ones no
 model made included (his decision, 2026-11-15, which replaced his July rule that
 Origenerator never reaches into Evolver; "everything goes in there", 2026-11-17).
-`non_ai_videos.scan` writes an item for each video in each place such videos
-are kept (`non_ai_videos.places_here`), and moves no file: the library's
-`videos\videos\2D\non_AI` (`config.NON_AI_DIR`), which Kino plays from; the VR
-videos' folder, which the settings all of Haglio share name as `vr_videos_dir`
-(`config.VR_DIR`; it is on the pCloud drive alone, so a copy of the app
-without the setting or the drive holds none of them); and Genau's flicks no
-model made, the `2D\non_AI` and `VR` folders of its flicks folder under
-`genau_dir` (`config.GENAU_FLICKS_NO_MODEL_MADE`). The item's source is `non_ai`
+`non_ai_videos.scan` writes an item for each one the apps play
+(`non_ai_videos.played_from`), and moves no file: the videos and Genau's
+flicks among the library's items whose folders say no model made them, VR ones
+included. The VR ones are on the pCloud drive alone, behind links in the
+library, so a copy of the app without that drive brings none of them in. The
+item's source is `non_ai`
 (`GenerationSource.NON_AI`), which app_support's `made_here` answers no for, and
-its workflow is `non-ai:` and the first two folders it sits under, counted
-from where its place is named from (`Kept.named_from`: the Non-AI folder
-itself, and the library's videos folder for the others), so the TOC shows one
+its workflow is `non-ai:` and the folder it is filed under
+(`workflows.non_ai.folder_of_what_is_filed_at`), so the TOC shows one
 folder per pair, marked N where a workflow's is marked W and a site's S, the N
 folders first (`folder_kind`). The folder's name shows with its first letter
 capitalized, a first folder called other shows as (other/unknown), and the
@@ -597,9 +595,8 @@ scan made for that copy alone is folded into it.
 
 What such a video is called, whether it is a favorite and which full video a
 clip was cut from are kept in the video's record under the library's
-`videos\metadata` (`config.VIDEO_RECORDS_DIR`), where Fun Time reads them, and
-the gallery follows the record (`NonAiPlaces.record_of`, which finds the record
-of a video kept on another drive too): every scan (`non_ai_videos.scan`, in the
+`metadata` folder (`config.VIDEO_RECORDS_DIR`), where Fun Time reads them, and
+the gallery follows the record (`NonAiPlaces.record_of`): every scan (`non_ai_videos.scan`, in the
 command Evolver runs) takes the records up, names the item as the Main Funestra
 names the playing video (app_support's `title_while_playing`), makes it a favorite
 or not as the record says, and links a clip to its full video. Under Links the
@@ -611,9 +608,8 @@ where the name is edited, and the new name belongs in the record.
 
 Such a video's tab has no settings to show, only a line saying so in the
 middle of the space they would fill, and its Action row has no image actions.
-Deleting one moves the video itself and Restore puts it back: a Non-AI video
-to Kino's Trash (`Kino.non_ai`), a flick to Genau's, and a VR video to the
-trash folder beside its own (`KeptBesideItsTrash`), which stays on its drive.
+Deleting one moves the video itself, and the one it was enhanced from, to the
+library's Trash, as deleting a site's video does, and Restore puts both back.
 In a Fun Time session a double-click on one, on its tile or on its tab's
 Preview, asks Fun Time to play it on the Main Funestra
 (`ask_the_main_funestra_to_play`), in Genau when Genau keeps it and in Kino
@@ -679,15 +675,12 @@ takes a deleted one's name, but two videos can share a name: in two folders,
 or in one folder as an mp4 and a webm. An enhanced version belongs to the
 video its name says it was made from, and no file date has a say in that:
 rewriting a video's file moves its date and changes nothing else. So a
-script is filed where its video is, under the video's whole filename
-(`funscript_path_for`), where Evolver's Make funscripts files GoblinScript's,
-and moves with the video when the app follows a move.
-Older scripts are filed by the name without its type, or beside the video, and
-anything that carries one of those to a video by name -- a copy into Evolver's
-library, say -- first checks that the two are the same length. A one-off copy
-of this folder's scripts into the library on 2026-09-26 did not, and a video
-from April on the Satellites was given the script of a June video that had
-since taken its name.
+script is filed in the library's `funscripts` folder, in the folders its video
+is in among the items and under its name (`funscript.funscript_of`), where
+Evolver's Make funscripts files GoblinScript's, and moves with the video when
+the app follows a move. Nothing looks for a script anywhere else: a one-off
+copy of scripts by name alone on 2026-09-26 gave a video from April on the
+Satellites the script of a June video that had since taken its name.
 
 ## A feature the session can reach is half a feature until Fun Time answers it
 
@@ -946,9 +939,9 @@ rest, favorites first within each, and a video that failed once last.
   stream copied, AAC at 192k cut to the video's length with a short fade at
   the end, the tags kept, written under the running copy's `state/audio` and
   moved over the video in one step, with the video's date put back. The item
-  stays the same item. A copy of a sent video still in use down the lanes
-  that is the same file takes the finished file, and one that differs (an
-  enhanced version) gets the same audio put on it; the lanes are read once
+  stays the same item. A copy of a sent video in use elsewhere among the
+  items that is the same file takes the finished file, and one that differs (an
+  enhanced version) gets the same audio put on it; the items are read once
   for the whole run (`library_filing.
   copies_in_use_by_the_name_each_was_made_under`).
 - A video that already has audio gets new audio only when the command is
@@ -966,7 +959,7 @@ rest, favorites first within each, and a video that failed once last.
 
 A finished video is filed with no funscript. Evolver's Make funscripts has
 GoblinScript make one in its next run or two and files it where
-`funscript_path_for` says, and this app reads and plays it from there (his
+`funscript.funscript_of` says, and this app reads and plays it from there (his
 decision, 2026-11-22: "Origenerator should not save its own funscript. that
 whole feature can be removed"). That took out the back-and-forth motion this
 app wrote for each video at a set pace, the sweep that rewrote that motion,

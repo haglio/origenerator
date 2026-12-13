@@ -135,10 +135,6 @@ def scan(db, places: NonAiPlaces, *, videos_per_write: int = VIDEOS_PER_WRITE) -
     return brought_in - folded
 
 
-def take_up_what_the_records_say(db, places: NonAiPlaces) -> int:
-    return follow_enhanced_copies(db) + _take_up_the_records(db, places)
-
-
 def follow_enhanced_copies(db) -> int:
     followed = 0
     for row in db.list_generations():

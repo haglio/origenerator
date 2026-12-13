@@ -1,16 +1,16 @@
 from __future__ import annotations
 
-import json
 import logging
 import statistics
 import time
 import uuid
 
 from origenerator import gallery
+from origenerator.base_render_fold import TARGET_KEY
 from origenerator.completion import extract_completion
 from origenerator.config import OUTPUT_PLACES, THUMB_DIR
 from origenerator.gallery.output import is_in_progress
-from origenerator.generation_state import GenerationSource, GenerationStatus
+from origenerator.generation_state import GenerationSource
 from origenerator.inflight import drop_in_flight
 from origenerator.library_filing import saving_into_its_run_folder
 from origenerator.media import MediaType
@@ -23,8 +23,6 @@ logger = logging.getLogger(__name__)
 BATCH_MINUTES = 45.0
 
 UNTIMED_SECONDS = 60.0
-
-TARGET_KEY = "_base_render_of"
 
 
 def rows_missing_their_base(rows: list[dict]) -> list[dict]:
@@ -125,41 +123,6 @@ def render_base_now(client, workflow, params: dict, *,
     logger.warning("Base re-render %s did not land within %ss",
                    prompt_id, ONE_IMAGE_ON_ANY_MODEL_SECONDS)
     return []
-
-
-def attach_base(db, target_id: str, files: list[dict]) -> bool:
-    target = db.get_generation(target_id) if target_id else None
-    if not files or target is None or gallery.original_files_of(target):
-        return False
-    base = [dict(f, role="original") for f in files]
-    db.update_generation(
-        target_id,
-        output_files=json.dumps(gallery.row_output_files(target) + base),
-        original_files=json.dumps(base),
-    )
-    logger.info("Folded a re-derived base render into %s", target_id)
-    return True
-
-
-def fold_base_render(db, render_row: dict) -> str | None:
-    target_id = gallery.parse_params(render_row.get("params_json")).get(TARGET_KEY)
-    if not attach_base(db, target_id, gallery.row_output_files(render_row)):
-        return None
-    db.delete_generation(render_row["prompt_id"])
-    return target_id
-
-
-def fold_completed_base_renders(db) -> int:
-    folded = 0
-    for row in db.list_generations():
-        if (row.get("source") != GenerationSource.BASE_RENDER
-                or row.get("status") != GenerationStatus.COMPLETED):
-            continue
-        if fold_base_render(db, row) is not None:
-            folded += 1
-    if folded:
-        logger.info("Folded %d base render(s) from the last absence", folded)
-    return folded
 
 
 def cancel_base_renders(db, client) -> int:

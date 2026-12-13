@@ -19,17 +19,18 @@ from app_support.startup_steps import log_the_start_up_to_here
 from shared_ui.preview import Preview, taskbar_identity
 
 from origenerator import alert
-from origenerator.boot_passes import MAINTENANCE, Library, run_maintenance
 from origenerator.boot_steps import (
+    BOOT_STEPS,
     BUILDING_THE_INTERFACE,
     CONNECTING,
+    HOSTED_BOOT_STEPS,
     OPENING_THE_LIBRARY,
+    RECONNECTING,
     STARTING_PCLOUD,
     STARTING_THE_SERVER,
-    boot_steps,
-    hosted_boot_steps,
 )
 from origenerator.branch_session import comfyui_job_name, shown_as
+from origenerator.opened_library import Library, reconnect_to_running_generations
 
 _CLIENT_ID_KEY = "comfyui_client_id"
 
@@ -168,7 +169,7 @@ def _open_the_loading(fun_time, app, logger, preview, taskbar):
     if fun_time is not None:
         return Loading(app, logger, None)
     app_id, button = (None, None) if taskbar is None else taskbar.wearing
-    screen = loading_screen(CHECKOUT / "icon.ico", preview, boot_steps(MAINTENANCE),
+    screen = loading_screen(CHECKOUT / "icon.ico", preview, BOOT_STEPS,
                             app_id=app_id, taskbar=button)
     return Loading(app, logger, screen)
 
@@ -305,7 +306,7 @@ def what_fun_time_is_shown(fun_time, preview: Preview | None) -> Callable[[str],
 
     return LoadingRelay.to_port(fun_time.loading_port, wordmark="Origenerator",
                                 icon=CHECKOUT / "icon.ico", preview=preview,
-                                steps=hosted_boot_steps(MAINTENANCE)).say
+                                steps=HOSTED_BOOT_STEPS).say
 
 
 def watch_the_startup(log, preview: Preview | None, state_dir: Path):
@@ -333,7 +334,6 @@ class Boot:
     clicked_toasts: object = None
     watch: object = None
     freeze_watch: object = None
-    behind: object = None
     shows_fun_time: Callable[[str], None] = _nobody_shown
     startup: object = None
 
@@ -375,22 +375,24 @@ class Boot:
             return True
         return False
 
-    def maintenance_before_the_window(self):
-        return MAINTENANCE if self.waits_for_comfyui else ()
+    def reconnect_before_the_window(self, library: Library) -> None:
+        if not self.waits_for_comfyui:
+            return
+        from origenerator.provenance import read_which_commit_this_copy_runs
+
+        read_which_commit_this_copy_runs()
+        self.say(RECONNECTING)
+        reconnect_to_running_generations(library, self.logger)
 
     def finish_core_behind(self, library: Library, window) -> None:
         if self.waits_for_comfyui:
             return
-        from origenerator.gui.behind_the_window import (
-            WorkBehindTheWindow,
-            finish_core_behind_the_window,
-        )
+        from origenerator.gui.behind_the_window import bring_comfyui_up_behind_the_window
 
-        self.behind = WorkBehindTheWindow()
+        window.once_the_satellites_are_served(window.restore_what_only_core_shows)
         window.once_the_satellites_are_served(partial(
-            finish_core_behind_the_window, library, self.logger, owner=self.app, behind=self.behind,
-            say=self._say_behind_the_window,
-            tidied=window.restore_what_only_core_shows, then=window.core_is_ready))
+            bring_comfyui_up_behind_the_window, library, self.logger, owner=self.app,
+            say=self._say_behind_the_window, then=window.core_is_ready))
 
     def _say_behind_the_window(self, step: str) -> None:
         self.logger.info(step)
@@ -490,8 +492,6 @@ class Boot:
         return 0
 
     def close(self, window, client) -> None:
-        if self.behind is not None:
-            self.behind.wait_for_the_tidying()
         if self.watch is not None:
             self.watch.withdraw()
         _hand_comfyui_what_runs_while_closed(window, self.freeze_watch)
@@ -533,7 +533,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _open_the_library(boot, client) -> Library:
-    from origenerator.config import COMFYUI_LOG_DIR, DB_PATH, OUTPUT_PLACES, THUMB_DIR
+    from origenerator.config import DB_PATH, OUTPUT_PLACES, THUMB_DIR
     from origenerator.db import Database
     from origenerator.evolver_export import default_inbox
     from origenerator.inflight import in_flight_at
@@ -547,8 +547,8 @@ def _open_the_library(boot, client) -> Library:
     if given_back:
         boot.logger.info("Gave %d items back the names they had", given_back)
     library = Library(db=db, client=client, places=OUTPUT_PLACES, thumb_dir=THUMB_DIR,
-                      log_dir=COMFYUI_LOG_DIR, inbox=default_inbox(), in_flight=in_flight_at(db))
-    run_maintenance(library, boot.maintenance_before_the_window(), boot.say, boot.logger)
+                      inbox=default_inbox(), in_flight=in_flight_at(db))
+    boot.reconnect_before_the_window(library)
     PhoneRecords.of_this_library(db, preview=boot.preview is not None).watch()
     return library
 

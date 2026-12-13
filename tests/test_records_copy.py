@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+from contextlib import closing
 
-from origenerator.records_copy import copy_the_records
+from origenerator.records_copy import SECONDS_BETWEEN_COPIES, copy_the_records
 
 
 def _a_database(path, title="alpha one"):
@@ -50,12 +52,46 @@ def test_a_copy_as_new_as_the_records_is_left_where_it_is(tmp_path):
     assert (kept / "origenerator.db").stat().st_mtime_ns == written_at
 
 
+def _copied_long_enough_ago(*copies):
+    for copy in copies:
+        os.utime(copy, (copy.stat().st_mtime - SECONDS_BETWEEN_COPIES - 60,) * 2)
+
+
+def test_records_written_since_a_copy_made_within_the_hour_wait_for_the_hour(tmp_path):
+    records = _a_database(tmp_path / "state" / "origenerator.db")
+    overlay = tmp_path / "content.local.json"
+    kept = tmp_path / "kept"
+    copy_the_records(records, overlay, kept)
+    _a_database(records, "beta two")
+
+    assert copy_the_records(records, overlay, kept) == [], (
+        "each copy is the whole database sent to pCloud again")
+
+
+def test_records_still_waiting_in_the_write_ahead_log_are_copied_too(tmp_path):
+    records = _a_database(tmp_path / "state" / "origenerator.db")
+    overlay = tmp_path / "content.local.json"
+    kept = tmp_path / "kept"
+    copy_the_records(records, overlay, kept)
+    _copied_long_enough_ago(records, kept / "origenerator.db")
+    with closing(sqlite3.connect(records)) as live:
+        live.execute("pragma journal_mode=wal")
+        live.execute("insert into made values ('beta two')")
+        live.commit()
+        _copied_long_enough_ago(records, records)
+
+        assert [path.name for path in copy_the_records(records, overlay, kept)] == ["origenerator.db"]
+
+    assert _names_in(kept / "origenerator.db") == ["alpha one", "beta two"]
+
+
 def test_records_written_since_the_copy_are_copied_again(tmp_path):
     records = _a_database(tmp_path / "state" / "origenerator.db")
     overlay = tmp_path / "content.local.json"
     overlay.write_text("{}", encoding="utf-8")
     kept = tmp_path / "kept"
     copy_the_records(records, overlay, kept)
+    _copied_long_enough_ago(kept / "origenerator.db")
     _a_database(records, "beta two")
 
     assert [path.name for path in copy_the_records(records, overlay, kept)] == ["origenerator.db"]

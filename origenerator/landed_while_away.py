@@ -22,7 +22,7 @@ from origenerator.config import (
 )
 from origenerator.db import Database
 from origenerator.generation_state import GenerationStatus
-from origenerator.inflight import take_in_what_landed
+from origenerator.inflight import finish_what_landed, take_in_what_landed
 from origenerator.output_places import OutputFolders
 from origenerator.run_toast import Toast, outcome_of_row, toast_for
 from origenerator.single_instance import Copies
@@ -48,7 +48,9 @@ def take_what_landed(db, api, row: dict, folders: OutputFolders) -> Toast | None
     if not take_in_what_landed(db, api, row, folders):
         return None
     landed = db.get_generation(row["prompt_id"]) or row
-    return toast_for(outcome_of_row(landed, ok=True, seconds=landed.get("duration_seconds")))
+    toast = toast_for(outcome_of_row(landed, ok=True, seconds=landed.get("duration_seconds")))
+    finish_what_landed(db, row["prompt_id"], folders)
+    return toast
 
 
 def training_toast(job: dict) -> Toast | None:

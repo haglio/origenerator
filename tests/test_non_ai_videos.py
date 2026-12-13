@@ -34,7 +34,6 @@ from origenerator.non_ai_videos import (
     NonAiPlaces,
     more_places_here,
     scan,
-    take_up_what_the_records_say,
 )
 from origenerator.output_places import OutputPlaces
 from origenerator.thumbnail import animated_thumbnail_path
@@ -133,13 +132,13 @@ def test_a_video_evolver_redid_under_a_name_of_its_own_keeps_its_item_and_its_pl
         [{"filename": redone.name, "library_path": str(redone)}])
 
 
-def test_the_records_take_up_at_every_start_follows_an_enhanced_copy_too(tmp_path):
+def test_a_scan_follows_a_video_to_the_enhanced_copy_made_beside_it(tmp_path):
     db, places = Database(tmp_path / "test.db"), _library(tmp_path)
     kept = write_mp4(places.videos / "sample" / "full" / "video one.mp4")
     scan(db, places)
     enhanced = kept.rename(kept.with_name("video one_topaz.mp4"))
 
-    take_up_what_the_records_say(db, places)
+    scan(db, places)
 
     [row] = _videos(db)
     assert json.loads(row["output_files"])[0]["library_path"] == str(enhanced)

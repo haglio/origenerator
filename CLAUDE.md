@@ -84,8 +84,8 @@ for one thing cost four. So:
   source image" (his ruling, 2026-11-05, after both headings were changed to
   say source image and read as false). A video this app makes from words
   alone keeps its starting frame as an image of its own, out of sight, as a
-  site's video does (`starting_frames`, given as the video lands and at
-  launch), so Combine and every image box take the video (his ask,
+  site's video does (`starting_frames`, given as the video lands and by the
+  library's upkeep), so Combine and every image box take the video (his ask,
   2026-12-09).
 - **An item is an image, a video or a flick, and one place says which.**
   `media.ItemType` names the three, and `gallery.item_type_of(row)` is the
@@ -475,16 +475,33 @@ What a run left with no row to take it -- one canceled that ComfyUI finished
 anyway -- stays where ComfyUI saved it, because the import writing a run of
 this app's down as an item of its own is how four videos lost their start
 images in October 2026: the item it made names ComfyUI's temporary copy of the
-start image. At launch `file_what_comfyui_left` files only what another program
-left in ComfyUI's folder.
+start image. The library's upkeep (`file_what_comfyui_left`) files only what
+another program left in ComfyUI's folder.
 
 That folder still holds four links from the old scheme (`image`, `video`,
 `audio`, `funscript`, into the library). ComfyUI refuses them, nothing of this
 app's uses them, and they stay for a checkout older than this change: such a
 copy resolves its records through them, and with them gone, the first real
-folder of those names that a save created would read to its startup repair as
+folder of those names that a save created would read to its repair of moved files as
 every image having vanished from a folder that still holds files. Removing
 them is safe only once no checkout that old can be started.
+
+## The library is put right by the command Evolver runs, never as the app opens
+
+Opening Origenerator asks the library for two things: the commit this copy
+runs, and the runs that were in flight. Everything that puts the library right
+-- following moved files, importing what other programs saved, filling in what
+a record lacks, folding and repairing, the copy of the records for backup --
+is `library_upkeep.UPKEEP`, and `origenerator.downtime` runs it whenever
+Origenerator is closed, which Evolver asks for on every run (his ruling,
+2026-12-12: "It should not have any of these sorts of 'fix the library' steps.
+Anything like that is the domain of Evolver"). So a new repair, a backfill
+included, is a pass there, and never a step of the launch, a line on the
+loading screen or work behind the window in Fun Time. What a new item needs is
+given as it lands instead (`inflight.finish_what_landed` for a run that lands
+while the app is closed). The upkeep leaves a file saved in the last five
+minutes to the run still landing it, and stops at the pass in hand when the
+app opens. A preview never runs it.
 
 ## Every job queued on ComfyUI says what it is
 
@@ -566,14 +583,14 @@ no Model or LoRA folder between, one leaf per folder on disk, labeled with that
 folder's path past the two parts that name the N folder. The command Evolver
 runs for a Site's videos (`outside_video_entries`) brings these in too. A
 video Evolver replaces with its enhanced copy keeps its item, which then
-names that copy (`follow_enhanced_copies`, at every scan and every start).
+names that copy (`follow_enhanced_copies`, at every scan).
 
 What such a video is called, whether it is a favorite and which full video a
 clip was cut from are kept in the video's record under the library's
 `videos\metadata` (`config.VIDEO_RECORDS_DIR`), where Fun Time reads them, and
 the gallery follows the record (`NonAiPlaces.record_of`, which finds the record
-of a video kept on another drive too): `take_up_what_the_records_say` runs with
-every scan and at every start of the app, names the item as the Main Funestra
+of a video kept on another drive too): every scan (`non_ai_videos.scan`, in the
+command Evolver runs) takes the records up, names the item as the Main Funestra
 names the playing video (app_support's `title_while_playing`), makes it a favorite
 or not as the record says, and links a clip to its full video. Under Links the
 clip's tab heads that tile "Full video", and the full video's tab heads each
@@ -780,13 +797,6 @@ is the two hooks that call the guard, below.
   finished video that has none, one run from the production checkout: a video is
   not complete until its thumbnail is ready to animate, and the ones from before
   that was so have none. No `--apply` is a dry run that prints the count.
-- `tools/remake_request_images.py` — counts the Request images that took a new
-  seed where they should have kept the seed of the item they were asked of
-  (`request_seed_remake.wrong_seed_request_images`), reading a copy of the
-  database it opens read-only. It changes nothing: production Origenerator makes
-  each of them again by itself at launch, through its own Job Queue, and the
-  remade image takes the wrong one's place. Once this count is zero on
-  production, the launch pass and this command come out of the code.
 - `tools/give_videos_audio.py` — gives audio to the videos a model made before
   audio was part of making one (`giving_videos_audio.give_audio`), one at a
   time, those made here and sent to Kino first, as the section on audio below

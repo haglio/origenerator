@@ -21,7 +21,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 QT_FREE = (
     "origenerator.prompt_diff",
     "origenerator.prompt_edit",
-    "origenerator.request_seed_remake",
     "origenerator.generation_config",
     "origenerator.action_settings",
     "origenerator.gallery",
@@ -29,8 +28,8 @@ QT_FREE = (
     "origenerator.gallery.tree",
     "origenerator.search",
     "origenerator.app",
-    "origenerator.boot_passes",
-    "origenerator.passes_on_the_files",
+    "origenerator.opened_library",
+    "origenerator.library_upkeep",
     "origenerator.comfyui_api",
     "origenerator.completion",
     "origenerator.inflight",

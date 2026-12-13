@@ -28,13 +28,19 @@ class _Machine:
     comfyui_busy: bool = False
     batches_due: bool = False
     queued: int = 0
+    tidied: int = 0
+    opens_meanwhile: bool = False
 
     def turn(self) -> downtime.Turn:
         return downtime.take_a_turn(downtime.Machine(
-            app_open=lambda: self.app_open, training_running=lambda: self.training,
+            app_open=lambda: self.app_open, keep_up_the_library=self._keep_up, training_running=lambda: self.training,
             comfyui_busy=lambda: self.comfyui_busy, batches_due=lambda: self.batches_due,
             queue_batches=self._queue, notes_due=lambda: self.notes_due,
             take_notes=self._take_notes))
+
+    def _keep_up(self) -> int:
+        self.app_open = self.opens_meanwhile
+        return self.tidied
 
     def _take_notes(self) -> None:
         self.noted += 1
@@ -61,6 +67,22 @@ def test_nothing_is_started_while_origenerator_is_open():
 ])
 def test_a_turn_that_starts_nothing_says_why_in_a_sentence_evolver_can_show(machine, said):
     assert machine.turn().did == said
+
+
+@pytest.mark.parametrize(("machine", "said"), [
+    (_Machine(tidied=3), "tidied the library; nothing to do"),
+    (_Machine(tidied=3, training=True), "tidied the library; nothing to do while a fix is training"),
+    (_Machine(tidied=3, comfyui_busy=True),
+     "tidied the library; nothing to do while ComfyUI is still working"),
+    (_Machine(tidied=3, opens_meanwhile=True, batches_due=True),
+     "tidied the library; nothing more to do now that Origenerator is open"),
+])
+def test_the_library_is_tidied_whoever_has_the_graphics_card(machine, said):
+    assert (machine.turn().did, machine.queued) == (said, 0)
+
+
+def test_the_library_is_left_alone_while_origenerator_is_open():
+    assert _Machine(app_open=True, tidied=3).turn().did == "nothing to do while Origenerator is open"
 
 
 def test_the_work_origenerator_left_as_it_closed_is_handed_over_before_any_notes():
@@ -158,6 +180,7 @@ class _Copies:
 
 
 def _the_app_is(monkeypatch, *, open_now):
+    monkeypatch.setattr(downtime.library_upkeep, "keep_up", lambda library, app_open: 0)
     monkeypatch.setattr(downtime, "Copies", lambda path: _Copies(open_now))
 
 
@@ -170,6 +193,21 @@ def test_the_command_evolver_runs_says_what_it_did_and_whether_it_holds_the_tile
 
     assert json.loads(capsys.readouterr().out) == {
         "did": "nothing to do while Origenerator is open", "holds_the_graphics_card": False}
+
+
+def test_the_command_evolver_runs_keeps_up_the_library_it_was_started_on(monkeypatch, tmp_path, capsys):
+    _the_command_on_a_scratch_library(monkeypatch, tmp_path)
+    _the_app_is(monkeypatch, open_now=False)
+    monkeypatch.setattr(downtime, "_comfyui_busy", lambda client: True)
+    kept = []
+    monkeypatch.setattr(downtime.library_upkeep, "keep_up",
+                        lambda library, app_open: kept.append((library.db.path, app_open())) or 4)
+
+    assert downtime.main() == 0
+
+    assert kept == [(tmp_path / "origenerator.db", False)]
+    assert json.loads(capsys.readouterr().out)["did"] == (
+        "tidied the library; nothing to do while ComfyUI is still working")
 
 
 def _answered(request, timeout):

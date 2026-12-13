@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from PIL import Image
 
 from origenerator import landed_while_away
 from origenerator.db import Database, NewGeneration
@@ -29,10 +30,10 @@ def _in_flight(db, prompt_id="vid", workflow_name="wan22_i2v", source="generated
     return db.get_generation(prompt_id)
 
 
-def _landed(filename="vid.mp4", seconds=252):
+def _landed(filename="vid.mp4", seconds=252, node="19"):
     ms = int(seconds * 1000)
     return {
-        "outputs": {"19": {"images": [{"filename": filename, "subfolder": "video"}]}},
+        "outputs": {node: {"images": [{"filename": filename, "subfolder": "video"}]}},
         "status": {"messages": [["execution_start", {"timestamp": 1_000}],
                                 ["execution_success", {"timestamp": 1_000 + ms}]]},
     }
@@ -69,6 +70,24 @@ def test_a_run_that_lands_while_the_app_is_closed_is_announced(tmp_path):
 
     assert [toast.title for toast in said] == ["Video ready"]
     assert db.get_generation("vid")["status"] == "completed"
+
+
+def test_an_enhancement_that_lands_while_the_app_is_closed_is_folded_into_its_image(tmp_path):
+    db = Database(tmp_path / "t.db")
+    _in_flight(db, "image one", "sdxl_t2i")
+    db.update_generation("image one", status="completed", output_files=json.dumps(
+        [{"filename": "one.png", "subfolder": "image", "type": "output"}]))
+    _in_flight(db, "enhancement", "image_enhance")
+    db.set_params_json("enhancement", json.dumps({"input_image": "image/one.png [output]"}))
+
+    (tmp_path / "video").mkdir()
+    Image.new("RGB", (8, 8)).save(tmp_path / "video" / "a.png")
+    looks = iter((False, True))
+
+    _watch(db, _Api({"enhancement": _landed("a.png", node="12")}), tmp_path,
+           app_is_running=lambda: next(looks))
+
+    assert [row["prompt_id"] for row in db.list_generations()] == ["image one"]
 
 
 def test_the_watcher_asks_nothing_once_the_app_is_back(tmp_path):

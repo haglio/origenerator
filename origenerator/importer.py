@@ -4,6 +4,7 @@ import contextlib
 import functools
 import json
 import logging
+import math
 import shutil
 import subprocess
 import uuid
@@ -76,7 +77,8 @@ def infer_workflow_name(filename: str) -> str | None:
 
 
 @looking_once
-def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path) -> int:
+def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path, *,
+                          saved_before: float = math.inf) -> int:
     imported = 0
     existing, videos_held = _files_already_held(db)
     originals = LibraryOriginals(places)
@@ -99,10 +101,13 @@ def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path) -
         if _record_key(entry) in existing or _sidecar_key(entry) in videos_held:
             continue
 
+        saved_at = fpath.stat().st_mtime
+        if saved_at > saved_before:
+            continue
         metadata = _extract_metadata(fpath, fpath.suffix.lower(),
                                      media_type_from_filename(play_path.name))
         prompt_id = str(uuid.uuid4())
-        filed = datetime.fromtimestamp(fpath.stat().st_mtime, tz=UTC)
+        filed = datetime.fromtimestamp(saved_at, tz=UTC)
 
         thumb_path = None
         try:
@@ -214,7 +219,7 @@ def merge_silent_copy_rows(db: Database, *, send_down) -> int:
                 send_down(video, lane)
         except Exception:
             logger.warning("Could not send %s where its soundless copy had gone; "
-                           "the copy waits for the next launch",
+                           "the copy waits for the next upkeep",
                            video["prompt_id"], exc_info=True)
             continue
         _fold_silent_copy(db, row, video, rows)

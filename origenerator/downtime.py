@@ -4,7 +4,7 @@ import json
 import logging
 import random
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from app_support.logging_utils import configure_logging, install_exception_logging
@@ -15,12 +15,14 @@ from origenerator import (
     config,
     flick_finales,
     gallery,
+    library_upkeep,
     places_backfill,
 )
 from origenerator.app_state import AppState
-from origenerator.base_backfill import TARGET_KEY as BASE_RENDER_TARGET_KEY
 from origenerator.base_backfill import queue_base_renders
+from origenerator.base_render_fold import TARGET_KEY as BASE_RENDER_TARGET_KEY
 from origenerator.branch_session import is_branch_session
+from origenerator.evolver_export import default_inbox
 from origenerator.experiments.background import queue_experiments
 from origenerator.experiments.policy import ExperimentPolicy
 from origenerator.generation_state import GenerationSource
@@ -40,6 +42,7 @@ class Turn:
 @dataclass(frozen=True)
 class Machine:
     app_open: Callable[[], bool]
+    keep_up_the_library: Callable[[], int]
     training_running: Callable[[], bool]
     comfyui_busy: Callable[[], bool]
     batches_due: Callable[[], bool]
@@ -48,9 +51,7 @@ class Machine:
     take_notes: Callable[[], None]
 
 
-def _nothing_while_it_is_in_use(machine: Machine) -> Turn | None:
-    if machine.app_open():
-        return Turn("nothing to do while Origenerator is open", machine.training_running())
+def _nothing_while_the_graphics_card_is_in_use(machine: Machine) -> Turn | None:
     if machine.training_running():
         return Turn("nothing to do while a fix is training", True)
     if machine.comfyui_busy():
@@ -59,7 +60,17 @@ def _nothing_while_it_is_in_use(machine: Machine) -> Turn | None:
 
 
 def take_a_turn(machine: Machine) -> Turn:
-    if (nothing := _nothing_while_it_is_in_use(machine)) is not None:
+    if machine.app_open():
+        return Turn("nothing to do while Origenerator is open", machine.training_running())
+    tidied = machine.keep_up_the_library()
+    turn = _start_what_is_due(machine)
+    return replace(turn, did=f"tidied the library; {turn.did}") if tidied else turn
+
+
+def _start_what_is_due(machine: Machine) -> Turn:
+    if machine.app_open():
+        return Turn("nothing more to do now that Origenerator is open", machine.training_running())
+    if (nothing := _nothing_while_the_graphics_card_is_in_use(machine)) is not None:
         return nothing
     if machine.batches_due():
         machine.queue_batches()
@@ -151,8 +162,13 @@ def main() -> int:
     copies = Copies(config.LIBRARY_STATE_DIR)
     ui = AppState(config.UI_STATE_PATH)
 
+    def app_open() -> bool:
+        return copies.one_holds_the_library() or copies.one_is_closing()
+
     turn = take_a_turn(Machine(
-        app_open=lambda: copies.one_holds_the_library() or copies.one_is_closing(),
+        app_open=app_open,
+        keep_up_the_library=lambda: library_upkeep.keep_up(
+            library_upkeep.the_library_here(db, default_inbox()), app_open=app_open),
         training_running=lambda: bool(running_trainings()),
         comfyui_busy=lambda: _comfyui_busy(client), batches_due=work_left,
         queue_batches=lambda: hand_comfyui_the_work_left(db, client, ui),

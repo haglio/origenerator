@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import json
+from unittest.mock import MagicMock
 
 import pytest
 from PIL import Image
 
-from origenerator import favorite_reconcile, gallery
+from origenerator import favorite_reconcile, gallery, inflight
 from origenerator.db import Database, NewGeneration
 from origenerator.favorite_reconcile import (
     reconcile_custom_collections,
@@ -659,3 +660,59 @@ def test_an_empty_library_builds_no_tree_at_all(tmp_path, monkeypatch):
     assert summaries == {"folder_meta": {"refreshed": 0, "repointed": 0, "orphaned": 0},
                          "custom_folders": {"refreshed": 0, "repointed": 0, "orphaned": 0},
                          "custom_collection_orientations": 0}
+
+
+def _landed_while_closed(db, tmp_path, prompt_id, history):
+    places = OutputPlaces.in_one_folder(tmp_path / "out")
+    reconcile_in_flight(db, FakeComfy(histories={prompt_id: history}),
+                        OutputFolders(places, tmp_path / "thumbs"))
+
+
+def test_an_enhancement_that_finished_while_the_app_was_closed_is_folded_into_its_image(tmp_path):
+    db = Database(tmp_path / "t.db")
+    _insert_in_flight(db, "image one", status="completed")
+    db.update_generation("image one", output_files=json.dumps(
+        [{"filename": "one.png", "subfolder": "image", "type": "output"}]))
+    db.insert_generation(NewGeneration(
+        prompt_id="enhancement", workflow_name="image_enhance", workflow_version="v",
+        workflow_json="{}", params_json=json.dumps({"input_image": "image/one.png [output]"})))
+    db.update_generation("enhancement", status="running")
+    (tmp_path / "out").mkdir()
+    Image.new("RGB", (8, 8)).save(tmp_path / "out" / "a.png")
+
+    _landed_while_closed(db, tmp_path, "enhancement", {"outputs": {"12": {"images": [
+        {"filename": "a.png", "subfolder": "", "type": "output"}]}}})
+
+    [image] = db.list_generations()
+    assert (image["prompt_id"], [file["filename"] for file in json.loads(image["output_files"])]) == (
+        "image one", ["a.png", "one.png"])
+
+
+def test_a_video_made_from_words_that_finished_while_the_app_was_closed_gets_its_starting_frame(
+        tmp_path, monkeypatch):
+    db = Database(tmp_path / "t.db")
+    _insert_in_flight(db, "video", workflow="wan22_t2v")
+    given = []
+    monkeypatch.setattr(inflight, "give_starting_frame",
+                        lambda db, video_id, *_where: given.append(video_id))
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "v.mp4").write_bytes(b"video")
+
+    _landed_while_closed(db, tmp_path, "video", {"outputs": {"19": {"images": [
+        {"filename": "v.mp4", "subfolder": "", "type": "output"}]}}})
+
+    assert given == ["video"]
+
+
+def test_a_landed_run_that_cannot_be_finished_is_left_to_the_upkeep_and_stays_landed(
+        tmp_path, monkeypatch, caplog):
+    db = Database(tmp_path / "t.db")
+    _insert_in_flight(db, "p1")
+    monkeypatch.setattr(inflight, "give_starting_frame", MagicMock(side_effect=OSError("no frame")))
+    (tmp_path / "out").mkdir()
+    Image.new("RGB", (8, 8)).save(tmp_path / "out" / "a.png")
+
+    _landed_while_closed(db, tmp_path, "p1", SDXL_HISTORY)
+
+    assert db.get_generation("p1")["status"] == "completed"
+    assert "left to the library's upkeep" in caplog.text

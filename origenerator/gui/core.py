@@ -20,7 +20,7 @@ from shared_ui.preview import Preview, window_title
 
 from origenerator import downtime, osr2, places_backfill, ui_scale
 from origenerator.app_state import AppState
-from origenerator.base_backfill import cancel_base_renders, fold_completed_base_renders
+from origenerator.base_backfill import cancel_base_renders
 from origenerator.branch_session import is_branch_session
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.db import Database
@@ -275,7 +275,6 @@ class Core(QMainWindow):
         if not is_branch_session():
             cancel_experiments(db, client)
             drop_finales_in_flight(db, client)
-        fold_completed_base_renders(db)
         cancel_base_renders(db, client)
         places_backfill.fold_found_places(db, client, places_backfill.RECORD)
         if not is_branch_session():

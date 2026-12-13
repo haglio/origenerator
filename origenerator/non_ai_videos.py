@@ -4,7 +4,7 @@ import itertools
 import json
 import uuid
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -196,10 +196,24 @@ def _named_once(items: dict) -> dict:
 
 def _take_the_place_of(db, keeper: dict, folded: dict) -> None:
     db.update_generation(keeper["prompt_id"], output_files=folded["output_files"])
-    db.set_workflow_name(keeper["prompt_id"], folded["workflow_name"])
-    db.set_params_json(keeper["prompt_id"], json.dumps(
-        {**json.loads(keeper["params_json"]),
-         FOLDER_KEY: json.loads(folded["params_json"])[FOLDER_KEY]}))
+    _put_in_folder(db, keeper, json.loads(folded["params_json"])[FOLDER_KEY])
+
+
+def put_in_the_folders_their_homes_name(db, homes: Iterable[Path]) -> int:
+    folder_at = {home: folder_of_what_is_filed_at(filed) for home in homes
+                 if (filed := library_layout.place_filed_at(home)) is not None}
+    return sum(_put_in_folder(db, row, folder_at[Path(video)])
+               for row in db.list_generations() if made_by_no_model(row)
+               for video in library_paths_in(row["output_files"]) if Path(video) in folder_at)
+
+
+def _put_in_folder(db, row: dict, folder: str) -> bool:
+    params, workflow_name = json.loads(row["params_json"]), non_ai_workflow(folder_named(folder))
+    if (row["workflow_name"], params.get(FOLDER_KEY)) == (workflow_name, folder):
+        return False
+    db.set_workflow_name(row["prompt_id"], workflow_name)
+    db.set_params_json(row["prompt_id"], json.dumps({**params, FOLDER_KEY: folder}))
+    return True
 
 
 def _the_copy_that_plays(entry: dict) -> dict:

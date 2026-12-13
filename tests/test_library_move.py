@@ -9,7 +9,9 @@ from PIL import Image
 from origenerator import library_move
 from origenerator.db import Database, NewGeneration
 from origenerator.funscript import funscript_path_for
+from origenerator.generation_state import GenerationSource
 from origenerator.output_places import OutputPlaces
+from origenerator.workflows.non_ai import non_ai_workflow
 
 
 def _listed(*files):
@@ -147,6 +149,28 @@ def test_a_record_of_a_file_with_a_place_of_its_own_follows_the_movers_plan_to_t
     assert json.loads(capsys.readouterr().out) == {"records that follow": 1}
     assert json.loads(gallery.get_generation("a")["output_files"]) == [
         {"filename": "theirs.mp4", "library_path": str(home)}]
+
+
+def test_a_non_ai_video_is_in_the_gallery_folder_its_new_home_names_once_it_has_moved(tmp_path, capsys):
+    gallery = Database(tmp_path / "gallery.db")
+    was = tmp_path / "library/videos/non_AI/sample/full/video one.mp4"
+    home = tmp_path / "library/items/originals/videos/2D/landscape/non_AI/full/sample/video one.mp4"
+    gallery.insert_rows([{
+        "prompt_id": "a", "source": GenerationSource.NON_AI, "workflow_name": non_ai_workflow("sample full"),
+        "workflow_version": "non_ai", "status": "completed", "workflow_json": "{}",
+        "params_json": json.dumps({"folder": "sample/full", "title": "Video One"}),
+        "output_files": json.dumps([{"filename": was.name, "library_path": str(was)}])}])
+    (tmp_path / "plan.json").write_text(json.dumps({"moves": [[str(was), str(home), "originals non_AI videos", 5]]}),
+                                        encoding="utf-8")
+
+    _asked(tmp_path, library_move.THE_FILES_HAVE_MOVED)
+    _asked(tmp_path, library_move.THE_FILES_HAVE_MOVED)
+
+    assert [json.loads(line) for line in capsys.readouterr().out.splitlines()] == [
+        {"records that follow": 2}, {"records that follow": 0}]
+    followed = gallery.get_generation("a")
+    assert (followed["workflow_name"], json.loads(followed["params_json"])) == (
+        non_ai_workflow("full sample"), {"folder": "full/sample", "title": "Video One"})
 
 
 def test_the_enhanced_version_evolver_made_of_a_video_is_recorded_at_its_home_once_it_has_moved(tmp_path, capsys):

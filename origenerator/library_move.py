@@ -20,6 +20,7 @@ from origenerator.homes_of_a_row import among_the_enhanced, follows, homes_of_a_
 from origenerator.library_filing import CopiesDownTheLanes, copies_by_the_name_each_was_made_under
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.names_in_what_runs_started_with import name_anew_in_every_run
+from origenerator.non_ai_videos import put_in_the_folders_their_homes_name
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.record_fold import file_key
 from origenerator.relocate import followed_in_every_file_list
@@ -79,8 +80,8 @@ def records_that_follow(db: Database, planned: dict, places: OutputPlaces, reorg
         if enhanced_by_evolver:
             db.set_evolver_upscale(row["prompt_id"], str(enhanced_by_evolver), row.get("evolver_upscaled_at"))
             following += 1
-    return following + name_anew_in_every_run(
-        db, lambda named: _named_at_its_home(named, home_of, places, reorganized))
+    return (following + put_in_the_folders_their_homes_name(db, home_of.values())
+            + name_anew_in_every_run(db, lambda named: _named_at_its_home(named, home_of, places, reorganized)))
 
 
 def _named_at_its_home(named: str, home_of: dict[Path, Path], places: OutputPlaces,

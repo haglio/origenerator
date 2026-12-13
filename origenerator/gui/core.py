@@ -372,6 +372,18 @@ class Core(QMainWindow):
     def the_session_has_the_device(self, held: bool) -> None:
         self._gallery_view.osr2.control.the_session_has_it(held)
 
+    def a_session_is_starting(self, starting: bool) -> None:
+        if starting:
+            logger.info("Fun Time is starting; off the screen until it is ready")
+            self._leave_the_screen()
+        else:
+            logger.info("Fun Time's start ended without this window; back on the screen")
+            self.show()
+
+    def _leave_the_screen(self) -> None:
+        self._sides.on_top.stand_alone(False)
+        self.hide()
+
     def slideshow_showing_on(self) -> str | None:
         return self._gallery_view.slideshow_showing_on()
 
@@ -386,8 +398,7 @@ class Core(QMainWindow):
         self._found = (self.saveGeometry(), ui_scale.active_scale(), self.isMinimized())
         self._fun_time = session
         self._together.stop()
-        self._sides.on_top.stand_alone(False)
-        self.hide()
+        self._leave_the_screen()
         if self._taskbar is not None and session.taskbar_identity:
             self._taskbar.join(session.taskbar_identity)
         self._title.hide()

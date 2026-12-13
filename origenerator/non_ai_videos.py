@@ -211,21 +211,12 @@ def _take_the_place_of(db, keeper: dict, folded: dict) -> None:
     _put_in_folder(db, keeper, json.loads(folded["params_json"])[FOLDER_KEY])
 
 
-def put_in_the_folders_their_homes_name(db, homes: Iterable[Path]) -> int:
-    folder_at = {home: folder_of_what_is_filed_at(filed) for home in homes
-                 if (filed := library_layout.place_filed_at(home)) is not None}
-    return sum(_put_in_folder(db, row, folder_at[Path(video)])
-               for row in db.list_generations() if made_by_no_model(row)
-               for video in library_paths_in(row["output_files"]) if Path(video) in folder_at)
-
-
-def _put_in_folder(db, row: dict, folder: str) -> bool:
+def _put_in_folder(db, row: dict, folder: str) -> None:
     params, workflow_name = json.loads(row["params_json"]), non_ai_workflow(folder_named(folder))
     if row["workflow_name"] == workflow_name and PurePosixPath(params.get(FOLDER_KEY, "")).is_relative_to(folder):
-        return False
+        return
     db.set_workflow_name(row["prompt_id"], workflow_name)
     db.set_params_json(row["prompt_id"], json.dumps({**params, FOLDER_KEY: folder}))
-    return True
 
 
 def _the_copy_that_plays(entry: dict, enhanced_copies_in: Callable[[Path], dict[Path, Path]]) -> dict:

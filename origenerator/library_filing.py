@@ -4,7 +4,7 @@ import contextlib
 import os
 import threading
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path, PurePosixPath
 
 from app_support import flick_folder, library_layout
@@ -135,22 +135,13 @@ def made_as_down(lane: Path) -> Iterator[tuple[str, Path]]:
         yield stem_as_made(path) + path.suffix, path
 
 
-CopiesDownTheLanes = dict[str, list[tuple[Path, Path]]]
-
-
-def copies_by_the_name_each_was_made_under(lanes: Iterable[Path]) -> CopiesDownTheLanes:
-    copies = defaultdict(list)
-    for lane in lanes:
-        for made_as, copy in made_as_down(lane):
-            if copy.is_file():
-                copies[made_as].append((copy, Path(lane)))
-    return {made_as: sorted(worn) for made_as, worn in copies.items()}
-
-
 def copies_in_use_by_the_name_each_was_made_under(places: OutputPlaces) -> dict[str, list[Path]]:
-    worn = copies_by_the_name_each_was_made_under(where_a_filed_name_may_be_worn(places))
-    return {made_as: [copy for copy, lane in copies if not _held_in_a_trash(copy, lane)]
-            for made_as, copies in worn.items()}
+    copies = defaultdict(list)
+    for lane in where_a_filed_name_may_be_worn(places):
+        for made_as, copy in made_as_down(lane):
+            if copy.is_file() and not _held_in_a_trash(copy, Path(lane)):
+                copies[made_as].append(copy)
+    return {made_as: sorted(worn) for made_as, worn in copies.items()}
 
 
 def _held_in_a_trash(copy: Path, lane: Path) -> bool:

@@ -42,16 +42,6 @@ def _move_script(was: Path, now: Path, places: OutputPlaces) -> None:
             logger.warning("A moved video's script stayed at %s: %s", script, e)
 
 
-def followed_in_every_file_list(db, followed_in: Callable[[list], int]) -> int:
-    moved = 0
-    for row in db.list_generations():
-        updates, followed = followed_in_a_rows_file_lists(row, followed_in)
-        if updates:
-            db.update_generation(row["prompt_id"], **updates)
-            moved += followed
-    return moved
-
-
 def followed_in_a_rows_file_lists(row: dict, followed_in: Callable[[list], int]) -> tuple[dict[str, str], int]:
     updates, moved = {}, 0
     for column in FILE_LISTS:
@@ -65,4 +55,10 @@ def followed_in_a_rows_file_lists(row: dict, followed_in: Callable[[list], int])
 
 def relocate_moved_outputs(db, places: OutputPlaces) -> int:
     index = places.subfolders_by_filename()
-    return followed_in_every_file_list(db, lambda files: _followed(files, index, places))
+    moved = 0
+    for row in db.list_generations():
+        updates, followed = followed_in_a_rows_file_lists(row, lambda files: _followed(files, index, places))
+        if updates:
+            db.update_generation(row["prompt_id"], **updates)
+            moved += followed
+    return moved

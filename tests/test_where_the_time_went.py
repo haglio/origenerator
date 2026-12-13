@@ -63,11 +63,17 @@ def test_a_function_calling_itself_counts_once_a_look():
 
 
 def test_a_real_look_at_its_own_thread_finds_itself_looking():
-    looks = LooksAtAThread(threading.get_ident())
+    said = []
 
-    looks.look()
+    def look_at_itself():
+        looks = LooksAtAThread(threading.get_ident())
+        looks.look()
+        said.append(looks.said_in_one_line())
 
-    line = looks.said_in_one_line()
+    looking = threading.Thread(target=look_at_itself)
+    looking.start()
+    looking.join()
+    [line] = said
 
     assert line.startswith("1 looks at the thread, and how many found it inside each function: ")
     assert "where_the_time_went.look 1" in line

@@ -6,7 +6,7 @@ from funestra.hud_kinds import HudFacts, HudKind, slideshow_title
 from funestra.hud_title import IN_ORDER_LABELS, LATEST_LABEL
 from funestra.inclusion_pair import media_pair, orientation_pair
 from funestra.loop_cycle import SEED
-from funestra.satellite_hud import HudCell, HudModel, place_rects
+from funestra.satellite_hud import HudCell, HudModel, next_up_waits_for, place_rects
 
 from origenerator.gui.slideshow_set import thumb_of
 
@@ -83,5 +83,5 @@ def slideshow_hud_model(orientation: str, slideshow, placement: HudPlacement = U
         playing=shown.playing,
         active_loop=shown.loop,
         next_up=None if slideshow.following is None else _cell(slideshow.following, slideshow),
-        next_up_waits=facts.locked or bool(shown.loop),
+        next_up_waits=next_up_waits_for(locked=facts.locked, loop=shown.loop),
     )

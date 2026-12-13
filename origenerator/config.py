@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 from app_support import (
-    flick_folder,
     haglio_settings,
     kino_folder,
     library_folder_setting,
@@ -99,20 +98,9 @@ COMFYUI_DIR = LIBRARY_ROOT / "projects" / "ComfyUIApp" / "ComfyUI"
 LIBRARY_VIDEOS_DIR = LIBRARY_ROOT / "videos" / "videos"
 
 EVOLVER_AI_DIR = LIBRARY_VIDEOS_DIR / "2D" / "AI"
-NON_AI_DIR = LIBRARY_VIDEOS_DIR / "2D" / "non_AI"
-VIDEO_RECORDS_DIR = library_layout.Filing(LIBRARY_ROOT, haglio_settings.library_is_reorganized()).records
-EVOLVER_SOURCE = "origenerator"
+VIDEO_RECORDS_DIR = LIBRARY_ROOT / library_layout.METADATA
 KINO_DIR = kino_folder.kino_dir()
-KINO_UPSCALES_DIR = kino_folder.upscales_in(KINO_DIR)
-KINO_TRASH_DIR = kino_folder.trash_folder_in(KINO_DIR)
-GENAU_SOURCE = haglio_settings.value("genau_source")
 GENAU_DIR = Path(haglio_settings.value("genau_dir"))
-_GENAU_FLICKS = flick_folder.flicks_folder_in(GENAU_DIR)
-_GENAU_VR_FLICKS = None if _GENAU_FLICKS is None else flick_folder.vr_flicks_in(_GENAU_FLICKS)
-GENAU_FLICKS_NO_MODEL_MADE = () if _GENAU_FLICKS is None else (
-    flick_folder.non_ai_flicks_in(_GENAU_FLICKS), _GENAU_VR_FLICKS)
-VR_DIR = library_folder_setting.folder(haglio_settings.load(), "vr_videos_dir")
-VR_FOLDERS = tuple(folder for folder in (VR_DIR, _GENAU_VR_FLICKS) if folder is not None)
 
 OUTPUT_PLACES = replace(
     OutputPlaces.from_settings(haglio_settings.load(), comfyui_dir=COMFYUI_DIR, trash=TRASH_DIR,

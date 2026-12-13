@@ -11,7 +11,6 @@ from unittest.mock import MagicMock
 
 import pytest
 import shiboken6
-from app_support.kino_folder import upscale_in, upscales_in
 from app_support.local_time import when_words
 from app_support.threading_utils import wait_until
 from PIL import Image
@@ -58,7 +57,6 @@ from origenerator import export_lane as export_lane_module
 from origenerator.action_vocabulary import vocabulary
 from origenerator.box_breaks import BOX_BREAK
 from origenerator.comfyui_client import ComfyUIClient
-from origenerator.config import EVOLVER_SOURCE
 from origenerator.db import Database, NewGeneration, NewRequest
 from origenerator.db_requests import Turn
 from origenerator.fixes_being_chosen import Shown
@@ -117,6 +115,7 @@ from tests.conftest import _widgets_something_still_holds
 from tests.funscript_files import back_and_forth_actions, write_funscript
 from tests.gallery_view_support import _struck_and_lit, listed_workflows, offered_in_order
 from tests.inbox_support import InboxThatKeepsAList, handed_to_evolver
+from tests.library_items import file_an_item
 from tests.marked_words import words_shown
 from tests.qt_exec import faking_exec
 from tests.real_db import database_in, kept_on_disk
@@ -2042,13 +2041,9 @@ def _evolver_upscaled_video(db, monkeypatch, tmp_path, prompt_id="vid1"):
     video.parent.mkdir(parents=True)
     video.write_bytes(b"video")
     os.utime(video, _WELL_BEFORE_ITS_UPSCALE)
-    kino = tmp_path / "kino"
-    library = upscales_in(kino)
-    upscale = upscale_in(kino, "portrait", EVOLVER_SOURCE, prompt_id)
-    upscale.parent.mkdir(parents=True)
-    upscale.write_bytes(b"upscale")
+    upscale = file_an_item(tmp_path, "enhanced", f"{prompt_id}_topaz.mp4")
     monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
-    monkeypatch.setattr(library_views, "KINO_UPSCALES_DIR", library)
+    monkeypatch.setattr(library_views, "LIBRARY_ROOT", tmp_path)
     return _video_row(db, prompt_id), upscale
 
 

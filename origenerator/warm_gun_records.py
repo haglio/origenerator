@@ -6,70 +6,40 @@ import threading
 import uuid
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import NamedTuple
 
 from app_support import haglio_settings, library_plays
 from app_support.gallery_records import GalleryReading, size_labels
 from app_support.gallery_rows import made_here
-from app_support.kino_folder import is_ai_video
 from app_support.threading_utils import start_daemon_timer
 
 from origenerator import config, content
 from origenerator.evolver_export import PARTIAL_MARKER
-from origenerator.media import MediaType, VideoHeader, media_type_from_filename, video_header
-from origenerator.non_ai_videos import played_from_a_reorganized_library
+from origenerator.media import VideoHeader, video_header
+from origenerator.non_ai_videos import played_from
 
 FILE_NAME = "gallery_records.json"
 
 
-class PlayedFrom(NamedTuple):
-    library_root: Path
-    kino: Path
-    genau: Path
-
-    def ai_videos(self) -> Iterator[tuple[Path, bool]]:
-        for folder in (self.kino, self.genau):
-            for video in _videos_in(folder, self.library_root):
-                yield video, folder == self.genau
+def ai_videos_played_from(library: Path) -> Iterator[tuple[Path, bool]]:
+    _one_flick, many_flicks = content.genau_flick_words()
+    for video, filed in played_from(library):
+        if not library_plays.plays_as_it_was_made(filed):
+            yield video, filed.item_type == many_flicks
 
 
-class PlayedFromAReorganizedLibrary(NamedTuple):
-    library_root: Path
-
-    def ai_videos(self) -> Iterator[tuple[Path, bool]]:
-        _one_flick, many_flicks = content.genau_flick_words()
-        for video, filed in played_from_a_reorganized_library(self.library_root):
-            if not library_plays.plays_as_it_was_made(filed):
-                yield video, filed.item_type == many_flicks
-
-
-def records_for_the_phone(rows: list[dict], played_from: PlayedFrom | PlayedFromAReorganizedLibrary, *,
+def records_for_the_phone(rows: list[dict], library: Path, *,
                           measured: Callable[[Path, dict, bool], dict]) -> dict[str, dict]:
     reading = GalleryReading(rows)
     records, measured_rows = {}, {}
-    for video, genau in played_from.ai_videos():
+    for video, genau in ai_videos_played_from(library):
         row = reading.row_of(video)
         if row is None:
             continue
         row = measured_rows[row["prompt_id"]] = measured(
             video, measured_rows.get(row["prompt_id"], row), genau)
-        records[video.relative_to(played_from.library_root).as_posix()] = reading.record_of(
+        records[video.relative_to(library).as_posix()] = reading.record_of(
             row, where=video, genau=genau)
     return records
-
-
-def _videos_in(folder: Path, library_root: Path) -> Iterator[Path]:
-    for video in sorted(_files_under(folder)):
-        if (media_type_from_filename(video.name) == MediaType.VIDEO
-                and PARTIAL_MARKER not in video.name
-                and is_ai_video(video.relative_to(library_root))):
-            yield video
-
-
-def _files_under(folder: Path) -> Iterator[Path]:
-    for where, _folders, files in os.walk(folder):
-        for name in files:
-            yield Path(where) / name
 
 
 def _timer(seconds: float, work: Callable[[], object]) -> Callable[[], None]:
@@ -79,10 +49,10 @@ def _timer(seconds: float, work: Callable[[], object]) -> Callable[[], None]:
 class PhoneRecords:
     QUIET_SECONDS = 30.0
 
-    def __init__(self, db, *, write_to: Path | None, played_from: PlayedFrom,
+    def __init__(self, db, *, write_to: Path | None, library: Path,
                  later: Callable[[float, Callable], Callable[[], None]] = _timer,
                  measure: Callable[[Path], VideoHeader | None] = video_header) -> None:
-        self._db, self._write_to, self._played_from = db, write_to, played_from
+        self._db, self._write_to, self._library = db, write_to, library
         self._later, self._measure = later, measure
         self._writing = threading.Lock()
         self._cancel_the_wait: Callable[[], None] = lambda: None
@@ -91,10 +61,8 @@ class PhoneRecords:
     @classmethod
     def of_this_library(cls, db, *, preview: bool, **timing) -> PhoneRecords:
         warm_guns_data = Path(haglio_settings.value("warm_gun_journal_dir"))
-        reorganized = config.OUTPUT_PLACES.reorganized_library
         return cls(db, write_to=None if preview or not warm_guns_data.is_dir() else warm_guns_data / FILE_NAME,
-                   played_from=PlayedFrom(config.LIBRARY_ROOT, config.KINO_UPSCALES_DIR, config.GENAU_DIR)
-                   if reorganized is None else PlayedFromAReorganizedLibrary(reorganized), **timing)
+                   library=config.LIBRARY_ROOT, **timing)
 
     def watch(self) -> None:
         if self._write_to is None:
@@ -112,7 +80,7 @@ class PhoneRecords:
         if self._write_to is None:
             return 0
         with self._writing:
-            records = records_for_the_phone(self._db.list_generations(), self._played_from,
+            records = records_for_the_phone(self._db.list_generations(), self._library,
                                             measured=self._measured)
             self._write_to.parent.mkdir(parents=True, exist_ok=True)
             partial = self._write_to.with_name(self._write_to.stem + self._partial)

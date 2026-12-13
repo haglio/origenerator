@@ -36,7 +36,6 @@ from origenerator.gui.panes import PaneSplitter
 from origenerator.gui.slideshow_clip_seconds import STEP_S as CLIP_SECONDS_STEP_S
 from origenerator.gui.slideshow_hud import slideshow_hud_model
 from origenerator.slideshow_buttons import answer
-from origenerator.trash import Genau
 from origenerator.voice.app_commands import AppCommand
 from origenerator.voice.commands import CollectionCommand, SurfaceCommand
 from origenerator.workflows import WORKFLOW_REGISTRY
@@ -573,10 +572,10 @@ def test_a_double_click_on_a_non_ai_video_in_a_session_plays_it_on_the_main_fune
     assert not any(view.slideshows._region_slideshows.values())
 
 
-def _non_ai_row(prompt_id: str, video) -> dict:
-    return {**_image(prompt_id, "", 50, 1), "workflow_name": non_ai_workflow("sample full"),
+def _non_ai_row(prompt_id: str, video, folder: str = "sample/full") -> dict:
+    return {**_image(prompt_id, "", 50, 1), "workflow_name": non_ai_workflow(folder.replace("/", " ")),
             "source": "non_ai", "workflow_version": "non_ai",
-            "params_json": json.dumps({"folder": "sample/full"}),
+            "params_json": json.dumps({"folder": folder}),
             "output_files": json.dumps([{"filename": video.name, "library_path": str(video)}])}
 
 
@@ -622,14 +621,12 @@ def test_a_double_click_on_a_non_ai_videos_preview_in_a_session_plays_it_on_the_
     assert not any(view.slideshows._region_slideshows.values())
 
 
-def test_a_double_click_on_one_of_genaus_videos_in_a_session_plays_it_in_genau(qtbot, tmp_path):
-    genau = Genau(tmp_path / "genau" / "kept")
-    video = genau.flicks / "2D" / "non_AI" / "video one.mp4"
-    view = GalleryView(database_of([_non_ai_row("n1", video)]),
+def test_a_double_click_on_a_flick_no_model_made_in_a_session_plays_it_in_genau(qtbot, tmp_path):
+    video = tmp_path / "video one.mp4"
+    view = GalleryView(database_of([_non_ai_row("n1", video, "genaumacher/sample")]),
                        fun_time=_session_with_dashboard(tmp_path))
     qtbot.addWidget(view)
     view.refresh()
-    view.slideshows._genau = genau
 
     view._gallery_pane.slideshow_requested.emit("n1")
 

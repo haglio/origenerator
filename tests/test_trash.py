@@ -233,16 +233,6 @@ def test_the_names_the_trash_holds_are_read_from_its_listing(tmp_path, monkeypat
     assert asked_dir == []
 
 
-def test_genaus_videos_are_read_from_its_folders_listing(tmp_path, monkeypatch):
-    genau = trash_mod.Genau(tmp_path / "flicks")
-    for n in range(4):
-        _file(tmp_path / "flicks" / "loops" / f"clip {n}.mp4")
-    asked = _asked_of_each(monkeypatch, "is_file", tmp_path / "flicks")
-
-    assert len(genau.videos()) == 4
-    assert asked == []
-
-
 FILED = "videos/2D/portrait/AI/origenerator/example_workflow"
 
 
@@ -318,7 +308,7 @@ def test_purging_an_item_deleted_where_it_lies_deletes_it(tmp_path):
 
 def test_a_number_held_in_the_library_s_trash_is_not_given_out_again(tmp_path):
     video = _filed_in(tmp_path, "items/originals", "made_00001_.mp4")
-    trash = Trash(tmp_path / "app_trash", reorganized_library=tmp_path)
+    trash = Trash(tmp_path / "app_trash", library=tmp_path)
 
     trash.store([video])
 
@@ -329,7 +319,7 @@ def test_a_number_held_in_the_trash_in_pcloud_is_not_given_out_again_either(tmp_
     in_pcloud = give_the_trash_a_place_in_pcloud(tmp_path, monkeypatch)
     _filed_in(in_pcloud, "items/trash", "made_00001_.mp4")
 
-    assert Trash(tmp_path / "app_trash", reorganized_library=tmp_path).held_names() == {"made_00001_.mp4"}
+    assert Trash(tmp_path / "app_trash", library=tmp_path).held_names() == {"made_00001_.mp4"}
 
 
 def _with_all_that_is_kept_for_it(tmp_path):

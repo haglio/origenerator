@@ -24,7 +24,6 @@ from PySide6.QtWidgets import (
 )
 
 from origenerator import (
-    config,
     gallery,
     trash_collection,
 )
@@ -1440,15 +1439,6 @@ def test_trashing_an_item_with_no_row_from_a_slideshow_does_nothing(qtbot):
     assert actions.purged == [], (
         "the only delete left in the Trash is the permanent one, which is asked for from the tile and "
         "confirmed, never done on a keystroke")
-
-
-def test_no_gallery_the_suite_builds_reaches_the_libraries_kino(qtbot):
-    view = GalleryView(database_of([]))
-    qtbot.addWidget(view)
-
-    kino = view._edits._environment.kino
-    assert not kino.library.is_relative_to(config.LIBRARY_ROOT)
-    assert not kino.trash.is_relative_to(config.LIBRARY_ROOT)
 
 
 class _PointerWatchingActions(FakeActions):

@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from origenerator import config
 from origenerator.genau_flicks import (
     AS_GENAU_STARTS,
     NO_FILTER,
@@ -30,11 +29,8 @@ def test_genau_lists_every_flick_newest_first_and_nothing_else():
     assert _ids(flicks_of(library, NO_FILTER)) == ["new", "old"]
 
 
-def test_genau_lists_the_flicks_no_model_made_among_the_ones_made_here(tmp_path, monkeypatch):
-    genau = tmp_path / "videos" / "sample app"
-    monkeypatch.setattr(config, "GENAU_DIR", genau)
-    monkeypatch.setattr(config, "GENAU_FLICKS_NO_MODEL_MADE", (genau / "flicks" / "2D" / "non_AI",))
-    cut_by_hand = dict(_row("cut by hand", workflow=non_ai_workflow("sample app flicks"),
+def test_genau_lists_the_flicks_no_model_made_among_the_ones_made_here():
+    cut_by_hand = dict(_row("cut by hand", workflow=non_ai_workflow("genaumacher sample"),
                             source="non_ai"),
                        output_files=json.dumps([{"filename": "video one.mp4"}]))
     library = _Library([_row("made here"), cut_by_hand])

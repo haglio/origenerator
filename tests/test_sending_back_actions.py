@@ -9,6 +9,7 @@ from origenerator.item_actions import ItemActions, actions_of
 from origenerator.media import MediaType
 from origenerator.sent_back import SentBack, send_back
 from origenerator.slideshow import Slide
+from tests.library_items import item_place
 
 
 class _Gallery:
@@ -48,7 +49,8 @@ def _a_video(db, *, image=None, video=None, **params) -> Slide:
 
 
 def _a_sites_video(tmp_path, db, *, video=None) -> Slide:
-    played = tmp_path / "kino" / "portrait" / "example_site" / "scene one_topaz.mp4"
+    played = item_place(tmp_path, "enhanced", "scene one_topaz.mp4", category="external_site",
+                        subcategory="example_site")
     _a_finished(db, "o1", "wan22_i2v", {"filename": played.name, "library_path": str(played)},
                 source=GenerationSource.OUTSIDE)
     db.set_action("o1", "alpha")

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from app_support import haglio_settings
 
 from origenerator import config, osr2
@@ -59,11 +57,5 @@ class TestWhichPathsMovedAndWhichDidNot:
 
 
 class TestSharedValuesSpelledOut:
-
     def test_the_shared_osr2_state_lives_in_fun_times_checkout(self):
         assert config.project_dir("fun_time") / "state" == osr2.SHARED_STATE_DIR
-
-    def test_evolver_files_its_upscales_in_the_kino_folder_all_of_haglio_shares(self):
-        kino = Path(haglio_settings.value("kino_dir"))
-
-        assert (kino / "2D" / "AI", kino / "trash") == (config.KINO_UPSCALES_DIR, config.KINO_TRASH_DIR)

@@ -18,12 +18,11 @@ from origenerator.gallery import enhancement_versions, is_enhanced_row
 from origenerator.gallery_edits import (
     GalleryEdits,
     GalleryEnvironment,
-    where_other_versions_are_kept,
 )
 from origenerator.output_places import OutputPlaces
-from origenerator.trash import Genau, KeptBesideItsTrash, Kino, TheLibrarysStages, Trash
+from origenerator.trash import Trash
 from origenerator.trash_collection import trash_items
-from origenerator.workflows.non_ai import non_ai_workflow
+from tests.library_items import file_an_item, item_place, library_places
 
 
 def _completed_row(db, output_dir, pid, file, *, thumb_dir=None):
@@ -802,168 +801,90 @@ class TestTheFoldersItWasGiven:
         assert actions.thumb_dir is None
 
 
-def _site_video_actions(tmp_path):
-    db = Database(tmp_path / "test.db")
-    kino = Kino(library=tmp_path / "upscaled", trash=tmp_path / "kino trash", own_source="origenerator")
-    kino_trash = kino.trash
-    actions = GalleryEdits(db, OutputPlaces.in_one_folder(tmp_path / "output"),
-                           Trash(tmp_path / "trash"), environment=GalleryEnvironment(kino=kino))
-    video = kino.library / "landscape" / "sample site" / "video one.mp4"
-    video.parent.mkdir(parents=True)
-    video.write_bytes(b"site video")
+def _library_actions(tmp_path) -> tuple[GalleryEdits, Database]:
+    db, places = Database(tmp_path / "test.db"), library_places(tmp_path)
+    return GalleryEdits(db, places, Trash.of(places)), db
+
+
+def _item_kept_at(db, video: Path) -> None:
     db.insert_generation(NewGeneration(
         prompt_id="v1", workflow_name="outside_video", workflow_version="outside",
         params_json="{}", workflow_json="{}",
     ))
     db.update_generation("v1", status="completed", output_files=json.dumps(
         [{"filename": video.name, "library_path": str(video)}]))
-    return actions, db, video, kino_trash
 
 
-def test_sending_a_site_video_to_trash_takes_it_out_of_kino(tmp_path):
-    actions, db, video, kino_trash = _site_video_actions(tmp_path)
+A_SITES = {"category": "external_site", "subcategory": "example_site"}
+
+
+def _site_video_actions(tmp_path) -> tuple[GalleryEdits, Database, Path, Path]:
+    actions, db = _library_actions(tmp_path)
+    file_an_item(tmp_path / "library", "originals", "video one.mp4", holding=b"as the site made it", **A_SITES)
+    video = file_an_item(tmp_path / "library", "enhanced", "video one_topaz.mp4", holding=b"site video", **A_SITES)
+    _item_kept_at(db, video)
+    return actions, db, video, item_place(tmp_path / "library", "trash", video.name, **A_SITES)
+
+
+@pytest.mark.parametrize(("stage", "where"), [
+    ("enhanced", A_SITES),
+    ("originals", {"intelligence": "non_AI", "category": "full"}),
+    ("originals", {"intelligence": "non_AI", "category": "genaumacher", "item_type": "flicks"}),
+    ("originals", {"intelligence": "non_AI", "category": "full", "presentation": "VR", "shape": "equirect_180_sbs"}),
+], ids=["a site's", "a Non-AI one", "a flick", "a VR one"])
+def test_a_video_made_elsewhere_goes_to_the_librarys_trash_until_it_is_put_back(tmp_path, stage, where):
+    actions, db = _library_actions(tmp_path)
+    video = file_an_item(tmp_path / "library", stage, "video one_topaz.mp4", holding=b"a video", **where)
+    _item_kept_at(db, video)
+    waits_at = item_place(tmp_path / "library", "trash", video.name, **where)
 
     actions.delete_rows([db.get_generation("v1")])
-
-    assert not video.exists()
-    assert (kino_trash / "video one.mp4").read_bytes() == b"site video"
-
-
-def test_a_non_ai_video_sent_to_trash_leaves_the_folder_kino_plays_it_from_until_it_is_put_back(
-        tmp_path):
-    db = Database(tmp_path / "test.db")
-    kino = Kino(library=tmp_path / "upscaled", trash=tmp_path / "kino trash",
-                own_source="origenerator", non_ai=tmp_path / "non_AI")
-    actions = GalleryEdits(db, OutputPlaces.in_one_folder(tmp_path / "output"),
-                           Trash(tmp_path / "trash"), environment=GalleryEnvironment(kino=kino))
-    video = kino.non_ai / "sample" / "full" / "video one.mp4"
-    video.parent.mkdir(parents=True)
-    video.write_bytes(b"non-ai video")
-    db.insert_generation(NewGeneration(
-        prompt_id="n1", workflow_name=non_ai_workflow("sample full"), workflow_version="non_ai",
-        params_json="{}", workflow_json="{}"))
-    db.update_generation("n1", status="completed", output_files=json.dumps(
-        [{"filename": video.name, "library_path": str(video)}]))
-
-    actions.delete_rows([db.get_generation("n1")])
-    in_the_trash = (video.exists(), (kino.trash / "video one.mp4").read_bytes())
-    actions.undo()
-
-    assert (in_the_trash, video.read_bytes()) == ((False, b"non-ai video"), b"non-ai video")
-
-
-def _non_ai_item(db, video) -> None:
-    video.parent.mkdir(parents=True)
-    video.write_bytes(b"non-ai video")
-    db.insert_generation(NewGeneration(
-        prompt_id="n1", workflow_name=non_ai_workflow("sample full"), workflow_version="non_ai",
-        params_json="{}", workflow_json="{}"))
-    db.update_generation("n1", status="completed", output_files=json.dumps(
-        [{"filename": video.name, "library_path": str(video)}]))
-
-
-def _deleted_then_put_back(actions, db, video, waits_at) -> tuple:
-    actions.delete_rows([db.get_generation("n1")])
     in_the_trash = (video.exists(), waits_at.read_bytes())
     actions.undo()
-    return in_the_trash, video.read_bytes(), waits_at.exists()
+
+    assert (in_the_trash, video.read_bytes(), waits_at.exists()) == ((False, b"a video"), b"a video", False)
 
 
-def test_a_flick_no_model_made_sent_to_trash_goes_to_genaus_trash_until_it_is_put_back(tmp_path):
-    db = Database(tmp_path / "test.db")
-    genau = Genau(tmp_path / "genau" / "flicks")
-    actions = GalleryEdits(db, OutputPlaces.in_one_folder(tmp_path / "output"),
-                           Trash(tmp_path / "trash"), environment=GalleryEnvironment(genau=genau))
-    video = genau.flicks / "2D" / "non_AI" / "video one.mp4"
-    _non_ai_item(db, video)
+def test_the_original_of_a_deleted_enhanced_video_goes_with_it_and_comes_back_with_it(tmp_path):
+    actions, db, video, _waits_at = _site_video_actions(tmp_path)
+    original = item_place(tmp_path / "library", "originals", "video one.mp4", **A_SITES)
 
-    assert _deleted_then_put_back(
-        actions, db, video, tmp_path / "genau" / "trash" / "2D" / "non_AI" / "video one.mp4") == (
-        (False, b"non-ai video"), b"non-ai video", False)
-
-
-def test_a_vr_video_sent_to_trash_goes_to_the_trash_beside_its_folder_until_it_is_put_back(
-        tmp_path):
-    db = Database(tmp_path / "test.db")
-    vr = KeptBesideItsTrash(tmp_path / "another drive" / "VR" / "finished")
-    actions = GalleryEdits(db, OutputPlaces.in_one_folder(tmp_path / "output"),
-                           Trash(tmp_path / "trash"), environment=GalleryEnvironment(vr=vr))
-    video = vr.folder / "video one.mp4"
-    _non_ai_item(db, video)
-
-    assert _deleted_then_put_back(
-        actions, db, video, tmp_path / "another drive" / "VR" / "trash" / "video one.mp4") == (
-        (False, b"non-ai video"), b"non-ai video", False)
-
-
-def test_undoing_a_site_videos_trash_puts_it_back_in_kino(tmp_path):
-    actions, db, video, kino_trash = _site_video_actions(tmp_path)
     actions.delete_rows([db.get_generation("v1")])
+    left = original.exists()
+    actions.restore_deleted(["v1"])
 
-    actions.undo()
-
-    assert video.read_bytes() == b"site video"
-    assert not (kino_trash / "video one.mp4").exists()
+    assert (left, original.read_bytes(), video.read_bytes()) == (False, b"as the site made it", b"site video")
 
 
-def test_restoring_a_site_video_from_trash_puts_it_back_in_kino(tmp_path):
-    actions, db, video, _kino_trash = _site_video_actions(tmp_path)
+def test_a_video_put_back_meanwhile_stays_where_it_was_put(tmp_path):
+    actions, db, video, waits_at = _site_video_actions(tmp_path)
     actions.delete_rows([db.get_generation("v1")])
+    waits_at.replace(video)
 
     actions.restore_deleted(["v1"])
 
     assert video.read_bytes() == b"site video"
 
 
-def test_a_site_video_kino_put_back_meanwhile_stays_where_kino_put_it(tmp_path):
-    actions, db, video, kino_trash = _site_video_actions(tmp_path)
-    actions.delete_rows([db.get_generation("v1")])
-    (kino_trash / "video one.mp4").replace(video)
-
-    actions.restore_deleted(["v1"])
-
-    assert video.read_bytes() == b"site video"
-
-
-def test_a_site_video_whose_name_kinos_trash_already_holds_leaves_kino_beside_the_one_there(tmp_path):
-    actions, db, video, kino_trash = _site_video_actions(tmp_path)
-    kino_trash.mkdir()
-    (kino_trash / "video one.mp4").write_bytes(b"another video")
-
-    actions.delete_rows([db.get_generation("v1")])
-
-    assert not video.exists()
-    assert (kino_trash / "video one.mp4").read_bytes() == b"another video"
-
-
-def test_a_file_outside_kinos_library_stays_where_it_is(tmp_path):
-    db = Database(tmp_path / "test.db")
-    kino = Kino(library=tmp_path / "upscaled", trash=tmp_path / "kino trash", own_source="origenerator")
-    actions = GalleryEdits(db, OutputPlaces.in_one_folder(tmp_path / "output"),
-                           Trash(tmp_path / "trash"), environment=GalleryEnvironment(kino=kino))
+def test_a_file_outside_the_library_stays_where_it_is(tmp_path):
+    actions, db = _library_actions(tmp_path)
     elsewhere = tmp_path / "elsewhere" / "video one.mp4"
     elsewhere.parent.mkdir(parents=True)
     elsewhere.write_bytes(b"site video")
-    db.insert_generation(NewGeneration(
-        prompt_id="v1", workflow_name="outside_video", workflow_version="outside",
-        params_json="{}", workflow_json="{}",
-    ))
-    db.update_generation("v1", status="completed", output_files=json.dumps(
-        [{"filename": elsewhere.name, "library_path": str(elsewhere)}]))
+    _item_kept_at(db, elsewhere)
 
     actions.delete_rows([db.get_generation("v1")])
 
     assert elsewhere.read_bytes() == b"site video"
 
 
-def test_a_site_video_kino_will_not_let_go_of_stays_in_kino_and_still_leaves_the_gallery(
-        tmp_path, monkeypatch):
-    actions, db, video, _kino_trash = _site_video_actions(tmp_path)
+def test_a_video_another_program_holds_open_stays_where_it_is_and_still_leaves_the_gallery(tmp_path, monkeypatch):
+    actions, db, video, _waits_at = _site_video_actions(tmp_path)
 
     def held_open(*_args, **_kwargs):
         raise PermissionError("in use")
 
-    monkeypatch.setattr("origenerator.trash._move", held_open)
+    monkeypatch.setattr(trash_mod.library_trash, "to_the_trash", held_open)
 
     actions.delete_rows([db.get_generation("v1")])
 
@@ -971,58 +892,18 @@ def test_a_site_video_kino_will_not_let_go_of_stays_in_kino_and_still_leaves_the
     assert db.get_generation("v1") is None
 
 
-def _own_video_actions(tmp_path):
-    db = Database(tmp_path / "test.db")
-    kino = Kino(library=tmp_path / "upscaled", trash=tmp_path / "kino trash", own_source="origenerator")
-    output_dir = tmp_path / "output"
-    actions = GalleryEdits(db, OutputPlaces.in_one_folder(output_dir),
-                           Trash(tmp_path / "trash"), environment=GalleryEnvironment(kino=kino))
-    _completed_row(db, output_dir, "v1", "wan22_i2v_00007_.mp4")
-    upscale = kino.library / "portrait" / "origenerator" / "wan22_i2v_00007__topaz.mp4"
-    upscale.parent.mkdir(parents=True)
-    upscale.write_bytes(b"upscale")
-    return actions, db, upscale, kino.trash
-
-
-def test_sending_a_video_this_app_made_to_trash_takes_its_upscale_out_of_kino(tmp_path):
-    actions, db, upscale, kino_trash = _own_video_actions(tmp_path)
-
-    actions.delete_rows([db.get_generation("v1")])
-
-    assert not upscale.exists()
-    assert (kino_trash / upscale.name).read_bytes() == b"upscale"
-
-
-def test_restoring_a_video_this_app_made_puts_its_upscale_back_in_kino(tmp_path):
-    actions, db, upscale, _kino_trash = _own_video_actions(tmp_path)
-    actions.delete_rows([db.get_generation("v1")])
-
-    actions.restore_deleted(["v1"])
-
-    assert upscale.read_bytes() == b"upscale"
-
-
-def test_a_kino_copy_sent_to_trash_sends_its_whole_gallery_entry_there(tmp_path):
-    actions, db, video, kino_trash = _site_video_actions(tmp_path)
+def test_a_video_sent_to_trash_by_its_file_sends_its_whole_gallery_entry_there(tmp_path):
+    actions, db, video, waits_at = _site_video_actions(tmp_path)
 
     actions.trash_file(video)
 
     assert db.get_generation("v1") is None
     assert [record["prompt_id"] for record in db.list_trashed()] == ["v1"]
-    assert (kino_trash / video.name).read_bytes() == b"site video"
+    assert waits_at.read_bytes() == b"site video"
 
 
-def test_an_upscale_sent_to_trash_sends_the_generation_it_copies_there(tmp_path):
-    actions, db, upscale, kino_trash = _own_video_actions(tmp_path)
-
-    actions.trash_file(upscale)
-
-    assert db.get_generation("v1") is None
-    assert (kino_trash / upscale.name).read_bytes() == b"upscale"
-
-
-def test_a_file_outside_kino_the_gallery_has_no_entry_for_stays_where_it_is(tmp_path):
-    actions, _db, _video, _kino_trash = _site_video_actions(tmp_path)
+def test_a_file_the_gallery_has_no_entry_for_stays_where_it_is(tmp_path):
+    actions, _db, _video, _waits_at = _site_video_actions(tmp_path)
     elsewhere = tmp_path / "elsewhere" / "video two.mp4"
     elsewhere.parent.mkdir()
     elsewhere.write_bytes(b"another video")
@@ -1030,20 +911,6 @@ def test_a_file_outside_kino_the_gallery_has_no_entry_for_stays_where_it_is(tmp_
     actions.trash_file(elsewhere)
 
     assert elsewhere.read_bytes() == b"another video"
-
-
-def test_a_renamed_copy_of_an_upscale_sent_to_trash_leaves_kino_with_its_generation(tmp_path):
-    actions, _db, upscale, kino_trash = _own_video_actions(tmp_path)
-    copy = upscale.with_name("wan22_i2v_00007__topaz (1).mp4")
-    upscale.rename(copy)
-
-    actions.trash_file(copy)
-    left = not copy.exists()
-    actions.restore_deleted(["v1"])
-
-    assert left
-    assert copy.read_bytes() == b"upscale"
-    assert not (kino_trash / copy.name).exists()
 
 
 def test_deleting_many_items_and_undoing_it_each_tell_the_gallery_once(tmp_path):
@@ -1063,12 +930,9 @@ def test_deleting_many_items_and_undoing_it_each_tell_the_gallery_once(tmp_path)
 _FILED = "videos/2D/portrait/AI/origenerator/example_workflow"
 
 
-def _a_video_filed_in_a_reorganized_library(tmp_path):
+def _a_video_made_here(tmp_path):
     library = tmp_path / "library"
-    db = Database(tmp_path / "test.db")
-    places = replace(OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash"), reorganized_library=library)
-    actions = GalleryEdits(db, places, Trash.of(places), environment=GalleryEnvironment(
-        library=TheLibrarysStages(library, own_source="origenerator")))
+    actions, db = _library_actions(tmp_path)
     _completed_row(db, library, "v1", f"items/originals/{_FILED}/wan22_i2v_00007_.mp4")
     others = [library / "items/enhanced" / _FILED / "wan22_i2v_00007__topaz.mp4",
               library / "items/inbox" / _FILED.replace("portrait", "unspecified_geometry") / "wan22_i2v_00007_.mp4"]
@@ -1080,7 +944,7 @@ def _a_video_filed_in_a_reorganized_library(tmp_path):
 
 def test_a_deleted_video_goes_to_the_library_s_trash_with_its_enhanced_version_and_the_app_holds_its_sent_copy(
         tmp_path):
-    actions, db, library, others = _a_video_filed_in_a_reorganized_library(tmp_path)
+    actions, db, library, others = _a_video_made_here(tmp_path)
     record_of_the_copy = library / "metadata/inbox" / others[1].relative_to(library / "items/inbox").with_suffix(".json")
     record_of_the_copy.parent.mkdir(parents=True)
     record_of_the_copy.write_text("{}", encoding="utf-8")
@@ -1101,7 +965,7 @@ def test_a_deleted_video_goes_to_the_library_s_trash_with_its_enhanced_version_a
 ])
 def test_a_deleted_video_takes_an_enhanced_version_made_from_its_copy_with_or_without_sound(
         tmp_path, listed_as, enhanced_as):
-    actions, db, library, (enhanced, sent) = _a_video_filed_in_a_reorganized_library(tmp_path)
+    actions, db, library, (enhanced, sent) = _a_video_made_here(tmp_path)
     sent.unlink()
     enhanced.rename(enhanced.with_name(enhanced_as))
     _completed_row(db, library, "v2", f"items/originals/{_FILED}/{listed_as}")
@@ -1113,7 +977,7 @@ def test_a_deleted_video_takes_an_enhanced_version_made_from_its_copy_with_or_wi
 
 
 def test_restoring_it_puts_every_version_back_in_the_stage_it_was_in(tmp_path):
-    actions, db, library, others = _a_video_filed_in_a_reorganized_library(tmp_path)
+    actions, db, library, others = _a_video_made_here(tmp_path)
     actions.delete_rows([db.get_generation("v1")])
 
     actions.restore_deleted(["v1"])
@@ -1122,72 +986,64 @@ def test_restoring_it_puts_every_version_back_in_the_stage_it_was_in(tmp_path):
     assert (library / "items/originals" / _FILED / "wan22_i2v_00007_.mp4").is_file()
 
 
-_VR = "videos/VR/equirect_180_sbs/non_AI/full/a_site"
+_A_VR_ONE = {"intelligence": "non_AI", "category": "full", "presentation": "VR", "shape": "equirect_180_sbs"}
 
 
 def _a_vr_video_linked_to_pcloud(tmp_path, monkeypatch, *, delete_for_good=None):
     library = tmp_path / "library"
     in_pcloud = give_the_trash_a_place_in_pcloud(library, monkeypatch)
     link_the_vr_videos_to_pcloud(library)
-    db = Database(tmp_path / "test.db")
-    places = replace(OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash"), reorganized_library=library)
-    actions = GalleryEdits(db, places, Trash.of(places), environment=GalleryEnvironment(
-        library=TheLibrarysStages(library, own_source="origenerator"), delete_for_good=delete_for_good))
-    video = library / "items/originals" / _VR / "video one.mp4"
-    _non_ai_item(db, video)
-    return actions, db, video, in_pcloud / "items/trash" / _VR / "video one.mp4"
+    db, places = Database(tmp_path / "test.db"), library_places(tmp_path)
+    actions = GalleryEdits(db, places, Trash.of(places),
+                           environment=GalleryEnvironment(delete_for_good=delete_for_good))
+    video = file_an_item(library, "originals", "video one.mp4", holding=b"a headset video", **_A_VR_ONE)
+    _item_kept_at(db, video)
+    in_the_trash = item_place(library, "trash", video.name, **_A_VR_ONE)
+    return actions, db, video, in_pcloud / in_the_trash.relative_to(library)
 
 
 def test_a_vr_video_linked_to_pcloud_is_deleted_and_restored_like_any_other(tmp_path, monkeypatch):
-    actions, db, video, trashed = _a_vr_video_linked_to_pcloud(tmp_path, monkeypatch)
+    actions, db, video, waits_at = _a_vr_video_linked_to_pcloud(tmp_path, monkeypatch)
 
-    assert _deleted_then_put_back(actions, db, video, trashed) == ((False, b"non-ai video"), b"non-ai video", False)
+    actions.delete_rows([db.get_generation("v1")])
+    in_the_trash = (video.exists(), waits_at.read_bytes())
+    actions.undo()
 
-
-def test_the_original_of_a_deleted_enhanced_video_made_elsewhere_goes_with_it_and_comes_back_with_it(tmp_path):
-    site = "videos/2D/portrait/AI/external_site/a_site"
-    library = tmp_path / "library"
-    db = Database(tmp_path / "test.db")
-    places = replace(OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash"), reorganized_library=library)
-    actions = GalleryEdits(db, places, Trash.of(places), environment=GalleryEnvironment(
-        library=TheLibrarysStages(library, own_source="origenerator")))
-    original = library / "items/originals" / site / "video one.mp4"
-    original.parent.mkdir(parents=True)
-    original.write_bytes(b"as the site made it")
-    enhanced = library / "items/enhanced" / site / "video one_topaz.mp4"
-    _non_ai_item(db, enhanced)
-
-    actions.delete_rows([db.get_generation("n1")])
-    left = (original.exists(), enhanced.exists())
-    actions.restore_deleted(["n1"])
-
-    assert (left, original.read_bytes(), enhanced.read_bytes()) == (
-        (False, False), b"as the site made it", b"non-ai video")
+    assert (in_the_trash, video.read_bytes(), waits_at.exists()) == (
+        (False, b"a headset video"), b"a headset video", False)
 
 
 def test_a_vr_video_linked_to_pcloud_is_handed_to_evolver_to_delete_for_good_like_any_other(tmp_path, monkeypatch):
     handed = []
-    actions, db, video, trashed = _a_vr_video_linked_to_pcloud(tmp_path, monkeypatch, delete_for_good=handed.extend)
-    actions.delete_rows([db.get_generation("n1")])
+    actions, db, video, waits_at = _a_vr_video_linked_to_pcloud(tmp_path, monkeypatch, delete_for_good=handed.extend)
+    actions.delete_rows([db.get_generation("v1")])
 
-    actions.purge_deleted(["n1"])
+    actions.purge_deleted(["v1"])
 
-    assert (video.exists(), handed) == (False, [trashed])
-
-
-def test_other_versions_are_kept_in_the_library_s_stages_once_it_is_reorganized_and_by_kino_and_genau_until_then(
-        tmp_path):
-    today = OutputPlaces.in_one_folder(tmp_path / "output")
-    kino = Kino(library=tmp_path / "upscaled", trash=tmp_path / "kino trash", own_source="origenerator")
-    asked = {"kino": kino, "genau": None, "vr": None}
-
-    assert where_other_versions_are_kept(today, **asked) == asked
-    assert where_other_versions_are_kept(replace(today, reorganized_library=tmp_path / "library"), **asked) == {
-        "library": TheLibrarysStages(tmp_path / "library", own_source="origenerator")}
+    assert (video.exists(), handed) == (False, [waits_at])
 
 
-def test_restoring_on_a_reorganized_library_brings_an_item_trashed_before_it_to_the_home_a_new_one_would_get(
-        tmp_path):
+def test_an_enhanced_version_sent_to_trash_sends_the_generation_it_was_made_from_there(tmp_path):
+    actions, db, library, (enhanced, _sent) = _a_video_made_here(tmp_path)
+
+    actions.trash_file(enhanced)
+
+    assert db.get_generation("v1") is None
+    assert (library / "items/trash" / _FILED / enhanced.name).read_bytes() == b"enhanced"
+
+
+def test_a_renamed_copy_of_an_enhanced_version_sent_to_trash_goes_and_comes_back_with_its_generation(tmp_path):
+    actions, _db, _library, (enhanced, _sent) = _a_video_made_here(tmp_path)
+    copy = enhanced.rename(enhanced.with_name("wan22_i2v_00007__topaz (1).mp4"))
+
+    actions.trash_file(copy)
+    left = not copy.exists()
+    actions.restore_deleted(["v1"])
+
+    assert (left, copy.read_bytes()) == (True, b"enhanced")
+
+
+def test_restoring_brings_an_item_trashed_before_items_had_homes_to_the_home_a_new_one_would_get(tmp_path):
     db = Database(tmp_path / "test.db")
     db.insert_generation(NewGeneration(prompt_id="p1", workflow_name="sdxl_t2i", workflow_version="v1",
                                        params_json="{}", workflow_json="{}"))

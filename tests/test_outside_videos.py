@@ -5,7 +5,6 @@ import os
 import re
 import sqlite3
 from contextlib import closing
-from dataclasses import replace
 from pathlib import Path
 
 from funestra.video_families import seed_group_and_seed
@@ -14,7 +13,6 @@ from PIL import Image
 from origenerator import config, trash_collection
 from origenerator.action_setter import waiting
 from origenerator.db import Database
-from origenerator.evolver_upscales import filed_upscales
 from origenerator.gallery import (
     SourceImageGroup,
     build_gallery_tree,
@@ -54,26 +52,25 @@ from origenerator.relocate import relocate_moved_outputs
 from origenerator.starting_frames import FrameFolders
 from origenerator.thumbnail import animated_thumbnail_path
 from origenerator.workflows.outside import outside_source, outside_workflow
+from tests.library_items import file_an_item
 from tests.media_files import write_mp4
 
 
-def _filed(root, orientation: str, source: str, name: str):
-    path = root / orientation / source / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(b"not really a video")
-    return path
+def _filed(library, orientation: str, source: str, name: str) -> Path:
+    return file_an_item(library, "enhanced", name, shape=orientation, category="external_site",
+                        subcategory=source)
 
 
-def test_the_videos_found_are_the_outbox_videos_this_app_did_not_make(tmp_path):
+def test_the_videos_found_are_the_sites_enhanced_videos_this_app_did_not_make(tmp_path):
     found = _filed(tmp_path, "portrait", "a-site", "clip1_topaz.mp4")
-    _filed(tmp_path, "landscape", "this-app", "made-here_topaz.mp4")
+    file_an_item(tmp_path, "enhanced", "made-here_topaz.mp4")
     _filed(tmp_path, "portrait", "a-site", "half.partial.mp4")
     _filed(tmp_path, "portrait", "a-site", "clip1_topaz [Conflicted].mp4")
     _filed(tmp_path, "portrait", "a-site", "notes.txt")
     _filed(tmp_path, "portrait", "a-site", "wan22_i2v_00001__topaz.mp4")
     held = [{"prompt_id": "g1", "output_files": json.dumps([{"filename": "wan22_i2v_00001_.mp4"}])}]
 
-    videos = outside_videos(filed_upscales(tmp_path), skip_sources={"this-app"}, rows=held, held=set())
+    videos = outside_videos(_places(tmp_path).filed_by_site(), rows=held, held=set())
 
     assert videos == [OutsideVideo(path=found, source="a-site")]
 
@@ -233,9 +230,7 @@ def test_a_video_whose_first_frame_cannot_be_read_is_left_for_the_next_scan(tmp_
 
 
 def _places(tmp_path) -> Places:
-    return Places(kino=tmp_path / "videos" / "videos" / "kino",
-                  frames_dir=tmp_path / "frames", thumb_dir=tmp_path / "thumbs",
-                  skip_sources=frozenset({"this-app"}), library_root=tmp_path)
+    return Places(library=tmp_path, frames_dir=tmp_path / "frames", thumb_dir=tmp_path / "thumbs")
 
 
 def _still(_path):
@@ -244,8 +239,8 @@ def _still(_path):
 
 def test_a_scan_brings_each_new_video_in_once(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    _filed(places.upscaled_dir, "portrait", "a-site", "c1_topaz.mp4")
-    _filed(places.upscaled_dir, "landscape", "b-site", "c1_topaz.mp4")
+    _filed(places.library, "portrait", "a-site", "c1_topaz.mp4")
+    _filed(places.library, "landscape", "b-site", "c1_topaz.mp4")
 
     assert (scan(db, places, grab=_still), scan(db, places, grab=_still)) == (2, 0)
     assert len(_videos(db)) == 2
@@ -253,7 +248,7 @@ def test_a_scan_brings_each_new_video_in_once(tmp_path):
 
 def test_a_scan_stands_back_while_another_program_is_bringing_videos_in(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    write_mp4(places.upscaled_dir / "portrait" / "a-site" / "c1_topaz.mp4")
+    write_mp4(_filed(places.library, "portrait", "a-site", "c1_topaz.mp4"))
 
     with turn_at(db).taken():
         during = scan_in_turn(db, places, wait_s=0)
@@ -266,7 +261,7 @@ def test_a_scan_stands_back_while_another_program_is_bringing_videos_in(tmp_path
 def test_a_scan_writes_what_it_brings_in_a_few_videos_at_a_time(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
     for name in ("c1_topaz.mp4", "c2_topaz.mp4", "c3_topaz.mp4"):
-        _filed(places.upscaled_dir, "portrait", "a-site", name)
+        _filed(places.library, "portrait", "a-site", name)
     writes, insert = [], db.insert_rows
     db.insert_rows = lambda rows: (writes.append(len(rows)), insert(rows))
 
@@ -275,28 +270,21 @@ def test_a_scan_writes_what_it_brings_in_a_few_videos_at_a_time(tmp_path):
     assert writes == [4, 2]
 
 
-def test_one_video_kino_plays_is_brought_in_by_itself(tmp_path):
+def test_a_sites_enhanced_video_is_brought_in_by_itself_and_a_video_made_here_is_not(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    one = _filed(places.upscaled_dir, "portrait", "a-site", "c1_topaz.mp4")
-    _filed(places.upscaled_dir, "portrait", "a-site", "c2_topaz.mp4")
+    one = _filed(places.library, "portrait", "a-site", "c1_topaz.mp4")
+    _filed(places.library, "portrait", "a-site", "c2_topaz.mp4")
 
     brought = bring_in_one(db, one, places=places, grab=_still)
 
     assert brought is True
+    assert bring_in_one(db, file_an_item(places.library, "enhanced", "c3_topaz.mp4"), places=places, grab=_still) is False
     assert [json.loads(row["output_files"])[0]["library_path"] for row in _videos(db)] == [str(one)]
 
 
-def test_one_video_of_this_apps_own_source_is_brought_in_when_asked_for_by_itself(tmp_path):
+def test_a_video_outside_the_library_is_never_brought_in_by_itself(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    own = _filed(places.upscaled_dir, "landscape", "this-app", "c3_topaz.mp4")
-
-    assert bring_in_one(db, own, places=places, grab=_still) is True
-    assert len(_videos(db)) == 1
-
-
-def test_a_video_outside_kinos_upscales_is_never_brought_in_by_itself(tmp_path):
-    db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    elsewhere = _filed(tmp_path / "elsewhere", "portrait", "a-site", "c4_topaz.mp4")
+    elsewhere = tmp_path / "elsewhere" / "c4_topaz.mp4"
 
     assert bring_in_one(db, elsewhere, places=places, grab=_still) is False
     assert _videos(db) == []
@@ -304,7 +292,7 @@ def test_a_video_outside_kinos_upscales_is_never_brought_in_by_itself(tmp_path):
 
 def test_a_video_whose_frame_cannot_be_read_is_not_brought_in_by_itself(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    one = _filed(places.upscaled_dir, "portrait", "a-site", "c5_topaz.mp4")
+    one = _filed(places.library, "portrait", "a-site", "c5_topaz.mp4")
 
     assert bring_in_one(db, one, places=places, grab=lambda _path: None) is False
 
@@ -323,7 +311,7 @@ def _deleted(db, row: dict) -> None:
 
 def test_a_video_waiting_in_the_trash_is_not_brought_in_again(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    _filed(places.upscaled_dir, "portrait", "a-site", "c1_topaz.mp4")
+    _filed(places.library, "portrait", "a-site", "c1_topaz.mp4")
     scan(db, places, grab=_still)
     [shown] = _videos(db)
 
@@ -334,7 +322,7 @@ def test_a_video_waiting_in_the_trash_is_not_brought_in_again(tmp_path):
 
 def test_a_video_deleted_for_good_is_not_brought_in_again(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    _filed(places.upscaled_dir, "portrait", "a-site", "c1_topaz.mp4")
+    _filed(places.library, "portrait", "a-site", "c1_topaz.mp4")
     scan(db, places, grab=_still)
     [shown] = _videos(db)
     _deleted(db, shown)
@@ -346,7 +334,7 @@ def test_a_video_deleted_for_good_is_not_brought_in_again(tmp_path):
 
 def test_a_video_made_from_words_alone_takes_its_starting_frame_when_deleted_for_good(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    _filed(places.upscaled_dir, "portrait", "a-site", "c1_topaz.mp4")
+    _filed(places.library, "portrait", "a-site", "c1_topaz.mp4")
     scan(db, places, grab=_still)
     [shown] = _videos(db)
     frame = _frame_of(db, shown)
@@ -374,7 +362,7 @@ def test_a_starting_frame_a_video_here_was_made_from_outlives_its_video_deleted_
 
 def _brought_in(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    video = _filed(places.upscaled_dir, "portrait", "a-site", "c1_topaz.mp4")
+    video = _filed(places.library, "portrait", "a-site", "c1_topaz.mp4")
     scan(db, places, grab=_still)
     shown = _by_source(db)[GenerationSource.OUTSIDE]
     return video, shown, _frame_of(db, shown)
@@ -428,10 +416,7 @@ def test_a_video_from_another_source_is_never_stamped_with_this_apps_workflows(t
 
 def test_the_look_reads_this_apps_folders():
     assert places_here() == Places(
-        kino=config.KINO_DIR,
-        frames_dir=config.STARTING_FRAMES_DIR, thumb_dir=config.THUMB_DIR,
-        skip_sources=frozenset({config.EVOLVER_SOURCE, config.GENAU_SOURCE}),
-        library_root=config.LIBRARY_ROOT)
+        library=config.LIBRARY_ROOT, frames_dir=config.STARTING_FRAMES_DIR, thumb_dir=config.THUMB_DIR)
 
 
 def test_an_image_in_comfyuis_output_named_like_another_sources_video_stays_an_image(tmp_path):
@@ -513,7 +498,7 @@ def _leaves(db, media_label: str) -> list[list[str]]:
 
 def _brought_in_with_records(tmp_path, records: dict[str, dict]) -> Database:
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    filed = {name: _filed(places.upscaled_dir, "portrait", "a-site", name) for name in records}
+    filed = {name: _filed(places.library, "portrait", "a-site", name) for name in records}
     scan(db, places, grab=_still)
     for name, record in records.items():
         _record(tmp_path, filed[name], record)
@@ -653,7 +638,7 @@ def test_videos_from_other_sites_are_on_latest_by_when_they_came_not_when_they_w
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
     for name, made, filed in (("c1_topaz.mp4", "2025-01-01", 1_790_000_000),
                               ("c2_topaz.mp4", "2025-06-01", 1_780_000_000)):
-        video = _filed(places.upscaled_dir, "portrait", "a-site", name)
+        video = _filed(places.library, "portrait", "a-site", name)
         os.utime(video, (filed, filed))
         _record(tmp_path, video, {"video": {"prompt": "a slow walk on the shore", "seed": "11",
                                             "created": made}})
@@ -667,7 +652,7 @@ def test_videos_from_other_sites_are_on_latest_by_when_they_came_not_when_they_w
 
 def test_a_record_brings_a_video_already_brought_in_up_to_it(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    video = _filed(places.upscaled_dir, "portrait", "a-site", "c1_topaz.mp4")
+    video = _filed(places.library, "portrait", "a-site", "c1_topaz.mp4")
     scan(db, places, grab=_still)
 
     assert _record(tmp_path, video, {"video": _VIDEO_BLOCK, "source_image": _IMAGE_BLOCK}) is True
@@ -682,7 +667,7 @@ def test_a_record_brings_a_video_already_brought_in_up_to_it(tmp_path):
 
 def test_a_look_files_an_image_brought_in_under_its_videos_workflow_under_its_own(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    video = _filed(places.upscaled_dir, "portrait", "a-site", "c1_topaz.mp4")
+    video = _filed(places.library, "portrait", "a-site", "c1_topaz.mp4")
     _record(tmp_path, video, {"video": _VIDEO_BLOCK, "source_image": _IMAGE_BLOCK})
     [image] = _images(db)
     first_preview = sqlite3.connect(tmp_path / "test.db")
@@ -702,7 +687,7 @@ def test_an_outside_image_keeps_the_workflow_name_its_row_and_folder_keys_were_s
 
 def test_a_look_rewrites_no_row_whose_record_is_unchanged(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    video = _filed(places.upscaled_dir, "portrait", "a-site", "c1_topaz.mp4")
+    video = _filed(places.library, "portrait", "a-site", "c1_topaz.mp4")
     _record(tmp_path, video, {"video": _VIDEO_BLOCK, "source_image": _IMAGE_BLOCK})
     written, write = [], db.set_recorded_fields
     db.set_recorded_fields = lambda rows: (written.extend(rows), write(rows))
@@ -769,7 +754,7 @@ def test_a_video_made_from_an_image_already_in_points_at_it_at_a_site_of_both_ki
         "c1_topaz.mp4": _made_from_an_image("turn to the left", "a quiet shore", "22"),
         "c2_topaz.mp4": _made_from_words("a slow walk on the shore", "11")})
     places = _places(tmp_path)
-    later = _filed(places.upscaled_dir, "portrait", "a-site", "c3_topaz.mp4")
+    later = _filed(places.library, "portrait", "a-site", "c3_topaz.mp4")
 
     assert _record(tmp_path, later, _made_from_an_image("turn to the right", "a quiet shore", "22"))
 
@@ -799,7 +784,7 @@ def test_images_whose_records_name_no_seed_are_never_taken_for_one_image(tmp_pat
 def _brought_in_one_by_one(tmp_path, records: dict[str, dict]) -> Database:
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
     for name, recorded in records.items():
-        video = _filed(places.upscaled_dir, "portrait", "a-site", name)
+        video = _filed(places.library, "portrait", "a-site", name)
         db.insert_rows(rows_bringing_in(
             OutsideVideo(video, "a-site"), record_from(recorded),
             FrameFolders(places.frames_dir, places.thumb_dir), grab=_still))
@@ -897,7 +882,7 @@ def test_a_source_named_like_one_of_this_apps_workflows_is_still_a_folder_of_its
 
 def test_a_record_of_a_video_that_has_no_row_brings_it_in_with_what_the_record_says(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    video = _filed(places.upscaled_dir, "portrait", "a-site", "c1_topaz.mp4")
+    video = _filed(places.library, "portrait", "a-site", "c1_topaz.mp4")
 
     assert _record(tmp_path, video, {"video": _VIDEO_BLOCK, "source_image": _IMAGE_BLOCK}) is True
 
@@ -906,9 +891,9 @@ def test_a_record_of_a_video_that_has_no_row_brings_it_in_with_what_the_record_s
     assert _frame_of(db, shown)["source"] == GenerationSource.OUTSIDE
 
 
-def test_a_record_of_a_video_outside_kinos_upscales_with_no_row_brings_nothing_in(tmp_path):
+def test_a_record_of_a_video_outside_the_library_with_no_row_brings_nothing_in(tmp_path):
     db = Database(tmp_path / "test.db")
-    elsewhere = _filed(tmp_path / "elsewhere", "portrait", "a-site", "c4_topaz.mp4")
+    elsewhere = tmp_path / "elsewhere" / "c4_topaz.mp4"
 
     assert _record(tmp_path, elsewhere, {"video": _VIDEO_BLOCK}) is False
     assert _videos(db) == []
@@ -923,7 +908,7 @@ def test_a_record_keeps_the_action_picked_here_and_fills_in_one_where_none_was_p
     places = _places(tmp_path)
 
     for name in ("c1_topaz.mp4", "c2_topaz.mp4"):
-        _record(tmp_path, places.upscaled_dir / "portrait" / "a-site" / name,
+        _record(tmp_path, _filed(places.library, "portrait", "a-site", name),
                 _made_from_words("a slow walk on the shore", "11", action="Kneel"))
 
     assert [db.get_generation(row["prompt_id"])["action"] for row in (picked, unpicked)] == [
@@ -932,7 +917,7 @@ def test_a_record_keeps_the_action_picked_here_and_fills_in_one_where_none_was_p
 
 def test_a_record_leaves_the_favorite_set_here_alone(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    video = _filed(places.upscaled_dir, "portrait", "a-site", "c1_topaz.mp4")
+    video = _filed(places.library, "portrait", "a-site", "c1_topaz.mp4")
     scan(db, places, grab=_still)
     [shown] = _videos(db)
     db.set_generation_favorite(shown["prompt_id"], True)
@@ -944,7 +929,7 @@ def test_a_record_leaves_the_favorite_set_here_alone(tmp_path):
 
 def test_a_record_keeps_the_page_a_video_came_from_and_its_upscale_on_its_row(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    video = _filed(places.upscaled_dir, "portrait", "a-site", "c1_topaz.mp4")
+    video = _filed(places.library, "portrait", "a-site", "c1_topaz.mp4")
     upscale = {"app": "an-upscaler", "model": "made-up"}
 
     _record(tmp_path, video, {"video": _VIDEO_BLOCK, "web_url": "https://example.com/watch/1",
@@ -957,8 +942,8 @@ def test_a_record_keeps_the_page_a_video_came_from_and_its_upscale_on_its_row(tm
 
 def test_a_scan_brings_a_new_upscale_in_with_no_record_at_all(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    _filed(places.upscaled_dir, "portrait", "a-site", "c1_topaz.mp4")
-    beside = tmp_path / "videos" / "metadata" / "kino" / "portrait" / "a-site" / "c1_topaz.json"
+    video = _filed(places.library, "portrait", "a-site", "c1_topaz.mp4")
+    beside = (tmp_path / "metadata" / video.relative_to(tmp_path / "items")).with_suffix(".json")
     beside.parent.mkdir(parents=True)
     beside.write_text(json.dumps({"favorite": True, "video": _VIDEO_BLOCK}), encoding="utf-8")
 
@@ -970,7 +955,7 @@ def test_a_scan_brings_a_new_upscale_in_with_no_record_at_all(tmp_path):
 
 def test_a_record_waits_its_turn_while_another_program_is_bringing_videos_in(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
-    video = _filed(places.upscaled_dir, "portrait", "a-site", "c1_topaz.mp4")
+    video = _filed(places.library, "portrait", "a-site", "c1_topaz.mp4")
 
     with turn_at(db).taken():
         taken = take_record(db, video, {"video": _VIDEO_BLOCK}, places=places, grab=_still)
@@ -985,7 +970,7 @@ def test_a_record_of_a_video_this_app_made_keeps_only_its_page_and_its_upscale(t
                      "params_json": json.dumps({"seed": 5}),
                      "output_files": json.dumps([{"filename": "wan22_i2v_00001_.mp4",
                                                   "subfolder": "video"}])}])
-    copy = _filed(places.upscaled_dir, "portrait", "this-app", "wan22_i2v_00001__topaz.mp4")
+    copy = file_an_item(places.library, "enhanced", "wan22_i2v_00001__topaz.mp4")
 
     assert take_record(db, copy, {"video": _VIDEO_BLOCK, "web_url": "https://example.com/watch/2"},
                        places=places, grab=_still) is True
@@ -998,7 +983,7 @@ def test_a_record_of_a_video_this_app_made_keeps_only_its_page_and_its_upscale(t
 def test_a_scan_dates_the_videos_it_holds_from_their_folders_listing(tmp_path, monkeypatch):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
     for n in range(4):
-        _filed(places.upscaled_dir, "portrait", "a-site", f"c{n}_topaz.mp4")
+        _filed(places.library, "portrait", "a-site", f"c{n}_topaz.mp4")
     scan(db, places, grab=_still)
     dated = []
     real = Path.stat
@@ -1009,28 +994,12 @@ def test_a_scan_dates_the_videos_it_holds_from_their_folders_listing(tmp_path, m
     assert dated == []
 
 
-A_SITES_ENHANCED = "items/enhanced/videos/2D/portrait/AI/external_site/a-site"
-
-
-def _reorganized(tmp_path) -> Places:
-    return replace(_places(tmp_path), reorganized=True)
-
-
-def test_in_a_reorganized_library_a_scan_brings_in_each_sites_enhanced_videos_and_no_others(tmp_path):
-    db, places = Database(tmp_path / "test.db"), _reorganized(tmp_path)
-    write_mp4(tmp_path / A_SITES_ENHANCED / "c1_topaz.mp4")
-    write_mp4(tmp_path / "items/enhanced/videos/2D/portrait/AI/origenerator/a_workflow/c2_topaz.mp4")
-    write_mp4(tmp_path / "items/originals/videos/2D/portrait/AI/external_site/a-site/c3.mp4")
+def test_a_scan_brings_in_each_sites_enhanced_videos_and_no_others(tmp_path):
+    db, places = Database(tmp_path / "test.db"), _places(tmp_path)
+    _filed(tmp_path, "portrait", "a-site", "c1_topaz.mp4")
+    file_an_item(tmp_path, "enhanced", "c2_topaz.mp4")
+    file_an_item(tmp_path, "originals", "c3.mp4", category="external_site", subcategory="a-site")
 
     assert (scan(db, places, grab=_still), scan(db, places, grab=_still)) == (1, 0)
     [video] = _videos(db)
     assert outside_source(video["workflow_name"]) == "a-site"
-
-
-def test_in_a_reorganized_library_one_video_is_brought_in_when_it_is_a_sites_enhanced_video(tmp_path):
-    db, places = Database(tmp_path / "test.db"), _reorganized(tmp_path)
-    video = write_mp4(tmp_path / A_SITES_ENHANCED / "c1_topaz.mp4")
-    made_here = write_mp4(tmp_path / "items/enhanced/videos/2D/portrait/AI/origenerator/a_workflow/c2_topaz.mp4")
-
-    assert (bring_in_one(db, video, places=places, grab=_still),
-            bring_in_one(db, made_here, places=places, grab=_still)) == (True, False)

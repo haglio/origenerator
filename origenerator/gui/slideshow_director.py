@@ -246,7 +246,6 @@ class SlideshowDirector:
         self._host = host
         self._take_the_sources(sources)
         self._radio = surroundings.radio
-        self._genau = surroundings.genau
         self._turn_the_radio_on, self._slideshows_moved = (surroundings.turn_the_radio_on,
                                                            surroundings.slideshows_moved)
         self._enhancing_of = surroundings.enhancing_of
@@ -542,7 +541,7 @@ class SlideshowDirector:
         return kinos is not None and (
             ask_the_main_funestra_to_play(
                 self._session_channel, kinos,
-                in_genau=self._genau is not None and self._genau.holds(Path(kinos)))
+                in_genau=self._plays_in_genau(row))
             or self._fun_time is not None)
 
     @staticmethod

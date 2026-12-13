@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 
 from origenerator import config, gallery_contract, outside_video_entries
 from origenerator.db import Database
@@ -9,13 +10,17 @@ from origenerator.generation_state import GenerationSource
 from origenerator.non_ai_videos import NonAiPlaces
 from origenerator.outside_videos import Places
 from tests.children import run_python
+from tests.library_items import item_place
 from tests.media_files import write_mp4
 
 
 def _places(tmp_path) -> Places:
-    return Places(kino=tmp_path / "videos" / "kino",
-                  frames_dir=tmp_path / "frames", thumb_dir=tmp_path / "thumbs",
-                  skip_sources=frozenset({"this-app"}), library_root=tmp_path)
+    return Places(library=tmp_path, frames_dir=tmp_path / "frames", thumb_dir=tmp_path / "thumbs")
+
+
+def _a_sites_video(places: Places) -> Path:
+    return write_mp4(item_place(places.library, "enhanced", "scene one_topaz.mp4",
+                                category="external_site", subcategory="a-site"))
 
 
 def _the_command(tmp_path, places: Places | None, logged_to: list | None = None, *,
@@ -34,7 +39,7 @@ def _outside_videos(tmp_path) -> list[dict]:
 def test_the_command_evolver_runs_writes_an_entry_for_a_video_evolver_filed_and_says_how_many(
         tmp_path, capsys):
     places = _places(tmp_path)
-    filed = write_mp4(places.upscaled_dir / "portrait" / "a-site" / "scene one_topaz.mp4")
+    filed = _a_sites_video(places)
 
     assert _the_command(tmp_path, places) == 0
 
@@ -44,9 +49,8 @@ def test_the_command_evolver_runs_writes_an_entry_for_a_video_evolver_filed_and_
 
 
 def test_the_command_evolver_runs_brings_in_the_non_ai_videos_too(tmp_path, capsys):
-    non_ai = NonAiPlaces(videos=tmp_path / "non_AI", thumb_dir=tmp_path / "thumbs",
-                         records=tmp_path / "metadata")
-    write_mp4(non_ai.videos / "sample" / "full" / "video one.mp4")
+    non_ai = NonAiPlaces(tmp_path, tmp_path / "thumbs")
+    write_mp4(item_place(tmp_path, "originals", "video one.mp4", intelligence="non_AI", category="full"))
 
     assert _the_command(tmp_path, None, non_ai=non_ai) == 0
 
@@ -57,7 +61,7 @@ def test_the_command_evolver_runs_brings_in_the_non_ai_videos_too(tmp_path, caps
 
 def test_the_command_run_again_writes_nothing_twice(tmp_path, capsys):
     places = _places(tmp_path)
-    write_mp4(places.upscaled_dir / "portrait" / "a-site" / "scene one_topaz.mp4")
+    _a_sites_video(places)
     _the_command(tmp_path, places)
     capsys.readouterr()
 

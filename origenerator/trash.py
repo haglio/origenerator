@@ -10,12 +10,8 @@ from pathlib import Path
 
 from app_support import library_layout, library_trash
 from app_support.file_channel import retried_while_held
-from app_support.flick_folder import flicks_folder_in, trash_folder_beside
-from app_support.trash_names import spot_in_trash
 
-from origenerator.evolver_upscales import EvolverUpscales
 from origenerator.file_numbers import NUMBERED, next_number, numbered
-from origenerator.one_look import is_file
 
 logger = logging.getLogger(__name__)
 
@@ -94,8 +90,7 @@ class TrashedBatch:
         return cls(
             moves=_as_read((record or {}).get("moves")),
             subdir=Path(subdir) if subdir else None,
-            out_of_play=_as_read((record or {}).get(_OUT_OF_PLAY)
-                                 or (record or {}).get(_WRITTEN_BEFORE_GENAU_HAD_A_PLACE)),
+            out_of_play=_as_read((record or {}).get(_OUT_OF_PLAY)),
         )
 
     def _discard_subdir(self) -> None:
@@ -104,13 +99,13 @@ class TrashedBatch:
 
 
 class Trash:
-    def __init__(self, root: Path, *, reorganized_library: Path | None = None):
+    def __init__(self, root: Path, *, library: Path | None = None):
         self.root = Path(root)
-        self._reorganized_library = reorganized_library
+        self._library = library
 
     @classmethod
     def of(cls, places) -> Trash:
-        return cls(places.trash, reorganized_library=places.reorganized_library)
+        return cls(places.trash, library=places.reorganized_library)
 
     def store(self, paths) -> TrashedBatch:
         paths = [Path(p) for p in paths]
@@ -142,9 +137,9 @@ class Trash:
                 | self._names_in_the_library_s_trash())
 
     def _names_in_the_library_s_trash(self) -> set[str]:
-        if self._reorganized_library is None:
+        if self._library is None:
             return set()
-        trash = Path(self._reorganized_library, library_layout.ITEMS, library_layout.TRASH)
+        trash = Path(self._library, library_layout.ITEMS, library_layout.TRASH)
         return {name for kept_in in library_layout.everywhere_filed(trash)
                 for _where, _folders, names in os.walk(kept_in) for name in names}
 
@@ -161,55 +156,6 @@ class Trash:
                 return [entry.path for entry in entries if entry.is_dir()]
         except OSError:
             return []
-
-
-@dataclass(frozen=True)
-class Kino:
-    library: Path
-    trash: Path
-    own_source: str
-    non_ai: Path | None = None
-
-    def holds(self, video: Path) -> bool:
-        return video.is_relative_to(self.library) or (
-            self.non_ai is not None and video.is_relative_to(self.non_ai))
-
-    def plays(self, video: Path) -> bool:
-        return self.holds(video) and is_file(video)
-
-    def waits_at(self, video: Path) -> Path:
-        return self.trash / video.name
-
-    def upscales(self) -> EvolverUpscales:
-        return EvolverUpscales.scan(self.library, self.own_source)
-
-
-@dataclass(frozen=True)
-class Genau:
-    flicks: Path
-
-    @classmethod
-    def in_folder(cls, genau: Path) -> Genau | None:
-        flicks = flicks_folder_in(Path(genau))
-        return None if flicks is None else cls(flicks)
-
-
-    @property
-    def trash(self) -> Path:
-        return trash_folder_beside(self.flicks)
-
-    def holds(self, video: Path) -> bool:
-        return video.is_relative_to(self.flicks)
-
-    def plays(self, video: Path) -> bool:
-        return self.holds(video) and is_file(video)
-
-    def waits_at(self, video: Path) -> Path:
-        return self.trash / video.relative_to(self.flicks)
-
-    def videos(self) -> list[Path]:
-        return sorted(Path(where) / name for where, _folders, names in os.walk(self.flicks)
-                      for name in names)
 
 
 def _into_the_trash(path: Path, held_by_the_app: Path) -> Path:
@@ -234,60 +180,15 @@ def _spelled_alike(path) -> str:
     return os.path.normcase(os.path.abspath(path))
 
 
-@dataclass(frozen=True)
-class KeptBesideItsTrash:
-    folder: Path
-
-    @property
-    def trash(self) -> Path:
-        return self.folder.parent / "trash"
-
-    def plays(self, video: Path) -> bool:
-        return video.is_relative_to(self.folder) and video.is_file()
-
-    def waits_at(self, video: Path) -> Path:
-        return self.trash / video.relative_to(self.folder)
-
-
-@dataclass(frozen=True)
-class TheLibrarysStages:
-    library: Path
-    own_source: str
-
-    def upscales(self) -> EvolverUpscales:
-        return EvolverUpscales.among_the_enhanced(self.library, self.own_source)
-
-    @staticmethod
-    def sent_copy_and_its_record(original: Path) -> list[Path]:
-        copy = library_layout.sent_copy_of(original)
-        return [] if copy is None else [copy, library_layout.kept_for(copy)[0]]
-
-    def take(self, video: Path) -> Path:
-        return _while_held(lambda: library_trash.to_the_trash(video))
-
-
-def _taken_to_the_trash_beside(place: Kino | Genau | KeptBesideItsTrash, video: Path) -> Path:
-    waits = place.waits_at(video)
-    held = spot_in_trash(waits.parent, waits.name)
-    held.parent.mkdir(parents=True, exist_ok=True)
-    _move(video, held)
-    return held
-
-
-def take_out_of_play(place: Kino | Genau | KeptBesideItsTrash | TheLibrarysStages,
-                     video: Path) -> tuple[Path, Path] | None:
+def take_out_of_play(video: Path) -> tuple[Path, Path] | None:
     try:
-        held = (place.take(video) if isinstance(place, TheLibrarysStages)
-                else _taken_to_the_trash_beside(place, video))
+        return video, _while_held(lambda: library_trash.to_the_trash(video))
     except OSError:
-        logger.warning("Could not take %s out of %s; it stays there", video.name,
-                       type(place).__name__, exc_info=True)
+        logger.warning("Could not send %s to the library's Trash; it stays where it is", video.name, exc_info=True)
         return None
-    return video, held
 
 
 _OUT_OF_PLAY = "out_of_play"
-_WRITTEN_BEFORE_GENAU_HAD_A_PLACE = "sent_to_kino_trash"
 
 
 def _as_recorded(moves: list[tuple[Path, Path]]) -> list[list[str]]:

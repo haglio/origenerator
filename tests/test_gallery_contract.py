@@ -5,7 +5,7 @@ from pathlib import Path
 
 from app_support.gallery_records import RECORD_COLUMNS
 
-from origenerator import config, db_schema
+from origenerator import db_schema
 from origenerator import gallery_contract as contract
 from origenerator.export_lane import EXPORT_LANES
 from origenerator.media import MediaType
@@ -31,11 +31,6 @@ def test_the_tracked_copy_is_what_publishing_writes(tmp_path):
         "run origenerator.gallery_contract.publish(): Evolver cannot import this app's code, "
         "so the document is how the promise reaches it, and a copy that has drifted tells it "
         "something untrue")
-
-
-def test_the_document_never_names_the_folder_a_lane_arrives_under():
-    assert config.GENAU_SOURCE not in contract.published_text(), (
-        "that folder's name is the library's own vocabulary, which no tracked file may hold")
 
 
 def test_every_column_the_document_names_is_one_this_app_writes():

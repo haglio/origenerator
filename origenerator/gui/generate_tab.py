@@ -40,7 +40,6 @@ from origenerator.config import (
     LIBRARY_ROOT,
     OUTPUT_PLACES,
     THUMB_DIR,
-    VR_FOLDERS,
 )
 from origenerator.content import with_its_article
 from origenerator.db import Database, NewSeedUse
@@ -392,7 +391,7 @@ class GenerateTab(DropZones):
         return self._built and self.isVisible()
 
     def _build_viewport(self) -> Viewport:
-        self._viewport = Viewport(show_scrubber=True, zoom=zoom_leaving_vr_alone(LIBRARY_ROOT, VR_FOLDERS))
+        self._viewport = Viewport(show_scrubber=True, zoom=zoom_leaving_vr_alone(LIBRARY_ROOT, ()))
         self._viewport.action_triggered.connect(self.item_action_requested)
         self._viewport.context_requested.connect(self.context_menu_requested)
         self._media_split = PaneSplitter(Qt.Orientation.Vertical)

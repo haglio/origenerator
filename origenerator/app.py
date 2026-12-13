@@ -245,6 +245,7 @@ def _watch_for_fun_time(window, state_dir, library_state_dir):
 
     watch = FunTimeWatch(state_dir, take_over=window.become_hosted,
                          device_claimed=window.the_session_has_the_device,
+                         session_starting=window.a_session_is_starting,
                          showing_on=window.slideshow_showing_on,
                          library_state_dir=library_state_dir)
     window.handed_back.connect(watch.renew)
@@ -464,11 +465,12 @@ class Boot:
     def show(self, window) -> None:
         if self.fun_time is None:
             self.watch = _watch_for_fun_time(window, self.state_dir, self.library_state_dir)
-        still_offered = self.watch is not None and self.watch.stands_its_offer()
-        if still_offered:
+        goes_on_the_screen = (self.watch is not None and self.watch.stands_its_offer()
+                              and not self.watch.a_session_is_starting())
+        if goes_on_the_screen:
             window.show()
         self.done()
-        if still_offered:
+        if goes_on_the_screen:
             from shared_ui.foreground import bring_to_front
             bring_to_front(window)
         self.clicked_toasts.answer_with(window.go_to_generation)

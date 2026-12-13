@@ -952,6 +952,7 @@ def test_a_standalone_boot_watches_for_a_fun_time_session_until_it_quits(
 
     watch.assert_called_once_with(STATE_DIR, take_over=window.become_hosted,
                                   device_claimed=window.the_session_has_the_device,
+                                  session_starting=window.a_session_is_starting,
                                   showing_on=window.slideshow_showing_on,
                                   library_state_dir=tmp_path / "production" / "state")
     watch.return_value.withdraw.assert_called_once_with()
@@ -1002,6 +1003,23 @@ def test_a_window_a_session_took_while_it_was_being_built_is_neither_shown_nor_b
         qapp):
     watch = MagicMock()
     watch.return_value.stands_its_offer.return_value = False
+    window = MagicMock()
+    fronted = MagicMock()
+
+    with _a_faked_boot([], **{
+        "origenerator.gui.fun_time_watch.FunTimeWatch": watch,
+        "origenerator.gui.core.Core": MagicMock(return_value=window),
+        "shared_ui.foreground.bring_to_front": fronted,
+    }):
+        assert main([]) == 0
+
+    window.show.assert_not_called()
+    assert window not in [fronting.args[0] for fronting in fronted.call_args_list]
+
+
+def test_a_window_built_while_a_session_starts_is_neither_shown_nor_brought_forward(qapp):
+    watch = MagicMock()
+    watch.return_value.a_session_is_starting.return_value = True
     window = MagicMock()
     fronted = MagicMock()
 

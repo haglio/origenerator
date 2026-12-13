@@ -272,6 +272,7 @@ def test_the_window_goes_up_then_the_loading_screen_down_then_the_window_in_fron
 
     with patch("origenerator.gui.fun_time_watch.FunTimeWatch") as watch:
         watch.return_value.stands_its_offer.return_value = True
+        watch.return_value.a_session_is_starting.return_value = False
         boot.show(window)
 
     assert events == ["shown", "loading screen down", "fronted",

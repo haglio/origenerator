@@ -2136,6 +2136,42 @@ def test_a_window_fun_time_takes_over_is_off_the_screen_before_the_gallery_is_re
     assert win.isMinimized()
 
 
+def test_a_window_is_out_of_sight_while_a_session_starts_and_back_where_it_was_if_the_start_ends(
+        qtbot, tmp_path):
+    win = _window(qtbot, tmp_path)
+    win.show()
+    stood_at = win.geometry()
+
+    win.a_session_is_starting(True)
+    assert not win.isVisible()
+
+    win.a_session_is_starting(False)
+    assert win.isVisible()
+    assert win.geometry() == stood_at
+
+
+def test_a_minimized_window_comes_back_minimized_from_a_start_that_ended(qtbot, tmp_path):
+    win = _window(qtbot, tmp_path)
+    win.showMinimized()
+
+    win.a_session_is_starting(True)
+    win.a_session_is_starting(False)
+
+    assert win.isMinimized()
+
+
+def test_a_window_that_left_for_a_start_stands_in_sight_once_the_session_hands_it_back(qtbot, tmp_path):
+    win = _window(qtbot, tmp_path)
+    win.show()
+    win.a_session_is_starting(True)
+    win.become_hosted(_fun_time_session())
+
+    win.become_standalone()
+
+    assert win.isVisible()
+    assert not win.isMinimized()
+
+
 def test_a_standalone_window_taken_into_a_session_is_hosted_at_the_rect_it_names(qtbot, tmp_path):
     win = _window(qtbot, tmp_path)
 

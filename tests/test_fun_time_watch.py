@@ -330,6 +330,76 @@ def test_a_window_showing_no_slideshow_takes_down_its_own_mark_and_leaves_anothe
     watch.withdraw()
 
 
+def _watch_hearing_starts(state_dir, **with_):
+    said = []
+    return FunTimeWatch(state_dir, take_over=with_.pop("take_over", lambda session: None),
+                        session_starting=said.append, **with_), said
+
+
+def test_a_session_starting_beside_an_open_window_has_it_leave_the_screen(qtbot, tmp_path):
+    watch, said = _watch_hearing_starts(tmp_path)
+
+    handoff.say_a_session_is_starting(tmp_path)
+    wait_until(lambda: bool(said), pump=QApplication.processEvents)
+
+    assert said == [True]
+    watch.withdraw()
+
+
+def test_a_window_comes_back_once_the_start_it_left_the_screen_for_is_over(qtbot, tmp_path):
+    watch, said = _watch_hearing_starts(tmp_path)
+    handoff.say_a_session_is_starting(tmp_path)
+    wait_until(lambda: said == [True], pump=QApplication.processEvents)
+
+    handoff.the_start_is_over(tmp_path)
+    wait_until(lambda: len(said) == 2, pump=QApplication.processEvents)
+
+    assert said == [True, False]
+    watch.withdraw()
+
+
+def test_a_window_comes_back_when_the_start_dies_without_a_word(qtbot, tmp_path):
+    starting = subprocess.Popen([sys._base_executable, "-c", "input()"], stdin=subprocess.PIPE)
+    (tmp_path / handoff.STARTING).write_text(
+        f"{starting.pid} {process_started(starting.pid)}", encoding="utf-8")
+    watch, said = _watch_hearing_starts(tmp_path)
+    assert said == [True]
+
+    starting.communicate(b"\n")
+    wait_until(lambda: len(said) == 2, pump=QApplication.processEvents)
+
+    assert said == [True, False]
+    watch.withdraw()
+
+
+def test_a_window_taken_over_is_not_brought_back_by_the_end_of_the_start(qtbot, tmp_path):
+    taken = []
+    _watch, said = _watch_hearing_starts(tmp_path, take_over=taken.append)
+    handoff.say_a_session_is_starting(tmp_path)
+    _takeover(tmp_path, pid=os.getpid())
+    wait_until(lambda: bool(taken), pump=QApplication.processEvents)
+
+    handoff.the_start_is_over(tmp_path)
+    QApplication.processEvents()
+
+    assert False not in said
+
+
+def test_a_window_handed_back_is_told_of_the_next_start_afresh(qtbot, tmp_path):
+    taken = []
+    watch, said = _watch_hearing_starts(tmp_path, take_over=taken.append)
+    handoff.say_a_session_is_starting(tmp_path)
+    _takeover(tmp_path, pid=os.getpid())
+    wait_until(lambda: bool(taken), pump=QApplication.processEvents)
+    said.clear()
+
+    watch.renew()
+
+    assert said == [True]
+    assert watch.a_session_is_starting()
+    watch.withdraw()
+
+
 def test_a_session_that_ends_without_a_word_frees_the_device(qtbot, tmp_path):
     session = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"],
                                stdin=subprocess.PIPE)

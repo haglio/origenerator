@@ -3,29 +3,33 @@ from __future__ import annotations
 import json
 
 import pytest
+from PIL import Image
 
 from origenerator import base_backfill, downtime, gallery
 from origenerator.app_state import AppState
 from origenerator.base_backfill import (
-    TARGET_KEY,
     UNTIMED_SECONDS,
-    attach_base,
     base_params_for,
     cancel_base_renders,
-    fold_base_render,
-    fold_completed_base_renders,
     queue_base_renders,
     render_base_now,
     rows_missing_their_base,
     typical_seconds,
+)
+from origenerator.base_render_fold import (
+    TARGET_KEY,
+    attach_base,
+    fold_base_render,
+    fold_completed_base_renders,
 )
 from origenerator.branch_session import ENV_FLAG
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.db import Database, NewGeneration
 from origenerator.generation_state import GenerationSource
 from origenerator.gui.core import Core
-from origenerator.gui.gallery_view import GalleryView
 from origenerator.gui.job_queue import JobQueue
+from origenerator.inflight import reconcile_in_flight
+from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests.comfyui_folders import SUITE_FOLDERS
 from tests.test_core import _window
@@ -195,26 +199,28 @@ def test_the_target_key_reaches_no_node(tmp_path):
     assert _SDXL.build_api_payload(params) == _SDXL.build_api_payload(without)
 
 
-def test_a_finished_repair_is_folded_before_the_gallery_first_draws(qtbot, tmp_path, monkeypatch):
+class _ComfyUIThatFinishedIt:
+    def fetch_queue(self):
+        return set()
+
+    def fetch_history(self, prompt_id):
+        return {"outputs": {"7": {"images": [
+            {"filename": "sdxl_t2i_baked_base.png", "subfolder": "", "type": "output"}]}}}
+
+
+def test_a_repair_that_finished_while_the_app_was_closed_is_folded_as_it_is_reconnected(tmp_path):
     db = Database(tmp_path / "t.db")
     _baked(db, "baked")
-    _add(db, "repair", params={TARGET_KEY: "baked"},
-         files=[_file("sdxl_t2i_baked_base.png")], source=GenerationSource.BASE_RENDER)
-    waiting_at_each_draw = []
-    draw = GalleryView.refresh
+    _add(db, "repair", params={TARGET_KEY: "baked"}, files=None,
+         source=GenerationSource.BASE_RENDER, status="running")
+    Image.new("RGB", (8, 8)).save(tmp_path / "sdxl_t2i_baked_base.png")
 
-    def noting(view, **how):
-        waiting_at_each_draw.append(db.get_generation("repair") is not None)
-        draw(view, **how)
+    reconcile_in_flight(db, _ComfyUIThatFinishedIt(),
+                        OutputFolders(OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs"))
 
-    monkeypatch.setattr(GalleryView, "refresh", noting)
-
-    window = Core(ComfyUIClient(folders=SUITE_FOLDERS), db, AppState(tmp_path / "ui.json"))
-    qtbot.addWidget(window)
-    window._gallery_view.refresh()
-
-    assert waiting_at_each_draw[0] is False, (
+    assert db.get_generation("repair") is None, (
         "a repaired image is drawn with both its versions from the first")
+    assert gallery.original_files_of(db.get_generation("baked"))
 
 
 def test_the_tool_waits_for_a_repair_with_the_loop_the_app_keeps():
@@ -231,7 +237,7 @@ def test_a_repair_whose_target_is_gone_is_left_alone(tmp_path):
         "left whole, it can be found and cleared by hand")
 
 
-def test_the_startup_sweep_folds_the_finished_and_leaves_the_running(tmp_path):
+def test_the_sweep_folds_the_finished_and_leaves_the_running(tmp_path):
     db = Database(tmp_path / "t.db")
     _baked(db, "one", filename="sdxl_t2i_one.png")
     _baked(db, "two", filename="sdxl_t2i_two.png")

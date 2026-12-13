@@ -7,13 +7,11 @@ import logging
 import os
 import runpy
 import socket
-import sqlite3
 import subprocess
 import sys
 import textwrap
 import threading
 from contextlib import ExitStack, closing, contextmanager, suppress
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import DEFAULT, MagicMock, patch
 
@@ -39,9 +37,9 @@ from shared_ui.preview import Preview
 from shared_ui.preview_taskbar import PREVIEW_LAUNCHER
 from shared_ui.testing import alert_shown, brought_to_front
 
-from origenerator import app_link, config, content, evolver_agreement, gallery, warm_gun_records
+from origenerator import app_link, config, content, evolver_agreement, warm_gun_records
+from origenerator.app import _arm_the_crash_log as unpatched_arm_the_crash_log
 from origenerator.app import (
-    Boot,
     _configure_logging,
     _init_windows_taskbar_identity,
     _open_the_loading,
@@ -53,23 +51,12 @@ from origenerator.app import (
     main,
     resolve_comfyui_client_id,
 )
-from origenerator.app import _arm_the_crash_log as unpatched_arm_the_crash_log
 from origenerator.app_state import AppState
-from origenerator.boot_passes import (
-    MAINTENANCE,
-    Library,
-    _fold_enhancements,
-    _import_new_files,
-    _merge_silent_copies,
-    _tidy_video_previews,
-)
-from origenerator.boot_steps import hosted_boot_steps
+from origenerator.boot_steps import HOSTED_BOOT_STEPS
 from origenerator.branch_session import ENV_FLAG
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.config import STATE_DIR
 from origenerator.db import Database, NewGeneration
-from origenerator.evolver_export import EvolverInbox
-from origenerator.export_lane import GENAU
 from origenerator.fun_time_mode import TASKBAR_IDENTITY_FLAG
 from origenerator.gui import off_thread
 from origenerator.gui.loading_screen import loading_screen
@@ -77,11 +64,8 @@ from origenerator.gui.stylesheet import build_stylesheet
 from origenerator.gui.window_monitor import the_window_on
 from origenerator.inflight import in_flight_at
 from origenerator.library_filing import saving_into_its_run_folder
+from origenerator.opened_library import Library, reconnect_to_running_generations
 from origenerator.output_places import OutputPlaces
-from origenerator.passes_on_the_files import (
-    file_what_comfyui_left,
-    reconnect_to_running_generations,
-)
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests.children import a_child_no_run_can_starve, run_python
 from tests.comfyui_folders import SUITE_FOLDERS
@@ -497,32 +481,32 @@ def test_a_launch_canceled_partway_finishes_the_step_in_hand_and_opens_nothing(q
     ran = []
     window = MagicMock()
 
-    def scan_then_cancel(*args, **kwargs):
-        ran.append("import_comfyui_output")
+    def reconnect_then_cancel(*args, **kwargs):
+        ran.append("reconcile_in_flight")
         screens[0].reject()
         return 0
 
-    with _a_faked_boot(ran, passes={"import_comfyui_output": MagicMock(side_effect=scan_then_cancel)},
+    with _a_faked_boot(ran, passes={"reconcile_in_flight": MagicMock(side_effect=reconnect_then_cancel)},
                        **_real_loading_screens(screens),
                        **{"origenerator.gui.core.Core": window}):
         assert main([]) == 0
 
-    assert ran[-1] == "import_comfyui_output"
+    assert ran[-1] == "reconcile_in_flight"
     window.assert_not_called()
 
 
-def _canceled_at_the_scan(screens):
-    def scan_then_cancel(*args, **kwargs):
+def _canceled_while_reconnecting(screens):
+    def reconnect_then_cancel(*args, **kwargs):
         screens[0].reject()
         return 0
 
-    return {"import_comfyui_output": MagicMock(side_effect=scan_then_cancel)}
+    return {"reconcile_in_flight": MagicMock(side_effect=reconnect_then_cancel)}
 
 
 def test_a_canceled_launch_takes_its_loading_screen_down(qapp):
     screens = []
 
-    with _a_faked_boot([], passes=_canceled_at_the_scan(screens),
+    with _a_faked_boot([], passes=_canceled_while_reconnecting(screens),
                        **_real_loading_screens(screens)):
         assert main([]) == 0
 
@@ -536,7 +520,7 @@ def test_a_canceled_launch_keeps_its_loading_screen_up_until_it_has_let_go_of_co
     client.wait.side_effect = lambda ms: seen.append(
         "screen up" if screens[0].isVisible() else "screen down")
 
-    with _a_faked_boot([], passes=_canceled_at_the_scan(screens),
+    with _a_faked_boot([], passes=_canceled_while_reconnecting(screens),
                        **_real_loading_screens(screens),
                        **{"origenerator.comfyui_client.ComfyUIClient": MagicMock(return_value=client)}):
         assert main([]) == 0
@@ -554,7 +538,7 @@ def test_a_canceled_launch_lets_go_of_the_library_once_it_has_let_go_of_comfyui(
     client = MagicMock()
     client.wait.side_effect = lambda ms: events.append("disconnected")
 
-    with _a_faked_boot([], passes=_canceled_at_the_scan(screens),
+    with _a_faked_boot([], passes=_canceled_while_reconnecting(screens),
                        **_real_loading_screens(screens),
                        **{"origenerator.comfyui_client.ComfyUIClient": MagicMock(return_value=client)}):
         assert main([]) == 0
@@ -566,7 +550,7 @@ def test_a_canceled_launch_says_in_the_log_that_it_ended_there(qapp):
     screens = []
     logger = MagicMock()
 
-    with _a_faked_boot([], passes=_canceled_at_the_scan(screens),
+    with _a_faked_boot([], passes=_canceled_while_reconnecting(screens),
                        **_real_loading_screens(screens),
                        **{"origenerator.app._configure_logging": MagicMock(return_value=logger)}):
         assert main([]) == 0
@@ -581,7 +565,7 @@ def test_a_canceled_launch_takes_back_its_offer_to_fun_time(qapp, monkeypatch, t
     monkeypatch.setattr(config, "LIBRARY_STATE_DIR", everyday)
     screens = []
 
-    with _a_faked_boot([], passes=_canceled_at_the_scan(screens),
+    with _a_faked_boot([], passes=_canceled_while_reconnecting(screens),
                        **_real_loading_screens(screens)):
         assert main([]) == 0
 
@@ -1128,19 +1112,6 @@ def _boot(library_path, argv=()):
     return Database(library_path)
 
 
-def _completed_image(db, prompt_id, **params):
-    values = {"positive_prompt": "a paper boat", "steps": 30, "seed": 1, **params}
-    db.insert_generation(NewGeneration(prompt_id=prompt_id, workflow_name="sdxl_t2i",
-                         workflow_version="v002", params_json=json.dumps(values),
-                         workflow_json="{}"))
-    db.update_generation(
-        prompt_id, status="completed",
-        output_files=json.dumps([{"filename": f"sdxl_t2i_{prompt_id}.png",
-                                  "subfolder": "image"}]),
-    )
-    return db.get_generation(prompt_id)
-
-
 def test_the_launch_dresses_the_application_in_the_stylesheet(sheet_put_back_for_later_tests, library):
     # QToolTip popups are top-level widgets, so only the QApplication's sheet reaches them.
 
@@ -1172,97 +1143,6 @@ def test_the_launch_dresses_the_application_in_the_family_palette(qapp, library)
         qapp.setPalette(prior)
 
 
-def test_the_launch_heals_a_favorite_whose_folder_key_drifted(qapp, library):
-    row = _completed_image(Database(library), "p1")
-    legacy = gallery.legacy_settings_folder_key(row)
-    Database(library).set_folder_favorite(legacy, True)
-
-    db = _boot(library)
-
-    meta = db.folder_meta_map()
-    assert meta.get(gallery.settings_folder_key(row), {}).get("favorite") is True
-    assert legacy not in meta
-
-
-def test_the_launch_recovers_generation_times_from_comfyuis_logs(qapp, library):
-
-    db = Database(library)
-    db.insert_generation(NewGeneration(prompt_id="p1", workflow_name="sdxl_t2i",
-                         workflow_version="imported", params_json="{}",
-                         workflow_json="{}", source="imported"))
-    finished = datetime(2026, 6, 29, 12, 20, 53).astimezone().timestamp()
-    image = config.OUTPUT_PLACES.folder("image") / "sdxl_t2i_00001_.png"
-    image.parent.mkdir(parents=True, exist_ok=True)
-    image.write_bytes(b"")
-    db.update_generation(
-        "p1", status="completed",
-        output_files=json.dumps([{"filename": image.name, "subfolder": "image"}]),
-        completed_at=datetime.fromtimestamp(finished, tz=UTC).isoformat())
-    (config.COMFYUI_LOG_DIR / "comfyui.log").write_text(
-        "[2026-06-29 12:20:53.244] Prompt executed in 15.26 seconds\n",
-        encoding="utf-8")
-
-    db = _boot(library)
-
-    assert db.get_generation("p1")["duration_seconds"] == 15.26, (
-        "so estimates have history to draw on before any new run is timed live")
-
-
-def _held_trashed(library_path, prompt_id, *, days_ago):
-    db = Database(library_path)
-    row = _completed_image(db, prompt_id)
-    db.delete_generation(prompt_id)
-    db.record_trashed(prompt_id, row, {"moves": [], "subdir": None})
-    then = (datetime.now(UTC).replace(tzinfo=None)
-            - timedelta(days=days_ago)).strftime("%Y-%m-%d %H:%M:%S")
-    with closing(sqlite3.connect(library_path)) as conn:
-        conn.execute("UPDATE deletions SET deleted_at = ?", (then,))
-        conn.commit()
-
-
-def test_the_launch_keeps_a_trashed_item_however_long_it_has_been_held(qapp, library):
-    _held_trashed(library, "p1", days_ago=730)
-
-    db = _boot(library)
-
-    assert [record["prompt_id"] for record in db.list_trashed()] == ["p1"]
-
-
-
-_MAINTENANCE_PASSES = (
-    ("origenerator.provenance", "read_which_commit_this_copy_runs"),
-    ("origenerator.records_copy", "copy_the_records"),
-    ("origenerator.inflight", "reconcile_in_flight"),
-    ("origenerator.trash_collection", "tend_the_trash"),
-    ("origenerator.library_filing", "file_what_comfyui_left"),
-    ("origenerator.relocate", "relocate_moved_outputs"),
-    ("origenerator.importer", "import_comfyui_output"),
-    ("origenerator.importer", "merge_video_sidecar_rows"),
-    ("origenerator.importer", "merge_silent_copy_rows"),
-    ("origenerator.importer", "fold_audio_versions_into_their_videos"),
-    ("origenerator.importer", "backfill_import_workflows"),
-    ("origenerator.importer", "refile_enhancements_another_workflow_made"),
-    ("origenerator.importer", "backfill_import_params"),
-    ("origenerator.importer", "name_start_images_by_their_library_places"),
-    ("origenerator.importer", "backfill_imported_video_seeds"),
-    ("origenerator.gallery", "fold_completed_enhancements"),
-    ("origenerator.gallery", "enhancements_of_images_gone"),
-    ("origenerator.gallery", "disown_foreign_runs"),
-    ("origenerator.gallery", "forget_fixes_of_enhancements_gone"),
-    ("origenerator.importer", "backfill_shared_thumbnails"),
-    ("origenerator.log_backfill", "backfill_durations_from_logs"),
-    ("origenerator.provenance", "stamp_unstamped"),
-    ("origenerator.item_orientation", "record_orientations"),
-    ("origenerator.video_lengths", "record_video_lengths"),
-    ("origenerator.starting_frames", "give_starting_frames"),
-    ("origenerator.former_actions", "fill_in_actions"),
-    ("origenerator.published_actions", "publish"),
-    ("origenerator.non_ai_videos", "take_up_what_the_records_say"),
-    ("origenerator.renamed_model_files", "follow"),
-    ("origenerator.favorite_reconcile", "reconcile_favorites"),
-)
-
-
 @pytest.fixture(autouse=True)
 def _the_application_keeps_nothing_a_launch_hung_on_it(qapp):
     already = qapp.children()
@@ -1279,6 +1159,12 @@ def _every_answer_asked_for_since(already) -> bool:
 
 
 _CORE = "origenerator.gui.core.Core"
+
+
+_ASKED_OF_THE_LIBRARY = (
+    ("origenerator.provenance", "read_which_commit_this_copy_runs"),
+    ("origenerator.inflight", "reconcile_in_flight"),
+)
 
 
 @contextmanager
@@ -1300,11 +1186,11 @@ def _a_faked_boot(record, *, passes=None, **patches):
         for target, value in targets.items():
             stack.enter_context(
                 patch(target) if value is DEFAULT else patch(target, return_value=value))
-        for module, name in _MAINTENANCE_PASSES:
+        for module, name in _ASKED_OF_THE_LIBRARY:
             stack.enter_context(patch(
                 f"{module}.{name}",
                 passes.get(name, MagicMock(
-                    side_effect=lambda *a, _n=name, **k: record.append(_n) or []))))
+                    side_effect=lambda *a, _n=name, **k: record.append(_n)))))
         for target, value in {_CORE: _a_core_that_serves_the_satellites_at_once(), **patches}.items():
             stack.enter_context(patch(target, value))
         try:
@@ -1313,35 +1199,48 @@ def _a_faked_boot(record, *, passes=None, **patches):
             wait_until(lambda: _every_answer_asked_for_since(already))
 
 
-def test_main_runs_every_maintenance_pass_in_the_documented_order(qapp):
-    ran = []
+def test_a_launch_asks_the_library_for_nothing_but_its_commit_and_the_runs_in_flight(qapp):
+    ran, said = [], []
+    screen = MagicMock()
+    screen.say.side_effect = said.append
 
-    with _a_faked_boot(ran):
+    with _a_faked_boot(ran, **{"origenerator.gui.loading_screen.loading_screen":
+                               MagicMock(return_value=screen)}), \
+         patch("origenerator.library_upkeep.keep_up") as keep_up:
         assert main([]) == 0
 
-    assert ran == [name for _, name in _MAINTENANCE_PASSES]
+    assert ran == ["read_which_commit_this_copy_runs", "reconcile_in_flight"]
+    keep_up.assert_not_called()
 
 
-def _a_hosted_boot(tmp_path) -> Boot:
-    return Boot(app=None, fun_time=object(), preview=None, taskbar=None,
-                logger=logging.getLogger("tests.app"), state_dir=tmp_path,
-                library_state_dir=tmp_path)
-
-
-def test_a_hosted_boot_that_closes_first_waits_for_the_tidying_behind_its_window(tmp_path):
-    boot = _a_hosted_boot(tmp_path)
+def test_a_runs_reconnect_that_fails_never_costs_the_launch(qapp):
     window = MagicMock()
-    boot.finish_core_behind(MagicMock(), window)
-    (served,), _ = window.once_the_satellites_are_served.call_args
-    closed = []
 
-    with patch.object(served.keywords["behind"], "wait_for_the_tidying",
-                      side_effect=lambda: closed.append("waited for the tidying")), \
-         patch("origenerator.app._hand_comfyui_what_runs_while_closed",
-               side_effect=lambda *_: closed.append("handed ComfyUI what runs while closed")):
-        boot.close(window, MagicMock())
+    with _a_faked_boot([], passes={"reconcile_in_flight": MagicMock(side_effect=OSError("no answer"))},
+                       **{_CORE: MagicMock(return_value=window)}):
+        assert main([]) == 0
 
-    assert closed == ["waited for the tidying", "handed ComfyUI what runs while closed"]
+    window.show.assert_called_once()
+
+
+def test_a_hosted_boot_restores_core_and_asks_comfyui_up_only_once_the_satellites_are_served(
+        qapp, qtbot):
+    ran = []
+    window = MagicMock()
+    window.restore_what_only_core_shows.side_effect = lambda: ran.append("restored Core")
+    window.core_is_ready.side_effect = lambda: ran.append("Core is ready")
+
+    with _a_faked_boot(ran, **{_CORE: MagicMock(return_value=window),
+                               "origenerator.gui.job_queue.BRING_UP_COMFYUI": lambda: True}):
+        assert main(hosted_launch()) == 0
+        assert ran == []
+
+        for (run,), _named in window.once_the_satellites_are_served.call_args_list:
+            run()
+        wait_until(lambda: "Core is ready" in ran, pump=QApplication.processEvents)
+
+    assert ran == ["restored Core", "read_which_commit_this_copy_runs", "reconcile_in_flight",
+                   "Core is ready"]
 
 
 def _a_window_whose_satellites_are_served(**given):
@@ -1375,21 +1274,6 @@ def test_a_hosted_boot_shows_its_window_only_once_the_satellites_are_served(qapp
         window.showMinimized.assert_called_once()
 
 
-def test_a_hosted_boot_tidies_its_library_only_once_the_satellites_are_served(qapp, qtbot):
-    ran = []
-    window = MagicMock()
-
-    with _a_faked_boot(ran, **{"origenerator.gui.core.Core": MagicMock(return_value=window),
-                               "origenerator.gui.job_queue.BRING_UP_COMFYUI": lambda: True}):
-        assert main(hosted_launch()) == 0
-        assert ran == [], "a pass on a thread takes the seconds the Satellites wait for their lists"
-
-        (served,), _ = window.once_the_satellites_are_served.call_args
-        served()
-
-        wait_until(lambda: "reconcile_in_flight" in ran, pump=QApplication.processEvents)
-
-
 def test_a_boot_outside_fun_time_serves_no_satellites_first(qapp):
     core = MagicMock()
 
@@ -1409,29 +1293,6 @@ class _ComfyUIStillStarting:
         self.asked.set()
         self.answer.wait()
         return self.comes_up
-
-
-def test_a_hosted_boot_builds_its_window_before_it_tidies_its_library_or_comfyui_starts(
-        qapp, qtbot):
-    ran = []
-    starting = _ComfyUIStillStarting()
-    core = MagicMock(
-        side_effect=lambda *a, **k: ran.append("Core") or _a_window_whose_satellites_are_served())
-
-    with _a_faked_boot(ran, **{"origenerator.gui.core.Core": core,
-                               "origenerator.gui.job_queue.BRING_UP_COMFYUI": starting}) as _, \
-         patch("origenerator.comfyui_launcher.ensure_comfyui_server") as ensure:
-        try:
-            assert main(hosted_launch()) == 0
-            wait_until(starting.asked.is_set, pump=QApplication.processEvents)
-            ran_before_comfyui_answered = list(ran)
-        finally:
-            starting.answer.set()
-
-    ensure.assert_not_called()
-    assert ran_before_comfyui_answered == ["Core"] + [name for _, name in _MAINTENANCE_PASSES
-                              if name != "reconcile_in_flight"], (
-        "the Satellites wait for the window, and only Core needs a tidied library")
 
 
 def _a_boot_logged(argv) -> list[str]:
@@ -1459,7 +1320,7 @@ def test_a_boot_outside_fun_time_takes_no_looks_at_its_thread(qapp):
     assert not [line for line in _a_boot_logged([]) if "looks at the thread" in line]
 
 
-def test_a_hosted_boot_says_core_is_ready_only_once_comfyui_answered_and_the_late_passes_ran(
+def test_a_hosted_boot_says_core_is_ready_only_once_comfyui_answered_and_the_runs_were_reconnected(
         qapp, qtbot):
     ran = []
     starting = _ComfyUIStillStarting()
@@ -1498,130 +1359,12 @@ def test_a_hosted_boot_shows_fun_time_each_step_on_origenerators_own_loading_pan
             while True:
                 panels.append(panel_said(listener.recv(65536).decode("utf-8")))
 
-    assert [panel.status for panel in panels] == [step for step, _ in hosted_boot_steps(MAINTENANCE)]
+    assert [panel.status for panel in panels] == [step for step, _ in HOSTED_BOOT_STEPS]
     assert {panel.wordmark for panel in panels} == {"Origenerator"}
     assert all(panel.icon is not None for panel in panels)
     fractions = [panel.fraction for panel in panels]
     assert fractions == sorted(fractions)
     assert fractions[0] == 0.0
-
-
-_PASS_NAMES = [boot_pass.run.__name__ for boot_pass in MAINTENANCE]
-
-
-@pytest.mark.parametrize(("first", "then"), [
-    ("follow_moved_files", "_import_new_files"),
-    ("_import_new_files", "_fold_enhancements"),
-    ("_fold_enhancements", "_disown_foreign_runs"),
-])
-def test_a_maintenance_pass_runs_before_the_one_that_reads_what_it_leaves(first, then):
-    assert _PASS_NAMES.index(first) < _PASS_NAMES.index(then)
-
-
-def test_the_folder_reconcile_runs_last_because_every_backfill_can_move_a_folder():
-    assert _PASS_NAMES[-1] == "_reconcile_favorites"
-
-
-def test_a_failing_maintenance_pass_never_costs_the_launch(qapp):
-    ran = []
-    window = MagicMock()
-
-    with _a_faked_boot(
-        ran,
-        passes={"import_comfyui_output": MagicMock(side_effect=OSError("no output dir"))},
-        **{"origenerator.gui.core.Core": MagicMock(return_value=window)},
-    ):
-        assert main([]) == 0
-
-    assert "import_comfyui_output" not in ran
-    assert ran[-1] == _MAINTENANCE_PASSES[-1][1]
-    window.show.assert_called_once()
-
-
-def test_a_branch_session_maintains_the_library_exactly_as_the_live_app_does(qapp):
-    ran = []
-
-    with _a_faked_boot(ran) as _, \
-         patch("origenerator.branch_session.is_branch_session", return_value=True):
-        assert main([]) == 0
-
-    assert ran == [name for _, name in _MAINTENANCE_PASSES], (
-        "a preview runs on the production app's own library, so it keeps it the way production does")
-
-
-def test_a_soundless_copy_sent_down_a_lane_has_its_video_sent_there_as_it_folds(tmp_path):
-    output = tmp_path / "output"
-    (output / "video").mkdir(parents=True)
-    (output / "video" / "flf2v_loop_00001-audio.mp4").write_bytes(b"with its sound")
-    (output / "video" / "flf2v_loop_00001.mp4").write_bytes(b"without")
-    db = Database(tmp_path / "t.db")
-    for prompt_id, filename, source in (("video", "flf2v_loop_00001-audio.mp4", "generated"),
-                                        ("copy", "flf2v_loop_00001.mp4", "imported")):
-        db.insert_generation(NewGeneration(prompt_id=prompt_id, workflow_name="wan22_flf2v_loop",
-                             workflow_version="v009", params_json="{}", workflow_json="{}",
-                             source=source))
-        db.update_generation(prompt_id, status="completed", output_files=json.dumps(
-            [{"filename": filename, "subfolder": "video", "type": "output"}]))
-    db.mark_genau_exported("copy")
-    inbox = tmp_path / "0_inbox"
-    library = Library(db=db, client=None, places=OutputPlaces.in_one_folder(output, trash=tmp_path / "trash"),
-                      thumb_dir=tmp_path / "thumbs",
-                      log_dir=tmp_path / "logs", inbox=EvolverInbox(inbox))
-
-    assert _merge_silent_copies(library) == 1
-
-    landed = inbox / GENAU.source / "flf2v_loop_00001-audio.mp4"
-    assert landed.read_bytes() == b"with its sound"
-    assert db.get_generation("video")["genau_exported_at"]
-
-
-def test_an_enhancement_of_a_deleted_image_goes_to_the_trash_at_startup(tmp_path, monkeypatch):
-    output = tmp_path / "output"
-    (output / "image").mkdir(parents=True)
-    (output / "image" / "image_enhance_00001_.png").write_bytes(b"enhanced")
-    monkeypatch.setattr(config, "COMFYUI_INPUT_DIR", tmp_path / "input")
-    db = Database(tmp_path / "t.db")
-    db.insert_generation(NewGeneration(prompt_id="enhancement", workflow_name="image_enhance",
-                         workflow_version="v003", workflow_json="{}",
-                         params_json=json.dumps({"input_image": "image/deleted.png [output]"})))
-    db.update_generation("enhancement", status="completed", output_files=json.dumps(
-        [{"filename": "image_enhance_00001_.png", "subfolder": "image", "type": "output"}]))
-    library = Library(db=db, client=None, places=OutputPlaces.in_one_folder(output, trash=tmp_path / "trash"),
-                      thumb_dir=tmp_path / "thumbs",
-                      log_dir=tmp_path / "logs", inbox=None)
-
-    assert _fold_enhancements(library) == 1
-
-    assert db.get_generation("enhancement") is None
-    assert db.get_trashed("enhancement") is not None
-    assert not (output / "image" / "image_enhance_00001_.png").exists()
-
-
-def test_a_videos_first_frame_filed_in_another_folder_goes_to_the_trash_at_startup(
-        tmp_path, monkeypatch):
-    output = tmp_path / "output"
-    for subfolder, filename in (("video", "scene_one_00001.mp4"), ("image", "scene_one_00001.png")):
-        (output / subfolder).mkdir(parents=True)
-        (output / subfolder / filename).write_bytes(b"one run")
-    db = Database(tmp_path / "t.db")
-    graph = json.dumps({"1": {"class_type": "WanFirstLastFrameToVideo", "inputs": {}}})
-    for prompt_id, subfolder, filename in (("video", "video", "scene_one_00001.mp4"),
-                                           ("first-frame", "image", "scene_one_00001.png")):
-        db.insert_generation(NewGeneration(prompt_id=prompt_id, workflow_name="wan22_flf2v_loop",
-                             workflow_version="imported", params_json="{}",
-                             workflow_json=graph, source="imported"))
-        db.update_generation(prompt_id, status="completed", output_files=json.dumps(
-            [{"filename": filename, "subfolder": subfolder, "type": "output"}]))
-    library = Library(db=db, client=None, places=OutputPlaces.in_one_folder(output, trash=tmp_path / "trash"),
-                      thumb_dir=tmp_path / "thumbs",
-                      log_dir=tmp_path / "logs", inbox=None)
-
-    _tidy_video_previews(library)
-
-    assert db.get_generation("first-frame") is None
-    assert db.get_trashed("first-frame") is not None
-    assert db.get_generation("video") is not None
-    assert (output / "video" / "scene_one_00001.mp4").exists()
 
 
 def test_the_entry_point_hands_the_process_whatever_main_gives_back():
@@ -1658,30 +1401,6 @@ def test_qt_is_handed_none_of_the_launch_contracts_flags(qapp):
         "the launch contract parses this app's flags, and Qt reading them again could collide")
 
 
-def test_what_a_run_left_in_its_folder_never_becomes_an_item_of_its_own(tmp_path):
-    library_root = tmp_path / "library"
-    places = OutputPlaces(comfyui=tmp_path / "saves", images=library_root / "images",
-                          videos=library_root / "videos", scripts=library_root / "scripts",
-                          audio=library_root / "sounds")
-    db = Database(tmp_path / "test.db")
-    db.insert_generation(NewGeneration(prompt_id="going", workflow_name="sdxl_t2i", workflow_version="v1",
-                         params_json="{}", workflow_json="{}"))
-    db.update_generation("going", status="running")
-    for prompt_id in ("going", "gone"):
-        saved = places.run(prompt_id) / "image" / f"{prompt_id}_t2i_00001_.png"
-        saved.parent.mkdir(parents=True)
-        saved.write_bytes(b"png")
-    library = Library(db=db, client=None, places=places, thumb_dir=tmp_path / "thumbs",
-                      log_dir=tmp_path / "logs", inbox=None)
-
-    file_what_comfyui_left(library)
-    _import_new_files(library)
-
-    assert [row["prompt_id"] for row in db.list_generations()] == ["going"]
-    assert (places.run("gone") / "image" / "gone_t2i_00001_.png").is_file()
-    assert (places.run("going") / "image" / "going_t2i_00001_.png").is_file()
-
-
 class _ComfyUIThatRestarted:
     def fetch_queue(self):
         return set()
@@ -1706,11 +1425,9 @@ def test_a_run_comfyui_finished_and_then_forgot_is_written_down_on_its_own_row(t
     saved.parent.mkdir(parents=True)
     Image.new("RGB", (8, 8)).save(saved)
     library = Library(db=db, client=_ComfyUIThatRestarted(), places=places,
-                      thumb_dir=tmp_path / "thumbs", log_dir=tmp_path / "logs", inbox=None)
+                      thumb_dir=tmp_path / "thumbs", inbox=None)
 
-    reconnect_to_running_generations(library)
-    file_what_comfyui_left(library)
-    _import_new_files(library)
+    reconnect_to_running_generations(library, logging.getLogger("tests.app"))
 
     [row] = db.list_generations()
     assert (row["prompt_id"], row["status"]) == ("run-one", "completed")
@@ -1727,39 +1444,14 @@ def test_reconnecting_reconciles_only_the_runs_in_flight_when_the_library_opened
                                            workflow_json="{}"))
     db.update_generation("from-before", status="running")
     library = Library(db=db, client=_ComfyUIThatRestarted(), places=places,
-                      thumb_dir=tmp_path / "thumbs", log_dir=tmp_path / "logs", inbox=None,
+                      thumb_dir=tmp_path / "thumbs", inbox=None,
                       in_flight=in_flight_at(db))
     db.update_generation("this-session", status="running")
 
-    reconnect_to_running_generations(library)
+    reconnect_to_running_generations(library, logging.getLogger("tests.app"))
 
     assert [(row["prompt_id"], row["status"]) for row in db.list_generations()] == [
         ("this-session", "running")]
-
-
-_SPLASH_LINES = (
-    "Backing up the records...",
-    "Reconnecting to running generations...",
-    "Finding files that moved...",
-    "Scanning for new images...",
-    "Tidying up video previews...",
-    "Updating workflow labels...",
-    "Sorting imports by what made them...",
-    "Folding enhancements into their images...",
-    "Repairing thumbnails...",
-    "Recovering generation times...",
-    "Recording workflow versions...",
-    "Restoring folder bookmarks...",
-)
-
-
-def test_the_boot_says_the_twelve_things_it_says():
-    assert tuple(p.status for p in MAINTENANCE if p.status is not None) == _SPLASH_LINES
-
-
-def test_every_pass_says_what_went_wrong_when_something_does():
-    for boot_pass in MAINTENANCE:
-        assert boot_pass.failure.endswith("%s"), boot_pass.run.__name__
 
 
 
@@ -2126,8 +1818,7 @@ def disconnected(client):
     print("MARK closing", flush=True)
     sys.stdin.readline()
 
-with patch.object(app, "MAINTENANCE", ()), \\
-        patch("origenerator.app._warm_voice_runtimes"), \\
+with patch("origenerator.app._warm_voice_runtimes"), \\
         patch("origenerator.app._name_this_process"), \\
         patch("origenerator.app._init_windows_taskbar_identity"), \\
         patch("origenerator.gui.link_listener.LinkListener"), \\

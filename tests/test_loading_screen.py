@@ -9,16 +9,14 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
 from origenerator.app import CHECKOUT
-from origenerator.boot_passes import (
-    MAINTENANCE,
-)
 from origenerator.boot_steps import (
+    BOOT_STEPS,
     BUILDING_THE_INTERFACE,
     CONNECTING,
     OPENING_THE_LIBRARY,
+    RECONNECTING,
     STARTING_PCLOUD,
     STARTING_THE_SERVER,
-    boot_steps,
 )
 from origenerator.fun_time_mode import WINDOW_TITLE
 from origenerator.gui.loading_screen import (
@@ -30,7 +28,7 @@ from origenerator.gui.loading_screen import (
 )
 from tests.loading_screens import LoadingScreenInThisProcess
 
-_STEPS = boot_steps(MAINTENANCE)
+_STEPS = BOOT_STEPS
 
 
 def _screen():
@@ -67,9 +65,8 @@ def test_it_opens_on_the_boots_first_words_offering_esc(qtbot):
 def test_every_line_the_boot_says_is_a_step_the_bar_knows():
     said = [step for step, _weight in _STEPS]
 
-    assert said[:3] == [STARTING_THE_SERVER, STARTING_PCLOUD, OPENING_THE_LIBRARY]
-    assert said[-2:] == [CONNECTING, BUILDING_THE_INTERFACE]
-    assert said[3:-2] == [boot_pass.status for boot_pass in MAINTENANCE if boot_pass.status]
+    assert said == [STARTING_THE_SERVER, STARTING_PCLOUD, OPENING_THE_LIBRARY, RECONNECTING,
+                    CONNECTING, BUILDING_THE_INTERFACE]
 
 
 def test_it_runs_in_a_process_of_its_own_wearing_the_taskbar_button_it_is_handed(tmp_path):

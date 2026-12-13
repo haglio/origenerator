@@ -7,11 +7,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from origenerator.base_backfill import (
-    attach_base,
     base_params_for,
     render_base_now,
     rows_missing_their_base,
 )
+from origenerator.base_render_fold import attach_base
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.comfyui_folders import COMFYUI_FOLDERS
 from origenerator.config import DB_PATH

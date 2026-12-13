@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import logging
 
+from origenerator import config, gallery
+from origenerator.base_render_fold import fold_base_render
 from origenerator.completion import extract_completion, mark_generation_completed
 from origenerator.gallery.output import is_in_progress
 from origenerator.gallery.signatures import parse_params
-from origenerator.generation_state import GenerationStatus
+from origenerator.generation_state import GenerationSource, GenerationStatus
 from origenerator.library_filing import saved_in_its_run_folder
 from origenerator.output_places import OutputFolders
+from origenerator.starting_frames import FrameFolders, give_starting_frame
 from origenerator.workflows import WORKFLOW_REGISTRY, this_copy_has_the_form_of
 
 logger = logging.getLogger(__name__)
@@ -98,12 +101,27 @@ def _record(db, row, workflow, history: dict, folders: OutputFolders) -> bool:
     return True
 
 
+def finish_what_landed(db, prompt_id: str, folders: OutputFolders) -> None:
+    landed = db.get_generation(prompt_id)
+    try:
+        if landed.get("workflow_name") == gallery.ENHANCE_WORKFLOW:
+            gallery.fold_enhancement(db, landed)
+        elif landed["source"] == GenerationSource.BASE_RENDER:
+            fold_base_render(db, landed)
+        else:
+            give_starting_frame(db, prompt_id, folders.places,
+                                FrameFolders(config.STARTING_FRAMES_DIR, folders.thumb_dir))
+    except Exception:
+        logger.warning("Finishing %s, which landed while Origenerator was closed, is left to the "
+                       "library's upkeep", prompt_id, exc_info=True)
+
+
 def _reconcile_row(db, client, row, queued, folders: OutputFolders) -> str:
-    if take_in_what_landed(db, client, row, folders):
-        return "finalized"
-    if row["prompt_id"] in queued:
+    landed = take_in_what_landed(db, client, row, folders)
+    if not landed and row["prompt_id"] in queued:
         return "running"
-    if take_in_what_its_folder_holds(db, row, folders):
+    if landed or take_in_what_its_folder_holds(db, row, folders):
+        finish_what_landed(db, row["prompt_id"], folders)
         return "finalized"
     db.delete_generation(row["prompt_id"])
     return "cleared"

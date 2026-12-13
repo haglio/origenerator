@@ -7,10 +7,11 @@ from types import SimpleNamespace
 import pytest
 from shared_ui.message_shape import ERROR, INFO, WARNING
 
-from origenerator import config, gallery, timing
+from origenerator import config, gallery, starting_frames, timing
 from origenerator.db import Database
 from origenerator.enhance_presets import Preset
 from origenerator.gallery import output as output_module
+from origenerator.gallery.enhance_settings import IMAGE_MADE_BY
 from origenerator.gui import enhance_controller as module
 from origenerator.gui.enhance_controller import (
     ALREADY_AT_THESE_SETTINGS,
@@ -583,7 +584,7 @@ def test_pressing_the_panels_enhance_enhances_what_the_bank_button_would(enhance
 
     controller.pane.enhance_requested.emit()
 
-    assert [params for _key, params in jobs.prepared] == [{"input_image": "one.png"}]
+    assert [params["input_image"] for _key, params in jobs.prepared] == ["one.png"]
 
 
 def test_with_the_auto_tick_off_a_landing_enhances_nothing(enhance):
@@ -1525,3 +1526,15 @@ def test_asking_again_for_an_enhancement_the_image_no_longer_lists_launches_noth
     controller.enhance_again("i1", "gone.png")
 
     assert jobs.prepared == []
+
+
+def test_every_enhance_run_says_what_made_its_image_and_a_starting_frame_names_what_made_its_video(enhance, stored):
+    from_a_video = {**_image("frame"), "source": "starting_frame", "workflow_name": starting_frames.NO_WORKFLOW_MADE_IT,
+                    "output_files": json.dumps([{"filename": "vid1.jpg"}])}
+    the_video = {**_image("vid1"), "workflow_name": "wan22_t2v"}
+    jobs = FakeReroll()
+    controller, _host = enhance(db=stored([_image("i1"), from_a_video, the_video]), jobs=jobs)
+
+    controller.enhance_items(["i1", "frame"])
+
+    assert [params[IMAGE_MADE_BY] for _key, params in jobs.prepared] == ["sdxl_t2i", "wan22_t2v"]

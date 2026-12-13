@@ -16,9 +16,10 @@ from origenerator import (
     fix_training,
     gallery,
     lora_training,
+    starting_frames,
 )
 from origenerator.gallery.enhance import rows_an_enhance_run_targets
-from origenerator.gallery.enhance_settings import basic_enhance_settings
+from origenerator.gallery.enhance_settings import IMAGE_MADE_BY, basic_enhance_settings
 from origenerator.generation_config import randomize_seeds
 from origenerator.generation_state import GenerationSource
 from origenerator.gui.enhance_pane import EnhancePane
@@ -59,12 +60,14 @@ def launch_enhancements(jobs, db, asks, image_index, *, source=GenerationSource.
                         ) -> list[tuple[dict, dict, str, str | None]]:
     workflow = WORKFLOW_REGISTRY[gallery.ENHANCE_WORKFLOW]
     by_folder: dict[str, list[tuple[dict, dict]]] = {}
-    for row, params in asks:
+    made_by = starting_frames.workflows_that_made([row for row, _params in asks], db.get_generations)
+    for (row, params), workflow_name in zip(asks, made_by, strict=True):
         if _made_or_on_its_way(jobs, row, params, even_if_made=even_if_made):
             logger.info("Not enhancing %s again: it has, or has on its way, an enhancement "
                         "at these settings", row.get("prompt_id"))
             continue
-        by_folder.setdefault(_folder_of(workflow, params, image_index), []).append((row, params))
+        by_folder.setdefault(_folder_of(workflow, params, image_index), []).append(
+            (row, {**params, IMAGE_MADE_BY: workflow_name}))
     launched = []
     for key, entries in by_folder.items():
         batch = [params if seeds_as_asked else randomize_seeds(params, workflow.seed_keys())

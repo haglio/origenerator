@@ -85,6 +85,20 @@ def test_an_enhanced_version_is_planned_among_the_enhanced_filed_as_its_image_is
                                               tmp_path / "library/items/originals" / filed_as / "one.png"]
 
 
+def test_an_enhanced_starting_frame_is_planned_among_the_enhanced_under_what_made_its_video(tmp_path):
+    frame_itself = json.dumps([{"filename": "vid1.jpg", "path": str(tmp_path / "frames" / "vid1.jpg")}])
+    frame = {**_row("starting frame", ("image", "enhanced.png"), before_it_was_enhanced=frame_itself),
+             "prompt_id": "frame"}
+    video = {**_row("wan22_t2v"), "prompt_id": "vid1"}
+
+    moves = library_move.moves_of_what_was_made_here(
+        [frame, video], OutputPlaces.in_one_folder(tmp_path / "output"), tmp_path / "library",
+        thumb_dir=tmp_path / "records" / "thumbnails")
+
+    assert [home for _was, home in moves] == [
+        tmp_path / "library/items/enhanced/images/2D/landscape/AI/origenerator/T2V_WAN_2.2/enhanced.png"]
+
+
 def test_the_plan_is_kept_in_a_file_for_the_mover_and_told_in_counts(tmp_path):
     made, home, old = tmp_path / "output/one.png", tmp_path / "library/items/one.png", tmp_path / "output/old.png"
 

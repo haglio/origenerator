@@ -50,13 +50,13 @@ from origenerator.item_actions import ItemActions
 from origenerator.item_orientation import UNMEASURABLE_ORIENTATION, base_of, orientation_key
 from origenerator.media import MediaType
 from origenerator.motion_engine import Motion
-from origenerator.output_places import OutputPlaces
 from origenerator.prompt_edit import work_out
 from origenerator.trash import Trash
 from origenerator.voice.slideshow_commands import SlideshowCommand
 from origenerator.workflows import WORKFLOW_REGISTRY, grouped_by_item_type, offered_workflows
 from tests import gestures
 from tests.comfyui_folders import SUITE_FOLDERS
+from tests.places_support import places_in
 from tests.qt_exec import faking_exec
 from tests.real_db import database_of, keep_on_disk, keep_rows_on_disk
 from tests.slideshow_hud_support import funestra_of
@@ -454,7 +454,8 @@ def _comfyui_finishes(client, job):
     client.job_completed.emit(job.prompt_id, {"outputs": {"7": {"images": [{
         "filename": saved.name, "type": "output",
         "subfolder": saved.parent.relative_to(OUTPUT_PLACES.comfyui).as_posix()}]}}})
-    return OUTPUT_PLACES.folder("image") / saved.name
+    (filed,) = OUTPUT_PLACES.items.rglob(saved.name)
+    return filed
 
 
 def _png_bytes() -> bytes:
@@ -577,7 +578,7 @@ def _shown_view_with_one_image(qtbot, tmp_path):
         "i1", status="completed",
         output_files=json.dumps([{"filename": "sdxl_t2i_i1.png", "subfolder": ""}]),
     )
-    actions = GalleryEdits(db, OutputPlaces.in_one_folder(output_dir), Trash(tmp_path / "trash"))
+    actions = GalleryEdits(db, places_in(output_dir), Trash(tmp_path / "trash"))
     view = GalleryView(db, actions=actions)
     qtbot.addWidget(view)
     with qtbot.waitExposed(view):

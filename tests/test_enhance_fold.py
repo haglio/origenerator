@@ -18,7 +18,7 @@ from origenerator.gallery import (
 )
 from origenerator.generation_metadata import file_item, metadata_facts
 from origenerator.generation_state import GenerationSource
-from origenerator.output_places import OutputPlaces
+from tests.places_support import places_in
 
 
 def _add_source(db, prompt_id="src", filename="sdxl_t2i_src.png", favorite=False):
@@ -286,7 +286,7 @@ def test_an_enhancement_whose_image_is_gone_is_one_to_scrap(tmp_path):
                  status="running")
 
     gone = gallery.enhancements_of_images_gone(
-        db.list_generations(), places=OutputPlaces.in_one_folder(output_dir), input_dir=tmp_path / "input")
+        db.list_generations(), places=places_in(output_dir), input_dir=tmp_path / "input")
 
     assert [row["prompt_id"] for row in gone] == ["of_a_deleted_image"]
 
@@ -623,7 +623,7 @@ _UNDER, _FIXED = (10, 10, 10), (200, 0, 0)
 def _a_switch_written_and_never_recorded(tmp_path):
     db = Database(tmp_path / "t.db")
     _add_source(db)
-    places = OutputPlaces.in_one_folder(tmp_path / "out")
+    places = places_in(tmp_path / "out")
     (tmp_path / "out" / "image").mkdir(parents=True)
     image = tmp_path / "out" / "image" / "enhanced.png"
     Image.new("RGB", (20, 20), _FIXED).save(image)

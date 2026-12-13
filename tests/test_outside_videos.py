@@ -31,7 +31,6 @@ from origenerator.generation_state import GenerationSource
 from origenerator.importer import backfill_shared_thumbnails, merge_video_sidecar_rows
 from origenerator.item_names import ItemNames
 from origenerator.media import MediaType
-from origenerator.output_places import OutputPlaces
 from origenerator.outside_videos import (
     Made,
     OutsideVideo,
@@ -54,6 +53,7 @@ from origenerator.thumbnail import animated_thumbnail_path
 from origenerator.workflows.outside import outside_source, outside_workflow
 from tests.library_items import file_an_item
 from tests.media_files import write_mp4
+from tests.places_support import places_in
 
 
 def _filed(library, orientation: str, source: str, name: str) -> Path:
@@ -371,7 +371,7 @@ def _brought_in(tmp_path):
 def test_a_video_from_another_source_plays_from_its_place_in_the_library(tmp_path):
     video, shown, _frame = _brought_in(tmp_path)
 
-    assert resolve_preview(shown, OutputPlaces.in_one_folder(tmp_path / "comfyui output")) == (video, MediaType.VIDEO)
+    assert resolve_preview(shown, places_in(tmp_path / "comfyui output")) == (video, MediaType.VIDEO)
 
 
 def test_a_run_started_from_a_starting_frame_loads_the_frame_from_where_it_is_kept(tmp_path):
@@ -384,8 +384,8 @@ def test_a_run_started_from_a_starting_frame_loads_the_frame_from_where_it_is_ke
 def test_deleting_a_video_from_another_source_takes_none_of_the_librarys_files(tmp_path):
     _video, shown, frame = _brought_in(tmp_path)
 
-    assert output_disk_files(shown, OutputPlaces.in_one_folder(tmp_path / "comfyui output")) == []
-    assert output_disk_files(frame, OutputPlaces.in_one_folder(tmp_path / "comfyui output")) == [
+    assert output_disk_files(shown, places_in(tmp_path / "comfyui output")) == []
+    assert output_disk_files(frame, places_in(tmp_path / "comfyui output")) == [
         Path(json.loads(frame["output_files"])[0]["path"])]
 
 
@@ -402,7 +402,7 @@ def test_a_video_from_another_source_is_never_followed_into_comfyuis_output(tmp_
     (output / "video" / "c1_topaz.mp4").write_bytes(b"a namesake")
     db = Database(tmp_path / "test.db")
 
-    assert relocate_moved_outputs(db, OutputPlaces.in_one_folder(output)) == 0
+    assert relocate_moved_outputs(db, places_in(output)) == 0
     assert db.get_generation(shown["prompt_id"])["output_files"] == shown["output_files"]
 
 
@@ -435,7 +435,7 @@ def test_a_video_from_another_source_whose_thumbnail_went_missing_gets_one_back(
     Path(shown["thumbnail_path"]).unlink()
 
     repaired = backfill_shared_thumbnails(Database(tmp_path / "test.db"),
-                                          OutputPlaces.in_one_folder(_comfyui_output(tmp_path)), tmp_path / "thumbs")
+                                          places_in(_comfyui_output(tmp_path)), tmp_path / "thumbs")
 
     assert repaired == 1
 

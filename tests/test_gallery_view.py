@@ -67,7 +67,6 @@ from origenerator.item_actions import actions_of
 from origenerator.item_orientation import orientation_key, row_orientation
 from origenerator.media import MediaType
 from origenerator.one_look import once_a_look
-from origenerator.output_places import OutputPlaces
 from origenerator.trash import Trash
 from origenerator.workflows.non_ai import non_ai_workflow
 from tests.comfyui_folders import SUITE_FOLDERS
@@ -119,6 +118,7 @@ from tests.gallery_view_support import (
     land,
 )
 from tests.gestures import double_click
+from tests.places_support import places_in
 from tests.qt_exec import faking_exec
 from tests.real_db import database_of, keep_rows_on_disk, put_rows
 from tests.test_folder_tree import _shown
@@ -2245,7 +2245,7 @@ def test_undo_of_a_folder_delete_returns_to_that_folder(qtbot, tmp_path):
                              workflow_json="{}"))
         db.update_generation(pid, status="completed",
                              output_files=json.dumps([{"filename": f"{pid}.png", "subfolder": ""}]))
-    actions = GalleryEdits(db, OutputPlaces.in_one_folder(tmp_path / "out"), Trash(tmp_path / "trash"))
+    actions = GalleryEdits(db, places_in(tmp_path / "out"), Trash(tmp_path / "trash"))
     view = GalleryView(db, actions=actions)
     qtbot.addWidget(view)
     view.refresh()
@@ -3086,17 +3086,17 @@ def test_the_view_looks_for_a_preview_where_its_actions_were_pointed(qtbot, tmp_
     monkeypatch.setattr(
         gallery, "animated_preview_if_made",
         lambda row, places, thumb_dir: asked.append((places, thumb_dir)))
-    view = GalleryView(_trash_db(), actions=FakeActions(places=OutputPlaces.in_one_folder(tmp_path / "output"),
+    view = GalleryView(_trash_db(), actions=FakeActions(places=places_in(tmp_path / "output"),
                                                  thumb_dir=tmp_path / "thumbs"))
     qtbot.addWidget(view)
 
     view.animated_preview({"prompt_id": "p1"})
 
-    assert asked == [(OutputPlaces.in_one_folder(tmp_path / "output"), tmp_path / "thumbs")]
+    assert asked == [(places_in(tmp_path / "output"), tmp_path / "thumbs")]
 
 
 def test_a_gallery_given_no_thumbnails_folder_shows_stills(qtbot, tmp_path):
-    view = GalleryView(_trash_db(), actions=FakeActions(places=OutputPlaces.in_one_folder(tmp_path),
+    view = GalleryView(_trash_db(), actions=FakeActions(places=places_in(tmp_path),
                                                  thumb_dir=None))
     qtbot.addWidget(view)
 
@@ -3111,7 +3111,7 @@ def test_a_video_with_no_moving_preview_made_is_shown_without_decoding_it(qtbot,
     decoded = []
     monkeypatch.setattr(gallery_output, "generate_animated_thumbnail",
                         lambda video, thumb_dir, name: decoded.append(name))
-    view = GalleryView(_trash_db(), actions=FakeActions(places=OutputPlaces.in_one_folder(output),
+    view = GalleryView(_trash_db(), actions=FakeActions(places=places_in(output),
                                                         thumb_dir=tmp_path / "thumbs"))
     qtbot.addWidget(view)
 

@@ -17,15 +17,10 @@ for _voice_module in _OPTIONAL_VOICE_LIBRARIES:
     with contextlib.suppress(Exception):
         __import__(_voice_module)
 
-_ORIGENERATORS_OWN_FOLDERS = ("origenerator_images_dir", "origenerator_videos_dir",
-                              "origenerator_scripts_dir", "origenerator_audio_dir")
-
 
 def _the_suites_settings(state_dir: Path) -> dict:
-    settings = {name: value for name, value in _haglio_settings.example_inside(state_dir).items()
-                if name not in _ORIGENERATORS_OWN_FOLDERS}
-    settings["comfyui_output_dir"] = str(state_dir / "comfyui" / "output")
-    return settings
+    return {**_haglio_settings.example_inside(state_dir),
+            "comfyui_output_dir": str(state_dir / "comfyui" / "output")}
 
 
 _STATE = Path(os.environ["ORIGENERATOR_STATE_DIR"])

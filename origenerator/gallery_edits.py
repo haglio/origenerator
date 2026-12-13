@@ -176,10 +176,7 @@ class GalleryEdits:
 
     @looking_once
     def _in_play(self, rows: list[dict], pressed: Pressed | None = None) -> list[list[Path]]:
-        library = self._places.reorganized_library
-        if library is None:
-            return [[] for _row in rows]
-        enhanced = EvolverUpscales.scan(library)
+        enhanced = EvolverUpscales.scan(self._places.library)
         pressed_now = [pressed.video] if pressed is not None and _is_an_enhanced_version(pressed.video) else []
         return [list(dict.fromkeys(filter(is_file, [
                     *_filed_by_another(row), *self._enhanced_versions_of(row, enhanced), *pressed_now])))

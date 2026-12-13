@@ -240,7 +240,7 @@ def _filed_in(library, tree_and_stage, name, data=b"x"):
     return _file(library / tree_and_stage / FILED / name, data)
 
 
-def test_an_item_filed_in_a_reorganized_library_goes_to_the_library_s_trash_with_its_record(tmp_path):
+def test_an_item_filed_in_the_library_goes_to_the_library_s_trash_with_its_record(tmp_path):
     video = _filed_in(tmp_path, "items/originals", "made_00001_.mp4")
     record = _filed_in(tmp_path, "metadata/originals", "made_00001_.json", b"{}")
     thumbnail = _file(tmp_path / "thumbs" / "made.jpg")

@@ -105,7 +105,7 @@ class Trash:
 
     @classmethod
     def of(cls, places) -> Trash:
-        return cls(places.trash, library=places.reorganized_library)
+        return cls(places.trash, library=places.library)
 
     def store(self, paths) -> TrashedBatch:
         paths = [Path(p) for p in paths]

@@ -15,7 +15,6 @@ from origenerator.comfyui_api import ForeignQueue
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.gui.gallery_view import GalleryView
 from origenerator.gui.inflight_items import InFlightItems
-from origenerator.output_places import OutputPlaces
 from tests.gallery_view_support import (
     _REROLL_HISTORY,
     FakeActions,
@@ -27,6 +26,7 @@ from tests.gallery_view_support import (
     _selected_folder,
 )
 from tests.gestures import press_key
+from tests.places_support import places_in
 from tests.real_db import database_of, put_rows
 
 
@@ -298,7 +298,7 @@ def test_a_change_the_poll_finds_is_worked_out_in_the_read_it_hands_off(qtbot, m
 
 def test_a_change_the_poll_finds_is_drawn_from_folders_listed_in_the_read_it_hands_off(
         qtbot, tmp_path, monkeypatch):
-    places = OutputPlaces.in_one_folder(tmp_path)
+    places = places_in(tmp_path)
     made = [_image(name, "scene one", 50, seed) for seed, name in enumerate(("i1", "i2"))]
     for row in made:
         (tmp_path / json.loads(row["output_files"])[0]["filename"]).write_bytes(b"x")
@@ -404,7 +404,7 @@ def test_a_job_that_finishes_has_the_library_worked_out_in_a_read_handed_off(
 
 
 def _two_images_shown(qtbot, tmp_path) -> GalleryView:
-    places = OutputPlaces.in_one_folder(tmp_path)
+    places = places_in(tmp_path)
     made = [_image(name, "scene one", 50, seed) for seed, name in enumerate(("i1", "i2"))]
     for row in made:
         (tmp_path / json.loads(row["output_files"])[0]["filename"]).write_bytes(b"x")

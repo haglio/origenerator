@@ -24,8 +24,8 @@ from origenerator.comfyui_api import (
     with_job_name,
 )
 from origenerator.comfyui_inputs import ComfyFolders
-from origenerator.output_places import OutputPlaces
 from tests.comfyui_folders import SUITE_FOLDERS
+from tests.places_support import places_in
 
 
 def _mock_response(status: int, body: bytes):
@@ -525,7 +525,7 @@ def test_free_memory_asks_comfyui_to_unload_its_models():
 
 
 def _folders(tmp_path):
-    folders = ComfyFolders(input=tmp_path / "input", places=OutputPlaces.in_one_folder(tmp_path / "output"),
+    folders = ComfyFolders(input=tmp_path / "input", places=places_in(tmp_path / "output"),
                            temp=tmp_path / "temp")
     for folder in (folders.input, folders.places.comfyui, folders.temp):
         folder.mkdir()

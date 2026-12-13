@@ -46,7 +46,7 @@ def test_find_clips_answers_a_missing_folder_with_silence(tmp_path, folders):
     assert find_videos(tmp_path / folder for folder in folders) == []
 
 
-def test_in_a_reorganized_library_the_radio_plays_the_originals_and_the_enhanced_of_the_place_the_setting_names(
+def test_the_radio_plays_the_originals_and_the_enhanced_of_the_place_the_setting_names(
         tmp_path):
     place = "videos/2D/landscape/non_AI/clips/a made-up source"
     for stage, name in (("originals", "video one.mp4"), ("enhanced", "video one_up.mp4"), ("enhanced", "video two_up.mp4")):

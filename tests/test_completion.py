@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -9,11 +8,13 @@ from PIL import Image
 from origenerator import completion
 from origenerator.gallery.enhance_settings import IMAGE_MADE_BY
 from origenerator.media import MediaType
-from origenerator.output_places import OutputFolders, OutputPlaces
+from origenerator.output_places import OutputFolders
 from origenerator.thumbnail import animated_thumbnail_path
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.outside import outside_workflow
+from tests.library_items import library_places
 from tests.media_files import write_mp4
+from tests.places_support import places_in
 
 SDXL = WORKFLOW_REGISTRY["sdxl_t2i"]
 SDXL_HISTORY = {"outputs": {"7": {"images": [{"filename": "a.png", "subfolder": ""}]}}}
@@ -38,7 +39,7 @@ def _history_with_duration(seconds):
 
 def test_extracts_output_files(tmp_path):
     files, thumb, duration = completion.extract_completion(
-        SDXL, SDXL_HISTORY, OutputFolders(OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs"), "n1"
+        SDXL, SDXL_HISTORY, OutputFolders(places_in(tmp_path), tmp_path / "thumbs"), "n1"
     )
     assert files == [{"filename": "a.png", "subfolder": ""}]
     assert thumb is None
@@ -51,7 +52,7 @@ def test_renders_thumbnail_when_output_is_on_disk(tmp_path):
     Image.new("RGB", (8, 8), (10, 20, 30)).save(out / "a.png")
 
     _files, thumb, _dur = completion.extract_completion(
-        SDXL, SDXL_HISTORY, OutputFolders(OutputPlaces.in_one_folder(out), tmp_path / "thumbs"), "n1"
+        SDXL, SDXL_HISTORY, OutputFolders(places_in(out), tmp_path / "thumbs"), "n1"
     )
 
     assert thumb is not None
@@ -71,7 +72,7 @@ def test_a_time_that_cannot_be_read_never_strands_a_finished_run(tmp_path, monke
     try:
         files, _thumb, duration = completion.extract_completion(
             SDXL, _history_with_duration(3.0),
-            OutputFolders(OutputPlaces.in_one_folder(out), tmp_path / "thumbs"), "n1")
+            OutputFolders(places_in(out), tmp_path / "thumbs"), "n1")
     except ValueError:
         pytest.fail("the thumbnail and the duration are best-effort: a failure in either yields "
                     "None rather than stranding an otherwise finished run")
@@ -86,7 +87,7 @@ def test_a_thumbnail_that_cannot_be_drawn_never_strands_a_finished_run(tmp_path)
     (out / "a.png").write_bytes(b"this is not an image")
 
     files, thumb, duration = completion.extract_completion(
-        SDXL, _history_with_duration(3.0), OutputFolders(OutputPlaces.in_one_folder(out), tmp_path / "thumbs"), "n1"
+        SDXL, _history_with_duration(3.0), OutputFolders(places_in(out), tmp_path / "thumbs"), "n1"
     )
 
     assert files == [{"filename": "a.png", "subfolder": ""}]
@@ -105,7 +106,7 @@ def test_a_duration_that_cannot_be_read_never_strands_a_finished_run(tmp_path, m
     monkeypatch.setattr(completion, "execution_duration_seconds", unreadable)
 
     files, _thumb, duration = completion.extract_completion(
-        SDXL, _history_with_duration(3.0), OutputFolders(OutputPlaces.in_one_folder(out), tmp_path / "thumbs"), "n1"
+        SDXL, _history_with_duration(3.0), OutputFolders(places_in(out), tmp_path / "thumbs"), "n1"
     )
 
     assert files == [{"filename": "a.png", "subfolder": ""}], (
@@ -115,14 +116,14 @@ def test_a_duration_that_cannot_be_read_never_strands_a_finished_run(tmp_path, m
 
 def test_parses_execution_duration(tmp_path):
     _files, _thumb, duration = completion.extract_completion(
-        SDXL, _history_with_duration(12.5), OutputFolders(OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs"), "n1"
+        SDXL, _history_with_duration(12.5), OutputFolders(places_in(tmp_path), tmp_path / "thumbs"), "n1"
     )
     assert duration == 12.5
 
 
 def test_no_output_yields_no_files_or_thumbnail(tmp_path):
     files, thumb, _dur = completion.extract_completion(
-        SDXL, {"outputs": {}}, OutputFolders(OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs"), "n1"
+        SDXL, {"outputs": {}}, OutputFolders(places_in(tmp_path), tmp_path / "thumbs"), "n1"
     )
     assert files == []
     assert thumb is None
@@ -133,7 +134,7 @@ def test_a_completed_video_has_its_thumbnail_ready_to_animate(tmp_path):
     write_mp4(out / "video" / "wan22_i2v_00001_.mp4")
 
     completion.extract_completion(I2V, _video_history("19", "images", "wan22_i2v_00001_.mp4"),
-                       OutputFolders(OutputPlaces.in_one_folder(out), tmp_path / "thumbs"), "n1")
+                       OutputFolders(places_in(out), tmp_path / "thumbs"), "n1")
 
     assert animated_thumbnail_path(tmp_path / "thumbs", "n1").exists()
 
@@ -143,7 +144,7 @@ def test_a_completed_image_has_no_thumbnail_to_animate(tmp_path):
     out.mkdir()
     Image.new("RGB", (8, 8)).save(out / "a.png")
 
-    completion.extract_completion(SDXL, SDXL_HISTORY, OutputFolders(OutputPlaces.in_one_folder(out), tmp_path / "thumbs"), "n1")
+    completion.extract_completion(SDXL, SDXL_HISTORY, OutputFolders(places_in(out), tmp_path / "thumbs"), "n1")
 
     assert not animated_thumbnail_path(tmp_path / "thumbs", "n1").exists()
 
@@ -153,17 +154,14 @@ def test_a_finished_video_is_left_for_goblinscript_with_no_funscript_of_origener
     video = write_mp4(out / "video" / "wan22_i2v_00001_.mp4", seconds=1.0)
 
     files, _thumb, _duration = completion.extract_completion(
-        I2V, _video_history("19", "images", video.name), OutputFolders(OutputPlaces.in_one_folder(out), tmp_path / "thumbs"), "n1")
+        I2V, _video_history("19", "images", video.name), OutputFolders(places_in(out), tmp_path / "thumbs"), "n1")
 
     assert files == [{"filename": video.name, "subfolder": "video"}]
     assert not list(out.rglob("*.funscript"))
 
 
 def test_a_finished_run_is_filed_in_the_library_before_its_thumbnail_is_drawn(tmp_path):
-    library = tmp_path / "library"
-    places = OutputPlaces(comfyui=tmp_path / "comfyui saves", images=library / "images",
-                          videos=library / "videos", scripts=library / "scripts",
-                          audio=library / "sounds")
+    places = library_places(tmp_path)
     waiting = places.run("n1") / "image"
     waiting.mkdir(parents=True)
     Image.new("RGB", (8, 8), (10, 20, 30)).save(waiting / "sdxl_t2i_00001_.png")
@@ -172,17 +170,13 @@ def test_a_finished_run_is_filed_in_the_library_before_its_thumbnail_is_drawn(tm
 
     files, thumb, _duration = completion.extract_completion(SDXL, history, OutputFolders(places, tmp_path / "thumbs"), "n1")
 
-    assert files == [{"filename": "sdxl_t2i_00001_.png", "subfolder": "image", "type": "output"}]
-    assert (places.images / "sdxl_t2i_00001_.png").is_file()
+    assert (tmp_path / "library" / files[0]["subfolder"] / "sdxl_t2i_00001_.png").is_file()
     assert thumb is not None
     assert Path(thumb).is_file()
 
 
-def test_in_a_reorganized_library_a_finished_image_is_filed_among_the_originals_by_its_orientation(tmp_path):
-    library = tmp_path / "library"
-    places = OutputPlaces(comfyui=tmp_path / "comfyui saves", images=library / "images",
-                          videos=library / "videos", scripts=library / "scripts",
-                          audio=library / "sounds", reorganized_library=library)
+def test_a_finished_image_is_filed_among_the_originals_by_its_orientation(tmp_path):
+    places = library_places(tmp_path)
     waiting = places.run("n1") / "image"
     waiting.mkdir(parents=True)
     Image.new("RGB", (8, 16), (10, 20, 30)).save(waiting / "sdxl_t2i_00001_.png")
@@ -194,7 +188,7 @@ def test_in_a_reorganized_library_a_finished_image_is_filed_among_the_originals_
 
     its_place = f"items/originals/images/2D/portrait/AI/origenerator/{SDXL.display_name.replace(' ', '_')}"
     assert files == [{"filename": "sdxl_t2i_00001_.png", "subfolder": its_place, "type": "output"}]
-    assert (library / its_place / "sdxl_t2i_00001_.png").is_file()
+    assert (tmp_path / "library" / its_place / "sdxl_t2i_00001_.png").is_file()
     assert (tmp_path / "records" / "workflow_folders.json").is_file()
     assert Path(thumb).is_file()
 
@@ -204,10 +198,7 @@ BEFORE_THE_FIX, FIXED = (10, 10, 10), (200, 0, 0)
 
 
 def _an_enhance_run_with_one_fix(tmp_path, *, graph=True):
-    library = tmp_path / "library"
-    places = OutputPlaces(comfyui=tmp_path / "comfyui saves", images=library / "images",
-                          videos=library / "videos", scripts=library / "scripts",
-                          audio=library / "sounds")
+    places = library_places(tmp_path)
     saved, before = places.run("n1") / "image", places.run("n1") / "before fixes"
     saved.mkdir(parents=True)
     before.mkdir()
@@ -228,9 +219,8 @@ def _an_enhance_run_with_one_fix(tmp_path, *, graph=True):
     return places, history
 
 
-def test_in_a_reorganized_library_a_finished_enhancement_is_filed_among_the_enhanced_of_its_image(tmp_path):
+def test_a_finished_enhancement_is_filed_among_the_enhanced_of_its_image(tmp_path):
     places, history = _an_enhance_run_with_one_fix(tmp_path, graph=False)
-    places = replace(places, reorganized_library=tmp_path / "library")
     filed_as = "images/2D/landscape/AI/origenerator/A_Workflow"
 
     files, _thumb, _duration = completion.extract_completion(
@@ -241,9 +231,8 @@ def test_in_a_reorganized_library_a_finished_enhancement_is_filed_among_the_enha
     assert (tmp_path / "library/items/enhanced" / filed_as / "image_enhance_00001_.png").is_file()
 
 
-def test_in_a_reorganized_library_an_enhanced_starting_frame_is_filed_under_what_made_its_video(tmp_path):
+def test_an_enhanced_starting_frame_is_filed_under_what_made_its_video(tmp_path):
     places, history = _an_enhance_run_with_one_fix(tmp_path, graph=False)
-    places = replace(places, reorganized_library=tmp_path / "library")
 
     files, _thumb, _duration = completion.extract_completion(
         ENHANCE, history, OutputFolders(places, tmp_path / "records" / "thumbnails"), "n1",
@@ -253,9 +242,8 @@ def test_in_a_reorganized_library_an_enhanced_starting_frame_is_filed_under_what
     assert files[0]["subfolder"] == "items/enhanced/images/2D/landscape/AI/origenerator/T2V_WAN_2.2"
 
 
-def test_in_a_reorganized_library_an_enhanced_starting_frame_of_a_sites_video_is_filed_under_that_site(tmp_path):
+def test_an_enhanced_starting_frame_of_a_sites_video_is_filed_under_that_site(tmp_path):
     places, history = _an_enhance_run_with_one_fix(tmp_path, graph=False)
-    places = replace(places, reorganized_library=tmp_path / "library")
 
     files, _thumb, _duration = completion.extract_completion(
         ENHANCE, history, OutputFolders(places, tmp_path / "records" / "thumbnails"), "n1",

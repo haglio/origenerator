@@ -9,7 +9,7 @@ from PIL import Image
 from origenerator import fixes_kept
 from origenerator.db import Database, NewGeneration
 from origenerator.fixes_being_chosen import FixesBeingChosen
-from origenerator.output_places import OutputPlaces
+from tests.places_support import places_in
 
 UNDER_THE_FIX, FIXED, UNDER_THE_EYES, EYES_FIXED = (10, 10, 10), (200, 0, 0), (0, 0, 90), (0, 200, 0)
 FIX_BOX, EYES_BOX = [10, 10, 40, 40], [60, 60, 80, 80]
@@ -42,7 +42,7 @@ class Enhanced:
         self.off_thread = OffTheWindowsThread(at_once=at_once)
         self.told_written: list[Path] = []
         self.chosen = FixesBeingChosen(
-            self.db, OutputPlaces.in_one_folder(self.output), self.thumbnails,
+            self.db, places_in(self.output), self.thumbnails,
             off_thread=self.off_thread, written=self.told_written.append)
         self._an_item_enhanced_with_two_fixes()
 

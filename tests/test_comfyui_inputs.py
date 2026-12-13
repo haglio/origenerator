@@ -7,11 +7,12 @@ from origenerator import config
 from origenerator.comfyui_folders import COMFYUI_FOLDERS
 from origenerator.comfyui_inputs import HANDED_OVER, ComfyFolders, within_reach
 from origenerator.db import Database
-from origenerator.output_places import OutputPlaces
+from tests.library_items import item_place, library_places
+from tests.places_support import places_in
 
 
 def _folders(tmp_path: Path) -> ComfyFolders:
-    folders = ComfyFolders(input=tmp_path / "input", places=OutputPlaces.in_one_folder(tmp_path / "output"),
+    folders = ComfyFolders(input=tmp_path / "input", places=places_in(tmp_path / "output"),
                            temp=tmp_path / "temp")
     for folder in (folders.input, folders.places.comfyui, folders.temp):
         folder.mkdir()
@@ -52,7 +53,7 @@ def test_an_image_named_by_its_whole_path_goes_to_comfyui_as_a_copy_in_its_temp_
 def test_a_file_comfyui_can_already_open_is_left_as_it_was_named(tmp_path):
     folders = _folders(tmp_path)
     _image(folders.input / "in_reach.png")
-    _image(folders.places.images / "made_here.png")
+    _image(folders.places.folder("image") / "made_here.png")
     _image(folders.temp / "scratch" / "preview.png")
     payload = {
         "1": {"class_type": "LoadImage", "inputs": {"image": "in_reach.png"}},
@@ -68,7 +69,7 @@ def test_an_output_reference_reached_through_a_link_into_another_place_is_copied
     folders = _folders(tmp_path)
     library = tmp_path / "library"
     image = _image(library / "jane_doe.png")
-    _winapi.CreateJunction(str(library), str(folders.places.images))
+    _winapi.CreateJunction(str(library), str(folders.places.folder("image")))
 
     posted = within_reach(_load_image("image/jane_doe.png [output]"), folders)
 
@@ -77,14 +78,11 @@ def test_an_output_reference_reached_through_a_link_into_another_place_is_copied
 
 
 def test_an_output_kept_in_the_library_goes_to_comfyui_as_a_copy_in_its_temp_folder(tmp_path):
-    library = tmp_path / "library"
-    places = OutputPlaces(comfyui=tmp_path / "output", images=library / "images",
-                          videos=library / "videos", scripts=library / "scripts",
-                          audio=library / "sounds")
+    places = library_places(tmp_path)
     folders = ComfyFolders(input=tmp_path / "input", places=places, temp=tmp_path / "temp")
-    image = _image(places.images / "alpha_t2i_00007_.png")
+    image = _image(item_place(places.library, "originals", "alpha_t2i_00007_.png", item_type="images"))
 
-    posted = within_reach(_load_image("image/alpha_t2i_00007_.png [output]"), folders)
+    posted = within_reach(_load_image(f"{places.subfolder_of(image.parent)}/{image.name} [output]"), folders)
 
     assert posted["1"]["inputs"]["image"].endswith("/alpha_t2i_00007_.png [temp]")
     assert [copy.read_bytes() for copy in _handed_over(folders)] == [image.read_bytes()]

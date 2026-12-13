@@ -16,7 +16,7 @@ from origenerator.gui.site_generations import (
     why_in_words,
 )
 from origenerator.media import MediaType
-from origenerator.output_places import OutputFolders, OutputPlaces
+from origenerator.output_places import OutputFolders
 from origenerator.site_generation import (
     CHROME_FAILED,
     NEVER_ANSWERED,
@@ -26,6 +26,7 @@ from origenerator.site_generation import (
 )
 from origenerator.workflows import workflow_named
 from origenerator.workflows.outside import outside_workflow
+from tests.places_support import places_in
 from tests.test_site_items import _webp
 
 KEY = "made-up folder"
@@ -70,7 +71,7 @@ def making(qapp, monkeypatch, tmp_path):
 
     def build(site, download=lambda address: _webp()):
         db = Database(tmp_path / "test.db")
-        folders = OutputFolders(OutputPlaces.in_one_folder(tmp_path / "out"), tmp_path / "thumbs")
+        folders = OutputFolders(places_in(tmp_path / "out"), tmp_path / "thumbs")
         later = Later()
         generations = SiteGenerations(db, folders, site=lambda: site, download=download,
                                       run_off=later)

@@ -6,8 +6,8 @@ from PIL import Image
 
 from origenerator import gallery, starting_frames
 from origenerator.generation_state import GenerationSource
-from origenerator.output_places import OutputPlaces
 from origenerator.starting_frames import FrameFolders
+from tests.places_support import places_in
 from tests.real_db import database_in
 
 
@@ -21,7 +21,7 @@ def _video(tmp_path, prompt_id, workflow_name):
 
 def _give(db, tmp_path):
     return starting_frames.give_starting_frames(
-        db, OutputPlaces.in_one_folder(tmp_path), FrameFolders(tmp_path / "frames", tmp_path / "thumbs"),
+        db, places_in(tmp_path), FrameFolders(tmp_path / "frames", tmp_path / "thumbs"),
         grab=lambda _path: Image.new("RGB", (64, 96)))
 
 

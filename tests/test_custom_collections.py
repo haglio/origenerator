@@ -8,8 +8,8 @@ from origenerator import gallery
 from origenerator.db import Database
 from origenerator.gallery.orientations import PORTRAIT
 from origenerator.gallery_edits import GalleryEdits
-from origenerator.output_places import OutputPlaces
 from origenerator.trash import Trash
+from tests.places_support import places_in
 
 
 def _row(prompt_id, prompt, steps=30, seed=1):
@@ -275,7 +275,7 @@ def test_repointing_onto_a_folder_it_already_gathers_merges_them(tmp_path):
 
 def _actions(tmp_path):
     db = Database(tmp_path / "t.db")
-    return db, GalleryEdits(db, OutputPlaces.in_one_folder(tmp_path / "output"), Trash(tmp_path / "trash"))
+    return db, GalleryEdits(db, places_in(tmp_path / "output"), Trash(tmp_path / "trash"))
 
 
 def test_undoing_a_removal_brings_the_folder_back_whole(tmp_path):

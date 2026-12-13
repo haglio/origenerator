@@ -98,7 +98,6 @@ from origenerator.item_actions import ItemActions, actions_of
 from origenerator.item_names import ItemNames
 from origenerator.library_views import NO_VIEWS, TabViews
 from origenerator.media import ItemType, MediaType
-from origenerator.output_places import OutputPlaces
 from origenerator.outside_videos import OutsideVideo, Record, rows_bringing_in
 from origenerator.prompt_tokens import CUT_OFF, READ_IN_PIECES
 from origenerator.starting_frames import FrameFolders
@@ -116,6 +115,7 @@ from tests.gallery_view_support import _struck_and_lit, listed_workflows, offere
 from tests.inbox_support import InboxThatKeepsAList, handed_to_evolver
 from tests.library_items import file_an_item
 from tests.marked_words import words_shown
+from tests.places_support import places_in
 from tests.qt_exec import faking_exec
 from tests.real_db import database_in, kept_on_disk
 from tests.related_links import settings_tile, source_tile
@@ -1241,7 +1241,7 @@ def _start_image_tab(qtbot, tmp_path, monkeypatch):
     output_dir = tmp_path / "output"
     (output_dir / "image").mkdir(parents=True)
     Image.new("RGB", (8, 8), (10, 20, 30)).save(output_dir / "image" / "sdxl_img1.png")
-    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output_dir))
+    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", places_in(output_dir))
     db = Database(tmp_path / "t.db")
     tab = GenerateTab(MagicMock(), db)
     qtbot.addWidget(tab)
@@ -2041,7 +2041,7 @@ def _evolver_upscaled_video(db, monkeypatch, tmp_path, prompt_id="vid1"):
     video.write_bytes(b"video")
     os.utime(video, _WELL_BEFORE_ITS_UPSCALE)
     upscale = file_an_item(tmp_path, "enhanced", f"{prompt_id}_topaz.mp4")
-    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
+    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", places_in(output))
     monkeypatch.setattr(library_views, "LIBRARY_ROOT", tmp_path)
     return _video_row(db, prompt_id), upscale
 
@@ -2175,7 +2175,7 @@ def test_a_running_enhancement_streams_into_the_preview(saved_panel, tmp_path,
     output_dir = tmp_path / "out"
     (output_dir / "image").mkdir(parents=True)
     (output_dir / "image" / "sdxl_img1.png").write_bytes(b"x")
-    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output_dir))
+    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", places_in(output_dir))
 
     image = _image_row(db, "img1")
     tab.show_saved_generation(image, [image])
@@ -2219,7 +2219,7 @@ def _levels_on_disk(tmp_path, monkeypatch):
         level.fill(QColor(color))
         level.save(str(output_dir / "image" / name))
     monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES",
-                        OutputPlaces.in_one_folder(output_dir))
+                        places_in(output_dir))
     return output_dir
 
 
@@ -2386,7 +2386,7 @@ def _wizard_panel(qtbot, tmp_path, monkeypatch):
     output = tmp_path / "out"
     (output / "image").mkdir(parents=True)
     (output / "image" / "sdxl_g1.png").write_bytes(b"png")
-    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
+    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", places_in(output))
     db = Database(tmp_path / "t.db")
     db.insert_generation(NewGeneration(prompt_id="g1", workflow_name="sdxl_t2i",
                          workflow_version=_SDXL_VERSION, positive_prompt="a wizard",
@@ -3277,7 +3277,7 @@ def test_the_enhancement_landing_leaves_the_mark_standing(saved_panel, tmp_path,
     (output_dir / "image").mkdir(parents=True)
     for name in ("sdxl_img1.png", "image_enhance_00001_.png"):
         (output_dir / "image" / name).write_bytes(b"x")
-    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output_dir))
+    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", places_in(output_dir))
 
     image = _image_row(db, "img1", prompt="a cat")
     tab.show_saved_generation(image, [image])
@@ -5101,7 +5101,7 @@ def test_the_image_zone_holds_a_dropped_item_and_leads_back_to_it(qtbot, tmp_pat
     output_dir = tmp_path / "output"
     (output_dir / "image").mkdir(parents=True)
     Image.new("RGB", (8, 8), (10, 20, 30)).save(output_dir / "image" / "sdxl_img1.png")
-    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output_dir))
+    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", places_in(output_dir))
     db = Database(tmp_path / "t.db")
     _image_row(db, "img1", filename="sdxl_img1.png")
     tab = GenerateTab(ComfyUIClient(folders=SUITE_FOLDERS), db,
@@ -5754,7 +5754,7 @@ def showing_an_enhancement_with_a_fix(saved_panel, tmp_path, monkeypatch):
     (output_dir / "image").mkdir(parents=True)
     for name in ("sdxl_img1.png", "image_enhance_00001_.png"):
         (output_dir / "image" / name).write_bytes(b"x")
-    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output_dir))
+    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", places_in(output_dir))
     _image_row(db, "img1", prompt="a cat")
     enhanced = _enhanced_with_a_fix(db)
     tab.show_saved_generation(enhanced, [enhanced])

@@ -69,11 +69,11 @@ from origenerator.gallery.signatures import canonical_settings
 from origenerator.gallery.tree import folder_chain
 from origenerator.generation_config import prepared_params
 from origenerator.media import MediaType
-from origenerator.output_places import OutputPlaces
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.model_files import NO_LORA
 from origenerator.workflows.non_ai import non_ai_workflow
 from origenerator.workflows.outside import VideoKind, outside_workflow
+from tests.places_support import places_in
 
 
 def _workflows(tree, kind=None):
@@ -184,7 +184,7 @@ def test_make_animated_preview_generates_a_cached_webp_for_a_video(tmp_path, mon
 
     monkeypatch.setattr(gallery_output, "generate_animated_thumbnail", fake_generate)
 
-    result = make_animated_preview(row, OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs")
+    result = make_animated_preview(row, places_in(tmp_path), tmp_path / "thumbs")
 
     assert result == str(tmp_path / "thumbs" / "v1_anim.webp")
     assert calls == [(video, tmp_path / "thumbs", "v1")]
@@ -197,7 +197,7 @@ def test_make_animated_preview_is_none_for_an_image(tmp_path, monkeypatch):
     generate = MagicMock()
     monkeypatch.setattr(gallery_output, "generate_animated_thumbnail", generate)
 
-    assert make_animated_preview(row, OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs") is None
+    assert make_animated_preview(row, places_in(tmp_path), tmp_path / "thumbs") is None
     generate.assert_not_called()
 
 
@@ -209,7 +209,7 @@ def test_make_animated_preview_is_none_when_the_video_yields_no_frames(tmp_path,
     monkeypatch.setattr(gallery_output, "generate_animated_thumbnail",
                         lambda *a, **k: None)
 
-    assert make_animated_preview(row, OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs") is None
+    assert make_animated_preview(row, places_in(tmp_path), tmp_path / "thumbs") is None
 
 
 def test_a_made_moving_preview_is_found_without_decoding_anything(tmp_path, monkeypatch):
@@ -218,7 +218,7 @@ def test_a_made_moving_preview_is_found_without_decoding_anything(tmp_path, monk
     row = _row(prompt_id="v1", workflow_name="wan22_i2v",
                output_files=json.dumps([{"filename": "wan22_i2v_v1.mp4"}]))
     monkeypatch.setattr(gallery_output, "generate_animated_thumbnail", MagicMock())
-    places = OutputPlaces.in_one_folder(tmp_path)
+    places = places_in(tmp_path)
 
     assert animated_preview_if_made(row, places, tmp_path / "thumbs") is None
     (tmp_path / "thumbs").mkdir()
@@ -2066,7 +2066,7 @@ def test_an_image_previews_from_its_own_full_file(tmp_path):
     full.write_bytes(b"x")
     row = _row(output_files=json.dumps([{"filename": "sdxl_t2i_1_.png",
                                          "subfolder": "image"}]))
-    assert resolve_preview(row, OutputPlaces.in_one_folder(out)) == (full, "image")
+    assert resolve_preview(row, places_in(out)) == (full, "image")
 
 
 def test_a_video_previews_from_its_own_full_file(tmp_path):
@@ -2076,7 +2076,7 @@ def test_a_video_previews_from_its_own_full_file(tmp_path):
     full.write_bytes(b"x")
     row = _row(output_files=json.dumps([{"filename": "wan22_i2v_1_.mp4",
                                          "subfolder": "video"}]))
-    assert resolve_preview(row, OutputPlaces.in_one_folder(out)) == (full, "video")
+    assert resolve_preview(row, places_in(out)) == (full, "video")
 
 
 def test_resolve_preview_falls_back_to_thumbnail_when_output_missing(tmp_path):
@@ -2086,7 +2086,7 @@ def test_resolve_preview_falls_back_to_thumbnail_when_output_missing(tmp_path):
     thumb.write_bytes(b"x")
     row = _row(output_files=json.dumps([{"filename": "gone_1_.mp4", "subfolder": "video"}]),
                thumbnail_path=str(thumb))
-    assert resolve_preview(row, OutputPlaces.in_one_folder(out)) == (thumb, "image")
+    assert resolve_preview(row, places_in(out)) == (thumb, "image")
 
 
 def test_resolve_preview_follows_a_file_the_trash_has_re_pointed(tmp_path):
@@ -2098,7 +2098,7 @@ def test_resolve_preview_follows_a_file_the_trash_has_re_pointed(tmp_path):
     row = _row(output_files=json.dumps([{"filename": "wan22_i2v_1_.mp4",
                                          "subfolder": "video",
                                          "path": str(trashed)}]))
-    assert resolve_preview(row, OutputPlaces.in_one_folder(out)) == (trashed, "video")
+    assert resolve_preview(row, places_in(out)) == (trashed, "video")
 
 
 def test_a_row_whose_files_are_gone_previews_nothing(tmp_path):
@@ -2106,14 +2106,14 @@ def test_a_row_whose_files_are_gone_previews_nothing(tmp_path):
     out.mkdir()
     row = _row(output_files=json.dumps([{"filename": "gone.png"}]),
                thumbnail_path=str(tmp_path / "missing.jpg"))
-    assert resolve_preview(row, OutputPlaces.in_one_folder(out)) is None
+    assert resolve_preview(row, places_in(out)) is None
 
 
 def test_resolve_preview_handles_missing_output_files(tmp_path):
     thumb = tmp_path / "thumb.jpg"
     thumb.write_bytes(b"x")
     row = _row(output_files=None, thumbnail_path=str(thumb))
-    assert resolve_preview(row, OutputPlaces.in_one_folder(tmp_path)) == (thumb, "image")
+    assert resolve_preview(row, places_in(tmp_path)) == (thumb, "image")
 
 
 def test_a_rows_files_on_disk_include_the_one_it_points_at(tmp_path):
@@ -2123,7 +2123,7 @@ def test_a_rows_files_on_disk_include_the_one_it_points_at(tmp_path):
     png.write_bytes(b"x")
     row = _row(output_files=json.dumps([{"filename": "sdxl_t2i_1_.png",
                                          "subfolder": "image"}]))
-    assert output_disk_files(row, OutputPlaces.in_one_folder(out)) == [png]
+    assert output_disk_files(row, places_in(out)) == [png]
 
 
 def test_output_disk_files_includes_a_video_metadata_sidecar(tmp_path):
@@ -2135,7 +2135,7 @@ def test_output_disk_files_includes_a_video_metadata_sidecar(tmp_path):
     sidecar.write_bytes(b"p")
     row = _row(output_files=json.dumps([{"filename": "wan22_i2v_1_.mp4",
                                          "subfolder": "video"}]))
-    assert output_disk_files(row, OutputPlaces.in_one_folder(out)) == [mp4, sidecar]
+    assert output_disk_files(row, places_in(out)) == [mp4, sidecar]
 
 
 def test_deleting_a_video_takes_its_soundless_copy_and_that_copys_still_along(tmp_path):
@@ -2149,7 +2149,7 @@ def test_deleting_a_video_takes_its_soundless_copy_and_that_copys_still_along(tm
     row = _row(output_files=json.dumps([
         {"filename": "flf2v_loop_1-audio.mp4", "subfolder": "video"},
         {"filename": "flf2v_loop_1.mp4", "subfolder": "video", "role": "silent"}]))
-    assert output_disk_files(row, OutputPlaces.in_one_folder(out)) == [sounded, soundless, still]
+    assert output_disk_files(row, places_in(out)) == [sounded, soundless, still]
 
 
 def test_binning_one_version_takes_only_the_files_named_and_their_sidecars(tmp_path):
@@ -2163,12 +2163,12 @@ def test_binning_one_version_takes_only_the_files_named_and_their_sidecars(tmp_p
     row = _row(output_files=json.dumps([{"filename": "binned_1_.png", "subfolder": ""},
                                         {"filename": "kept_1_.png", "subfolder": ""}]))
 
-    assert output_disk_files(row, OutputPlaces.in_one_folder(out),
+    assert output_disk_files(row, places_in(out),
                              names={"binned_1_.png"}) == [binned, sidecar]
 
 
 def test_a_file_with_a_place_of_its_own_is_found_there_whatever_its_subfolder_says(tmp_path):
-    places = OutputPlaces.in_one_folder(tmp_path / "output")
+    places = places_in(tmp_path / "output")
     kept = {"filename": "frame.png", "subfolder": "image", "path": str(tmp_path / "kept" / "frame.png")}
     shown = {"filename": "clip.mp4", "subfolder": "video",
              "library_path": str(tmp_path / "elsewhere" / "clip.mp4")}
@@ -2218,7 +2218,7 @@ def test_output_disk_files_omits_files_not_on_disk(tmp_path):
     out = tmp_path / "output"
     out.mkdir()
     row = _row(output_files=json.dumps([{"filename": "gone.png", "subfolder": ""}]))
-    assert output_disk_files(row, OutputPlaces.in_one_folder(out)) == []
+    assert output_disk_files(row, places_in(out)) == []
 
 
 def test_a_copy_the_library_renamed_is_traced_back_to_the_generation_it_copies():

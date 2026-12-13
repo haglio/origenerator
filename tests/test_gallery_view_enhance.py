@@ -27,7 +27,6 @@ from origenerator.gui import generate_tab as generate_tab_module
 from origenerator.gui.enhance_controller import NOTHING_LEFT_TO_ENHANCE
 from origenerator.gui.enhancements import _AddRow, _PendingRow, _VersionRow
 from origenerator.gui.gallery_view import GalleryView
-from origenerator.output_places import OutputPlaces
 from tests.gallery_view_support import (
     _ENHANCE_HISTORY,
     _SDXL,
@@ -46,6 +45,7 @@ from tests.gallery_view_support import (
     held_off_the_window_thread,
     land,
 )
+from tests.places_support import places_in
 from tests.real_db import keep_on_disk, keep_rows_on_disk
 from tests.slideshow_hud_support import funestra_of, press_key_on
 
@@ -198,7 +198,7 @@ def test_an_enhancement_that_ends_unfinished_leaves_its_tab_as_before_the_press(
     (output_dir / "image").mkdir(parents=True)
     image = output_dir / "image" / "sdxl_t2i_g0.png"
     image.write_bytes(_png_bytes())
-    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output_dir))
+    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", places_in(output_dir))
     client = _reroll_client()
     view = GalleryView(_enhanceable_db(tmp_path, count=1), client=client)
     qtbot.addWidget(view)
@@ -733,7 +733,7 @@ def test_a_locked_slide_says_queued_until_comfyui_picks_its_run_up(qtbot, tmp_pa
 
 def test_deleting_an_image_cancels_the_enhance_being_made_of_it(qtbot, monkeypatch,
                                                                 tmp_path):
-    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "state" / "trash"))
+    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", places_in(tmp_path / "output", trash=tmp_path / "state" / "trash"))
     db = _enhanceable_db(tmp_path, count=2)
     view = GalleryView(db, client=_reroll_client())
     qtbot.addWidget(view)
@@ -752,7 +752,7 @@ def test_deleting_an_image_cancels_the_enhance_being_made_of_it(qtbot, monkeypat
 
 def test_a_re_enhance_is_cancelled_by_deleting_its_image_too(qtbot, monkeypatch,
                                                              tmp_path):
-    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "state" / "trash"))
+    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", places_in(tmp_path / "output", trash=tmp_path / "state" / "trash"))
     db = _enhanceable_db(tmp_path, count=1)
     db.update_generation(
         "g0",
@@ -778,7 +778,7 @@ def test_a_re_enhance_is_cancelled_by_deleting_its_image_too(qtbot, monkeypatch,
 
 def test_rejecting_an_experiment_cancels_the_enhance_being_made_of_it(qtbot, monkeypatch,
                                                                       tmp_path):
-    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "state" / "trash"))
+    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", places_in(tmp_path / "output", trash=tmp_path / "state" / "trash"))
     db = Database(tmp_path / "test.db")
     db.insert_generation(NewGeneration(
         prompt_id="g0", workflow_name="sdxl_t2i", workflow_version="v002",

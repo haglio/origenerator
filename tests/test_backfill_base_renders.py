@@ -29,9 +29,10 @@ from origenerator.generation_state import GenerationSource
 from origenerator.gui.core import Core
 from origenerator.gui.job_queue import JobQueue
 from origenerator.inflight import reconcile_in_flight
-from origenerator.output_places import OutputFolders, OutputPlaces
+from origenerator.output_places import OutputFolders
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests.comfyui_folders import SUITE_FOLDERS
+from tests.places_support import places_in
 from tests.test_core import _window
 from tests.unsent_jobs import leave_every_job_unsent
 from tools import backfill_base_renders as backfill_tool
@@ -216,7 +217,7 @@ def test_a_repair_that_finished_while_the_app_was_closed_is_folded_as_it_is_reco
     Image.new("RGB", (8, 8)).save(tmp_path / "sdxl_t2i_baked_base.png")
 
     reconcile_in_flight(db, _ComfyUIThatFinishedIt(),
-                        OutputFolders(OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs"))
+                        OutputFolders(places_in(tmp_path), tmp_path / "thumbs"))
 
     assert db.get_generation("repair") is None, (
         "a repaired image is drawn with both its versions from the first")

@@ -13,9 +13,10 @@ from PIL import Image
 
 from origenerator import landed_while_away
 from origenerator.db import Database, NewGeneration
-from origenerator.output_places import OutputFolders, OutputPlaces
+from origenerator.output_places import OutputFolders
 from origenerator.single_instance import Copies
 from origenerator.workflows import WORKFLOW_REGISTRY
+from tests.places_support import places_in
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -57,7 +58,7 @@ def _watch(db, api, tmp_path, **over):
         app_is_running=over.pop("app_is_running", lambda: False),
         waiting=landed_while_away.Waiting(
             sleep=over.pop("sleep", lambda _seconds: None),
-            folders=OutputFolders(OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs"),
+            folders=OutputFolders(places_in(tmp_path), tmp_path / "thumbs"),
             **over))
     return said
 

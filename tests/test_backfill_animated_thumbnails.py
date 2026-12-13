@@ -6,7 +6,6 @@ from PIL import Image
 
 from origenerator import thumbnail
 from origenerator.db import Database, NewGeneration
-from origenerator.output_places import OutputPlaces
 from origenerator.thumbnail import (
     FRAME_MS,
     LONG_VIDEO_S,
@@ -16,11 +15,12 @@ from origenerator.thumbnail import (
     shows_black_among_other_frames,
 )
 from tests.media_files import write_mp4, write_mp4_of_shades
+from tests.places_support import places_in
 from tools.backfill_animated_thumbnails import main
 
 
 def _library(tmp_path):
-    db_path, places, thumbs = (tmp_path / "test.db", OutputPlaces.in_one_folder(tmp_path / "out"),
+    db_path, places, thumbs = (tmp_path / "test.db", places_in(tmp_path / "out"),
                                tmp_path / "thumbs")
     write_mp4(tmp_path / "out" / "scene_one.mp4")
     db = Database(db_path)

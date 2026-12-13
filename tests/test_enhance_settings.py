@@ -26,9 +26,9 @@ from origenerator.gallery.enhance_settings import (
     full_settings,
     version_settings,
 )
-from origenerator.output_places import OutputPlaces
 from origenerator.workflows import detail_parts
 from origenerator.workflows.detail_parts import DEFAULT_FIX_DENOISE
+from tests.places_support import places_in
 
 
 def _source_row(filename="sdxl_t2i_src.png", checkpoint="anemone_v3.safetensors"):
@@ -209,7 +209,7 @@ def test_each_fold_adds_a_version_naming_the_settings_that_made_it(tmp_path):
     assert versions[1].settings == "2x · 20 steps · 0.15 redraw"
     assert versions[2].settings == ""
     assert versions[2].is_original
-    places = OutputPlaces.in_one_folder(tmp_path / "output")
+    places = places_in(tmp_path / "output")
     for version in versions:
         on_disk = gallery.output_file_path(version.file, places)
         on_disk.parent.mkdir(parents=True, exist_ok=True)
@@ -324,7 +324,7 @@ def test_a_video_evolver_upscaled_lists_the_upscale_over_the_video_itself(tmp_pa
     evolved, original = displayed_versions(video, upscale)
 
     assert (evolved.label, original.label) == ("Evolved", "Original")
-    assert gallery.output_file_path(evolved.file, OutputPlaces.in_one_folder(tmp_path / "output")) == upscale
+    assert gallery.output_file_path(evolved.file, places_in(tmp_path / "output")) == upscale
     assert original.file["filename"] == "wan_00001.mp4"
     assert evolved.params == {}
 

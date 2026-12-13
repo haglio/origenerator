@@ -38,7 +38,6 @@ from origenerator.gui.generation_drag import generation_mime
 from origenerator.gui.item_tile import ItemTile
 from origenerator.item_actions import ItemActions, actions_of
 from origenerator.media import MediaType
-from origenerator.output_places import OutputPlaces
 from origenerator.pressed_combine import UNSTARTED_KIND, PressedCombine
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests import drops
@@ -55,6 +54,7 @@ from tests.gallery_view_support import (
     listed_workflows,
     offered_in_order,
 )
+from tests.places_support import places_in
 from tests.qt_exec import faking_exec
 from tests.related_links import settings_tile, source_tile
 from tests.test_combine import _listed_under_recent
@@ -698,7 +698,7 @@ def test_a_start_image_a_launch_puts_back_is_named_once_the_gallery_draws(qtbot,
     output_dir = tmp_path / "output"
     output_dir.mkdir()
     Image.new("RGB", (8, 8)).save(output_dir / "sdxl_pick.png")
-    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output_dir))
+    monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", places_in(output_dir))
     view = GalleryView(_combine_db(tmp_path), client=_reroll_client())
     qtbot.addWidget(view)
     tab = view.generate_pane.current_generate_tab()

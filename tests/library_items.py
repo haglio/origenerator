@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 
 from app_support import library_layout
@@ -24,5 +23,4 @@ def file_an_item(library: Path, stage: str, name: str, *, holding: bytes = b"not
 
 
 def library_places(folder: Path) -> OutputPlaces:
-    return replace(OutputPlaces.in_one_folder(folder / "output", trash=folder / "trash"),
-                   reorganized_library=folder / "library")
+    return OutputPlaces(comfyui=folder / "output", library=folder / "library", trash=folder / "trash")

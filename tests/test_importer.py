@@ -22,10 +22,10 @@ from origenerator.importer import (
     import_comfyui_output,
     merge_video_sidecar_rows,
 )
-from origenerator.output_places import OutputPlaces
 from origenerator.thumbnail import animated_thumbnail_path
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests.media_files import write_mp4
+from tests.places_support import places_in
 
 
 def _make_png_with_metadata(path, prompt_data, size=(64, 64)):
@@ -63,7 +63,7 @@ def test_import_png_extracts_metadata(tmp_path):
     _make_png_with_metadata(output_dir / "test_00001_.png", prompt_data)
 
     db = Database(tmp_path / "test.db")
-    count = import_comfyui_output(OutputPlaces.in_one_folder(output_dir.parent), db, thumb_dir)
+    count = import_comfyui_output(places_in(output_dir.parent), db, thumb_dir)
     assert count == 1
 
     rows = db.list_generations()
@@ -86,7 +86,7 @@ def test_import_video_infers_workflow_from_filename_prefix(tmp_path):
     (output_dir / "mystery_clip_00001.mp4").write_bytes(b"")
 
     db = Database(tmp_path / "test.db")
-    import_comfyui_output(OutputPlaces.in_one_folder(output_dir.parent), db, thumb_dir)
+    import_comfyui_output(places_in(output_dir.parent), db, thumb_dir)
 
     name_by_file = {}
     for row in db.list_generations():
@@ -102,7 +102,7 @@ def test_an_imported_video_has_its_thumbnail_ready_to_animate(tmp_path):
     write_mp4(tmp_path / "output" / "video" / "wan22_i2v_00001_.mp4")
     db = Database(tmp_path / "test.db")
 
-    import_comfyui_output(OutputPlaces.in_one_folder(tmp_path / "output"), db, tmp_path / "thumbs")
+    import_comfyui_output(places_in(tmp_path / "output"), db, tmp_path / "thumbs")
 
     row = db.list_generations()[0]
     assert animated_thumbnail_path(tmp_path / "thumbs", row["prompt_id"]).exists()
@@ -115,7 +115,7 @@ def test_an_item_made_for_a_found_file_is_dated_by_the_file_never_by_the_day_it_
     os.utime(video, (november, november))
     db = Database(tmp_path / "test.db")
 
-    import_comfyui_output(OutputPlaces.in_one_folder(tmp_path / "output"), db, tmp_path / "thumbs")
+    import_comfyui_output(places_in(tmp_path / "output"), db, tmp_path / "thumbs")
 
     assert db.list_generations()[0]["created_at"] == "2026-11-03 21:15:40", (
         "dated by the day it was found, a November video moved into the folders showed as the newest item")
@@ -149,7 +149,7 @@ def test_backfill_fills_the_model_and_lora_an_imports_graph_loaded(tmp_path):
         workflow_json=json.dumps(graph),
     ))
 
-    updated = backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path))
+    updated = backfill_import_params(db, places_in(tmp_path))
 
     assert updated == 1
     old = json.loads(db.get_generation("old")["params_json"])
@@ -158,7 +158,7 @@ def test_backfill_fills_the_model_and_lora_an_imports_graph_loaded(tmp_path):
     assert old["lora_low"] == "styleB_low.safetensors"
     assert old["positive_prompt"] == "a fox"
     assert json.loads(db.get_generation("fresh")["params_json"])["lora_high"] == "l_h.safetensors"
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 0
+    assert backfill_import_params(db, places_in(tmp_path)) == 0
 
 
 def test_backfill_fills_a_videos_sound_settings_from_its_stored_graph(tmp_path):
@@ -174,14 +174,14 @@ def test_backfill_fills_a_videos_sound_settings_from_its_stored_graph(tmp_path):
         workflow_json=json.dumps(_AUDIO_STAGE),
     ))
 
-    updated = backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path))
+    updated = backfill_import_params(db, places_in(tmp_path))
 
     assert updated == 1
     old = json.loads(db.get_generation("old")["params_json"])
     assert {key: old[key] for key in _AUDIO_PARAMS} == _AUDIO_PARAMS
     assert old["positive_prompt"] == "a fox"
     assert json.loads(db.get_generation("made")["params_json"])["audio_seed"] == 9
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 0
+    assert backfill_import_params(db, places_in(tmp_path)) == 0
 
 
 _A_GRAPH = json.dumps({"1": {"class_type": "WanImageToVideo", "inputs": {}}})
@@ -200,11 +200,11 @@ def test_an_audio_version_with_no_graph_takes_the_settings_of_its_video_wherever
     db = Database(tmp_path / "test.db")
     _a_video_and_its_audio_version(db, ("video", {"steps": 20, "lora_high": "look_high.safetensors"}))
 
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 1
+    assert backfill_import_params(db, places_in(tmp_path)) == 1
 
     settings = json.loads(db.get_generation("with-audio")["params_json"])
     assert settings == {"steps": 12, "lora_high": "look_high.safetensors"}
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 0
+    assert backfill_import_params(db, places_in(tmp_path)) == 0
 
 
 def test_an_audio_version_two_videos_could_be_the_source_of_takes_neithers_settings(tmp_path):
@@ -212,7 +212,7 @@ def test_an_audio_version_two_videos_could_be_the_source_of_takes_neithers_setti
     _a_video_and_its_audio_version(db, ("one", {"lora_high": "one_high.safetensors"}),
                                    ("another", {"lora_high": "another_high.safetensors"}))
 
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 0
+    assert backfill_import_params(db, places_in(tmp_path)) == 0
 
 
 def test_an_audio_version_takes_nothing_from_a_video_of_another_workflow(tmp_path):
@@ -220,7 +220,7 @@ def test_an_audio_version_takes_nothing_from_a_video_of_another_workflow(tmp_pat
     _a_video_and_its_audio_version(db, ("video", {"lora_high": "look_high.safetensors"}),
                                    workflow_name="wan22_flf2v_loop")
 
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 0
+    assert backfill_import_params(db, places_in(tmp_path)) == 0
 
 
 def test_backfill_gives_an_imported_video_back_the_seed_that_added_its_noise(tmp_path):
@@ -262,14 +262,14 @@ def test_backfill_fills_the_size_and_prompts_an_imports_graph_states(tmp_path):
         workflow_json=json.dumps(graph), source="imported",
     ))
 
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 1
+    assert backfill_import_params(db, places_in(tmp_path)) == 1
 
     params = json.loads(db.get_generation("old")["params_json"])
     assert (params["width"], params["height"]) == (720, 1280), (
         "a setting the first reading missed never shows as missing: it shows as the "
         "workflow's default wherever the item's settings are shown, and a re-roll then uses it")
     assert params["negative_prompt"] == "fog"
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 0
+    assert backfill_import_params(db, places_in(tmp_path)) == 0
 
 
 
@@ -291,7 +291,7 @@ def test_backfill_gives_an_import_whose_graph_states_no_size_the_size_of_its_ima
     db.update_generation("old", output_files=json.dumps(
         [{"filename": "sdxl_t2i_00009_.png", "subfolder": "image", "type": "output"}]))
 
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(output_dir)) == 1
+    assert backfill_import_params(db, places_in(output_dir)) == 1
 
     params = json.loads(db.get_generation("old")["params_json"])
     assert (params["width"], params["height"]) == (720, 1072)
@@ -308,11 +308,11 @@ def test_backfill_splits_the_imports_of_no_known_workflow_by_their_orientation(t
         db.update_generation(name, output_files=json.dumps(
             [{"filename": f"{name}.png", "subfolder": "image", "type": "output"}]))
 
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(output_dir)) == 2
+    assert backfill_import_params(db, places_in(output_dir)) == 2
 
     shapes = {row["prompt_id"]: json.loads(row["params_json"]) for row in db.list_generations()}
     assert shapes == {"tall": {"orientation": "portrait"}, "wide": {"orientation": "landscape"}}
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(output_dir)) == 0
+    assert backfill_import_params(db, places_in(output_dir)) == 0
 
 
 def test_backfill_never_opens_again_a_file_whose_orientation_it_already_recorded(tmp_path, monkeypatch):
@@ -325,14 +325,14 @@ def test_backfill_never_opens_again_a_file_whose_orientation_it_already_recorded
                                        workflow_json="{}", source="imported"))
     db.update_generation("tall", output_files=json.dumps(
         [{"filename": "tall.png", "subfolder": "image", "type": "output"}]))
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(output_dir)) == 1
+    assert backfill_import_params(db, places_in(output_dir)) == 1
 
     def opened_again(_path):
         raise AssertionError("every launch would open this file again, a video with ffprobe")
 
     monkeypatch.setattr(imp, "_media_size", opened_again)
 
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(output_dir)) == 0
+    assert backfill_import_params(db, places_in(output_dir)) == 0
 
 
 def test_backfill_fills_the_start_frame_an_imports_graph_loaded(tmp_path):
@@ -358,7 +358,7 @@ def test_backfill_fills_the_start_frame_an_imports_graph_loaded(tmp_path):
         source="imported",
     ))
 
-    updated = backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path))
+    updated = backfill_import_params(db, places_in(tmp_path))
 
     assert updated == 1
     old = json.loads(db.get_generation("old")["params_json"])
@@ -366,7 +366,7 @@ def test_backfill_fills_the_start_frame_an_imports_graph_loaded(tmp_path):
     assert old["positive_prompt"] == "a fox"
     assert json.loads(db.get_generation("fresh")["params_json"])["input_image"] == "video/x_00001.mp4 [output]"
     assert "input_image" not in json.loads(db.get_generation("t2i")["params_json"])
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 0
+    assert backfill_import_params(db, places_in(tmp_path)) == 0
 
 
 def test_backfill_relabels_unknown_imports_by_filename(tmp_path):
@@ -642,8 +642,8 @@ def test_import_skips_already_imported(tmp_path):
     _make_png_with_metadata(output_dir / "test_00001_.png", {"2": {}})
 
     db = Database(tmp_path / "test.db")
-    assert import_comfyui_output(OutputPlaces.in_one_folder(output_dir.parent), db, thumb_dir) == 1
-    assert import_comfyui_output(OutputPlaces.in_one_folder(output_dir.parent), db, thumb_dir) == 0
+    assert import_comfyui_output(places_in(output_dir.parent), db, thumb_dir) == 1
+    assert import_comfyui_output(places_in(output_dir.parent), db, thumb_dir) == 0
 
 
 @pytest.mark.parametrize("source", [GenerationSource.REPLACED, GenerationSource.LEFT_OUT])
@@ -657,7 +657,7 @@ def test_the_import_scan_never_imports_a_file_a_replaced_or_left_out_video_lists
     db.update_generation("old", status="completed", output_files=json.dumps(
         [{"filename": "old_00001.mp4", "subfolder": "video", "type": "output"}]))
 
-    assert import_comfyui_output(OutputPlaces.in_one_folder(output_dir.parent), db,
+    assert import_comfyui_output(places_in(output_dir.parent), db,
                                  tmp_path / "thumbs") == 0
 
 
@@ -668,7 +668,7 @@ def test_a_still_image_left_behind_by_a_moved_video_its_item_holds_is_no_new_ite
     db = Database(tmp_path / "test.db")
     _made_here(db, "made", "moved_00001.mp4", favorite=True)
 
-    imported = import_comfyui_output(OutputPlaces.in_one_folder(output_dir.parent), db,
+    imported = import_comfyui_output(places_in(output_dir.parent), db,
                                      tmp_path / "thumbs")
     merge_video_sidecar_rows(db)
 
@@ -693,7 +693,7 @@ def test_import_consolidates_video_with_metadata_png_sidecar(tmp_path):
     (output_dir / "flf2v_loop_00001.mp4").write_bytes(b"")
 
     db = Database(tmp_path / "test.db")
-    count = import_comfyui_output(OutputPlaces.in_one_folder(output_dir.parent), db, thumb_dir)
+    count = import_comfyui_output(places_in(output_dir.parent), db, thumb_dir)
 
     assert count == 1
     rows = db.list_generations()
@@ -714,7 +714,7 @@ def test_a_video_is_never_filed_under_a_workflow_that_only_makes_images(tmp_path
     (output_dir / "renamed_00001.mp4").write_bytes(b"")
 
     db = Database(tmp_path / "test.db")
-    import_comfyui_output(OutputPlaces.in_one_folder(output_dir.parent), db, tmp_path / "thumbs")
+    import_comfyui_output(places_in(output_dir.parent), db, tmp_path / "thumbs")
 
     (row,) = db.list_generations()
     assert json.loads(row["output_files"])[0]["filename"] == "renamed_00001.mp4"
@@ -729,7 +729,7 @@ def test_import_same_stem_image_and_video_get_distinct_thumbnails(tmp_path):
     (output_dir / "video" / "ComfyUI_00001_.mp4").write_bytes(b"")
 
     db = Database(tmp_path / "test.db")
-    assert import_comfyui_output(OutputPlaces.in_one_folder(output_dir), db, thumb_dir) == 2
+    assert import_comfyui_output(places_in(output_dir), db, thumb_dir) == 2
 
     thumbs = [r["thumbnail_path"] for r in db.list_generations()]
     assert all(thumbs)
@@ -743,7 +743,7 @@ def test_import_standalone_video_without_sidecar_still_imports(tmp_path):
     (output_dir / "wan22_i2v_00001_.mp4").write_bytes(b"")
 
     db = Database(tmp_path / "test.db")
-    assert import_comfyui_output(OutputPlaces.in_one_folder(output_dir.parent), db, tmp_path / "thumbs") == 1
+    assert import_comfyui_output(places_in(output_dir.parent), db, tmp_path / "thumbs") == 1
     files = json.loads(db.list_generations()[0]["output_files"])
     assert files[0]["filename"] == "wan22_i2v_00001_.mp4"
 
@@ -762,7 +762,7 @@ def test_a_finished_videos_soundless_copy_and_image_are_not_found_as_a_new_item(
             {"filename": "flf2v_loop_00001-audio.mp4", "subfolder": "video", "type": "output",
              "workflow": "flf2v_loop_00001.png"}]}}})))
 
-    assert import_comfyui_output(OutputPlaces.in_one_folder(output_dir), db, tmp_path / "thumbs") == 0
+    assert import_comfyui_output(places_in(output_dir), db, tmp_path / "thumbs") == 0
     assert len(db.list_generations()) == 1
 
 
@@ -1023,7 +1023,7 @@ def test_backfill_resplits_thumbnail_shared_by_a_stem_collision(tmp_path):
     _completed(db, "img", "ComfyUI_00001_.png", "", thumbnail_path=str(shared))
     _completed(db, "vid", "ComfyUI_00001_.mp4", "video", thumbnail_path=str(shared))
 
-    assert backfill_shared_thumbnails(db, OutputPlaces.in_one_folder(output_dir), thumb_dir) == 2
+    assert backfill_shared_thumbnails(db, places_in(output_dir), thumb_dir) == 2
 
     img_thumb = db.get_generation("img")["thumbnail_path"]
     vid_thumb = db.get_generation("vid")["thumbnail_path"]
@@ -1046,7 +1046,7 @@ def test_backfill_leaves_a_uniquely_owned_thumbnail_untouched(tmp_path):
     db = Database(tmp_path / "test.db")
     _completed(db, "solo", "sdxl_t2i_1_.png", "", thumbnail_path=str(thumb))
 
-    assert backfill_shared_thumbnails(db, OutputPlaces.in_one_folder(output_dir), thumb_dir) == 0
+    assert backfill_shared_thumbnails(db, places_in(output_dir), thumb_dir) == 0
     assert db.get_generation("solo")["thumbnail_path"] == str(thumb)
 
 
@@ -1061,7 +1061,7 @@ def test_backfill_regenerates_a_missing_thumbnail(tmp_path):
     _completed(db, "gone", "sdxl_t2i_5_.png", "",
                thumbnail_path=str(thumb_dir / "sdxl_t2i_5_.jpg"))
 
-    assert backfill_shared_thumbnails(db, OutputPlaces.in_one_folder(output_dir), thumb_dir) == 1
+    assert backfill_shared_thumbnails(db, places_in(output_dir), thumb_dir) == 1
     new = db.get_generation("gone")["thumbnail_path"]
     assert Path(new).name == "gone.jpg"
     assert Path(new).exists()
@@ -1074,7 +1074,7 @@ def test_a_row_whose_output_is_gone_keeps_the_thumbnail_it_names(tmp_path):
     db = Database(tmp_path / "test.db")
     _completed(db, "nothing_left", "sdxl_t2i_6_.png", "", thumbnail_path=named)
 
-    assert backfill_shared_thumbnails(db, OutputPlaces.in_one_folder(tmp_path / "output"), thumb_dir) == 0
+    assert backfill_shared_thumbnails(db, places_in(tmp_path / "output"), thumb_dir) == 0
     assert db.get_generation("nothing_left")["thumbnail_path"] == named
 
 
@@ -1169,11 +1169,11 @@ def test_backfill_fills_flux_unet_from_stored_graph(tmp_path):
         params_json=json.dumps({"positive_prompt": "a portrait", "seed": 1}),
         workflow_json=json.dumps(graph), source="imported",
     ))
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 1
+    assert backfill_import_params(db, places_in(tmp_path)) == 1
     params = json.loads(db.get_generation("flux-old")["params_json"])
     assert params["unet"] == "cyberrealisticFlux_v25GGUFQ80.gguf"
     assert params["positive_prompt"] == "a portrait"
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 0
+    assert backfill_import_params(db, places_in(tmp_path)) == 0
 
 
 def test_backfill_fills_the_prompt_strength_a_flux_imports_graph_was_guided_by(tmp_path):
@@ -1183,7 +1183,7 @@ def test_backfill_fills_the_prompt_strength_a_flux_imports_graph_was_guided_by(t
         params_json="{}", workflow_json=json.dumps(_A_FLUX_IMAGES_GRAPH), source="imported",
     ))
 
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 1
+    assert backfill_import_params(db, places_in(tmp_path)) == 1
     assert json.loads(db.get_generation("flux-old")["params_json"])["guidance"] == 3.5
 
 
@@ -1202,7 +1202,7 @@ def test_backfill_fills_the_lora_a_flux_imports_graph_loaded_at_the_strength_it_
         params_json="{}", workflow_json=json.dumps(graph), source="imported",
     ))
 
-    backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path))
+    backfill_import_params(db, places_in(tmp_path))
 
     params = json.loads(db.get_generation("flux-old")["params_json"])
     assert (params["lora"], params["lora_strength"]) == ("example_style.safetensors", 0.5)
@@ -1229,7 +1229,7 @@ def test_backfill_fills_the_strength_each_wan_stage_ran_its_lora_at(tmp_path):
         params_json="{}", workflow_json=json.dumps(graph), source="imported",
     ))
 
-    backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path))
+    backfill_import_params(db, places_in(tmp_path))
 
     params = json.loads(db.get_generation("old")["params_json"])
     assert (params["lora_strength_high"], params["lora_strength_low"]) == (0.8, 0.6)
@@ -1350,12 +1350,12 @@ def test_backfill_turns_pose_transfer_on_for_an_import_that_took_its_pose_for_a_
         workflow_json=json.dumps(_posed_sdxl_graph()), source="imported",
     ))
 
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 1
+    assert backfill_import_params(db, places_in(tmp_path)) == 1
 
     params = json.loads(db.get_generation("old")["params_json"])
     assert (params["pose_transfer"], params["structure_image"]) == (True, "standing.png")
     assert "input_image" not in params
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 0
+    assert backfill_import_params(db, places_in(tmp_path)) == 0
 
 
 def test_an_import_whose_graph_states_no_size_takes_the_size_of_its_own_image(tmp_path):
@@ -1467,7 +1467,7 @@ def test_an_imported_performance_gains_the_video_it_performed(tmp_path):
         workflow_json=json.dumps(graph), source="imported",
     ))
 
-    assert backfill_import_params(db, OutputPlaces.in_one_folder(tmp_path)) == 1
+    assert backfill_import_params(db, places_in(tmp_path)) == 1
 
     params = json.loads(db.get_generation("performed")["params_json"])
     assert params["video"] == "C:/library/videos/videos/scene one.mp4"
@@ -1496,7 +1496,7 @@ def test_a_scan_of_files_already_in_the_gallery_lists_each_folder_rather_than_as
     for n in range(4):
         Image.new("RGB", (8, 8)).save(output_dir / f"image {n}.png")
     db = Database(tmp_path / "test.db")
-    places = OutputPlaces.in_one_folder(output_dir.parent)
+    places = places_in(output_dir.parent)
     assert import_comfyui_output(places, db, tmp_path / "thumbs") == 4
     asked = _asked_after_one_by_one(monkeypatch, tmp_path / "output")
 
@@ -1511,7 +1511,7 @@ def test_the_thumbnail_repair_lists_the_thumbnails_folder_rather_than_asking_aft
     for n in range(4):
         Image.new("RGB", (8, 8)).save(output_dir / f"image {n}.png")
     db = Database(tmp_path / "test.db")
-    places = OutputPlaces.in_one_folder(output_dir.parent)
+    places = places_in(output_dir.parent)
     import_comfyui_output(places, db, tmp_path / "thumbs")
     asked = _asked_after_one_by_one(monkeypatch, tmp_path / "thumbs")
 
@@ -1534,7 +1534,7 @@ def test_a_file_a_run_of_this_app_saved_is_never_an_item_beside_the_runs_own(tmp
     db.insert_generation(NewGeneration(prompt_id="still being filed", workflow_name="sdxl_t2i", workflow_version="1",
                                        params_json="{}", workflow_json="{}"))
 
-    assert import_comfyui_output(OutputPlaces.in_one_folder(tmp_path / "output"), db, tmp_path / "thumbs") == 0
+    assert import_comfyui_output(places_in(tmp_path / "output"), db, tmp_path / "thumbs") == 0
     assert [row["prompt_id"] for row in db.list_generations()] == ["still being filed"]
 
 
@@ -1543,14 +1543,14 @@ def test_what_is_left_of_an_item_whose_trash_was_emptied_never_comes_back_as_an_
     db = Database(tmp_path / "test.db")
     db.record_trashed("deleted", {"prompt_id": "deleted", "source": "generated"}, {"emptied": True})
 
-    assert import_comfyui_output(OutputPlaces.in_one_folder(tmp_path / "output"), db, tmp_path / "thumbs") == 0
+    assert import_comfyui_output(places_in(tmp_path / "output"), db, tmp_path / "thumbs") == 0
 
 
 def test_a_run_no_record_names_still_has_what_it_saved_brought_in(tmp_path):
     _saved_by_the_run("forgotten", tmp_path / "output" / "image" / "made_00001_.png", "start_00001_.png")
     db = Database(tmp_path / "test.db")
 
-    assert import_comfyui_output(OutputPlaces.in_one_folder(tmp_path / "output"), db, tmp_path / "thumbs") == 1
+    assert import_comfyui_output(places_in(tmp_path / "output"), db, tmp_path / "thumbs") == 1
 
 
 def test_an_import_never_takes_the_copy_handed_to_comfyui_as_its_start_image(tmp_path):
@@ -1558,6 +1558,6 @@ def test_an_import_never_takes_the_copy_handed_to_comfyui_as_its_start_image(tmp
                       "origenerator/0123456789ab/start_00001_.png [temp]")
     db = Database(tmp_path / "test.db")
 
-    import_comfyui_output(OutputPlaces.in_one_folder(tmp_path / "output"), db, tmp_path / "thumbs")
+    import_comfyui_output(places_in(tmp_path / "output"), db, tmp_path / "thumbs")
 
     assert "input_image" not in json.loads(db.list_generations()[0]["params_json"])

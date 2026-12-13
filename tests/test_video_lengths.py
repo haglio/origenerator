@@ -9,8 +9,8 @@ from origenerator.completion import mark_generation_completed
 from origenerator.db import NewGeneration
 from origenerator.generation_state import GenerationStatus
 from origenerator.media import video_header
-from origenerator.output_places import OutputPlaces
 from tests.media_files import write_mp4
+from tests.places_support import places_in
 
 
 def _added(db, prompt_id, files, *, status=GenerationStatus.COMPLETED, workflow_name="made_up"):
@@ -27,7 +27,7 @@ def _video(tmp_path, name, seconds):
 
 @pytest.fixture
 def places(tmp_path):
-    return OutputPlaces.in_one_folder(tmp_path / "made-up library")
+    return places_in(tmp_path / "made-up library")
 
 
 def test_a_finished_video_keeps_how_long_it_runs(db, tmp_path):

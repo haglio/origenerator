@@ -9,10 +9,11 @@ from origenerator import audio_for_videos, gallery
 from origenerator.db import Database, NewGeneration
 from origenerator.generation_state import GenerationSource
 from origenerator.output_places import OutputPlaces
+from tests.places_support import places_in
 
 
-def _output(tmp_path, *, lanes=()) -> OutputPlaces:
-    return OutputPlaces.in_one_folder(tmp_path / "out", down_the_lanes=tuple(lanes))
+def _output(tmp_path) -> OutputPlaces:
+    return places_in(tmp_path / "out")
 
 
 def _video(db, tmp_path, prompt_id, *, seconds=5.0, source=GenerationSource.GENERATED,

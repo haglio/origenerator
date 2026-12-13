@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from PySide6.QtWidgets import QWidget
 
+from origenerator.gui.osr2_control import FunscriptsSwitch
 from origenerator.gui.starting_rows import StartingRows
 
 
@@ -27,5 +28,6 @@ class VoiceSwitches:
     populate: QWidget | None
     radio: QWidget | None
     drive: QWidget | None
+    funscripts: FunscriptsSwitch | None
     mic: QWidget | None
     reference: QWidget | None = None

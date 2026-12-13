@@ -117,3 +117,17 @@ class Osr2Control(QObject):
         if self._motion is not None and self._motion.active:
             return DRIVEN_BY_ROBOT_HAND
         return None
+
+
+class FunscriptsSwitch:
+    def __init__(self, control: Osr2Control) -> None:
+        self._control = control
+
+    def isEnabled(self) -> bool:  # noqa: N802 - a button's name, deliberately
+        return self._control.isEnabled()
+
+    def isChecked(self) -> bool:  # noqa: N802 - a button's name, deliberately
+        return self._control.funscripts_on
+
+    def setChecked(self, on: bool) -> None:  # noqa: N802 - a button's name, deliberately
+        self._control.set_funscripts_on(on)

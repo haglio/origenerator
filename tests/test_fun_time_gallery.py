@@ -1821,11 +1821,23 @@ def test_a_gallery_taken_into_a_session_answers_its_switch_words_as_the_sessions
                         lambda line, kind=None: answers.append((line, kind)))
 
     view.become_hosted(_session())
-    for word in (AppCommand.RADIO_ON, AppCommand.DRIVE_ON, AppCommand.MIC_OFF):
+    for word in (AppCommand.RADIO_ON, AppCommand.DRIVE_ON, AppCommand.FUNSCRIPTS_ON,
+                 AppCommand.MIC_OFF):
         view._voice.on_command(word)
 
     assert answers == [(f"{name} is the session's here", WARNING)
-                       for name in ("Origenerator Radio", "OSR2", "mic")]
+                       for name in ("Origenerator Radio", "OSR2", "FunScripts", "mic")]
+
+
+def test_saying_funscripts_off_and_on_presses_the_funscript_button(qtbot):
+    view = GalleryView(database_of([]))
+    qtbot.addWidget(view)
+
+    view._voice.on_command(AppCommand.FUNSCRIPTS_OFF)
+    off = view.osr2.control.funscripts_on
+    view._voice.on_command(AppCommand.FUNSCRIPTS_ON)
+
+    assert (off, view.osr2.control.funscripts_on) == (False, True)
 
 
 def test_the_drive_word_says_so_while_a_session_beside_this_one_has_the_device(

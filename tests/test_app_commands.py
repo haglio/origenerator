@@ -147,6 +147,14 @@ def test_osr2_control_is_the_switch_by_the_name_its_label_gives_it(said, command
     assert match_app_command(said) is command
 
 
+@pytest.mark.parametrize(("said", "command"), [
+    ("funscripts off", AppCommand.FUNSCRIPTS_OFF), ("fun scripts on", AppCommand.FUNSCRIPTS_ON),
+    ("FunScript on", AppCommand.FUNSCRIPTS_ON), ("fun script off", AppCommand.FUNSCRIPTS_OFF),
+])
+def test_funscripts_turn_on_and_off_by_the_name_of_their_button(said, command):
+    assert match_app_command(said) is command
+
+
 def test_the_mic_can_be_shut_by_voice_but_not_opened():
     assert match_app_command("mic off") is AppCommand.MIC_OFF
     assert match_app_command("voice off") is AppCommand.MIC_OFF

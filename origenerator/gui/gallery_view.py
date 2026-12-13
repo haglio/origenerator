@@ -173,6 +173,7 @@ from origenerator.gui.new_tile import NewTile
 from origenerator.gui.off_thread import run_off_thread
 from origenerator.gui.one_change_per_fill import OneChangePerFill
 from origenerator.gui.open_setters import OpenSetters
+from origenerator.gui.osr2_control import FunscriptsSwitch
 from origenerator.gui.osr2_controls import Osr2Controls
 from origenerator.gui.osr2_driving import Osr2Driving
 from origenerator.gui.pane_arrangement import PaneArrangement
@@ -422,7 +423,8 @@ class GalleryView(QWidget):
         self._voice.bind_the_buttons(
             VoiceSwitches(
                 populate=self._buttons.populate, radio=self._radio_switch(),
-                drive=self._the_osr2_switch(), mic=self._mic_switch(),
+                drive=self._the_osr2_switch(), funscripts=self._the_funscript_switch(),
+                mic=self._mic_switch(),
                 reference=self._app_buttons.reference),
             enhance=(OfferedPress(self._enhance_the_picked_offer),
                      self.enhance.enhance_the_selection),
@@ -772,7 +774,7 @@ class GalleryView(QWidget):
         self._buttons.become_standalone()
         self._voice.become_standalone(
             self.osr2.motion, radio=self._radio_switch(), drive=self._the_osr2_switch(),
-            mic=self._mic_switch())
+            funscripts=self._the_funscript_switch(), mic=self._mic_switch())
         self.wear_the_room(None)
 
     def _wire_generate_tab(self, tab):
@@ -806,6 +808,9 @@ class GalleryView(QWidget):
 
     def _the_osr2_switch(self):
         return self.osr2.control if self.osr2.motion is not None else None
+
+    def _the_funscript_switch(self):
+        return FunscriptsSwitch(self.osr2.control) if self.osr2.motion is not None else None
 
     def video_in_front(self) -> str | None:
         surface = self._surface_in_front()

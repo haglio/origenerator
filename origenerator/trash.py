@@ -57,15 +57,18 @@ class TrashedBatch:
     def purge(self) -> None:
         for trashed in self.trashed_files():
             if library_trash.where_it_was(trashed) is not None:
-                for held in (trashed, library_layout.kept_for(trashed)[0]):
-                    held.unlink(missing_ok=True)
+                library_trash.delete_for_good(trashed)
         if self.subdir is not None:
             shutil.rmtree(self.subdir, ignore_errors=True)
 
     def empty(self, *, keeping: Path | None) -> None:
         for _original, trashed in self.moves:
-            if trashed != keeping:
+            if trashed == keeping:
+                continue
+            if library_trash.where_it_was(trashed) is None:
                 trashed.unlink(missing_ok=True)
+            else:
+                library_trash.delete_for_good(trashed)
 
     def trashed_files(self) -> list[Path]:
         return [trashed for _original, trashed in self.moves]
@@ -209,7 +212,8 @@ class Genau:
 
 
 def _into_the_trash(path: Path, held_by_the_app: Path) -> Path:
-    if library_layout.place_filed_at(path) is None:
+    filed = library_layout.place_filed_at(path)
+    if filed is None or filed.stage == library_layout.INBOX:
         _move(path, held_by_the_app)
         return held_by_the_app
     if library_trash.where_it_was(path) is not None:
@@ -252,10 +256,10 @@ class TheLibrarysStages:
     def upscales(self) -> EvolverUpscales:
         return EvolverUpscales.among_the_enhanced(self.library, self.own_source)
 
-    def other_versions_of(self, original: Path, upscales: EvolverUpscales) -> list[Path]:
-        sent = library_layout.sent_copy_of(original)
-        return [*upscales.upscales_with_or_without_sound(original),
-                *([sent] if sent is not None and is_file(sent) else [])]
+    @staticmethod
+    def sent_copy_and_its_record(original: Path) -> list[Path]:
+        copy = library_layout.sent_copy_of(original)
+        return [] if copy is None else [copy, library_layout.kept_for(copy)[0]]
 
     def take(self, video: Path) -> Path:
         return _while_held(lambda: library_trash.to_the_trash(video))

@@ -3,6 +3,8 @@ import os
 from dataclasses import replace
 from pathlib import Path
 
+from app_support.testing import give_the_trash_a_place_in_pcloud
+
 from origenerator import library_filing
 from origenerator.library_filing import (
     file_into_library,
@@ -432,6 +434,21 @@ def test_a_number_a_video_in_the_reorganized_library_s_trash_still_holds_is_pass
     deleted.parent.mkdir(parents=True)
     deleted.write_bytes(b"deleted")
     Trash(places.trash).store([deleted])
+    _saved_by_comfyui(places, "run-one", "video", "alpha_i2v_00001_.mp4")
+
+    filed = file_into_library([_listed("run-one", "video", "alpha_i2v_00001_.mp4")], places, "run-one",
+                              home_of=lambda kind, saved: home)
+
+    assert filed[0]["filename"] == "alpha_i2v_00043_.mp4"
+
+
+def test_a_number_a_video_in_the_trash_in_pcloud_still_holds_is_passed_over(tmp_path, monkeypatch):
+    library = tmp_path / "library"
+    places = replace(_places(tmp_path), reorganized_library=library)
+    home = "items/originals/videos/2D/portrait/AI/origenerator/example_workflow"
+    held = give_the_trash_a_place_in_pcloud(library, monkeypatch) / "items/trash/videos/VR/alpha_i2v_00042_.mp4"
+    held.parent.mkdir(parents=True)
+    held.write_bytes(b"deleted")
     _saved_by_comfyui(places, "run-one", "video", "alpha_i2v_00001_.mp4")
 
     filed = file_into_library([_listed("run-one", "video", "alpha_i2v_00001_.mp4")], places, "run-one",

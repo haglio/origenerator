@@ -152,7 +152,8 @@ def _held_in_a_trash(copy: Path, lane: Path) -> bool:
 
 def where_a_filed_name_may_be_worn(places: OutputPlaces) -> tuple[Path, ...]:
     if places.reorganized_library is not None:
-        return (places.reorganized_library / ITEMS_OF_THE_REORGANIZED_LIBRARY,)
+        items = places.reorganized_library / ITEMS_OF_THE_REORGANIZED_LIBRARY
+        return (items, *library_layout.everywhere_filed(items / library_layout.TRASH)[1:])
     return places.down_the_lanes
 
 

@@ -12,6 +12,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
+from app_support.comfy_file_refs import TEMP_TAG, split_annotation
 from app_support.gallery_rows import source_of
 from app_support.subprocess_utils import hidden_subprocess_kwargs
 from PIL import Image
@@ -30,7 +31,6 @@ from origenerator.comfy_graph import (
     input_image_name,
     texts_read,
 )
-from origenerator.comfyui_inputs import LibraryOriginals
 from origenerator.db import Database, NewGeneration
 from origenerator.gallery import (
     ENHANCE_WORKFLOW,
@@ -43,6 +43,7 @@ from origenerator.gallery import (
 from origenerator.gallery.moments import stored_stamp
 from origenerator.gallery.output import place_of_its_own
 from origenerator.generation_state import GenerationSource, GenerationStatus
+from origenerator.library_filing import run_that_saved
 from origenerator.media import MediaType, media_type_from_filename, sibling_of_type
 from origenerator.one_look import is_file, looking_once
 from origenerator.output_places import OutputPlaces
@@ -81,7 +82,7 @@ def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path, *
                           saved_before: float = math.inf) -> int:
     imported = 0
     existing, videos_held = _files_already_held(db)
-    originals = LibraryOriginals(places)
+    runs = db.ids_of_every_run()
 
     for fpath, subfolder in places.files():
         output_type = media_type_from_filename(fpath.name)
@@ -104,8 +105,10 @@ def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path, *
         saved_at = fpath.stat().st_mtime
         if saved_at > saved_before:
             continue
-        metadata = _extract_metadata(fpath, fpath.suffix.lower(),
-                                     media_type_from_filename(play_path.name))
+        graph = graph_in_file(fpath, fpath.suffix.lower())
+        if run_that_saved(graph, places) in runs:
+            continue
+        metadata = _extract_metadata(fpath, graph, media_type_from_filename(play_path.name))
         prompt_id = str(uuid.uuid4())
         filed = datetime.fromtimestamp(saved_at, tz=UTC)
 
@@ -125,7 +128,7 @@ def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path, *
             positive_prompt=metadata.get("positive_prompt"),
             negative_prompt=metadata.get("negative_prompt"),
             seed=metadata.get("seed"),
-            params_json=json.dumps(_naming_library_originals(metadata.get("params", {}), originals)),
+            params_json=json.dumps(metadata.get("params", {})),
             workflow_json=json.dumps(metadata.get("prompt_data", {})),
             source=GenerationSource.IMPORTED,
             created_at=stored_stamp(filed),
@@ -141,11 +144,6 @@ def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path, *
         imported += 1
 
     return imported
-
-
-def _naming_library_originals(params: dict, originals: LibraryOriginals) -> dict:
-    return {key: originals.behind(value) if isinstance(value, str) else value
-            for key, value in params.items()}
 
 
 def merge_video_sidecar_rows(db: Database) -> int:
@@ -362,18 +360,6 @@ def backfill_import_params(db: Database, places: OutputPlaces) -> int:
         db.set_params_json(row["prompt_id"], json.dumps(read))
         updated += 1
     return updated
-
-
-def name_start_images_by_their_library_places(db: Database, places: OutputPlaces) -> int:
-    renamed = 0
-    originals = LibraryOriginals(places)
-    for row in db.list_generations():
-        params = parse_params(row.get("params_json"))
-        named = _naming_library_originals(params, originals)
-        if named != params:
-            db.set_params_json(row["prompt_id"], json.dumps(named))
-            renamed += 1
-    return renamed
 
 
 def backfill_imported_video_seeds(db: Database) -> int:
@@ -596,9 +582,8 @@ def _reconciled(filename_guess: str, graph_read: str | None, kind: MediaType | N
     return graph_read
 
 
-def _extract_metadata(fpath: Path, suffix: str, kind: MediaType | None = None) -> dict:
+def _extract_metadata(fpath: Path, graph: dict, kind: MediaType | None = None) -> dict:
     kind = kind or media_type_from_filename(fpath.name)
-    graph = graph_in_file(fpath, suffix)
     workflow_name = _workflow_that_made(fpath.name, graph, kind)
     result: dict = {
         "workflow_name": workflow_name,
@@ -648,7 +633,7 @@ def _graph_params(graph: dict) -> dict:
     seed, sampler_params = _sampler_settings(graph)
     positive, negative = _prompt_texts(graph)
     stated = (("positive_prompt", positive), ("negative_prompt", negative), ("seed", seed))
-    return {
+    read = {
         **_size_params(graph),
         **(settings_the_graph_ran_with(graph) or _input_image_params(graph)),
         **driving_video_params(graph),
@@ -658,3 +643,8 @@ def _graph_params(graph: dict) -> dict:
         **audio_params(graph),
         **{key: value for key, value in stated if value is not None},
     }
+    return {key: value for key, value in read.items() if not _names_comfyuis_own_copy(value)}
+
+
+def _names_comfyuis_own_copy(value) -> bool:
+    return isinstance(value, str) and split_annotation(value)[1] == TEMP_TAG

@@ -445,6 +445,10 @@ class GenerationStore(Store):
             return [files for (files,) in conn.execute(
                 "SELECT output_files FROM generations WHERE output_files IS NOT NULL")]
 
+    def prompt_ids(self) -> set[str]:
+        with self._connect(tells_of_writes=False) as conn:
+            return {prompt_id for (prompt_id,) in conn.execute("SELECT prompt_id FROM generations")}
+
     def seed_history_rows(self) -> list[dict]:
         with self._connect() as conn:
             rows = conn.execute(

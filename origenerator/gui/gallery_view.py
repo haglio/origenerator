@@ -30,7 +30,6 @@ from origenerator import (
     combine_runs,
     evolver_export,
     gallery,
-    non_ai_videos,
     outside_videos,
     timing,
     trash_collection,
@@ -40,15 +39,9 @@ from origenerator.branch_session import is_branch_session
 from origenerator.comfyui_api import format_execution_error, one_queue_read
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.config import (
-    EVOLVER_SOURCE,
-    GENAU_DIR,
-    KINO_TRASH_DIR,
-    KINO_UPSCALES_DIR,
-    NON_AI_DIR,
     OUTPUT_PLACES,
     THUMB_DIR,
     VIDEO_RECORDS_DIR,
-    VR_DIR,
 )
 from origenerator.db import Database, NewRequest
 from origenerator.db_generations import ENHANCE_WHEN_FINISHED, TRASH_WHEN_FINISHED
@@ -88,7 +81,6 @@ from origenerator.gallery.orientations import (
 from origenerator.gallery_edits import (
     GalleryEdits,
     GalleryEnvironment,
-    where_other_versions_are_kept,
 )
 from origenerator.generation_config import (
     filled_params,
@@ -231,7 +223,7 @@ from origenerator.output_places import OutputFolders
 from origenerator.prompt_tokens import boxed_as_typed
 from origenerator.radio import OrigeneratorRadio
 from origenerator.setting_advice import files_not_installed, made_with_files_not_installed
-from origenerator.trash import Genau, KeptBesideItsTrash, Kino, Trash
+from origenerator.trash import Trash
 from origenerator.voice.app_commands import AppCommand
 from origenerator.workflows import WORKFLOW_REGISTRY, workflow_named
 from origenerator.workflows.derived_size import input_image_file
@@ -353,7 +345,7 @@ class GalleryView(QWidget):
                 job_queue=self.job_queue, fun_time=self._fun_time,
                 radio=self._radio, turn_the_radio_on=lambda: self.set_radio_enabled(True),
                 enhancing_of=lambda: self.enhance,
-                two_screens=self._two_screens, genau=Genau.in_folder(GENAU_DIR),
+                two_screens=self._two_screens,
                 slideshows_moved=self._slideshows_moved))
 
     def _slideshows_moved(self) -> None:
@@ -390,18 +382,10 @@ class GalleryView(QWidget):
             environment=GalleryEnvironment(
                 release_files=self._release_held_media, thumb_dir=THUMB_DIR,
                 cancel_enhancements=self.enhance.cancel_for_delete,
-                **where_other_versions_are_kept(
-                    OUTPUT_PLACES,
-                    kino=Kino(KINO_UPSCALES_DIR, KINO_TRASH_DIR, EVOLVER_SOURCE, non_ai=NON_AI_DIR),
-                    genau=Genau.in_folder(GENAU_DIR),
-                    vr=KeptBesideItsTrash(VR_DIR) if VR_DIR is not None else None),
                 bring_in=partial(outside_videos.bring_in_one, db),
                 delete_for_good=delete_through_evolver,
                 video_records=VIDEO_RECORDS_DIR,
-                libraries_elsewhere=non_ai_videos.places_here().libraries_elsewhere,
-
             ),
-
         )
         self.toc_editing = TocEditing(
             self._tree, self.toc, edits=self._edits, library=self.library,

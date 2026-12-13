@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import itertools
 import json
+import os
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cache
@@ -13,7 +14,6 @@ from pathlib import Path, PurePosixPath
 from app_support import favorites, library_layout, library_plays, video_ids
 from app_support.mirrored_tree import filed_record, record_path
 from app_support.video_names import (
-    UPSCALE_SUFFIX,
     could_be_finished,
     full_video_id_of,
     origin_stem,
@@ -45,53 +45,27 @@ from origenerator.workflows.non_ai import (
     folder_named,
     folder_of_what_is_filed_at,
     non_ai_workflow,
-    where_genaus_flicks_are_named_from,
 )
 
 
 @dataclass(frozen=True)
-class Kept:
-    folder: Path
-    named_from: Path
-
-
-@dataclass(frozen=True)
 class NonAiPlaces:
-    videos: Path
+    library: Path
     thumb_dir: Path
-    records: Path
-    more: tuple[Kept, ...] = ()
-    reorganized_library: Path | None = None
-
-    @classmethod
-    def in_a_reorganized_library(cls, library: Path, thumb_dir: Path) -> NonAiPlaces:
-        return cls(videos=library / library_layout.ITEMS, thumb_dir=thumb_dir,
-                   records=library / library_layout.METADATA, reorganized_library=library)
 
     @property
-    def kept(self) -> tuple[Kept, ...]:
-        return (Kept(self.videos, named_from=self.videos), *self.more)
+    def records(self) -> Path:
+        return self.library / library_layout.METADATA
 
     def found(self) -> Iterator[tuple[Path, str]]:
-        if self.reorganized_library is not None:
-            return _played_from_a_reorganized_library(self.reorganized_library)
-        return ((video, video.parent.relative_to(kept.named_from).as_posix())
-                for kept in self.kept for video in finished_videos_under(kept.folder))
-
-    @property
-    def libraries_elsewhere(self) -> tuple[Path, ...]:
-        return tuple(kept.named_from for kept in self.more)
+        return ((video, folder_of_what_is_filed_at(filed)) for video, filed in played_from(self.library)
+                if not filed.made_by_a_model)
 
     def record_of(self, video: Path) -> dict:
-        return filed_record(video, self.records, more_roots=self.libraries_elsewhere)
+        return filed_record(video, self.records)
 
 
-def _played_from_a_reorganized_library(library: Path) -> Iterator[tuple[Path, str]]:
-    return ((video, folder_of_what_is_filed_at(filed)) for video, filed in played_from_a_reorganized_library(library)
-            if not filed.made_by_a_model)
-
-
-def played_from_a_reorganized_library(library: Path) -> Iterator[tuple[Path, library_layout.Place]]:
+def played_from(library: Path) -> Iterator[tuple[Path, library_layout.Place]]:
     _one_flick, many_flicks = content.genau_flick_words()
     there = [video for item_type in (library_layout.VIDEOS, many_flicks)
              for stage in library_plays.folders_played(library, item_type) for video in finished_videos_under(stage)]
@@ -101,17 +75,14 @@ def played_from_a_reorganized_library(library: Path) -> Iterator[tuple[Path, lib
             yield video, filed
 
 
+def vr_folders_in(library: Path) -> list[Path]:
+    _one_flick, many_flicks = content.genau_flick_words()
+    return [library / library_layout.ITEMS / library_layout.ORIGINALS / item_type / library_layout.VR
+            for item_type in (library_layout.VIDEOS, many_flicks)]
+
+
 def places_here() -> NonAiPlaces:
-    if config.OUTPUT_PLACES.reorganized_library is not None:
-        return NonAiPlaces.in_a_reorganized_library(config.OUTPUT_PLACES.reorganized_library, config.THUMB_DIR)
-    return NonAiPlaces(videos=config.NON_AI_DIR, thumb_dir=config.THUMB_DIR,
-                       records=config.VIDEO_RECORDS_DIR, more=more_places_here())
-
-
-def more_places_here() -> tuple[Kept, ...]:
-    vr = [] if config.VR_DIR is None else [Kept(config.VR_DIR, named_from=config.VR_DIR.parent.parent)]
-    return (*vr, *(Kept(folder, named_from=where_genaus_flicks_are_named_from())
-                   for folder in config.GENAU_FLICKS_NO_MODEL_MADE))
+    return NonAiPlaces(config.LIBRARY_ROOT, config.THUMB_DIR)
 
 
 def scan_in_turn(db, places: NonAiPlaces, *, wait_s: float = WAIT_S) -> int:
@@ -229,10 +200,7 @@ def _the_copy_that_plays(entry: dict, enhanced_copies_in: Callable[[Path], dict[
 def _enhanced_version_that_plays_in_place_of(video: Path,
                                              enhanced_copies_in: Callable[[Path], dict[Path, Path]]) -> Path | None:
     filed = library_layout.place_filed_at(video)
-    if filed is None:
-        enhanced = video.with_name(f"{video.stem}{UPSCALE_SUFFIX}{video.suffix}")
-        return enhanced if not video.exists() and enhanced.is_file() else None
-    if filed.stage != library_layout.ORIGINALS:
+    if filed is None or filed.stage != library_layout.ORIGINALS:
         return None
     among_the_enhanced = library_layout.filed_again(video, stage=library_layout.ENHANCED).parent
     return enhanced_copies_in(among_the_enhanced).get(video.with_suffix(""))
@@ -277,19 +245,16 @@ def _take_up_its_name_and_favorite(db, row: dict, video: Path, record: dict) -> 
     return renamed or favorite_changed
 
 
-def tell_fun_time_of_favorites(rows, favorite: bool, records: Path, *,
-                               libraries_elsewhere: tuple[Path, ...] = ()) -> None:
+def tell_fun_time_of_favorites(rows, favorite: bool, records: Path) -> None:
     for row in rows:
         if made_by_no_model(row):
             for video in library_paths_in(row["output_files"]):
-                favorites.mark(record_path(Path(video), records, more_roots=libraries_elsewhere),
-                               favorite)
+                favorites.mark(record_path(Path(video), records), favorite)
 
 
 def finished_videos_under(folder: Path) -> list[Path]:
-    return sorted(path for path in (folder.rglob("*") if folder.is_dir() else ())
-                  if path.is_file() and could_be_finished(path.name)
-                  and media_type_from_filename(path.name) == MediaType.VIDEO)
+    return sorted(Path(where, name) for where, _folders, names in os.walk(folder) for name in names
+                  if could_be_finished(name) and media_type_from_filename(name) == MediaType.VIDEO)
 
 
 def row_bringing_in(video: Path, folder: str, thumb_dir: Path) -> dict:

@@ -12,7 +12,7 @@ from origenerator import app_link
 from origenerator.alert import ICON_FILE, WORK_ON_THIS
 from origenerator.app import WAITING_FOR_THE_OTHER_COPY, Boot
 from origenerator.boot_steps import STARTING_PCLOUD
-from origenerator.config import NON_AI_DIR
+from origenerator.config import LIBRARY_ROOT
 from origenerator.gui.loading_screen import LoadingCanceled
 from tests.loading_screens import opened_here
 
@@ -409,7 +409,7 @@ def test_a_copy_on_its_own_starts_pcloud_before_it_opens_the_library(boot):
         boot.bring_up_pcloud_first()
 
     assert events == [STARTING_PCLOUD]
-    assert NON_AI_DIR in bring_up.call_args.args[0]
+    assert bring_up.call_args.args[0] == [LIBRARY_ROOT / "items" / "originals" / kind / "VR" for kind in ("videos", "flicks")]
 
 
 def test_a_cancel_while_pcloud_starts_stops_the_boot(boot):

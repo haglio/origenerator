@@ -6,11 +6,10 @@ from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
 
-from app_support import kino_folder, library_layout
-from app_support.media_renditions import original_rendition
+from app_support import library_layout
 
 from origenerator import combine_runs, gallery, points_of_interest, trash_collection
-from origenerator.config import EVOLVER_AI_DIR, EVOLVER_SOURCE, KINO_UPSCALES_DIR, OUTPUT_PLACES
+from origenerator.config import LIBRARY_ROOT, OUTPUT_PLACES
 from origenerator.evolver_upscales import EvolverUpscales, original_stem
 from origenerator.gallery.collection import (
     FolderCollection,
@@ -59,7 +58,6 @@ class LibrarySnapshot:
                  custom_collections: list[dict] = (),
                  previous: LibrarySnapshot | None = None,
                  names_version: Callable[[], object] = lambda: None,
-                 evolvers_folder: Path = EVOLVER_AI_DIR,
                  populating: Callable[[], frozenset[str]] = frozenset):
         self.rows = carried_over(rows, previous.rows if previous else ())
         self.held_rows = carried_over(held_rows, previous.held_rows if previous else ())
@@ -69,7 +67,6 @@ class LibrarySnapshot:
         self._names_version = names_version
         self.populating = populating
         self._custom_records = custom_collections
-        self._evolvers_folder = evolvers_folder
         self._customs: dict[str, list] = {}
         self._ids_at: dict[str | None, frozenset[str]] = {}
         self._slides: dict[tuple, tuple | None] = {}
@@ -264,7 +261,7 @@ class LibrarySnapshot:
 
     @cached_property
     def upscales(self) -> EvolverUpscales:
-        scanned = EvolverUpscales.of_the_library(OUTPUT_PLACES, KINO_UPSCALES_DIR, EVOLVER_SOURCE)
+        scanned = EvolverUpscales.scan(LIBRARY_ROOT)
         return self._upscales_before if scanned == self._upscales_before else scanned
 
     def slides_of(self, rows) -> list[tuple]:
@@ -328,22 +325,14 @@ class LibrarySnapshot:
                    for version in versions]
         return str(entries[0].path), entries
 
-    @cached_property
-    def _kinos_upscales(self) -> Path:
-        return kino_folder.upscales_in(kino_folder.kino_dir())
-
-    def _is_an_enhanced_version(self, video: Path) -> bool:
-        filed = library_layout.place_filed_at(video)
-        if filed is not None:
-            return filed.stage == library_layout.ENHANCED
-        return video.is_relative_to(self._kinos_upscales)
-
-    def _beside_its_original(self, resolved) -> list[EnhanceVersion]:
-        original = (original_rendition(resolved[0], self._evolvers_folder)
-                    if resolved is not None and self._is_an_enhanced_version(Path(resolved[0])) else "")
-        if not original:
+    @staticmethod
+    def _beside_its_original(resolved) -> list[EnhanceVersion]:
+        shown = None if resolved is None else Path(resolved[0])
+        filed = None if shown is None else library_layout.place_filed_at(shown)
+        if filed is None or filed.stage != library_layout.ENHANCED:
             return []
-        return upscale_and_original(file_at(Path(resolved[0])), file_at(Path(original)))
+        original = library_layout.original_of(shown)
+        return upscale_and_original(file_at(shown), file_at(original)) if original.is_file() else []
 
     def ids_at(self, key: str | None) -> frozenset[str]:
         if key not in self._ids_at:

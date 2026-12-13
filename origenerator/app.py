@@ -356,12 +356,11 @@ class Boot:
     def bring_up_pcloud_first(self) -> None:
         if not self.waits_for_comfyui:
             return
-        from origenerator.config import NON_AI_DIR, VR_DIR
-
-        folders = [NON_AI_DIR, *(() if VR_DIR is None else (VR_DIR,))]
+        from origenerator.config import LIBRARY_ROOT
         from origenerator.gui.loading_screen import LoadingCanceled
+        from origenerator.non_ai_videos import vr_folders_in
 
-        if not bring_up_pcloud(folders, log=self.logger.info,
+        if not bring_up_pcloud(vr_folders_in(LIBRARY_ROOT), log=self.logger.info,
                                on_starting=lambda: self.say(STARTING_PCLOUD),
                                canceled=self._canceled_while_waiting):
             raise LoadingCanceled

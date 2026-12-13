@@ -5,9 +5,9 @@ import logging
 from pathlib import Path
 from typing import NamedTuple
 
-from app_support import wrong_actions
+from app_support import library_layout, wrong_actions
 
-from origenerator.config import EVOLVER_SOURCE, LIBRARY_STATE_DIR
+from origenerator.config import LIBRARY_STATE_DIR
 from origenerator.evolver_upscales import original_stem
 from origenerator.gallery import media_type_of_row
 from origenerator.gallery.output import output_file_path, row_output_files
@@ -86,7 +86,7 @@ def _same_place(one, other) -> bool:
 
 def _made_here(said: Path, video: dict, places) -> bool:
     stem = original_stem(said)
-    if stem is None or said.parent.name != EVOLVER_SOURCE:
+    if stem is None or library_layout.place_filed_at(said).category != library_layout.ORIGENERATOR:
         return False
     return any(output_file_path(file, places).stem == stem for file in row_output_files(video))
 

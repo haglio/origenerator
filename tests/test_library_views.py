@@ -4,8 +4,6 @@ import json
 import os
 from pathlib import Path
 
-from app_support import haglio_settings
-
 from origenerator import gallery, library_views
 from origenerator.db import Database, NewGeneration
 from origenerator.gallery.collection import ALL_ITEMS_KEY, FAVORITES_KEY, TRASH_KEY
@@ -15,6 +13,7 @@ from origenerator.item_orientation import filter_rows, orientation_key
 from origenerator.library_views import LibrarySnapshot, LibraryViews
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests.children import run_python
+from tests.library_items import file_an_item, item_place
 from tests.real_db import kept_file, on_disk
 
 
@@ -389,51 +388,27 @@ def test_a_reading_scans_evolvers_upscales_once(monkeypatch):
         "times over before a double-clicked slideshow could open")
 
 
-def _another_sites_upscale(evolvers, monkeypatch, *, with_its_original: bool = True):
-    kino = evolvers.parent / "kino"
-    settings = evolvers.parent / "settings.json"
-    settings.write_text(json.dumps({"kino_dir": str(kino)}), encoding="utf-8")
-    monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(settings))
-    upscale = kino / "2D" / "AI" / "landscape" / "example_site" / "scene one_topaz.mp4"
-    original = evolvers / "1_sorted" / "example_site" / "landscape" / "scene one.mp4"
-    for video in (upscale, *((original,) if with_its_original else ())):
-        video.parent.mkdir(parents=True)
-        video.write_bytes(b"video")
-    row = {"prompt_id": "o1", "workflow_name": "outside video: example_site",
-           "source": "outside", "params": "{}", "thumbnail_path": None,
-           "output_files": json.dumps([{"filename": upscale.name, "path": str(upscale)}])}
-    return row, upscale, original
-
-
-def test_another_sites_upscale_steps_to_the_video_it_was_made_from(tmp_path, monkeypatch):
-    row, upscale, original = _another_sites_upscale(tmp_path / "AI", monkeypatch)
-
-    assert LibrarySnapshot([row], evolvers_folder=tmp_path / "AI").versions_of([row]) == {
-        str(upscale): [(upscale, "video", "Evolved", ()), (original, "video", "Original", ())]}
-
-
-def _filed_in_a_reorganized_library(library, stage: str, name: str) -> tuple[dict, Path]:
-    video = library / "items" / stage / "videos/2D/landscape/AI/external_site/example_site" / name
-    video.parent.mkdir(parents=True)
-    video.write_bytes(b"video")
+def _a_sites_video(library, stage: str, name: str) -> tuple[dict, Path]:
+    video = file_an_item(library, stage, name, shape="landscape", category="external_site",
+                         subcategory="example_site")
     return {"prompt_id": "o1", "workflow_name": "outside video: example_site",
             "source": "outside", "params": "{}", "thumbnail_path": None,
             "output_files": json.dumps([{"filename": video.name, "path": str(video)}])}, video
 
 
-def test_in_a_reorganized_library_an_enhanced_video_steps_to_its_original_and_an_original_to_nothing(tmp_path):
-    original_row, original = _filed_in_a_reorganized_library(tmp_path, "originals", "scene one.mp4")
-    row, enhanced = _filed_in_a_reorganized_library(tmp_path, "enhanced", "scene one_topaz.mp4")
+def test_a_sites_enhanced_video_steps_to_its_original_and_an_original_to_nothing(tmp_path):
+    original_row, original = _a_sites_video(tmp_path, "originals", "scene one.mp4")
+    row, enhanced = _a_sites_video(tmp_path, "enhanced", "scene one_topaz.mp4")
 
-    assert LibrarySnapshot([row], evolvers_folder=tmp_path / "AI").versions_of([row]) == {
+    assert LibrarySnapshot([row]).versions_of([row]) == {
         str(enhanced): [(enhanced, "video", "Evolved", ()), (original, "video", "Original", ())]}
-    assert LibrarySnapshot([original_row], evolvers_folder=tmp_path / "AI").versions_of([original_row]) == {}
+    assert LibrarySnapshot([original_row]).versions_of([original_row]) == {}
 
 
-def test_another_sites_upscale_whose_original_is_gone_has_no_other_version(tmp_path, monkeypatch):
-    row, _upscale, _original = _another_sites_upscale(tmp_path / "AI", monkeypatch, with_its_original=False)
+def test_a_sites_enhanced_video_whose_original_is_gone_has_no_other_version(tmp_path):
+    row, _enhanced = _a_sites_video(tmp_path, "enhanced", "scene one_topaz.mp4")
 
-    assert LibrarySnapshot([row], evolvers_folder=tmp_path / "AI").versions_of([row]) == {}
+    assert LibrarySnapshot([row]).versions_of([row]) == {}
 
 
 def test_a_reading_after_another_works_out_only_the_changed_rows_orientation(monkeypatch):
@@ -489,7 +464,7 @@ def test_a_reading_after_another_indexes_only_the_changed_rows_start_frames(monk
 
 def _video_upscaled_by_evolver(tmp_path, monkeypatch, prompt_id: str) -> dict:
     video = tmp_path / "videos" / f"{prompt_id}.mp4"
-    upscale = tmp_path / "kino" / "landscape" / "origenerator" / f"{prompt_id}_topaz.mp4"
+    upscale = item_place(tmp_path, "enhanced", f"{prompt_id}_topaz.mp4")
     for made in (video, upscale):
         made.parent.mkdir(parents=True, exist_ok=True)
         made.write_bytes(b"video")
@@ -545,8 +520,8 @@ def test_an_image_origenerator_enhanced_counts_as_enhanced_and_one_it_did_not_do
     assert [library.is_enhanced_id(name) for name in ("pic-1", "pic-2")] == [True, False]
 
 
-def test_a_video_brought_in_as_another_sites_upscale_counts_as_enhanced(tmp_path, monkeypatch):
-    row, _upscale, _original = _another_sites_upscale(tmp_path / "AI", monkeypatch)
+def test_a_sites_enhanced_video_counts_as_enhanced(tmp_path):
+    row, _enhanced = _a_sites_video(tmp_path, "enhanced", "scene one_topaz.mp4")
 
     assert LibrarySnapshot([row]).is_enhanced_id("o1") is True
 
@@ -573,28 +548,6 @@ def test_the_videos_files_are_indexed_once_for_every_file_asked_after(monkeypatc
              for name in ("made_here_00001_.mp4", "made_here_00001__topaz.mp4", "other.mp4")]
 
     assert (found, indexed) == (["vid-1", "vid-1", None], [1])
-
-
-def test_the_versions_of_many_videos_read_where_kino_files_its_upscales_once(
-        tmp_path, monkeypatch):
-    rows = []
-    for n in range(5):
-        video = tmp_path / "videos" / f"video {n}.mp4"
-        video.parent.mkdir(parents=True, exist_ok=True)
-        video.write_bytes(b"video")
-        rows.append({"prompt_id": f"v{n}", "workflow_name": "wan22_i2v", "params": "{}",
-                     "thumbnail_path": None,
-                     "output_files": json.dumps([{"filename": video.name, "path": str(video)}])})
-    settings = tmp_path / "settings.json"
-    settings.write_text(json.dumps({"kino_dir": str(tmp_path / "kino")}), encoding="utf-8")
-    monkeypatch.setenv(haglio_settings.SETTINGS_ENV, str(settings))
-    asked = []
-    read_text = Path.read_text
-    monkeypatch.setattr(Path, "read_text", lambda path, *a, **k: (
-        asked.append(1) if path == settings else None) or read_text(path, *a, **k))
-
-    assert LibrarySnapshot(rows, evolvers_folder=tmp_path / "AI").versions_of(rows) == {}
-    assert len(asked) <= 1
 
 
 def _made_row(prompt_id, workflow_name, params, filename):

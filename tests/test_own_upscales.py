@@ -9,6 +9,7 @@ from origenerator import library_views
 from origenerator.db import Database
 from origenerator.evolver_upscales import filed_at
 from origenerator.own_upscales import mark_own_upscales
+from tests.library_items import file_an_item
 
 
 def _video_of_ours(tmp_path, db, prompt_id: str):
@@ -23,9 +24,7 @@ def _video_of_ours(tmp_path, db, prompt_id: str):
 
 
 def _filed_upscale(tmp_path, monkeypatch, prompt_id: str):
-    upscale = tmp_path / "kino" / "landscape" / "origenerator" / f"{prompt_id}_topaz.mp4"
-    upscale.parent.mkdir(parents=True, exist_ok=True)
-    upscale.write_bytes(b"video")
+    upscale = file_an_item(tmp_path, "enhanced", f"{prompt_id}_topaz.mp4")
     monkeypatch.setattr(library_views.EvolverUpscales, "scan",
                         lambda *args: library_views.EvolverUpscales({prompt_id: upscale}))
     return upscale
@@ -82,11 +81,8 @@ def test_a_mark_made_before_its_time_was_kept_is_given_the_time_on_the_next_look
 
 def test_an_upscale_filed_for_a_video_another_site_made_marks_nothing(tmp_path, monkeypatch):
     db = Database(tmp_path / "test.db")
-    upscales_dir = tmp_path / "kino"
-    upscale = upscales_dir / "landscape" / "example_site" / "video_one_topaz.mp4"
-    upscale.parent.mkdir(parents=True)
-    upscale.write_bytes(b"video")
-    monkeypatch.setattr(library_views, "KINO_UPSCALES_DIR", upscales_dir)
+    upscale = file_an_item(tmp_path, "enhanced", "video_one_topaz.mp4", category="external_site")
+    monkeypatch.setattr(library_views, "LIBRARY_ROOT", tmp_path)
     db.insert_rows([{"prompt_id": "video_one", "source": "imported",
                      "workflow_name": "imported", "workflow_version": "1",
                      "status": "completed", "params_json": "{}", "workflow_json": "{}",
@@ -122,10 +118,7 @@ def test_marking_many_videos_lists_their_folders_rather_than_asking_after_each_f
     upscales = {}
     for n in range(4):
         _video_of_ours(tmp_path, db, f"video_{n}")
-        upscale = tmp_path / "kino" / "landscape" / "origenerator" / f"video_{n}_topaz.mp4"
-        upscale.parent.mkdir(parents=True, exist_ok=True)
-        upscale.write_bytes(b"video")
-        upscales[f"video_{n}"] = upscale
+        upscales[f"video_{n}"] = file_an_item(tmp_path, "enhanced", f"video_{n}_topaz.mp4")
     monkeypatch.setattr(library_views.EvolverUpscales, "scan",
                         lambda *args: library_views.EvolverUpscales(upscales))
     asked = []

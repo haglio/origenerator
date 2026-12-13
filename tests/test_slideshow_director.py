@@ -9,7 +9,6 @@ from types import SimpleNamespace
 from typing import NamedTuple
 
 import pytest
-from app_support.kino_folder import upscale_in, upscales_in
 from funestra.funestra_verbs import play_file
 from funestra.hud_place import HudPlace
 from funestra.hud_placement import HudCorner
@@ -64,6 +63,7 @@ from origenerator.video_records import FiledLoops
 from origenerator.voice.app_commands import AppCommand
 from origenerator.voice.slideshow_commands import SlideshowCommand
 from tests.his_monitors import LANDSCAPE_MONITOR, PORTRAIT_MONITOR
+from tests.library_items import file_an_item
 from tests.motion_doubles import FakeMotion
 from tests.own_funestra_support import FakeProgram
 from tests.real_db import database_of, on_disk
@@ -1628,13 +1628,9 @@ def _evolver_upscaled_video(tmp_path, monkeypatch):
     video.parent.mkdir()
     video.write_bytes(b"video")
     os.utime(video, _WELL_BEFORE_ITS_UPSCALE)
-    kino = tmp_path / "kino"
-    library = upscales_in(kino)
-    upscale = upscale_in(kino, "landscape", "origenerator", "clip")
-    upscale.parent.mkdir(parents=True)
-    upscale.write_bytes(b"upscale")
+    upscale = file_an_item(tmp_path, "enhanced", "clip_topaz.mp4")
     monkeypatch.setattr(library_views, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
-    monkeypatch.setattr(library_views, "KINO_UPSCALES_DIR", library)
+    monkeypatch.setattr(library_views, "LIBRARY_ROOT", tmp_path)
     return _row("g1", files=("clip.mp4",)), video, upscale
 
 

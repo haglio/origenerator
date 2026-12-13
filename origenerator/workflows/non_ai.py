@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-from functools import lru_cache
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 
 from app_support import library_layout
 
-from origenerator import config
 from origenerator.content import item_words
 from origenerator.display_names import in_parentheses, shown_name
 from origenerator.media import ItemType, MediaType
@@ -46,20 +44,8 @@ def folder_of_what_is_filed_at(filed: library_layout.Place) -> str:
     return f"{filed.subcategory}/{filed.category}" if flat else f"{library_layout.VR}/{filed.category}/{filed.subcategory}"
 
 
-@lru_cache(maxsize=1)
-def _folders_named(folders: tuple[Path, ...], named_from: Path) -> frozenset[str]:
-    return frozenset(folder_named(folder.relative_to(named_from).as_posix()) for folder in folders)
-
-
-def where_genaus_flicks_are_named_from() -> Path:
-    return config.GENAU_DIR.parent
-
-
 def genau_keeps(folder: str) -> bool:
-    if config.OUTPUT_PLACES.reorganized_library is not None:
-        return folder == library_layout.GENAUMACHER
-    return folder in _folders_named(tuple(config.GENAU_FLICKS_NO_MODEL_MADE),
-                                    where_genaus_flicks_are_named_from())
+    return folder == library_layout.GENAUMACHER
 
 
 def non_ai_folder(workflow_name: str | None) -> str | None:

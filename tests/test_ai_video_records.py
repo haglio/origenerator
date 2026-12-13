@@ -10,19 +10,15 @@ from origenerator.db import Database
 from origenerator.generation_state import GenerationSource
 from origenerator.outside_videos import Places
 from tests.children import run_python
+from tests.library_items import file_an_item
 
 
 def _places(tmp_path) -> Places:
-    return Places(kino=tmp_path / "videos" / "videos" / "kino",
-                  frames_dir=tmp_path / "frames", thumb_dir=tmp_path / "thumbs",
-                  skip_sources=frozenset({"this-app"}), library_root=tmp_path)
+    return Places(library=tmp_path, frames_dir=tmp_path / "frames", thumb_dir=tmp_path / "thumbs")
 
 
 def _filed(places: Places, name: str = "c1_topaz.mp4"):
-    path = places.upscaled_dir / "portrait" / "a-site" / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(b"not really a video")
-    return path
+    return file_an_item(places.library, "enhanced", name, category="external_site", subcategory="a-site")
 
 
 def _outside(db, prompt_id: str, video) -> None:

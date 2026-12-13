@@ -5,13 +5,17 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app_support import library_trash
+
+from origenerator import content
 from origenerator.db import Database, NewGeneration
 from origenerator.gallery_edits import GalleryEdits, GalleryEnvironment
-from origenerator.output_places import OutputPlaces
-from origenerator.trash import Genau, Kino, Trash, TrashedBatch
+from origenerator.trash import Trash, TrashedBatch
+from tests.library_items import file_an_item, item_place, library_places
 
 MADE = "wan22_i2v_00007_.mp4"
-IN_GENAU = "wan22_i2v_00007__topaz.mp4"
+ENHANCED = "wan22_i2v_00007__topaz.mp4"
+A_SITES = {"category": "external_site", "subcategory": "example_site"}
 
 
 @dataclass
@@ -22,18 +26,11 @@ class Library:
     gives_entries: bool = True
 
     def __post_init__(self):
-        self.db = Database(self.root / "test.db")
-        self.output = self.root / "output"
-        self.kino = Kino(library=self.root / "upscaled", trash=self.root / "kino trash",
-                         own_source="origenerator")
-        self.flicks = self.root / "genau" / "flicks"
-        self.genau = Genau(self.flicks)
-        self.genau_trash = self.root / "genau" / "trash"
+        self.db, self.places = Database(self.root / "test.db"), library_places(self.root)
+        self.items, (_one_flick, self.flicks) = self.root / "library", content.genau_flick_words()
         self.edits = GalleryEdits(
-            self.db, OutputPlaces.in_one_folder(self.output), Trash(self.root / "trash"),
-            environment=GalleryEnvironment(kino=self.kino, genau=self.genau,
-                                           bring_in=self._bring_in,
-                                           delete_for_good=self.ended.append))
+            self.db, self.places, Trash.of(self.places),
+            environment=GalleryEnvironment(bring_in=self._bring_in, delete_for_good=self.ended.append))
 
     def _bring_in(self, video: Path) -> bool:
         self.brought_in.append(video)
@@ -49,180 +46,113 @@ class Library:
             [{"filename": video.name, "library_path": str(video)}]))
 
     def made_here(self, prompt_id: str = "v1") -> Path:
-        made = self.output / "video" / MADE
-        made.parent.mkdir(parents=True, exist_ok=True)
-        made.write_bytes(b"made here")
+        made = file_an_item(self.items, "originals", MADE, holding=b"made here")
         self.db.insert_generation(NewGeneration(
             prompt_id=prompt_id, workflow_name="wan22_i2v", workflow_version="v001",
             params_json="{}", workflow_json="{}"))
         self.db.update_generation(prompt_id, status="completed", output_files=json.dumps(
-            [{"filename": MADE, "subfolder": "video"}]))
+            [{"filename": MADE, "subfolder": made.parent.relative_to(self.items).as_posix()}]))
         return made
 
-    def in_kino(self, *parts: str, content: bytes = b"kino video") -> Path:
-        video = self.kino.library.joinpath(*parts)
-        video.parent.mkdir(parents=True, exist_ok=True)
-        video.write_bytes(content)
-        return video
+    def a_sites_video(self, name: str) -> Path:
+        return file_an_item(self.items, "enhanced", name, holding=b"site video", **A_SITES)
 
-    def in_genau(self, *parts: str, content: bytes = b"genau video") -> Path:
-        video = self.flicks.joinpath("2D", *parts)
-        video.parent.mkdir(parents=True, exist_ok=True)
-        video.write_bytes(content)
-        return video
+    def a_flick(self, name: str) -> Path:
+        return file_an_item(self.items, "enhanced", name, item_type=self.flicks, holding=b"a flick")
 
     def trashed_ids(self) -> list[str]:
         return [record["prompt_id"] for record in self.db.list_trashed()]
 
 
-class TestAKinoVideoTheGalleryHasNoEntryFor:
+class TestAVideoTheGalleryHasNoEntryFor:
     def test_it_is_given_an_entry_and_sent_to_trash_with_it(self, tmp_path):
         library = Library(tmp_path)
-        stranger = library.in_kino("landscape", "sample site", "video two.mp4")
+        stranger = library.a_sites_video("video two_topaz.mp4")
 
         library.edits.trash_file(stranger)
 
         assert library.brought_in == [stranger]
         assert library.trashed_ids() == ["brought"]
-        assert (library.kino.trash / stranger.name).read_bytes() == b"kino video"
+        assert item_place(library.items, "trash", stranger.name, **A_SITES).read_bytes() == b"site video"
 
-    def test_restore_brings_it_back_to_kino_with_its_entry(self, tmp_path):
+    def test_restore_brings_it_back_with_its_entry(self, tmp_path):
         library = Library(tmp_path)
-        stranger = library.in_kino("landscape", "sample site", "video two.mp4")
+        stranger = library.a_sites_video("video two_topaz.mp4")
         library.edits.trash_file(stranger)
 
         library.edits.restore_deleted(["brought"])
 
-        assert stranger.read_bytes() == b"kino video"
+        assert stranger.read_bytes() == b"site video"
         assert library.db.get_generation("brought") is not None
 
-    def test_restore_brings_one_whose_name_the_kino_trash_held_back_and_leaves_the_other(self, tmp_path):
-        library = Library(tmp_path)
-        library.kino.trash.mkdir(parents=True)
-        (library.kino.trash / "video two.mp4").write_bytes(b"trashed before")
-        stranger = library.in_kino("landscape", "sample site", "video two.mp4")
-
-        library.edits.trash_file(stranger)
-        library.edits.restore_deleted(["brought"])
-
-        assert (library.kino.trash / "video two.mp4").read_bytes() == b"trashed before"
-        assert stranger.read_bytes() == b"kino video"
-
-    def test_one_that_cannot_be_given_an_entry_stays_in_kino(self, tmp_path):
+    def test_one_that_cannot_be_given_an_entry_stays_where_it_is(self, tmp_path):
         library = Library(tmp_path, gives_entries=False)
-        stranger = library.in_kino("landscape", "sample site", "video two.mp4")
+        stranger = library.a_sites_video("video two_topaz.mp4")
 
         library.edits.trash_file(stranger)
 
-        assert stranger.read_bytes() == b"kino video"
+        assert stranger.read_bytes() == b"site video"
         assert library.trashed_ids() == []
 
-    def test_a_file_outside_kino_is_never_given_one(self, tmp_path):
-        library = Library(tmp_path)
-        elsewhere = tmp_path / "elsewhere" / "video two.mp4"
-        elsewhere.parent.mkdir()
-        elsewhere.write_bytes(b"another video")
 
-        library.edits.trash_file(elsewhere)
-
-        assert library.brought_in == []
-        assert elsewhere.read_bytes() == b"another video"
-
-
-class TestAGenauVideo:
-    def test_one_genau_already_moved_to_its_trash_sends_its_entry_there(self, tmp_path):
+class TestAFlick:
+    def test_one_genau_already_moved_to_the_trash_sends_its_entry_there_and_restore_puts_it_back(self, tmp_path):
         library = Library(tmp_path)
         library.made_here()
-        played = library.flicks / "2D" / "AI" / IN_GENAU
-        waits = library.genau_trash / "2D" / "AI" / IN_GENAU
-        waits.parent.mkdir(parents=True)
-        waits.write_bytes(b"genau video")
+        played = library.a_flick(ENHANCED)
+        waits = library_trash.to_the_trash(played)
 
         library.edits.trash_file(played, already_at=waits)
-
-        assert library.trashed_ids() == ["v1"]
-        assert waits.read_bytes() == b"genau video"
-
-    def test_restore_puts_it_back_in_genau_where_it_played(self, tmp_path):
-        library = Library(tmp_path)
-        library.made_here()
-        played = library.flicks / "2D" / "AI" / IN_GENAU
-        waits = library.genau_trash / "2D" / "AI" / IN_GENAU
-        waits.parent.mkdir(parents=True)
-        waits.write_bytes(b"genau video")
-        library.edits.trash_file(played, already_at=waits)
-
+        in_the_trash = (library.trashed_ids(), waits.read_bytes())
         library.edits.restore_deleted(["v1"])
 
-        assert played.read_bytes() == b"genau video"
-        assert not waits.exists()
+        assert in_the_trash == (["v1"], b"a flick")
+        assert (played.read_bytes(), waits.exists()) == (b"a flick", False)
 
-    def test_sending_its_entry_to_trash_takes_it_out_of_genau_into_genaus_trash(self, tmp_path):
+    def test_sending_the_entry_it_was_made_from_to_trash_takes_it_there_and_undo_puts_it_back(self, tmp_path):
         library = Library(tmp_path)
         library.made_here()
-        flick = library.in_genau("AI", "kept aside", IN_GENAU)
+        flick = library.a_flick(ENHANCED)
 
         library.edits.delete_rows([library.db.get_generation("v1")])
-
-        assert not flick.exists()
-        assert (library.genau_trash / "2D" / "AI" / "kept aside" / IN_GENAU).read_bytes() == (
-            b"genau video")
-
-    def test_a_flick_made_from_its_sound_copy_goes_to_genaus_trash_with_it(self, tmp_path):
-        library = Library(tmp_path)
-        library.made_here()
-        flick = library.in_genau("AI", IN_GENAU.replace("__topaz", "_-audio_topaz"))
-
-        library.edits.delete_rows([library.db.get_generation("v1")])
-
-        assert not flick.exists()
-
-    def test_undoing_that_puts_it_back_in_genau(self, tmp_path):
-        library = Library(tmp_path)
-        library.made_here()
-        flick = library.in_genau("AI", IN_GENAU)
-        library.edits.delete_rows([library.db.get_generation("v1")])
-
+        waited = item_place(library.items, "trash", ENHANCED, item_type=library.flicks).read_bytes()
+        left = flick.exists()
         library.edits.undo()
 
-        assert flick.read_bytes() == b"genau video"
+        assert (left, waited, flick.read_bytes()) == (False, b"a flick", b"a flick")
 
-    def test_a_genau_video_of_another_entry_stays_in_genau(self, tmp_path):
+    def test_a_flick_of_another_entry_stays_where_it_is(self, tmp_path):
         library = Library(tmp_path)
         library.made_here()
-        other = library.in_genau("AI", "wan22_i2v_00008__topaz.mp4")
+        other = library.a_flick("wan22_i2v_00008__topaz.mp4")
 
         library.edits.delete_rows([library.db.get_generation("v1")])
 
-        assert other.read_bytes() == b"genau video"
+        assert other.read_bytes() == b"a flick"
 
 
 class TestDeletePermanently:
-    def test_it_hands_evolver_every_copy_waiting_in_kinos_and_genaus_trash(self, tmp_path):
+    def test_it_hands_evolver_every_enhanced_copy_waiting_in_the_trash(self, tmp_path):
         library = Library(tmp_path)
         library.made_here()
-        library.in_kino("portrait", "origenerator", IN_GENAU, content=b"upscale")
-        library.in_genau("AI", IN_GENAU)
+        file_an_item(library.items, "enhanced", ENHANCED)
         library.edits.delete_rows([library.db.get_generation("v1")])
 
         library.edits.purge_deleted(["v1"])
 
-        assert library.ended == [[library.kino.trash / IN_GENAU,
-                                  library.genau_trash / "2D" / "AI" / IN_GENAU]]
+        assert library.ended == [[item_place(library.items, "trash", ENHANCED)]]
         assert library.trashed_ids() == []
 
     def test_several_items_go_to_evolver_in_one_go(self, tmp_path):
         library = Library(tmp_path)
-        first = library.in_kino("landscape", "sample site", "video one.mp4")
-        second = library.in_kino("landscape", "sample site", "video two.mp4")
-        library.entry_for("v1", first)
-        library.entry_for("v2", second)
+        names = ("video one_topaz.mp4", "video two_topaz.mp4")
+        for prompt_id, name in zip(("v1", "v2"), names, strict=True):
+            library.entry_for(prompt_id, library.a_sites_video(name))
         library.edits.delete_rows([library.db.get_generation("v1"), library.db.get_generation("v2")])
 
         library.edits.purge_deleted(["v1", "v2"])
 
-        assert library.ended == [[library.kino.trash / "video one.mp4",
-                                  library.kino.trash / "video two.mp4"]]
+        assert library.ended == [[item_place(library.items, "trash", name, **A_SITES) for name in names]]
 
     def test_an_item_with_no_copy_out_of_play_asks_evolver_for_nothing(self, tmp_path):
         library = Library(tmp_path)
@@ -234,35 +164,11 @@ class TestDeletePermanently:
         assert library.ended == []
 
 
-class TestTheTrashRecord:
-    def test_a_record_written_before_genau_still_restores_its_kino_copies(self, tmp_path):
-        played, held = tmp_path / "kino" / "video.mp4", tmp_path / "kino trash" / "video.mp4"
-        held.parent.mkdir()
-        held.write_bytes(b"kino video")
-        record = {"moves": [], "subdir": None, "sent_to_kino_trash": [[str(played), str(held)]]}
+def test_a_trash_record_names_every_copy_taken_out_of_play(tmp_path):
+    played, held = tmp_path / "played" / "video.mp4", tmp_path / "trash" / "video.mp4"
+    batch = TrashedBatch(moves=[], subdir=None, out_of_play=[(played, held)])
 
-        TrashedBatch.from_record(record).restore()
-
-        assert played.read_bytes() == b"kino video"
-
-    def test_a_record_names_every_copy_taken_out_of_play(self, tmp_path):
-        played, held = tmp_path / "genau" / "video.mp4", tmp_path / "genau trash" / "video.mp4"
-        batch = TrashedBatch(moves=[], subdir=None, out_of_play=[(played, held)])
-
-        assert TrashedBatch.from_record(batch.record()).out_of_play == [(played, held)]
-
-
-class TestWhereGenausVideosAre:
-    def test_genaus_folder_names_its_flicks_folder(self, tmp_path):
-        (tmp_path / "genau" / "flicks" / "2D").mkdir(parents=True)
-
-        assert Genau.in_folder(tmp_path / "genau") == Genau(tmp_path / "genau" / "flicks")
-
-    def test_a_genau_folder_that_is_not_there_gives_genau_no_place_in_the_trash(self, tmp_path):
-        assert Genau.in_folder(tmp_path / "genau") is None
-
-    def test_genaus_trash_is_the_trash_folder_beside_its_flicks(self, tmp_path):
-        assert Genau(tmp_path / "genau" / "flicks").trash == tmp_path / "genau" / "trash"
+    assert TrashedBatch.from_record(batch.record()).out_of_play == [(played, held)]
 
 
 class TestRestoringAVideoTheAppIsShowing:
@@ -271,10 +177,10 @@ class TestRestoringAVideoTheAppIsShowing:
         library = Library(tmp_path)
         made = library.made_here()
         edits = GalleryEdits(
-            library.db, OutputPlaces.in_one_folder(library.output), Trash(tmp_path / "trash"),
+            library.db, library.places, Trash.of(library.places),
             environment=GalleryEnvironment(
                 release_files=lambda paths, **_kw: released.append(
-                    [path.exists() and path.parent.parent == tmp_path / "trash" for path in paths])))
+                    [path.exists() and path.is_relative_to(library.items / "items" / "trash") for path in paths])))
         edits.delete_rows([library.db.get_generation("v1")])
         released.clear()
 
@@ -287,7 +193,7 @@ class TestRestoringAVideoTheAppIsShowing:
         library = Library(tmp_path)
         made = library.made_here()
         library.edits.delete_rows([library.db.get_generation("v1")])
-        [trashed] = [path for path in (tmp_path / "trash").rglob("*") if path.is_file()]
+        [trashed] = (library.items / "items" / "trash").rglob(MADE)
         holder = trashed.open("rb")
         threading.Timer(0.3, holder.close).start()
 

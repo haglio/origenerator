@@ -423,17 +423,8 @@ def _never_name_this_app_to_the_real_windows(monkeypatch, _this_tests_own_folder
 
 
 @pytest.fixture(autouse=True)
-def _never_take_a_video_out_of_the_real_kino(monkeypatch, _this_tests_own_folder):
-    kino = _this_tests_own_folder / "kino"
-    monkeypatch.setattr(gallery_view, "KINO_UPSCALES_DIR", kino / "2D" / "AI")
-    monkeypatch.setattr(gallery_view, "KINO_TRASH_DIR", kino / "trash")
-    monkeypatch.setattr(gallery_view, "VIDEO_RECORDS_DIR", kino / "metadata")
-    monkeypatch.setattr(gallery_view, "NON_AI_DIR", kino / "2D" / "non_AI")
-
-
-@pytest.fixture(autouse=True)
-def _never_take_a_video_out_of_the_real_genau(monkeypatch, _this_tests_own_folder):
-    monkeypatch.setattr(gallery_view, "GENAU_DIR", _this_tests_own_folder / "genau")
+def _never_write_in_the_real_records(monkeypatch, _this_tests_own_folder):
+    monkeypatch.setattr(gallery_view, "VIDEO_RECORDS_DIR", _this_tests_own_folder / "metadata")
 
 
 @pytest.fixture(autouse=True)

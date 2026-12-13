@@ -6,9 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app_support import library_layout
-from app_support.video_names import stem_of_either_copy
 
 from origenerator import non_ai_videos, trash_collection
+from origenerator.evolver_upscales import EvolverUpscales
 from origenerator.gallery import (
     counted,
     output_disk_files,
@@ -17,7 +17,6 @@ from origenerator.gallery import (
     unreviewed_experiments,
 )
 from origenerator.gallery.output import (
-    stems_made_as,
     with_files_renamed,
 )
 from origenerator.one_look import is_file, looking_once
@@ -25,10 +24,6 @@ from origenerator.output_files import library_paths_in
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.thumbnail import generate_thumbnail
 from origenerator.trash import (
-    Genau,
-    KeptBesideItsTrash,
-    Kino,
-    TheLibrarysStages,
     TrashedBatch,
     take_out_of_play,
 )
@@ -42,21 +37,9 @@ class GalleryEnvironment:
     release_files: Callable[..., None] | None = None
     cancel_enhancements: Callable[[list[dict]], None] | None = None
     thumb_dir: Path | None = None
-    kino: Kino | None = None
-    genau: Genau | None = None
-    vr: KeptBesideItsTrash | None = None
-    library: TheLibrarysStages | None = None
     bring_in: Callable[[Path], bool] | None = None
     delete_for_good: Callable[[list[Path]], None] | None = None
     video_records: Path | None = None
-    libraries_elsewhere: tuple[Path, ...] = ()
-
-
-def where_other_versions_are_kept(places: OutputPlaces, *, kino: Kino | None, genau: Genau | None,
-                              vr: KeptBesideItsTrash | None) -> dict:
-    if places.reorganized_library is None or kino is None:
-        return {"kino": kino, "genau": genau, "vr": vr}
-    return {"library": TheLibrarysStages(places.reorganized_library, own_source=kino.own_source)}
 
 
 @dataclass(frozen=True)
@@ -87,8 +70,7 @@ class GalleryEdits:
         if self._environment.video_records is not None:
             non_ai_videos.tell_fun_time_of_favorites(
                 filter(None, map(self._db.get_generation, prompt_ids)), favorite,
-                self._environment.video_records,
-                libraries_elsewhere=self._environment.libraries_elsewhere)
+                self._environment.video_records)
 
     def trash_file(self, path, already_at=None) -> None:
         pressed = Pressed(Path(path), Path(already_at) if already_at else None)
@@ -104,10 +86,8 @@ class GalleryEdits:
         return self._db.get_generation(prompt_id) if prompt_id is not None else None
 
     def _entry_brought_in(self, video: Path) -> dict | None:
-        kino, bring_in = self._environment.kino, self._environment.bring_in
-        if kino is None or bring_in is None or not kino.plays(video) or not bring_in(video):
-            return None
-        return self._entry_of(video)
+        bring_in = self._environment.bring_in
+        return self._entry_of(video) if bring_in is not None and video.is_file() and bring_in(video) else None
 
     def trash(self, row: dict, *, pressed: Pressed | None = None) -> bool:
         if unreviewed_experiments([row]):
@@ -185,57 +165,34 @@ class GalleryEdits:
         if self._environment.release_files is not None:
             self._environment.release_files(
                 [path for files in by_row for path in files]
-                + [video for copies in in_play for _place, video in copies],
+                + [video for copies in in_play for video in copies],
                 the_item_stays=the_item_stays)
         batches = list(zip(rows, self._trash.store_each(by_row), strict=True))
         for (_row, batch), copies in zip(batches, in_play, strict=True):
-            batch.out_of_play = [taken for place, video in copies
-                                 if (taken := take_out_of_play(place, video)) is not None]
+            batch.out_of_play = [taken for video in copies if (taken := take_out_of_play(video)) is not None]
         if pressed is not None and pressed.already_at is not None and batches:
             batches[0][1].out_of_play.append((pressed.video, pressed.already_at))
         return batches
 
     @looking_once
-    def _in_play(self, rows: list[dict], pressed: Pressed | None = None) -> list[list[tuple]]:
-        kino, genau = self._environment.kino, self._environment.genau
-        upscales = kino.upscales() if kino is not None else None
-        genau_videos = genau.videos() if genau is not None else []
-        pressed_now = [pressed.video] if pressed is not None and pressed.already_at is None else []
-        library = self._environment.library
-        enhanced = library.upscales() if library is not None else None
-        return [[*self._in_kino(row, upscales, pressed_now),
-                 *_in_genau(genau, row, genau_videos, pressed_now),
-                 *_kept_by(self._environment.vr, row),
-                 *self._in_the_librarys_stages(row, enhanced)]
+    def _in_play(self, rows: list[dict], pressed: Pressed | None = None) -> list[list[Path]]:
+        library = self._places.reorganized_library
+        if library is None:
+            return [[] for _row in rows]
+        enhanced = EvolverUpscales.scan(library)
+        pressed_now = [pressed.video] if pressed is not None and _is_an_enhanced_version(pressed.video) else []
+        return [list(dict.fromkeys(filter(is_file, [
+                    *_filed_by_another(row), *self._enhanced_versions_of(row, enhanced), *pressed_now])))
                 for row in rows]
 
-    def _in_the_librarys_stages(self, row: dict, enhanced) -> list[tuple]:
-        library = self._environment.library
-        if library is None:
-            return []
-        made = self._made_in_the_library(row)
-        versions = enhanced.upscales_with_or_without_sound(made) if made is not None else []
-        return [(library, video) for video in dict.fromkeys(filter(is_file, [*_filed_by_another(row), *versions]))]
+    def _enhanced_versions_of(self, row: dict, enhanced: EvolverUpscales) -> list[Path]:
+        preview = resolve_preview(row, self._places)
+        return [] if preview is None else enhanced.upscales_with_or_without_sound(preview[0])
 
     def _copy_sent_to_evolver(self, row: dict) -> list[Path]:
-        made = self._made_in_the_library(row)
-        return [] if made is None else TheLibrarysStages.sent_copy_and_its_record(made)
-
-    def _made_in_the_library(self, row: dict) -> Path | None:
-        preview = resolve_preview(row, self._places) if self._environment.library is not None else None
-        return None if preview is None else preview[0]
-
-    def _in_kino(self, row: dict, upscales, pressed_now: list[Path]) -> list[tuple]:
-        kino = self._environment.kino
-        if kino is None:
-            return []
-        return [(kino, video) for video in dict.fromkeys(filter(kino.plays, [
-            *map(Path, library_paths_in(row.get("output_files"))),
-            *self._upscales_in_kino(row, upscales), *pressed_now]))]
-
-    def _upscales_in_kino(self, row: dict, upscales) -> list[Path]:
         preview = resolve_preview(row, self._places)
-        return upscales.upscales_with_or_without_sound(preview[0]) if preview is not None else []
+        copy = None if preview is None else library_layout.sent_copy_of(preview[0])
+        return [] if copy is None else [copy, library_layout.kept_for(copy)[0]]
 
     def _files_by_row(self, rows: list[dict],
                       names: set[str] | None = None) -> list[list[Path]]:
@@ -411,22 +368,6 @@ class CustomCollectionActions:
         return None
 
 
-def _in_genau(genau: Genau | None, row: dict, genau_videos: list[Path],
-              pressed_now: list[Path]) -> list[tuple]:
-    if genau is None:
-        return []
-    return [(genau, video) for video in dict.fromkeys(
-        [*_copies_of(row, genau_videos), *filter(genau.plays, pressed_now),
-         *(video for _genau, video in _kept_by(genau, row))])]
-
-
-def _kept_by(place, row: dict) -> list[tuple]:
-    if place is None:
-        return []
-    return [(place, video) for video in map(Path, library_paths_in(row.get("output_files")))
-            if place.plays(video)]
-
-
 def _filed_by_another(row: dict) -> list[Path]:
     filed = [video for video in map(Path, library_paths_in(row.get("output_files")))
              if library_layout.place_filed_at(video) is not None]
@@ -436,11 +377,6 @@ def _filed_by_another(row: dict) -> list[Path]:
 def _is_an_enhanced_version(video: Path) -> bool:
     filed = library_layout.place_filed_at(video)
     return filed is not None and filed.stage == library_layout.ENHANCED
-
-
-def _copies_of(row: dict, genau_videos: list[Path]) -> list[Path]:
-    made = stems_made_as(row)
-    return [video for video in genau_videos if stem_of_either_copy(video) in made]
 
 
 def _delete_label(rows: list[dict]) -> str:

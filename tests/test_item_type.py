@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from origenerator import config, gallery
+from origenerator import gallery
 from origenerator.gallery import output
 from origenerator.gallery.output import item_type_of
 from origenerator.item_orientation import key_holds, plays_in_a_slideshow
@@ -44,15 +44,10 @@ def test_an_item_is_an_image_a_video_or_what_a_looping_workflow_made_which_is_a_
             ItemType.IMAGE, ItemType.VIDEO, ItemType.FLICK]
 
 
-def test_a_video_no_model_made_is_a_flick_where_genau_keeps_it_and_a_video_anywhere_else(
-        tmp_path, monkeypatch):
-    genau = tmp_path / "videos" / "sample app"
-    monkeypatch.setattr(config, "GENAU_DIR", genau)
-    monkeypatch.setattr(config, "GENAU_FLICKS_NO_MODEL_MADE",
-                        (genau / "flicks" / "2D" / "non_AI", genau / "flicks" / "VR"))
-
+def test_a_video_no_model_made_is_a_flick_where_genaumacher_cut_it_and_a_video_anywhere_else():
     assert [item_type_of(_made(non_ai_workflow(folder), "video one.mp4"))
-            for folder in ("sample app flicks", "sample full")] == [ItemType.FLICK, ItemType.VIDEO]
+            for folder in ("genaumacher sample", "VR genaumacher", "full sample")] == [
+                ItemType.FLICK, ItemType.FLICK, ItemType.VIDEO]
 
 
 def test_the_toc_files_flicks_in_a_folder_of_their_own_after_the_images_and_the_videos():
@@ -96,15 +91,9 @@ def test_each_type_of_item_has_an_icon_of_its_own():
     assert [icon_name(item_type) for item_type in ItemType] == ["photo", "play", "flick"]
 
 
-def test_a_flick_no_model_made_is_called_a_flick_where_it_says_it_was_never_generated(
-        tmp_path, monkeypatch):
-    genau = tmp_path / "videos" / "sample app"
-    monkeypatch.setattr(config, "GENAU_DIR", genau)
-    monkeypatch.setattr(config, "GENAU_FLICKS_NO_MODEL_MADE",
-                        (genau / "flicks" / "2D" / "non_AI", genau / "flicks" / "VR"))
-
+def test_a_flick_no_model_made_is_called_a_flick_where_it_says_it_was_never_generated():
     said = [(workflow.why_it_cannot_be_made_again, workflow.why_it_has_no_settings)
-            for workflow in (NonAiWorkflow("sample app flicks"), NonAiWorkflow("sample full"))]
+            for workflow in (NonAiWorkflow("genaumacher sample"), NonAiWorkflow("full sample"))]
 
     assert said == [
         ("A Non-AI flick wasn't generated, so it can't be made again",

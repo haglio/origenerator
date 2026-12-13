@@ -9,6 +9,7 @@ from origenerator.db import Database, NewGeneration
 from origenerator.item_actions import ItemActions, actions_of
 from origenerator.media import MediaType
 from origenerator.output_places import OutputPlaces
+from tests.library_items import file_an_item
 
 
 def _a_finished(db, prompt_id: str, workflow: str, output: dict, **params) -> None:
@@ -66,12 +67,11 @@ def test_a_video_fun_time_said_was_wrong_is_sent_back_when_the_app_takes_it_in(t
     assert kept.ids() == ("video-one", "image-one")
 
 
-def test_kinos_copy_of_one_of_the_apps_videos_is_that_video(tmp_path):
+def test_the_enhanced_version_of_one_of_the_apps_videos_is_that_video(tmp_path):
     db = _a_library(tmp_path)
     places = OutputPlaces.in_one_folder(tmp_path)
     kept = sent_back.SentBack(tmp_path / "sent_back.json")
-    kinos_copy = tmp_path / "upscaled" / "portrait" / "origenerator" / "video one_topaz.mp4"
-    wrong_actions.say(tmp_path, kinos_copy)
+    wrong_actions.say(tmp_path, file_an_item(tmp_path, "enhanced", "video one_topaz.mp4"))
 
     assert sent_back.take_in(db, places, tmp_path, kept) == 1
     assert kept.ids()[0] == "video-one"
@@ -79,7 +79,8 @@ def test_kinos_copy_of_one_of_the_apps_videos_is_that_video(tmp_path):
 
 def test_a_video_from_a_site_is_found_by_where_it_was_brought_in_from(tmp_path):
     db = Database(tmp_path / "origenerator.db")
-    brought_in = tmp_path / "upscaled" / "portrait" / "sample site" / "scene one.mp4"
+    brought_in = file_an_item(tmp_path, "enhanced", "scene one.mp4", category="external_site",
+                              subcategory="sample site")
     _a_finished(db, "outside-one", "outside video",
                 {"filename": "scene one.mp4", "library_path": str(brought_in)})
     db.set_actions("outside-one", MediaType.VIDEO, ItemActions(("beta",)))

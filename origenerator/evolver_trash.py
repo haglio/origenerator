@@ -25,7 +25,7 @@ def delete_for_good(videos, *, checkout: Path | None = None, runner=subprocess.r
     command = evolver_agreement.published_command(checkout, DELETE_FROM_TRASH)
     if command is None:
         logger.warning("Evolver names no way to delete what waits in Trash, so %d video(s) "
-                       "stay in Kino's and Genau's Trash folders", len(videos))
+                       "stay in the library's Trash", len(videos))
         return 0
     interpreter, *arguments = command
     deleted = 0

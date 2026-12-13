@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, replace
 from types import SimpleNamespace
 
 from app_support.osr2_device import Osr2Mode, Osr2Trouble
@@ -24,7 +25,6 @@ from funestra.main_hud_painter import MainHud
 from funestra.modes import MainMode, Osr2State
 from funestra.osr2_part_painter import Osr2PartPainter
 from funestra.osr2_visualizer import (
-    DRIVEN_BY_FUNSCRIPT,
     DRIVEN_BY_NOTHING,
     DriveHud,
     driven_by_the_robot_hand,
@@ -59,18 +59,14 @@ def drive_hud(state, active: bool) -> DriveHud:
     )
 
 
-def script_hud(script, motion) -> DriveHud:
-    heights = script.trace(drive_layout.TRACE_SAMPLES, _TRACE_SECONDS)
-    return DriveHud(
-        **_bars_drawn(motion.state),
-        position=round(POSITION_MAX * (heights[0] if heights else 0.0)),
-        driven=DRIVEN_BY_FUNSCRIPT, trace_seconds=_TRACE_SECONDS, waveform=heights)
-
-
 def _bars_drawn(bars) -> dict:
     return dict(speed=bars.speed, amplitude=bars.amplitude, center=bars.center,
                 shape=bars.shape.value, max_intensity=bars.max_intensity,
                 **asdict(control_limits(bars)))
+
+
+def _the_robot_hands_own(hand: DriveHud) -> DriveHud:
+    return hand
 
 
 @dataclass(frozen=True)
@@ -81,6 +77,7 @@ class Osr2Situation:
     script: object = None
     broker_running: bool = True
     funscripts_on: bool = True
+    readout: Callable[[DriveHud], DriveHud] = _the_robot_hands_own
 
 
 USUAL_SITUATION = Osr2Situation()
@@ -122,11 +119,18 @@ def osr2_controls_state(motion, situation: Osr2Situation = USUAL_SITUATION) -> O
                            funscripts=situation.funscripts_on),),
         osr2_controls=osr2_controls(broker_running=broker_running),
         osr2=Osr2State.of(device, funscript_driving=scripted, trouble=trouble),
-        drive=(script_hud(script, motion.state) if scripted
-               else drive_hud(motion.state, driving)),
+        drive=_drawn(motion.state, situation.readout, scripted=scripted, driving=driving),
         max_intensity=motion.state.state.max_intensity,
         paused=motion.parked_by_the_pause or (script is not None and script.parked_by_the_pause),
     )
+
+
+def _drawn(state, readout: Callable[[DriveHud], DriveHud], *, scripted: bool,
+           driving: bool) -> DriveHud:
+    hand = drive_hud(state, scripted or driving)
+    if scripted:
+        hand = replace(hand, let_go=hand.position / POSITION_MAX)
+    return readout(hand) if scripted or driving else hand
 
 
 def osr2_controls_room(motion) -> tuple[int, int]:

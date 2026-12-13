@@ -114,6 +114,16 @@ def test_the_program_drives_the_osr2_from_a_videos_funscript_through_the_brokers
     assert SLIDESHOW_SENDER != osr2.SENDER
 
 
+def test_the_program_draws_the_osr2s_readout_from_the_robot_hands_drive(tmp_path):
+    program, started = _program(tmp_path)
+
+    program.start()
+
+    args = build_parser().parse_args(started.commands[0][3:])
+    assert (args.drive, args.osr2_readout) == (program.robot_hands_drive_file, program.osr2_readout_file)
+    assert len({args.drive, args.osr2_readout, args.status, args.hud, program.genau.drive}) == 5
+
+
 def test_the_program_carries_genau_on_files_of_its_own(tmp_path):
     program, started = _program(tmp_path)
 

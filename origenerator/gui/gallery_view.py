@@ -612,7 +612,8 @@ class GalleryView(QWidget):
         self._motion_pane = None
         if self.osr2.motion is not None:
             self._osr2_controls = Osr2Controls(self.osr2.motion, control=self.osr2.control,
-                                               say=self.slideshows.say)
+                                               say=self.slideshows.say,
+                                               readout=self.osr2.readout)
             hud_scroll = FittingScroll(self._osr2_controls)
             self._motion_pane, hud_column = pane()
             hud_column.addWidget(hud_scroll)

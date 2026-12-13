@@ -3,7 +3,6 @@ from __future__ import annotations
 import os
 
 from app_support.osr2_hold import PARK, RESUME
-from funestra.funscript import Funscript
 
 from origenerator import script_on_the_funestra
 from origenerator.funscript import funscript_path_for
@@ -119,41 +118,6 @@ def test_it_says_whether_it_has_the_device():
 
     script.stop()
     assert script.active is False
-
-
-def test_the_line_it_draws_is_the_script_from_the_playhead_forward():
-    script, _asked = _on_the_funestra()
-    script.start(FakePlayer(pos=0), SCRIPT)
-
-    heights = script.trace(5, 1.0)
-
-    assert len(heights) == 5
-    assert heights[0] == 0.0
-    assert heights[2] == 1.0
-    assert heights[4] == 0.0
-
-
-def test_the_line_it_draws_gives_up_the_depth_the_max_intensity_takes():
-    script, _asked = _on_the_funestra()
-    script.max_intensity = 30
-    script.start(FakePlayer(pos=0), SCRIPT)
-
-    heights = script.trace(5, 1.0)
-
-    played = Funscript(actions=[(a["at"], a["pos"]) for a in ACTIONS])
-    assert heights[2] == played.paced_position_at(500, 1.0, max_intensity=30) / 100
-
-
-def test_the_line_folds_onto_a_looping_video():
-    script, _asked = _on_the_funestra()
-    script.start(FakePlayer(pos=750), SCRIPT)
-
-    assert script.trace(3, 1.0) == (0.5, 0.5, 0.5)
-
-
-def test_with_nothing_to_follow_it_draws_nothing():
-    script, _asked = _on_the_funestra()
-    assert script.trace(8, 1.0) == ()
 
 
 def test_a_frozen_room_stops_the_funestras_drive_at_once_and_asks_the_broker_to_park():

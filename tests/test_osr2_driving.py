@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 from app_support.osr2_hold import PARK
 from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED
+from funestra.osr2_visualizer import DRIVEN_BY_FUNSCRIPT, DriveHud
 
 from origenerator.gui.osr2_driving import Osr2Driving
 from origenerator.osr2_motion_driver import Osr2MotionDriver
@@ -43,6 +46,9 @@ class _Surface:
 
     def osr2_drive_target(self):
         return self.target
+
+    def osr2_readout(self, hand):
+        return replace(hand, driven=DRIVEN_BY_FUNSCRIPT)
 
     def shows_a_video_with_a_script(self, name):
         self.target = (name, _Player(self._log), SCRIPT)
@@ -168,3 +174,19 @@ def test_funscripts_off_are_remembered_and_put_back(driving):
     assert driving.funscripts_on() is False
     driving.set_funscripts_on("nonsense")
     assert driving.funscripts_on() is False
+
+
+def test_the_readout_is_the_one_of_the_funestra_in_front_while_funscripts_are_on(driving, surface):
+    hand = DriveHud(speed=40)
+
+    with_funscripts = driving.readout(hand)
+    driving.control.set_funscripts_on(False)
+
+    assert with_funscripts == surface.osr2_readout(hand)
+    assert driving.readout(hand) == hand
+
+
+def test_with_no_slideshow_in_front_the_readout_is_the_robot_hands(qapp, broker):
+    driving = Osr2Driving(lambda: None, hosted=False, motion=Osr2MotionDriver(broker=broker))
+
+    assert driving.readout(DriveHud(speed=40)) == DriveHud(speed=40)

@@ -25,6 +25,7 @@ from funestra.hud_place import WORN, HudPlace
 from funestra.hud_placement import HudCorner
 from funestra.messages import MessageReader
 from funestra.modes import MainMode
+from funestra.osr2_visualizer import DriveHud, DrivePublisher, HeardDrive
 from funestra.pointer import OMNIPAUSE_TOGGLE
 from funestra.program.asks import FOCUSED, KEY
 from funestra.said_to_either_app import KINO, SAVE_FLICK
@@ -94,9 +95,26 @@ def device_rect_of(screen) -> Rect:
     return Rect(area.x(), area.y(), round(area.width() * scale), round(area.height() * scale))
 
 
+class _ReadoutOfTheFunestra:
+    def __init__(self, program, clock: Callable[[], float]) -> None:
+        self._off_the_loop = program.off_the_loop()
+        self._clock = clock
+        self._hands = DrivePublisher(program.robot_hands_drive_file, publish=self._off_the_loop.publish)
+        self._heard = HeardDrive(program.osr2_readout_file, self._off_the_loop.follow)
+
+    def given(self, hand: DriveHud) -> DriveHud:
+        self._hands.publish(hand, self._clock())
+        return self._heard.latest() or hand
+
+    def close(self) -> None:
+        self._off_the_loop.close()
+
+
 class PlayerOnItsOwnFunestra:
-    def __init__(self, *, send: Callable[[str], object]) -> None:
+    def __init__(self, *, send: Callable[[str], object],
+                 readout: Callable[[DriveHud], DriveHud]) -> None:
         self._send = send
+        self.readout = readout
         self.playhead = None
         self.script_drives = False
 
@@ -164,7 +182,8 @@ class OnItsOwnFunestra(QObject):
         self.over_the_funestra = _WhereTheFunestraIs()
         self.queue_foot = QueueFoot(actions, beside=lambda: self.over_the_funestra)
         self._hud = HudOnFile(program.channel.hud_file, orientation, self.queue_foot)
-        self._player = PlayerOnItsOwnFunestra(send=program.channel.send)
+        self._readout = _ReadoutOfTheFunestra(program, wiring.clock)
+        self._player = PlayerOnItsOwnFunestra(send=program.channel.send, readout=self._readout.given)
         self.channel = _FollowedChannel(program.channel, self, genau)
         self.channel.heard.connect(self._heard_from_the_funestra)
         self._funestras_own = MessageReader(program.funestras_messages_file)
@@ -582,5 +601,6 @@ class OnItsOwnFunestra(QObject):
         if self._asks is not None:
             self._asks.stop()
         self._hud.blank()
+        self._readout.close()
         self._program.end()
         self._slideshow.deleteLater()

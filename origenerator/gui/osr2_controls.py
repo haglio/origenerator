@@ -10,6 +10,7 @@ from shared_ui.pressable_drawing import PressableDrawing
 from origenerator import osr2
 from origenerator.gui.osr2_controls_state import (
     REPAINT_MS,
+    USUAL_SITUATION,
     Osr2Situation,
     osr2_controls_hud,
     osr2_controls_room,
@@ -21,13 +22,15 @@ from origenerator.osr2_controls_commands import max_intensity_asked_for, max_int
 class Osr2Controls(PressableDrawing):
     _the_broker_spoke = Signal()
 
-    def __init__(self, motion, parent=None, control=None, say=None):
+    def __init__(self, motion, parent=None, control=None, say=None,
+                 readout=USUAL_SITUATION.readout):
         painter = Osr2PartPainter()
         super().__init__(Osr2ControlsHost(post=self._post, painter=painter), parent)
         self._painter = painter
         self._motion = motion
         self._control = control
         self._say = say
+        self._readout = readout
         if control is not None:
             control.changed.connect(self.refresh)
             control.settled.connect(self.refresh)
@@ -101,7 +104,8 @@ class Osr2Controls(PressableDrawing):
         device, trouble, broker_running = self._drawn_device or self._device()
         return Osr2Situation(device=device, trouble=trouble, control=self._osr2_control(),
                              script=self._script(), broker_running=broker_running,
-                             funscripts_on=self._control is None or self._control.funscripts_on)
+                             funscripts_on=self._control is None or self._control.funscripts_on,
+                             readout=self._readout)
 
     def _redraw_if_the_device_switched(self) -> bool:
         found = self._device()

@@ -6,6 +6,7 @@ from funestra.hud_kinds import HudFacts, HudKind, slideshow_title
 from funestra.hud_title import IN_ORDER_LABELS, LATEST_LABEL
 from funestra.inclusion_pair import media_pair, orientation_pair
 from funestra.loop_cycle import SEED
+from funestra.modes import Osr2State
 from funestra.satellite_hud import HudCell, HudModel, next_up_waits_for, place_rects
 
 from origenerator.gui.slideshow_set import thumb_of
@@ -64,6 +65,7 @@ def slideshow_hud_model(orientation: str, slideshow, placement: HudPlacement = U
         **slideshow.transport.row_facts())
     return HudModel(
         funestra=orientation,
+        osr2=Osr2State.ROBOT_HAND if placement.drives_the_osr2 else "",
         locked=facts.locked,
         kind=HudKind.SLIDESHOW,
         facts=facts,

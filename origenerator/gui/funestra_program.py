@@ -14,6 +14,7 @@ from app_support import ports
 from app_support.file_channel import publish_whole
 from funestra.funestra import Channels
 from funestra.funestra_verbs import QUIT
+from funestra.off_the_loop import BehindTheLoop
 from funestra.program.genau_launch import GenauLaunch
 from funestra.program.launch import Asked, launch_command
 from funestra.program.placement import WindowPlacement
@@ -36,7 +37,7 @@ logger = logging.getLogger(__name__)
 
 SLIDESHOW_SENDER = "origenerator slideshow"
 _FILES = ("playlist.tsv", "cmd.txt", "status.txt", "hud.json", "asks.txt", "paused.txt",
-          "funestras_messages.txt")
+          "funestras_messages.txt", "robot_hands_drive.txt", "osr2_readout.txt")
 _GENAUS_FILES = ("genau_cmd.txt", "genau_paused.txt", "genau_status.txt", "genau_drive.txt",
                  "genau_flicks.tsv")
 _ANY_PROGRAM = 0xFFFFFFFF
@@ -71,6 +72,8 @@ AS_IT_COMES = Wearing()
 
 
 class FunestraProgram:
+    off_the_loop = BehindTheLoop
+
     def __init__(self, folder: Path, *, wearing: Wearing = AS_IT_COMES, python_exe: Path | None = None,
                  popen=subprocess.Popen, app_pid: int | None = None,
                  let_it_take_the_keyboard=_let_a_program_take_the_keyboard,
@@ -85,12 +88,14 @@ class FunestraProgram:
         self._let_it_take_the_keyboard = let_it_take_the_keyboard
         self.place: Rect | None = None
         self.minimized = False
-        playlist, command, status, hud, asks, paused, funestras_messages = (
+        playlist, command, status, hud, asks, paused, funestras_messages, hands_drive, readout = (
             self._folder / name for name in _FILES)
         self.channel = FunestraChannel(playlist, command, status, hud)
         self.asks_file = asks
         self.paused_file = paused
         self.funestras_messages_file = funestras_messages
+        self.robot_hands_drive_file = hands_drive
+        self.osr2_readout_file = readout
         self.genau = genau_beside(self._folder)
 
     @property
@@ -107,6 +112,7 @@ class FunestraProgram:
                      status=channel.status_file, hud=channel.hud_file,
                      dashboard_cmd=self.asks_file, paused=self.paused_file,
                      notice=self.funestras_messages_file,
+                     drive=self.robot_hands_drive_file, osr2_readout=self.osr2_readout_file,
                      osr2_sender=SLIDESHOW_SENDER, osr2_port=ports.OSR2_SLOT),
             WindowPlacement(title=self.wearing.title, icon=self.wearing.icon,
                             taskbar_identity=self.wearing.taskbar_identity),

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -11,6 +12,7 @@ from funestra.hud_overlay import HUD_OVERLAY_ID
 from funestra.hud_place import HudPlace
 from funestra.hud_placement import HudCorner
 from funestra.satellite_hud import MARGIN, parse_hud
+from funestra.satellite_hud_paint import HudRenderer
 from funestra.scrubber_bar import SCRUBBER_HEIGHT
 from funestra.testing import FakeEngine
 from PySide6.QtCore import QRect
@@ -179,8 +181,9 @@ class TestTheOneHudASlideshowWears:
         model = slideshow_hud_model("portrait", window.slideshow,
                                     HudPlacement(hosted=hosted, drives_the_osr2=True))
 
-        assert (model.osr2, model.osr2_rows, model.osr2_controls, model.drive,
-                model.max_intensity) == ("", (), (), None, None), (
+        drawn, with_no_osr2 = (HudRenderer("portrait").render(shown).bgra
+                               for shown in (model, replace(model, osr2="")))
+        assert np.array_equal(drawn, with_no_osr2), (
             "his decision: the slideshow's OSR2 part was redundant with the one in Core")
 
     def test_the_window_driving_the_device_is_the_funestra_skip_ahead_can_act_on(self, qtbot):

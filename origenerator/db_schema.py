@@ -398,6 +398,14 @@ BEGIN
 END;
 """
 
+_A_RECORDED_NAME_STAYS = {
+    "a_recorded_name_is_not_recorded_again": """BEFORE INSERT ON item_numbers
+WHEN EXISTS (SELECT 1 FROM item_numbers WHERE prompt_id = NEW.prompt_id)""",
+    "a_recorded_name_is_not_changed": "BEFORE UPDATE ON item_numbers",
+    "an_item_keeps_its_recorded_name": """BEFORE DELETE ON item_numbers
+WHEN EXISTS (SELECT 1 FROM generations WHERE prompt_id = OLD.prompt_id)""",
+}
+
 GENERATION_COLUMNS = (
     "id", "prompt_id", "source", "workflow_name", "workflow_version", "status",
     "positive_prompt", "negative_prompt", "seed", "params_json", "workflow_json",
@@ -482,11 +490,17 @@ def migrate(conn) -> None:
                 conn.execute(
                     f"ALTER TABLE {table} ADD COLUMN {column} {declaration}")
     conn.execute(_NEW_FILES_FORGET_THE_RECORDED_ORIENTATION)
+    hold_every_recorded_name(conn)
     conn.execute(_INDEX_WHAT_WAITS_FOR_ITS_FINISH)
     conn.execute("DROP TABLE IF EXISTS branch_curation")
     give_old_seed_uses_their_kind(conn)
     forget_the_seeds_tabs_picked_for_their_next_press(conn)
     keep_a_day_another_site_gave_a_day(conn)
+
+
+def hold_every_recorded_name(conn) -> None:
+    for name, when in _A_RECORDED_NAME_STAYS.items():
+        conn.execute(f"CREATE TRIGGER IF NOT EXISTS {name} {when} BEGIN SELECT RAISE(IGNORE); END")
 
 
 def keep_a_day_another_site_gave_a_day(conn) -> None:

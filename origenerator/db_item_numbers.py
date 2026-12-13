@@ -16,7 +16,7 @@ class ItemNumberStore(Store):
     def record_item_numbers(self, numbers: Mapping[str, tuple[str, int]]):
         with self._connect() as conn:
             conn.executemany(
-                "INSERT OR REPLACE INTO item_numbers (prompt_id, folder_key, number)"
+                "INSERT INTO item_numbers (prompt_id, folder_key, number)"
                 " VALUES (?, ?, ?)",
                 [(prompt_id, key, number) for prompt_id, (key, number) in numbers.items()],
             )

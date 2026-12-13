@@ -13,7 +13,7 @@ from origenerator.db_combine_video_uses import CombineVideoUseStore
 from origenerator.db_connection import SqliteFile, Store
 from origenerator.db_custom_collections import CustomCollectionStore
 from origenerator.db_folder_meta import FolderMetaStore
-from origenerator.db_generations import GenerationStore
+from origenerator.db_generations import GenerationStore, NewGeneration
 from origenerator.db_item_numbers import ItemNumberStore
 from origenerator.db_requests import RequestStore
 from origenerator.db_schema import GENERATION_COLUMNS
@@ -126,13 +126,31 @@ class TestItemNumberStore:
 
         assert numbers.list_item_numbers() == {"gen-alpha": ("image/sdxl_t2i/0123456789ab", 3)}
 
-    def test_an_item_recorded_again_keeps_only_its_newest_number(self, file):
+    def test_a_recorded_number_is_kept_when_the_item_is_recorded_again(self, file):
         numbers = ItemNumberStore(file)
         numbers.record_item_numbers({"gen-alpha": ("image/sdxl_t2i/0123456789ab", 3)})
 
-        numbers.record_item_numbers({"gen-alpha": ("image/sdxl_t2i/ba9876543210", 3)})
+        numbers.record_item_numbers({"gen-alpha": ("image/sdxl_t2i/ba9876543210", 4)})
 
-        assert numbers.list_item_numbers() == {"gen-alpha": ("image/sdxl_t2i/ba9876543210", 3)}
+        assert numbers.list_item_numbers() == {"gen-alpha": ("image/sdxl_t2i/0123456789ab", 3)}
+
+    @pytest.mark.parametrize("what_an_older_copy_runs", [
+        "INSERT OR REPLACE INTO item_numbers VALUES ('gen-alpha', 'image/sdxl_t2i/ba9876543210', 4)",
+        "UPDATE item_numbers SET folder_key = 'image/sdxl_t2i/ba9876543210', number = 4",
+        "DELETE FROM item_numbers WHERE prompt_id = 'gen-alpha'",
+    ])
+    def test_a_copy_running_older_code_cannot_rename_an_item(self, file, what_an_older_copy_runs):
+        Database(file.path).insert_generation(NewGeneration(
+            prompt_id="gen-alpha", workflow_name="sdxl_t2i", workflow_version="1.0",
+            params_json="{}", workflow_json="{}"))
+        numbers = ItemNumberStore(file)
+        numbers.record_item_numbers({"gen-alpha": ("image/sdxl_t2i/0123456789ab", 3)})
+
+        with sqlite3.connect(file.path) as older_copy:
+            older_copy.execute(what_an_older_copy_runs)
+        older_copy.close()
+
+        assert numbers.list_item_numbers() == {"gen-alpha": ("image/sdxl_t2i/0123456789ab", 3)}
 
 
 COLUMN_ARGUMENTS = {"_set": (1,), "_stamp": (1,), "_record_send": (1, 2)}

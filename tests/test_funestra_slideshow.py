@@ -1920,6 +1920,17 @@ def test_an_image_made_outside_a_looping_row_waits_until_the_loop_is_off(qtbot, 
     assert _played_round(slideshow) == ["one.png", "two.png", "three.png", "new.png"]
 
 
+def test_an_image_made_while_a_loop_plays_is_shown_finished_once_the_loop_is_off(qtbot, tmp_path):
+    slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(neighbors=_around))
+    slideshow.slideshow_loop("seed")
+
+    slideshow.note_generating("id-new", FRAME)
+    slideshow.note_added(Slide("new.png", "image", "id-new"))
+    slideshow.slideshow_loop("")
+
+    assert _played_round(slideshow) == ["one.png", "two.png", "three.png", "new.png"]
+
+
 def test_taking_and_losing_the_osr2_leaves_a_loop_as_it_was(qtbot, tmp_path):
     slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(neighbors=_around))
     slideshow.slideshow_loop("seed")

@@ -97,6 +97,7 @@ def answer_no_toast_clicks(setattr) -> None:
 
 class DeafHearing(QObject):
     said = Signal(str, float)
+    missed_it = Signal(object, float)
     failed = Signal(str)
 
     def __init__(self, *_args, **_kwargs):

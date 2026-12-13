@@ -323,3 +323,28 @@ def test_a_number_held_in_the_library_s_trash_is_not_given_out_again(tmp_path):
     trash.store([video])
 
     assert "made_00001_.mp4" in trash.held_names()
+
+
+def _with_all_that_is_kept_for_it(tmp_path):
+    video = _filed_in(tmp_path, "items/originals", "made_00001_.mp4")
+    _filed_in(tmp_path, "metadata/originals", "made_00001_.json", b"{}")
+    _filed_in(tmp_path, "funscripts/non_trash", "made_00001_.funscript")
+    _filed_in(tmp_path, "audio/non_trash", "made_00001_.mp3")
+    return Trash(tmp_path / "app_trash").store([video])
+
+
+def _left_in(library):
+    return [left.name for tree in ("items", "metadata", "funscripts", "audio")
+            for left in (library / tree).rglob("*") if left.is_file()]
+
+
+def test_purging_a_video_leaves_neither_its_funscript_nor_its_sound_behind(tmp_path):
+    _with_all_that_is_kept_for_it(tmp_path).purge()
+
+    assert _left_in(tmp_path) == []
+
+
+def test_emptying_a_video_leaves_nothing_that_was_kept_for_it_behind(tmp_path):
+    _with_all_that_is_kept_for_it(tmp_path).empty(keeping=None)
+
+    assert _left_in(tmp_path) == []

@@ -209,11 +209,17 @@ class GalleryEdits:
                 for row in rows]
 
     def _in_the_librarys_stages(self, row: dict, enhanced) -> list[tuple]:
-        library = self._environment.library
-        preview = resolve_preview(row, self._places) if library is not None else None
-        if preview is None:
-            return []
-        return [(library, version) for version in library.other_versions_of(preview[0], enhanced)]
+        made = self._made_in_the_library(row)
+        versions = enhanced.upscales_with_or_without_sound(made) if made is not None else []
+        return [(self._environment.library, version) for version in versions]
+
+    def _copy_sent_to_evolver(self, row: dict) -> list[Path]:
+        made = self._made_in_the_library(row)
+        return [] if made is None else TheLibrarysStages.sent_copy_and_its_record(made)
+
+    def _made_in_the_library(self, row: dict) -> Path | None:
+        preview = resolve_preview(row, self._places) if self._environment.library is not None else None
+        return None if preview is None else preview[0]
 
     def _in_kino(self, row: dict, upscales, pressed_now: list[Path]) -> list[tuple]:
         kino = self._environment.kino
@@ -232,7 +238,8 @@ class GalleryEdits:
         seen: set[str] = set()
         by_row: list[list[Path]] = []
         for row in rows:
-            candidates = list(output_disk_files(row, self._places, names))
+            sent = self._copy_sent_to_evolver(row) if names is None else []
+            candidates = [*sent, *output_disk_files(row, self._places, names)]
             thumb = row.get("thumbnail_path")
             if thumb and names is None:
                 candidates.append(Path(thumb))

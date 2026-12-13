@@ -18,6 +18,7 @@ from origenerator.gallery_edits import (
 )
 from origenerator.output_places import OutputPlaces
 from origenerator.trash import Genau, KeptBesideItsTrash, Kino, TheLibrarysStages, Trash
+from origenerator.trash_collection import trash_items
 from origenerator.workflows.non_ai import non_ai_workflow
 
 
@@ -1073,15 +1074,21 @@ def _a_video_filed_in_a_reorganized_library(tmp_path):
     return actions, db, library, others
 
 
-def test_a_deleted_video_s_enhanced_version_and_sent_copy_go_to_the_library_s_trash_with_it(tmp_path):
+def test_a_deleted_video_goes_to_the_library_s_trash_with_its_enhanced_version_and_the_app_holds_its_sent_copy(
+        tmp_path):
     actions, db, library, others = _a_video_filed_in_a_reorganized_library(tmp_path)
+    record_of_the_copy = library / "metadata/inbox" / others[1].relative_to(library / "items/inbox").with_suffix(".json")
+    record_of_the_copy.parent.mkdir(parents=True)
+    record_of_the_copy.write_text("{}", encoding="utf-8")
 
     actions.delete_rows([db.get_generation("v1")])
 
     assert sorted(left.name for left in (library / "items").rglob("*.mp4") if "trash" not in left.parts) == []
-    assert sorted(held.name for held in (library / "items/trash").rglob("*.mp4")) == [
-        "wan22_i2v_00007_.mp4", "wan22_i2v_00007_.mp4", "wan22_i2v_00007__topaz.mp4"]
-    assert not any(other.exists() for other in others)
+    assert sorted(held.relative_to(library / "items/trash") for held in (library / "items/trash").rglob("*.mp4")) == [
+        Path(_FILED, "wan22_i2v_00007_.mp4"), Path(_FILED, "wan22_i2v_00007__topaz.mp4")]
+    assert not any(other.exists() for other in (*others, record_of_the_copy))
+    (trashed,) = trash_items(db.list_trashed())
+    assert json.loads(trashed["output_files"])[0]["path"] == str(library / "items/trash" / _FILED / "wan22_i2v_00007_.mp4")
 
 
 @pytest.mark.parametrize(("listed_as", "enhanced_as"), [

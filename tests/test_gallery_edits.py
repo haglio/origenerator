@@ -13,6 +13,7 @@ from PIL import Image
 
 import origenerator.trash as trash_mod
 from origenerator.db import Database, NewGeneration
+from origenerator.deleter import Deleter
 from origenerator.gallery import enhancement_versions, is_enhanced_row
 from origenerator.gallery_edits import (
     GalleryEdits,
@@ -48,7 +49,8 @@ def _completed_row(db, output_dir, pid, file, *, thumb_dir=None):
     return db.get_generation(pid)
 
 
-def _actions(tmp_path, limit=50, release_files=None, cancel_enhancements=None, thumb_dir=None):
+def _actions(tmp_path, limit=50, release_files=None, cancel_enhancements=None, thumb_dir=None,
+             deleter=Deleter.PERSON):
     db = Database(tmp_path / "test.db")
     output_dir = tmp_path / "output"
     trash = Trash(tmp_path / "trash")
@@ -56,7 +58,7 @@ def _actions(tmp_path, limit=50, release_files=None, cancel_enhancements=None, t
                                      cancel_enhancements=cancel_enhancements,
                                      thumb_dir=thumb_dir)
     return GalleryEdits(db, places_in(output_dir), trash, limit=limit,
-                          environment=environment), db, output_dir
+                          environment=environment, deleter=deleter), db, output_dir
 
 
 def test_delete_removes_the_row_and_its_file(tmp_path):
@@ -356,6 +358,15 @@ def test_a_delete_is_held_in_the_trash_with_the_row_it_dropped(tmp_path):
     moved = dict(held["batch"]["moves"])
     assert set(moved) == {str(output_dir / "a.png"), str(tmp_path / "thumbs" / "p1.jpg")}
     assert all(Path(dest).exists() for dest in moved.values())
+
+
+def test_the_trash_remembers_who_deleted_an_item(tmp_path):
+    actions, db, output_dir = _actions(tmp_path, deleter=Deleter.CLAUDE)
+
+    actions.delete_rows([_completed_row(db, output_dir, "p1", "a.png")])
+
+    (held,) = db.list_trashed()
+    assert held["deleted_by"] == Deleter.CLAUDE
 
 
 def test_undoing_a_delete_takes_it_back_out_of_the_trash(tmp_path):

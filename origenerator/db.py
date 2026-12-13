@@ -221,8 +221,9 @@ class Database:
         return self.unstarted_asks.unstarted(kind)
 
     def record_trashed(self, prompt_id: str, row: dict, batch: dict, *,
-                        deleted_at: str | None = None):
-        return self.deletions.record_trashed(prompt_id, row, batch, deleted_at=deleted_at)
+                        deleted_at: str | None = None, deleted_by: str | None = None):
+        return self.deletions.record_trashed(prompt_id, row, batch, deleted_at=deleted_at,
+                                             deleted_by=deleted_by)
 
     def list_trashed(self) -> list[dict]:
         return self.deletions.list_trashed()

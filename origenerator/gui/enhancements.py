@@ -321,7 +321,7 @@ class _VersionRow(_Row):
         if self.fix_list is not None:
             self.fix_list.changed.connect(
                 lambda part, what, to: self.fix_changed.emit(self._position, part, what, to))
-        files = [] if version.is_original else [file_item(version.file, held_days=dating.held_days)]
+        files = [] if version.is_original else [file_item(version.file, held=dating.held)]
         self._add_facts([*files, created_item(version.file, dating.created_fallback)],
                         line, beside_copy=trash)
         self.setCursor(Qt.CursorShape.PointingHandCursor)

@@ -59,6 +59,7 @@ from origenerator.box_breaks import BOX_BREAK
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.db import Database, NewGeneration, NewRequest
 from origenerator.db_requests import Turn
+from origenerator.deleter import Deleter
 from origenerator.fixes_being_chosen import Shown
 from origenerator.gallery import media_type_of_row as gallery_media_type
 from origenerator.gallery.keys import folder_id, settings_key
@@ -2329,13 +2330,13 @@ def test_right_clicking_the_preview_asks_for_the_generations_menu(saved_panel):
 
 def test_a_deleted_images_version_says_how_long_it_has_been_in_the_trash(saved_panel):
     tab, db = saved_panel
-    image = dict(_image_row(db, "img1"), days_in_trash=2)
+    image = dict(_image_row(db, "img1"), days_in_trash=2, deleted_by=Deleter.PERSON)
 
     tab.show_saved_generation(image, [image])
 
     files = [text for text in _metadata_texts(tab) if "sdxl_img1.png" in text]
     assert files
-    assert all(text.startswith("(2 days in trash)") for text in files)
+    assert all(text.startswith("(2 days in trash, deleted by you)") for text in files)
 
 
 def test_showing_a_saved_generation_arms_the_preview_drag(saved_panel, kept, tmp_path):

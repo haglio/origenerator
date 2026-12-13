@@ -72,6 +72,7 @@ def _trash_item(record: dict, now: datetime) -> dict:
         row["thumbnail_path"] = _trashed_path(record, thumbnail)
     row["output_files"] = _trashed_output_files(record, row)
     row["deleted_at"] = record.get("deleted_at")
+    row["deleted_by"] = record.get("deleted_by")
     row["days_in_trash"] = days_held(record, now)
     row["emptied"] = is_emptied(record)
     return row

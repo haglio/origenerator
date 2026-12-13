@@ -8,6 +8,7 @@ from pathlib import Path
 from app_support import library_layout
 
 from origenerator import non_ai_videos, trash_collection
+from origenerator.deleter import Deleter
 from origenerator.evolver_upscales import EvolverUpscales
 from origenerator.gallery import (
     counted,
@@ -50,11 +51,12 @@ class Pressed:
 
 class GalleryEdits:
     def __init__(self, db, places: OutputPlaces, trash, limit: int = 50,
-                 environment: GalleryEnvironment | None = None):
+                 environment: GalleryEnvironment | None = None, deleter: Deleter | None = None):
         self._db = db
         self._places = places
         self._trash = trash
         self._environment = environment or GalleryEnvironment()
+        self._deleter = deleter or Deleter.running_this()
         self._history = UndoStack(limit)
         self.custom_collections = CustomCollectionActions(db, self._history)
 
@@ -103,7 +105,7 @@ class GalleryEdits:
         with self._db.in_one_go():
             for row, batch in batches:
                 self._db.delete_generation(row["prompt_id"])
-                self._db.record_trashed(row["prompt_id"], row, batch.record())
+                self._db.record_trashed(row["prompt_id"], row, batch.record(), deleted_by=self._deleter)
 
         def undo() -> str | None:
             restored = [(row, batch.restore()) for row, batch in batches]

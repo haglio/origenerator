@@ -10,6 +10,7 @@ from origenerator import trash_collection
 from origenerator.branch_session import ENV_FLAG
 from origenerator.db import Database, NewGeneration
 from origenerator.db_connection import SqliteFile
+from origenerator.deleter import Deleter
 from origenerator.gallery.output import resolve_preview
 from origenerator.media import MediaType
 from origenerator.output_places import OutputFolders
@@ -110,6 +111,11 @@ def test_a_trash_item_says_how_long_it_has_been_in_the_trash():
     record = _record(deleted_at=_NOW - timedelta(days=4))
     (item,) = trash_collection.trash_items([record], _NOW)
     assert item["days_in_trash"] == 4
+
+
+def test_a_trash_item_says_who_deleted_it():
+    (item,) = trash_collection.trash_items([{**_record(), "deleted_by": Deleter.CLAUDE}], _NOW)
+    assert item["deleted_by"] == Deleter.CLAUDE
 
 
 def test_trash_items_keeps_the_order_it_was_given():

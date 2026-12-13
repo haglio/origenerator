@@ -15,6 +15,7 @@ from PIL import Image
 
 from origenerator import config, gallery, library_upkeep
 from origenerator.db import Database, NewGeneration
+from origenerator.deleter import Deleter
 from origenerator.library_upkeep import (
     LONG_ENOUGH_TO_HAVE_LANDED_S,
     UPKEEP,
@@ -225,6 +226,7 @@ def test_an_enhancement_of_a_deleted_image_goes_to_the_trash(tmp_path, monkeypat
 
     assert db.get_generation("enhancement") is None
     assert db.get_trashed("enhancement") is not None
+    assert db.get_trashed("enhancement")["deleted_by"] == Deleter.ORIGENERATOR
     assert not (output / "image" / "image_enhance_00001_.png").exists()
 
 

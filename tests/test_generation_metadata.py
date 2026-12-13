@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from app_support.local_time import when_words
 
 from origenerator import config
 from origenerator.config import OUTPUT_PLACES
-from origenerator.generation_metadata import created_item, file_item, metadata_facts
+from origenerator.deleter import Deleter
+from origenerator.generation_metadata import Held, created_item, file_item, metadata_facts
 from origenerator.provenance import BASIS, WORKFLOW, WORKFLOW_VERSION
 from tests.places_support import places_in
 
@@ -84,7 +86,7 @@ def test_file_item_reveals_a_deleted_items_file_where_it_now_sits():
 
 
 def test_a_deleted_items_file_line_leads_with_its_days_in_the_trash():
-    item = file_item(_file(), held_days=3)
+    item = file_item(_file(), held=Held(3))
     assert item.value == "(3 days in trash) video/clip.mp4", (
         "the File line is where the user learns what a file is, and for a deleted one "
         "how long it has sat in the Trash is part of that")
@@ -92,11 +94,22 @@ def test_a_deleted_items_file_line_leads_with_its_days_in_the_trash():
 
 
 def test_one_day_in_the_trash_reads_as_one_day():
-    assert file_item(_file(), held_days=1).value.startswith("(1 day in trash)")
+    assert file_item(_file(), held=Held(1)).value.startswith("(1 day in trash)")
 
 
 def test_an_item_trashed_today_says_so_rather_than_counting_zero():
-    assert file_item(_file(), held_days=0).value == "(deleted today) video/clip.mp4"
+    assert file_item(_file(), held=Held(0)).value == "(deleted today) video/clip.mp4"
+
+
+@pytest.mark.parametrize(("deleter", "named"), [
+    (Deleter.PERSON, "you"),
+    (Deleter.CLAUDE, "a Claude session"),
+    (Deleter.ORIGENERATOR, "Origenerator"),
+])
+def test_a_deleted_items_file_line_says_who_deleted_it(deleter, named):
+    today, earlier = (file_item(_file(), held=Held(days, deleter)).value for days in (0, 3))
+    assert (today, earlier) == (f"(deleted today by {named}) video/clip.mp4",
+                                f"(3 days in trash, deleted by {named}) video/clip.mp4")
 
 
 def test_a_live_items_file_line_says_nothing_about_the_trash():

@@ -27,6 +27,7 @@ from origenerator import (
     video_lengths,
 )
 from origenerator.base_render_fold import fold_completed_base_renders
+from origenerator.deleter import Deleter
 from origenerator.export_lane import EXPORT_LANES_BY_KEY
 from origenerator.favorite_reconcile import reconcile_favorites
 from origenerator.gallery_edits import GalleryEdits
@@ -92,7 +93,8 @@ def _every_pass(library: KeptLibrary, app_open: Callable[[], bool], passes) -> i
 
 
 def _scrap(library: KeptLibrary, rows: list[dict]) -> int:
-    GalleryEdits(library.db, library.places, Trash.of(library.places)).delete_rows(rows)
+    GalleryEdits(library.db, library.places, Trash.of(library.places),
+                 deleter=Deleter.ORIGENERATOR).delete_rows(rows)
     return len(rows)
 
 

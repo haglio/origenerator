@@ -82,7 +82,7 @@ def import_comfyui_output(places: OutputPlaces, db: Database, thumb_dir: Path, *
                           saved_before: float = math.inf) -> int:
     imported = 0
     existing, videos_held = _files_already_held(db)
-    runs = db.ids_of_every_run()
+    runs = db.prompt_ids() | db.deleted_prompt_ids()
 
     for fpath, subfolder in places.files():
         output_type = media_type_from_filename(fpath.name)

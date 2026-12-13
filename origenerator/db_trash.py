@@ -16,22 +16,22 @@ from origenerator.trash import TrashedBatch
 class TrashStore(Store):
 
     def record_trashed(self, prompt_id: str, row: dict, batch: dict, *,
-                        deleted_at: str | None = None):
+                        deleted_at: str | None = None, deleted_by: str | None = None):
         with self._connect() as conn:
             if deleted_at is not None:
                 conn.execute("UPDATE deletions SET row_json = ?, batch_json = ? WHERE prompt_id = ?",
                              (json.dumps(row, default=str), json.dumps(batch), prompt_id))
                 return
             conn.execute(
-                "INSERT OR REPLACE INTO deletions (prompt_id, row_json, batch_json)"
-                " VALUES (?, ?, ?)",
-                (prompt_id, json.dumps(row, default=str), json.dumps(batch)),
+                "INSERT OR REPLACE INTO deletions (prompt_id, row_json, batch_json, deleted_by)"
+                " VALUES (?, ?, ?, ?)",
+                (prompt_id, json.dumps(row, default=str), json.dumps(batch), deleted_by),
             )
 
     def list_trashed(self) -> list[dict]:
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT prompt_id, row_json, batch_json, deleted_at FROM deletions"
+                "SELECT prompt_id, row_json, batch_json, deleted_at, deleted_by FROM deletions"
                 " ORDER BY deleted_at DESC, rowid DESC"
             ).fetchall()
             return [trashed for r in rows if _of_a_known_source(trashed := _trashed_record(r))]
@@ -43,7 +43,7 @@ class TrashStore(Store):
     def get_trashed(self, prompt_id: str) -> dict | None:
         with self._connect() as conn:
             record = conn.execute(
-                "SELECT prompt_id, row_json, batch_json, deleted_at FROM deletions"
+                "SELECT prompt_id, row_json, batch_json, deleted_at, deleted_by FROM deletions"
                 " WHERE prompt_id = ?",
                 (prompt_id,),
             ).fetchone()
@@ -75,14 +75,15 @@ def _of_a_known_source(trashed: dict) -> bool:
 
 def _trashed_record(record) -> dict:
     return _as_read_before(record["prompt_id"], record["row_json"], record["batch_json"],
-                           record["deleted_at"])
+                           record["deleted_at"], record["deleted_by"])
 
 
 @lru_cache(maxsize=READINGS_KEPT)
-def _as_read_before(prompt_id: str, row_json: str, batch_json: str, deleted_at) -> dict:
+def _as_read_before(prompt_id: str, row_json: str, batch_json: str, deleted_at, deleted_by) -> dict:
     return {
         "prompt_id": prompt_id,
         "row": as_read(json.loads(row_json)),
         "batch": json.loads(batch_json),
         "deleted_at": deleted_at,
+        "deleted_by": deleted_by,
     }

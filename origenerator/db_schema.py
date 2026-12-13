@@ -257,7 +257,8 @@ CREATE TABLE IF NOT EXISTS deletions (
     prompt_id  TEXT PRIMARY KEY,
     row_json   TEXT NOT NULL,
     batch_json TEXT NOT NULL,
-    deleted_at TEXT NOT NULL DEFAULT (datetime('now'))
+    deleted_at TEXT NOT NULL DEFAULT (datetime('now')),
+    deleted_by TEXT
 );
 
 CREATE TABLE IF NOT EXISTS item_numbers (
@@ -301,6 +302,9 @@ CREATE TABLE IF NOT EXISTS unstarted_asks (
 """
 
 ADDED_COLUMNS = {
+    "deletions": {
+        "deleted_by": "TEXT",
+    },
     "generations": {
         "duration_seconds": "REAL",
         "evolver_exported_at": "TEXT",

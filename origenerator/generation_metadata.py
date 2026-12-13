@@ -8,6 +8,7 @@ from pathlib import Path
 from app_support.local_time import when_words
 
 from origenerator import config, gallery
+from origenerator.deleter import Deleter
 from origenerator.generation_config import merge_denormalized
 from origenerator.output_places import OutputPlaces
 from origenerator.provenance import BASIS, FILE_DATE, WORKFLOW_VERSION
@@ -39,12 +40,29 @@ def _output_path(file: dict) -> str:
     return f"{subfolder}/{filename}" if subfolder else filename
 
 
-def _held_prefix(held_days: int | None) -> str:
-    if held_days is None:
-        return ""
-    if held_days <= 0:
-        return "(deleted today) "
-    return f"({held_days} day{'s' if held_days != 1 else ''} in trash) "
+_NAMED_ON_SCREEN = {
+    Deleter.PERSON: "you",
+    Deleter.CLAUDE: "a Claude session",
+    Deleter.ORIGENERATOR: "Origenerator",
+}
+
+
+@dataclass(frozen=True)
+class Held:
+    days: int
+    deleted_by: str | None = None
+
+    @classmethod
+    def in_the_trash(cls, row: dict) -> Held | None:
+        days = row.get("days_in_trash")
+        return None if days is None else cls(days, row.get("deleted_by"))
+
+    def __str__(self) -> str:
+        by = f" by {_NAMED_ON_SCREEN[Deleter(self.deleted_by)]}" if self.deleted_by else ""
+        if self.days <= 0:
+            return f"deleted today{by}"
+        waited = f"{self.days} day{'s' if self.days != 1 else ''} in trash"
+        return f"{waited}, deleted{by}" if by else waited
 
 
 def _places(given: OutputPlaces | None) -> OutputPlaces:
@@ -54,17 +72,21 @@ def _places(given: OutputPlaces | None) -> OutputPlaces:
 @dataclass(frozen=True)
 class Dating:
     created_fallback: str = ""
-    held_days: int | None = None
+    held: Held | None = None
+
+    @classmethod
+    def of(cls, row: dict) -> Dating:
+        return cls(str(row.get("created_at", "")), Held.in_the_trash(row))
 
 
 UNDATED = Dating()
 
 
 def file_item(file: dict, label: str = "File", *,
-              held_days: int | None = None, places: OutputPlaces | None = None) -> MetadataItem:
+              held: Held | None = None, places: OutputPlaces | None = None) -> MetadataItem:
     filename = file.get("filename") or ""
     full = gallery.output_file_path(file, _places(places))
-    return MetadataItem(label, _held_prefix(held_days) + _output_path(file),
+    return MetadataItem(label, (f"({held}) " if held else "") + _output_path(file),
                     copy=filename, reveal=str(full))
 
 
@@ -87,10 +109,10 @@ def metadata_facts(row: dict, upscale: Path | None = None, *,
              if f.get("filename") and f.get("filename") not in listed
              and f not in originals]
     items = [MetadataItem("Name", name, copy=name)] if name else []
-    held = row.get("days_in_trash")
-    items += [file_item(f, held_days=held) for f in originals]
+    held = Held.in_the_trash(row)
+    items += [file_item(f, held=held) for f in originals]
     if files:
-        items += [file_item(f, held_days=held) for f in files]
+        items += [file_item(f, held=held) for f in files]
         items.append(MetadataItem("Created", when_words(row.get("created_at") or "")))
     items += _frame_items(row)
     if row.get("provenance") and row.get("workflow_name") in WORKFLOW_REGISTRY:

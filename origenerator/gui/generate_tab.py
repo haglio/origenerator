@@ -1884,7 +1884,7 @@ class GenerateTab(DropZones):
             self._listed_versions = displayed_versions(row, self._upscale_of(row))
             self._enhancements.show_versions(
                 [(version, row.get("thumbnail_path")) for version in self._listed_versions],
-                dating=Dating(str(row.get("created_at", "")), row.get("days_in_trash")),
+                dating=Dating.of(row),
                 deletable=False,
             )
             return
@@ -1893,7 +1893,7 @@ class GenerateTab(DropZones):
         self._enhancements.show_versions(
             [(version, self._version_path(version)) for version in self._listed_versions],
             self._pending_enhancement, self._add_row_for(row),
-            Dating(str(row.get("created_at", "")), row.get("days_in_trash")),
+            Dating.of(row),
         )
 
     def _upscale_of(self, row: dict) -> Path | None:

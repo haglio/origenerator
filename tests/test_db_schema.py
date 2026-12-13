@@ -42,6 +42,7 @@ SCHEMA = {
         ("row_json", "TEXT", 1, None, 0),
         ("batch_json", "TEXT", 1, None, 0),
         ("deleted_at", "TEXT", 1, "datetime('now')", 0),
+        ("deleted_by", "TEXT", 0, None, 0),
     ),
     "item_numbers": (
         ("prompt_id", "TEXT", 0, None, 1),

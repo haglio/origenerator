@@ -9,6 +9,7 @@ from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.detail_parts import detail_fixes_of, fix_prompts, part_table
 
 ENHANCE_WORKFLOW = "image_enhance"
+IMAGE_MADE_BY = "image_made_by"
 
 ENHANCE_SETTING_KEYS = (
     "checkpoint", "upscale_model", "enhance_scale", "enhance_steps",

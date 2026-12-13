@@ -8,6 +8,7 @@ from PIL import Image
 
 from origenerator import completion
 from origenerator.funscript import funscript_of
+from origenerator.gallery.enhance_settings import IMAGE_MADE_BY
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.thumbnail import animated_thumbnail_path
 from origenerator.workflows import WORKFLOW_REGISTRY
@@ -238,6 +239,18 @@ def test_in_a_reorganized_library_a_finished_enhancement_is_filed_among_the_enha
 
     assert files[0]["subfolder"] == f"items/enhanced/{filed_as}"
     assert (tmp_path / "library/items/enhanced" / filed_as / "image_enhance_00001_.png").is_file()
+
+
+def test_in_a_reorganized_library_an_enhanced_starting_frame_is_filed_under_what_made_its_video(tmp_path):
+    places, history = _an_enhance_run_with_one_fix(tmp_path, graph=False)
+    places = replace(places, reorganized_library=tmp_path / "library")
+
+    files, _thumb, _duration = completion.extract_completion(
+        ENHANCE, history, OutputFolders(places, tmp_path / "records" / "thumbnails"), "n1",
+        params={"input_image": str(tmp_path / "records" / "starting frames" / "video one.jpg"),
+                IMAGE_MADE_BY: "wan22_t2v"})
+
+    assert files[0]["subfolder"] == "items/enhanced/images/2D/landscape/AI/origenerator/T2V_WAN_2.2"
 
 
 def test_a_finished_enhancement_keeps_what_each_fix_redrew_and_none_of_the_whole_images(tmp_path):

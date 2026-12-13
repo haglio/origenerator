@@ -11,7 +11,7 @@ from origenerator import content, fixes_kept, reorganized_homes
 from origenerator.config import COMFYUI_INPUT_DIR, COMFYUI_TEMP_DIR, OUTPUT_PLACES
 from origenerator.file_refs import reference_place
 from origenerator.fix_switches import FIXES_KEY, KEPT_KEY
-from origenerator.gallery.enhance_settings import ENHANCE_WORKFLOW
+from origenerator.gallery.enhance_settings import ENHANCE_WORKFLOW, IMAGE_MADE_BY
 from origenerator.gallery.output import output_file_path
 from origenerator.generation_state import GenerationStatus
 from origenerator.item_orientation import orientation_its_files_say
@@ -21,6 +21,7 @@ from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.thumbnail import animate_if_video, generate_thumbnail
 from origenerator.timing import execution_duration_seconds
 from origenerator.video_lengths import as_recorded, video_length_of
+from origenerator.workflows import workflow_named
 from origenerator.workflows.fix_finding import parts_found_by, saved_before_each_fix
 
 logger = logging.getLogger(__name__)
@@ -50,8 +51,9 @@ def home_of_what_it_makes(workflow, folders: OutputFolders, params: dict, *,
     if places.reorganized_library is None:
         return None
     _one_flick, many_flicks = content.genau_flick_words()
+    filed_under = workflow_named(params.get(IMAGE_MADE_BY)) or workflow
     return reorganized_homes.home_of_what_a_workflow_makes(
-        workflow_name=workflow.name, shown_as=workflow.display_name,
+        workflow_name=filed_under.name, shown_as=filed_under.display_name,
         videos_are_kept_among=many_flicks if workflow.item_type is ItemType.FLICK else library_layout.VIDEOS,
         folders=reorganized_homes.WorkflowFolders.kept_beside(thumb_dir),
         orientation_of=orientation_of,

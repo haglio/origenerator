@@ -23,13 +23,21 @@ from origenerator.names_in_what_runs_started_with import name_anew_in_every_run
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.record_fold import file_key
 from origenerator.relocate import followed_in_every_file_list
+from origenerator.starting_frames import workflows_that_made
 
 
 def moves_of_what_was_made_here(rows: Iterable[dict], places: OutputPlaces, library: Path, *,
                                 thumb_dir: Path) -> list[tuple[Path, Path | None]]:
     reorganized = OutputFolders(replace(places, reorganized_library=library), thumb_dir)
     copies = copies_by_the_name_each_was_made_under(places.down_the_lanes)
-    return [move for row in rows for move in _moves_of_a_rows_files(row, places, reorganized, copies)]
+    return [move for row in _each_under_what_made_it(list(rows))
+            for move in _moves_of_a_rows_files(row, places, reorganized, copies)]
+
+
+def _each_under_what_made_it(rows: list[dict]) -> list[dict]:
+    by_id = {row.get("prompt_id"): row for row in rows}
+    made_by = workflows_that_made(rows, lambda _prompt_ids: by_id)
+    return [{**row, "workflow_name": workflow_name} for row, workflow_name in zip(rows, made_by, strict=True)]
 
 
 def _home_of_evolvers_copy(copy: Path, lane: Path, made_as: str, home: Path | None) -> Path | None:

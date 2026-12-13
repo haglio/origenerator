@@ -1901,6 +1901,39 @@ def test_a_loop_hands_the_funestra_the_row_to_play_and_its_ending_hands_back_the
     assert said[-1] == "Loop off"
 
 
+def _played_round(slideshow) -> list[str]:
+    return [str(item.path) for item in read_playlist(slideshow.channel.playlist)]
+
+
+def test_an_image_made_outside_a_looping_row_waits_until_the_loop_is_off(qtbot, tmp_path):
+    slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(neighbors=_around))
+    slideshow.slideshow_loop("seed")
+
+    slideshow.note_added(Slide("new.png", "image", "id-new"))
+
+    assert _played_round(slideshow) == ["one.png", "one-b.png"], (
+        "a new image was lined up next in a Satellite looping a row it is no part of, so the "
+        "loop was left for it while the HUD's loop button stayed lit")
+
+    slideshow.slideshow_loop("")
+
+    assert _played_round(slideshow) == ["one.png", "two.png", "three.png", "new.png"]
+
+
+def test_taking_and_losing_the_osr2_leaves_a_loop_as_it_was(qtbot, tmp_path):
+    slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(neighbors=_around))
+    slideshow.slideshow_loop("seed")
+    looping, shown = slideshow.state(), slideshow.hud_map()
+    _sent(slideshow)
+
+    for has_it in (True, False):
+        slideshow.transport.set_has_osr2(has_it)
+
+        assert (slideshow.state(), slideshow.hud_map()) == (looping, shown)
+        assert _played_round(slideshow) == ["one.png", "one-b.png"]
+        assert _sent(slideshow) == []
+
+
 def test_a_slideshow_closed_looping_actions_reopens_looping_them_where_it_stood(qtbot, tmp_path):
     library = SlideshowActions(neighbors=_around, slides=slides_named(
         Slide("one.png", "image", "id-1"), Slide("one-x.png", "image", "id-1x")))

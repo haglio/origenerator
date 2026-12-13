@@ -274,7 +274,7 @@ class FunestraSlideshow(QObject):
         self._publish()
 
     def _pass_changed(self, kept: bool) -> None:
-        if self._set.loop is not None:
+        if self._set.playlist.loop:
             self._lock(False)
         self._hand_over(land=not kept)
         self._publish()
@@ -530,8 +530,7 @@ class FunestraSlideshow(QObject):
         self._lock(False)
         self._send(f"{TRASH} {self._file_of(item)}")
         self._on_funestra = OnTheFunestra()
-        self._set.forget(item)
-        self._set.playlist.remove_current()
+        self._set.forget_current()
         self._frames.forget(item.prompt_id)
         if self._set.playlist.is_empty():
             self._nothing_is_left()
@@ -805,10 +804,10 @@ class FunestraSlideshow(QObject):
         if self._set.playlist.replace_live(prompt_id, slide.path, slide.media_type, slide.still):
             self._hand_over(land=True)
             self._frames.forget(prompt_id)
-        elif self._set.passes(slide) and (
-                self._set.playlist.add(slide)
-                or self._set.playlist.replace_file(prompt_id, slide.path, slide.media_type,
-                                                   slide.still)):
+        elif self._set.join(slide) or (
+                self._set.passes(slide)
+                and self._set.playlist.replace_file(prompt_id, slide.path, slide.media_type,
+                                                    slide.still)):
             self._set.a_row_played_whole_is_its_loop()
             self._hand_over()
 
@@ -822,7 +821,7 @@ class FunestraSlideshow(QObject):
                 self._send(f"{SHOW_FRAME} {path}")
                 self._take_the_whole_clip_seconds_unless_being_made()
             self._hand_over()
-        elif upgraded is not None and self._set.passes(upgraded) and self._set.playlist.add(upgraded):
+        elif upgraded is not None and self._set.join(upgraded):
             self._hand_over()
         self._publish()
 
@@ -865,7 +864,6 @@ class FunestraSlideshow(QObject):
         if not gone:
             return
         for prompt_id in gone:
-            self._set.playlist.drop(prompt_id)
             self._set.forget_id(prompt_id)
         if self._set.playlist.is_empty():
             self.close()

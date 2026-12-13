@@ -399,11 +399,12 @@ def test_a_double_click_plays_the_visible_folder_in_its_own_order(qtbot, monkeyp
 
     slideshow = _double_click_slideshow(view, qtbot)
 
-    order = view._gallery_pane.listed_prompt_ids()
-    assert slideshow._set.playlist._items == [
-        (kept_file(f"sdxl_t2i_{pid}.png"), "image", pid, None) for pid in order]
-    assert slideshow._set.playlist.order == list(range(len(order)))
+    listed = view._gallery_pane.listed_prompt_ids()
+    at = listed.index("i2")
     assert slideshow._set.playlist.current()[2] == "i2"
+    assert slideshow._set.playlist.in_play_order() == [
+        (kept_file(f"sdxl_t2i_{pid}.png"), "image", pid, None)
+        for pid in listed[at:] + listed[:at]]
     slideshow.close()
 
 

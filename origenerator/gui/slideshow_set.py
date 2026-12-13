@@ -10,7 +10,6 @@ from shared_ui.orientation import LANDSCAPE, PORTRAIT
 
 from origenerator.gui.hud_nav_map import (
     NO_NEIGHBORS,
-    Loop,
     NavMap,
     NavMapNeighbors,
     actions_posted,
@@ -28,7 +27,7 @@ from origenerator.slideshow import (
     in_order,
     same_slide,
 )
-from origenerator.slideshow_deal import Dealing, as_its_loop, dealt, followed_to, taken_up
+from origenerator.slideshow_deal import Dealing, dealt, followed_to, looping, taken_up
 
 NO_ACTION_ON_SCREEN = "No action for this one"
 ENHANCEMENT_RUNNING = "running"
@@ -69,7 +68,6 @@ class SlideshowSet:
         self._is_favorite = actions.is_favorite or _nothing_is
         self._is_enhanced = actions.is_enhanced or _nothing_is
         self._orientation_of = actions.orientation_of or _no_orientation
-        self.loop: Loop | None = None
         self.filters = SlideshowFilters()
         self._enhancements_asked: set[str] = set()
         self._enhance_frames: dict[str, bytes] = {}
@@ -86,14 +84,14 @@ class SlideshowSet:
     def a_row_played_whole_is_its_loop(self) -> bool:
         current = self.playlist.current()
         whole = self._browse()
-        if (self.loop is not None or current is None or current.prompt_id is None
+        if (self.playlist.loop or current is None or current.prompt_id is None
                 or len(whole) <= 1 or not self._is_one_row([current, *whole])):
             return False
         played = self.playlist.in_play_order()
         sat_out = [slide for slide in whole if slide not in played]
         for slide in sat_out:
             self.playlist.add(slide)
-        self.loop = Loop(SEED, tuple(rotated_onto([*played, *sat_out], current)))
+        self.playlist = looping(rotated_onto(self.playlist.in_play_order(), current), SEED)
         return True
 
     def _is_one_row(self, slides) -> bool:
@@ -103,14 +101,14 @@ class SlideshowSet:
         row = {first, *(seed.prompt_id for seed in self.neighbors(first).seeds)}
         return all(slide.prompt_id in row for slide in slides)
 
-    def replace_items(self, items, *, keep_slide: bool, shuffle=None,
+    def replace_items(self, items, *, keep_slide: bool, loop: str = OFF,
                       new_set: bool = False, loop_switched_off: bool = False) -> bool:
         current = self.playlist.current()
         keep_id = current.prompt_id if keep_slide and current is not None else None
         start = next((index for index, item in enumerate(items)
                       if keep_id is not None and item.prompt_id == keep_id), None)
-        self.playlist = dealt(items, order=self._shuffle if shuffle is None else shuffle,
-                              start=start, dealing=self._dealing)
+        self.playlist = (looping(items, loop, start=start) if loop else
+                         dealt(items, order=self._shuffle, start=start, dealing=self._dealing))
         if new_set:
             self.lead_with_what_is_being_made()
         if not loop_switched_off:
@@ -147,7 +145,6 @@ class SlideshowSet:
 
     def _narrow_to(self, filters: SlideshowFilters, *, keep_the_slide: bool = False) -> None:
         self.filters = filters
-        self.loop = None
         narrowed = [item for item in self.all_items if self.passes(item)]
         current = self.playlist.current()
         if keep_the_slide and current is not None and not self.passes(current):
@@ -165,7 +162,6 @@ class SlideshowSet:
         if self.filters == SlideshowFilters():
             return False
         self.filters = SlideshowFilters()
-        self.loop = None
         self.replace_items(self.all_items, keep_slide=False)
         self._tell_of_the_filters()
         return True
@@ -178,7 +174,6 @@ class SlideshowSet:
             self._tell_of_the_filters()
 
     def reorder(self, items, *, order_label: str, keep_slide: bool = False) -> None:
-        self.loop = None
         self.library_moved()
         self.all_items = [Slide.of(item) for item in items]
         self._order_by(order_label)
@@ -204,7 +199,7 @@ class SlideshowSet:
     def passes(self, item, filters: SlideshowFilters | None = None) -> bool:
         filters = self.filters if filters is None else filters
         prompt_id = item.prompt_id
-        if prompt_id is not None and prompt_id == self.watched:
+        if self._is_watched(prompt_id):
             return True
         if filters.favorites and not self._is_favorite(prompt_id):
             return False
@@ -213,6 +208,9 @@ class SlideshowSet:
         if not (_of_an_included_kind(item, filters) and self._of_an_included_orientation(prompt_id, filters)):
             return False
         return not filters.action or actions_are_filtered(self._named_for(prompt_id), filters.action)
+
+    def _is_watched(self, prompt_id) -> bool:
+        return prompt_id is not None and prompt_id == self.watched
 
     def _of_an_included_orientation(self, prompt_id, filters: SlideshowFilters) -> bool:
         if (filters.portrait and filters.landscape) or prompt_id is None:
@@ -231,34 +229,36 @@ class SlideshowSet:
 
     def remember(self, item) -> None:
         self.library_moved()
-        self._take_into_a_looping_row(item)
         for index, kept in enumerate(self.all_items):
             if same_slide(kept, item):
                 self.all_items[index] = item
                 return
         self.all_items.append(item)
 
-    def _take_into_a_looping_row(self, item: Slide) -> None:
-        loop = self.loop
-        if (loop is None or loop.axis != SEED or item.prompt_id is None
-                or loop.position_of(item) is not None):
-            return
-        row = self.neighbors(loop.pool[0].prompt_id).seeds
-        if any(same_slide(seed, item) for seed in row):
-            self.loop = Loop(loop.axis, (*loop.pool, item))
+    def join(self, slide: Slide) -> bool:
+        if not self.passes(slide):
+            return False
+        if self.playlist.loop and not self._belongs_in_the_loop(slide):
+            return self._is_watched(slide.prompt_id) and self.end_loop()
+        return self.playlist.add(slide)
 
-    def forget(self, item) -> None:
-        self._forget(lambda kept: same_slide(kept, item))
+    def _belongs_in_the_loop(self, slide: Slide) -> bool:
+        anchor = self.playlist.items[0]
+        return any(same_slide(beside, anchor)
+                   for beside in self._looped_with(slide, self.playlist.loop))
+
+    def forget_current(self) -> None:
+        gone = self.playlist.current()
+        self.playlist.remove_current()
+        self._forget(lambda kept: same_slide(kept, gone))
 
     def forget_id(self, prompt_id) -> None:
+        self.playlist.drop(prompt_id)
         self._forget(lambda kept: kept.prompt_id == prompt_id)
 
     def _forget(self, is_gone) -> None:
         self.library_moved()
         self.all_items = [kept for kept in self.all_items if not is_gone(kept)]
-        if self.loop is not None:
-            kept = tuple(slide for slide in self.loop.pool if not is_gone(slide))
-            self.loop = Loop(self.loop.axis, kept) if kept else None
 
     def whole_set(self) -> list[Slide]:
         return [kept for kept in self.all_items if not kept.is_live]
@@ -274,7 +274,7 @@ class SlideshowSet:
     def join_live(self, prompt_id: str, frame: bytes) -> bool:
         live = Slide(frame, LIVE, prompt_id)
         self.remember(live)
-        return self.passes(live) and self.playlist.add(live)
+        return self.join(live)
 
     def upgrade(self, prompt_id, path, media_type, still):
         for index, kept in enumerate(self.all_items):
@@ -296,20 +296,20 @@ class SlideshowSet:
         return found
 
     def map(self) -> NavMap | None:
-        current = self.playlist.current()
-        if current is None:
-            return None
-        return build_nav_map(current, self.loop, self.neighbors)
+        return build_nav_map(self.playlist, self.neighbors)
 
     def loop_pool(self, axis: str) -> list[Slide]:
         current = self.playlist.current()
         if current is None:
             return []
-        around = self.neighbors(current.prompt_id)
-        return [current, *(around.seeds if axis == SEED else around.group)]
+        return [current, *self._looped_with(current, axis)]
+
+    def _looped_with(self, slide: Slide, axis: str) -> tuple[Slide, ...]:
+        around = self.neighbors(slide.prompt_id)
+        return around.seeds if axis == SEED else around.group
 
     def end_a_loop_of_one(self) -> bool:
-        if self.loop is None or len(self.playlist) > 1:
+        if not self.playlist.loop or len(self.playlist) > 1:
             return False
         return self.end_loop()
 
@@ -317,15 +317,13 @@ class SlideshowSet:
         pool = list(self.loop_pool(axis) if pool is None else pool)
         if len(pool) <= 1:
             return False
-        self.loop = Loop(axis, tuple(pool))
-        self.replace_items(pool, keep_slide=True, shuffle=as_its_loop)
+        self.replace_items(pool, keep_slide=True, loop=axis)
         return True
 
     def end_loop(self, fall_back: Callable[[], bool] | None = None) -> bool:
-        if self.loop is None:
+        if not self.playlist.loop:
             return False
         nowhere_to_browse = self._is_one_row(self._browse())
-        self.loop = None
         if nowhere_to_browse and fall_back is not None and fall_back():
             return True
         browse = self._browse()
@@ -338,13 +336,12 @@ class SlideshowSet:
     def come_to(self, item_index: int) -> None:
         if (followed := followed_to(
                 self.playlist, item_index, passing=self._browse,
-                dealing=None if self.loop or self._shuffle else self._dealing)) is not self.playlist:
+                dealing=None if self.playlist.loop or self._shuffle else self._dealing)) is not self.playlist:
             self.playlist = followed
             self._on_pass_change(True)
 
     def step_loop(self, locked: bool, fall_back: Callable[[], bool] | None = None) -> str:
-        running = self.loop.axis if self.loop is not None else OFF
-        stop = next_stop(standing_at(loop=running, locked=locked),
+        stop = next_stop(standing_at(loop=self.playlist.loop, locked=locked),
                          lambda axis: len(self.loop_pool(axis)) > 1)
         if stop == OFF:
             self.end_loop(fall_back)
@@ -362,11 +359,11 @@ class SlideshowSet:
         return self.start_loop(SEED, [*self.loop_pool(SEED), *additions])
 
     def state(self, *, locked: bool, version_index: int) -> SlideshowState:
-        loop = self.loop or Loop("", ())
+        looped = self.playlist.items if self.playlist.loop else ()
         return SlideshowState(order=tuple(self.playlist.order_ids()),
                               current=self.current_prompt_id(), locked=locked,
-                              version_index=version_index, loop=loop.axis,
-                              loop_pool=tuple(slide.prompt_id for slide in loop.pool))
+                              version_index=version_index, loop=self.playlist.loop,
+                              loop_pool=tuple(slide.prompt_id for slide in looped))
 
     def resume(self, state: SlideshowState, *, lead: bool = True) -> bool:
         if pool := self._pool_left_looping(state):
@@ -409,8 +406,7 @@ class SlideshowSet:
         if index is not None:
             self.playlist.jump_to(index)
             return True
-        if self.loop is not None:
-            self.end_loop()
+        self.end_loop()
         self.playlist.add(slide)
         self.playlist.advance()
         return True
@@ -471,7 +467,7 @@ class SlideshowSet:
         playlist = self.playlist
         index = next((index for index, item in enumerate(playlist.items)
                       if self.being_made(item)), None)
-        if index is None or playlist.order[playlist.index] == index:
+        if index is None or playlist.current_item_index == index:
             return False
         playlist.lead_with(index)
         return True
@@ -522,8 +518,8 @@ def item_note(slideshow_set: SlideshowSet, *, versions, version_index: int) -> s
 
 
 def looping_note(slideshow_set: SlideshowSet) -> str:
-    loop = slideshow_set.loop
-    return f"{looping_label(loop.axis)}: {len(loop.pool)}"
+    playlist = slideshow_set.playlist
+    return f"{looping_label(playlist.loop)}: {len(playlist)}"
 
 
 def thumb_of(slide: Slide) -> str:

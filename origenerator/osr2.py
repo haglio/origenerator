@@ -52,8 +52,8 @@ class Osr2Broker:
     def want(self, wanted: bool) -> None:
         self._sender.want(wanted)
 
-    def send_position(self, pos_0_100: float, interval_ms: float) -> None:
-        self._sender.send(format_position(pos_0_100, interval_ms))
+    def send_position(self, pos_0_100: float, interval_ms: float) -> bool:
+        return self._sender.send(format_position(pos_0_100, interval_ms))
 
     def ask(self, verb: str) -> None:
         ask_the_broker(self._state_dir, verb)

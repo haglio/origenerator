@@ -8,6 +8,7 @@ from functools import partial
 
 from app_support.osr2_hold import PARK, RESUME
 from funestra.main_hud import HOLD_VERB
+from funestra.osr2_moves import Osr2Moves
 from PySide6.QtCore import QObject, Signal
 
 from origenerator import motion_engine
@@ -32,6 +33,7 @@ class Osr2MotionDriver(QObject):
                  now_source=time.monotonic, ticker_factory=None, parent=None):
         super().__init__(parent)
         self._broker = broker or Osr2Broker()
+        self._moves = Osr2Moves(self._broker.send_position, full_travel=100)
         self._state = Motion()
         self._active = False
         self._streaming = False
@@ -145,7 +147,9 @@ class Osr2MotionDriver(QObject):
             self._last_tick = now
             motion_engine.tick_learned_motion(self._state, now)
             pos = motion_engine.position_ahead(self._state, lead_ms / 1000.0)
-        self._broker.send_position(pos, lead_ms)
+            catching_up = self._moves.ms_to_catch_up(
+                pos, now, self._state.state.max_intensity, tick_ms=_LOOKAHEAD_MS)
+        self._moves.send(pos, max(lead_ms, catching_up), now)
         if round_again:
             self.came_round.emit()
         if not self._streaming:
@@ -232,6 +236,7 @@ class Osr2MotionDriver(QObject):
 
     def _glide_from(self, now: float) -> None:
         self._glide_until = now + _HANDOFF_MS / 1000.0
+        self._moves.set_off_for_a_motion()
 
     def status_text(self) -> str:
         state = self._state.state

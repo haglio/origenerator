@@ -9,7 +9,7 @@ import pytest
 from app_support.osr2_hold import PARK, RESUME, RETRACT
 from funestra.learned_model import LearnedModel, Phrase, classify
 from funestra.main_hud import OSR2_PARKED, OSR2_RETRACTED
-from funestra.robot_hand import RobotHandState, set_max_intensity
+from funestra.robot_hand import RobotHandState, set_max_intensity, travel_cap
 from funestra.tcode import POSITION_MAX, format_tcode_command
 from shared_ui.testing import appending_to
 
@@ -21,7 +21,7 @@ from origenerator.osr2_motion_driver import (
     _LOOKAHEAD_MS,
     Osr2MotionDriver,
 )
-from tests.osr2_fakes import FakeBroker
+from tests.osr2_fakes import BrokerWithAnOsr2, FakeBroker
 from tests.running_ahead_support import record_the_app_running_ahead
 
 
@@ -47,8 +47,8 @@ class FakeTicker:
         self.stopped += 1
 
 
-def _driver(qtbot):
-    broker, clock = FakeBroker(), FakeClock()
+def _driver(qtbot, broker=None):
+    broker, clock = broker or FakeBroker(), FakeClock()
     tickers = []
 
     def factory(tick, interval_s):
@@ -311,6 +311,25 @@ def test_while_held_the_broker_holds_the_device_and_the_motion_sends_nothing(qtb
     assert driver.held == OSR2_RETRACTED
     assert broker.asked[-1] == RETRACT
     assert len(broker.positions) == sent
+
+
+def test_taking_the_osr2_from_the_far_end_never_moves_it_faster_than_the_max_intensity(qtbot):
+    broker = BrokerWithAnOsr2(standing_at=100)
+    driver, _broker, clock = _driver(qtbot, broker)
+    driver.set_amplitude(20)
+    driver.set_speed(20)
+    driver.set_center(10)
+    driver.set_max_intensity(20)
+    broker.osr2.at(clock.t)
+    driver.start()
+
+    for _ in range(40 * 5):
+        clock.t += 0.025
+        broker.osr2.at(clock.t)
+        driver.poll()
+
+    assert 0 < broker.osr2.fastest <= travel_cap(20) * 1.02
+    assert broker.positions[-1][1] == _LOOKAHEAD_MS
 
 
 def test_driving_brings_the_device_back_to_the_motion_with_the_takeovers_glide(qtbot):

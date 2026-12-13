@@ -306,7 +306,7 @@ class GalleryView(QWidget):
         super().__init__()
         self._db = db
         self._prompt_heights = shared.prompt_heights
-        self._inbox = shared.inbox or evolver_export.default_inbox()
+        self._inbox = shared.inbox or evolver_export.EvolverInbox()
         self._two_screens = shared.two_screens or TwoScreens(self)
         self._app_title = shared.app_title
         self._client = client

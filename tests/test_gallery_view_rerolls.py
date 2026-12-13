@@ -17,7 +17,6 @@ from PySide6.QtWidgets import QApplication
 
 from origenerator import (
     action_settings,
-    evolver_export,
 )
 from origenerator.db import Database, NewGeneration
 from origenerator.db_requests import NewRequest, Turn
@@ -68,6 +67,7 @@ from tests.gallery_view_support import (
     held_off_the_window_thread,
     land,
 )
+from tests.inbox_support import handed_to_evolver
 from tests.real_db import database_of, kept_on_disk
 from tests.waiting import until
 
@@ -1813,9 +1813,7 @@ def test_the_view_asks_the_video_lane_unless_told_otherwise(qtbot, tmp_path, mon
 def test_a_pressed_generate_leaves_its_clip_in_the_gallery(qtbot, tmp_path, monkeypatch):
     view = _genau_view(qtbot, tmp_path)
     kept_on_disk(view._db, view._db.get_generation("loop"), tmp_path / "flf2v_loop_1.mp4")
-    sent = []
-    monkeypatch.setattr(evolver_export, "export_video",
-                        lambda src, dest, funscript=None: sent.append(src))
+    sent = handed_to_evolver(monkeypatch)
 
     view.combine.generate_category("img", "alpha", action_settings.GENAU)
     job = next(iter(view._live_jobs.values()))

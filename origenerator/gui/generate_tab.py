@@ -269,7 +269,7 @@ class GenerateTab(DropZones):
         super().__init__(parent=parent)
         self._heights = views.heights
         self._labels = OneChangePerFill(lambda: line_up_the_labels(self))
-        self._inbox = inbox or evolver_export.default_inbox()
+        self._inbox = inbox or evolver_export.EvolverInbox()
         self._client = client
         self._db = db
         self._library = views.library or LibraryViews(db)
@@ -1925,7 +1925,7 @@ class GenerateTab(DropZones):
             return
         try:
             lane.send(path, self._displayed_row["prompt_id"], db=self._db,
-                      inbox=self._inbox, places=OUTPUT_PLACES)
+                      inbox=self._inbox)
         except Exception as e:
             logger.exception("Failed to send %s to %s", path, lane.name)
             alert.error(lane.failure_title, lane.failure_body(e), a_session_can_work_on=True)

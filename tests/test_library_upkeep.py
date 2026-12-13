@@ -15,8 +15,6 @@ from PIL import Image
 
 from origenerator import config, gallery, library_upkeep
 from origenerator.db import Database, NewGeneration
-from origenerator.evolver_export import EvolverInbox
-from origenerator.export_lane import GENAU
 from origenerator.library_upkeep import (
     LONG_ENOUGH_TO_HAVE_LANDED_S,
     UPKEEP,
@@ -25,6 +23,7 @@ from origenerator.library_upkeep import (
     keep_up,
 )
 from origenerator.output_places import OutputPlaces
+from tests.inbox_support import InboxThatKeepsAList
 
 
 def _kept(tmp_path, db=None, places=None, inbox=None) -> KeptLibrary:
@@ -200,13 +199,12 @@ def test_a_soundless_copy_sent_down_a_lane_has_its_video_sent_there_as_it_folds(
         db.update_generation(prompt_id, status="completed", output_files=json.dumps(
             [{"filename": filename, "subfolder": "video", "type": "output"}]))
     db.mark_genau_exported("copy")
-    inbox = tmp_path / "0_inbox"
-    library = _kept(tmp_path, db, inbox=EvolverInbox(inbox))
+    inbox = InboxThatKeepsAList()
+    library = _kept(tmp_path, db, inbox=inbox)
 
     assert _the_pass("_merge_silent_copies").run(library) == 1
 
-    landed = inbox / GENAU.source / "flf2v_loop_00001-audio.mp4"
-    assert landed.read_bytes() == b"with its sound"
+    assert inbox.handed == [output / "video" / "flf2v_loop_00001-audio.mp4"]
     assert db.get_generation("video")["genau_exported_at"]
 
 

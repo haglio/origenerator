@@ -22,7 +22,6 @@ from origenerator.action_vocabulary import vocabulary
 from origenerator.animate_command import AnimateRequest
 from origenerator.animation_names import JOINER, item_actions_named
 from origenerator.db import Database
-from origenerator.export_lane import GENAU
 from origenerator.generation_state import GenerationSource
 from origenerator.gui import combine_controller as module
 from origenerator.gui import file_pick
@@ -46,6 +45,7 @@ from origenerator.outside_videos import (
 from origenerator.pressed_combine import UNSTARTED_KIND, PressedCombine
 from origenerator.starting_frames import FrameFolders
 from origenerator.workflows import WORKFLOW_REGISTRY
+from tests.inbox_support import InboxThatKeepsAList, handed_to_evolver
 from tests.real_db import database_in, put_rows
 from tests.thumbnail_rows import square
 
@@ -341,7 +341,7 @@ def combine(qtbot, monkeypatch, starting, tmp_path, stored):
         parts = CombineParts(
             jobs=jobs or FakeReroll(), client=_A_CLIENT, info_tabs_of=lambda: tabs or FakeTabs(),
             slideshows=slideshows or FakeSlideshows(), starting=starting,
-            inbox=evolver_export.EvolverInbox(tmp_path / "inbox"))
+            inbox=evolver_export.EvolverInbox())
         return _assembled(qtbot, host, parts, db or stored(rows))
     return build
 
@@ -1098,15 +1098,13 @@ def test_a_spoken_clip_hands_itself_on_when_it_lands(combine, monkeypatch, tmp_p
     output.mkdir()
     (output / "clip.mp4").write_bytes(b"pixels")
     monkeypatch.setattr(module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
-    sent = []
-    monkeypatch.setattr(evolver_export, "export_video",
-                        lambda path, destination, funscript=None: sent.append(path.name))
+    sent = handed_to_evolver(monkeypatch)
     db = stored()
     controller, _host = combine(db=db)
 
     controller.send_to_genau_if_requested(_video("clip", requested="now"))
 
-    assert sent == ["clip.mp4"]
+    assert sent == [output / "clip.mp4"]
     assert db.exported == ["clip"]
 
 
@@ -1116,21 +1114,19 @@ def test_the_clip_lands_in_the_inbox_this_controller_was_handed(qtbot, combine, 
     output.mkdir()
     (output / "clip.mp4").write_bytes(b"pixels")
     monkeypatch.setattr(module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
-    inbox = tmp_path / "somebody elses inbox"
+    inbox = InboxThatKeepsAList()
     parts = CombineParts(jobs=FakeReroll(), client=_A_CLIENT, info_tabs_of=FakeTabs,
                          slideshows=FakeSlideshows(), starting=starting,
-                         inbox=evolver_export.EvolverInbox(inbox))
+                         inbox=inbox)
     controller, _host = _assembled(qtbot, None, parts, stored())
 
     controller.send_to_genau_if_requested(_video("clip", requested="now"))
 
-    assert (inbox / GENAU.source / "clip.mp4").read_bytes() == b"pixels"
+    assert inbox.handed == [output / "clip.mp4"]
 
 
 def test_a_clip_already_handed_on_is_not_sent_twice(combine, monkeypatch, tmp_path):
-    sent = []
-    monkeypatch.setattr(evolver_export, "export_video",
-                        lambda path, destination, funscript=None: sent.append(path))
+    sent = handed_to_evolver(monkeypatch)
     controller, _host = combine()
 
     controller.send_to_genau_if_requested(
@@ -1146,10 +1142,7 @@ def test_a_failed_hand_off_leaves_the_clip_in_the_gallery(combine, monkeypatch,
     (output / "clip.mp4").write_bytes(b"pixels")
     monkeypatch.setattr(module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
 
-    def boom(path, destination, funscript=None):
-        raise OSError("the inbox is not there")
-
-    monkeypatch.setattr(evolver_export, "export_video", boom)
+    handed_to_evolver(monkeypatch, refuses=OSError("the inbox is not there"))
     db = stored()
     controller, _host = combine(db=db)
 

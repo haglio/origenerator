@@ -1,87 +1,32 @@
 from __future__ import annotations
 
 import os
-import re
 import shutil
-from dataclasses import dataclass
 from pathlib import Path
 
 from app_support import library_layout
-from app_support.free_names import first_free_path
 from app_support.video_names import PARTIAL_MARK as PARTIAL_MARKER
 
-from origenerator import config
 
-
-@dataclass(frozen=True)
 class EvolverInbox:
-    inbox_dir: Path
-
-    def hand_over(self, video: Path, source: str, *, funscript: Path | None = None) -> Path:
-        if not source:
-            raise ValueError("that lane has no folder to send to")
-        return export_video(video, Path(self.inbox_dir) / source, funscript=funscript)
-
-    def holds(self, video: Path, source: str) -> bool:
-        folder = Path(self.inbox_dir) / source
-        return folder.is_dir() and any(_a_copy_of(Path(video), waiting.name)
-                                       for waiting in folder.iterdir())
-
-
-class InboxOfAReorganizedLibrary:
-    def hand_over(self, video: Path, source: str, *, funscript: Path | None = None) -> Path:
+    def hand_over(self, video: Path) -> Path:
         waiting = library_layout.sent_copy_of(Path(video))
         if waiting is None:
             raise ValueError(f"{Path(video).name} is not filed in the library")
         if not waiting.is_file():
-            _copy_whole(((Path(video), waiting),))
+            _copy_whole(Path(video), waiting)
         return waiting
 
-    def holds(self, video: Path, source: str) -> bool:
-        waiting = library_layout.sent_copy_of(Path(video))
-        return waiting is not None and waiting.is_file()
 
-
-def default_inbox() -> EvolverInbox | InboxOfAReorganizedLibrary:
-    if config.OUTPUT_PLACES.reorganized_library is not None:
-        return InboxOfAReorganizedLibrary()
-    return EvolverInbox(config.EVOLVER_INBOX_DIR)
-
-
-def export_video(src: Path, dest_dir: Path, *, funscript: Path | None = None) -> Path:
-    final = first_free_path(Path(dest_dir) / Path(src).name, taken=_taken_by_a_video_or_its_funscript)
-    copies = [(Path(src), final)]
-    if funscript is not None:
-        copies.append((Path(funscript), final.with_suffix(FUNSCRIPT_SUFFIX)))
-    _copy_whole(copies)
-    return final
-
-
-def _copy_whole(copies) -> None:
-    for _, destination in copies:
-        destination.parent.mkdir(parents=True, exist_ok=True)
+def _copy_whole(source: Path, destination: Path) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
     try:
-        for source, destination in copies:
-            shutil.copy2(source, partial_name(destination))
+        shutil.copy2(source, partial_name(destination))
     except BaseException:
-        for _, destination in copies:
-            partial_name(destination).unlink(missing_ok=True)
+        partial_name(destination).unlink(missing_ok=True)
         raise
-    for _, destination in copies:
-        os.replace(partial_name(destination), destination)
+    os.replace(partial_name(destination), destination)
 
 
 def partial_name(final: Path) -> Path:
     return final.with_name(f"{final.stem}{PARTIAL_MARKER}{final.suffix.lstrip('.')}")
-
-
-FUNSCRIPT_SUFFIX = ".funscript"
-
-
-def _taken_by_a_video_or_its_funscript(candidate: Path) -> bool:
-    return candidate.exists() or candidate.with_suffix(FUNSCRIPT_SUFFIX).exists()
-
-
-def _a_copy_of(video: Path, name: str) -> bool:
-    return name == video.name or re.fullmatch(
-        rf"{re.escape(video.stem)} \(\d+\){re.escape(video.suffix)}", name) is not None

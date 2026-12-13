@@ -63,11 +63,6 @@ class TestSharedValuesSpelledOut:
     def test_the_shared_osr2_state_lives_in_fun_times_checkout(self):
         assert config.project_dir("fun_time") / "state" == osr2.SHARED_STATE_DIR
 
-    def test_evolver_watches_this_exact_inbox(self):
-        assert config.EVOLVER_INBOX_DIR == (
-            config.LIBRARY_ROOT / "videos" / "videos" / "2D" / "AI" / "0_inbox")
-        assert config.EVOLVER_SOURCE == "origenerator"
-
     def test_evolver_files_its_upscales_in_the_kino_folder_all_of_haglio_shares(self):
         kino = Path(haglio_settings.value("kino_dir"))
 

@@ -457,7 +457,7 @@ class CombineController(QObject):
             return
         try:
             GENAU_LANE.send(preview[0], row["prompt_id"], db=self._db,
-                            inbox=self._inbox, places=OUTPUT_PLACES)
+                            inbox=self._inbox)
         except Exception as e:
             logger.warning("Automatic send to Genau failed for %s: %s",
                            row.get("prompt_id"), e)

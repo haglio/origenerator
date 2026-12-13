@@ -662,3 +662,15 @@ def test_a_compared_zone_keeps_each_role_on_one_line_however_wide_the_tooltip_s_
     role = document.find("Image with the pose applied to it").block()
 
     assert role.layout().lineCount() == 1
+
+
+def test_a_side_with_no_name_is_explained_right_under_its_image(qtbot):
+    zone = _zone(qtbot, lookups=replace(_NO_LOOKUPS, name_of={"img1": "AB12CD34 001"}.get))
+    zone.compare_with("Pose", "", lambda held_id: Compared("Image with pose", explanation="How to make one."))
+    _drop(zone, "img1")
+    document = QTextDocument()
+    document.setHtml(_hovered_for_its_tooltip(zone))
+    tops = [document.documentLayout().blockBoundingRect(document.find(words).block()).y()
+            for words in ("AB12CD34 001", "How to make one.")]
+
+    assert tops[0] == tops[1]

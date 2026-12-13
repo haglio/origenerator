@@ -56,6 +56,8 @@ def comparison_tip(*sides: Compared) -> str:
     table = _side_by_side(cursor, len(sides), rows=4, width=_room_for([side.role for side in sides]))
     _write_images(table, [side.thumbnail for side in sides], row=1)
     for column, side in enumerate(sides):
+        if not side.name:
+            table.mergeCells(2, column, 2, 1)
         for row, words, look in ((0, side.role, _role_look()), (2, side.name, QTextCharFormat()),
                                  (3, side.explanation, _explanation_look())):
             table.cellAt(row, column).firstCursorPosition().insertText(words, look)

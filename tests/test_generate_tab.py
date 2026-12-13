@@ -6028,6 +6028,21 @@ def test_the_structure_image_tooltip_shows_the_image_made_with_it(saved_panel, t
     assert thumbnail in _structure_image_tip(tab)
 
 
+_HOW_TO_SEE_IT = ("To see what these settings look like with this pose transferred, "
+                  "click the Generate button.")
+
+
+def test_the_structure_image_tooltip_says_to_generate_until_an_image_is_made_with_it(
+        saved_panel, tmp_path):
+    tab, db = saved_panel
+    row, _thumbnail = _made_with_a_structure_image(db, tmp_path)
+    tab.show_saved_generation(row, [row])
+    once_made = _structure_image_tip(tab)
+    tab._param_form.set_values({"structure_image": "another pose.png"})
+
+    assert (_HOW_TO_SEE_IT in once_made, _HOW_TO_SEE_IT in _structure_image_tip(tab)) == (False, True)
+
+
 def test_the_structure_image_tooltip_names_both_images_and_says_what_the_box_is_for(
         qtbot, tmp_path, installed_models):
     db = Database(tmp_path / "t.db")

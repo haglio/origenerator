@@ -172,6 +172,9 @@ from origenerator.workflows.pose_transfer import STRUCTURE_IMAGE
 
 logger = logging.getLogger(__name__)
 
+_HOW_TO_SEE_THE_POSE_TRANSFERRED = ("To see what these settings look like with this pose transferred, "
+                                    "click the Generate button.")
+
 
 @dataclasses.dataclass
 class StartedFromAnImage:
@@ -715,7 +718,7 @@ class GenerateTab(DropZones):
         shown = self._shown_row() or {}
         made_with = gallery.parse_params(shown.get("params_json"))
         if not pose_transfer.is_on(made_with) or made_with[STRUCTURE_IMAGE] != held:
-            return Compared(role)
+            return Compared(role, explanation=_HOW_TO_SEE_THE_POSE_TRANSFERRED)
         return Compared(role, shown.get("thumbnail_path"), self._names.of(shown.get("prompt_id")))
 
     def _say_why_there_are_no_settings(self, why: str | None) -> None:

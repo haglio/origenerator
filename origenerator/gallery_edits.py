@@ -221,12 +221,11 @@ class GalleryEdits:
             return []
         return [(kino, video) for video in dict.fromkeys(filter(kino.plays, [
             *map(Path, library_paths_in(row.get("output_files"))),
-            *self._upscale_in_kino(row, upscales), *pressed_now]))]
+            *self._upscales_in_kino(row, upscales), *pressed_now]))]
 
-    def _upscale_in_kino(self, row: dict, upscales) -> list[Path]:
+    def _upscales_in_kino(self, row: dict, upscales) -> list[Path]:
         preview = resolve_preview(row, self._places)
-        upscale = upscales.upscale_of(preview[0]) if preview is not None else None
-        return [upscale] if upscale is not None else []
+        return upscales.upscales_with_or_without_sound(preview[0]) if preview is not None else []
 
     def _files_by_row(self, rows: list[dict],
                       names: set[str] | None = None) -> list[list[Path]]:

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from app_support import library_layout
-from app_support.video_names import UPSCALE_SUFFIX
+from app_support.video_names import SOUND_MARK, UPSCALE_SUFFIX
 
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.one_look import is_file, stat_of
@@ -36,11 +36,17 @@ class EvolverUpscales:
 
     def upscale_of(self, video) -> Path | None:
         video = Path(video)
-        upscale = self.by_stem.get(video.stem)
-        if (upscale is None or media_type_from_filename(video.name) != MediaType.VIDEO
-                or not is_file(upscale)):
-            return None
-        return upscale
+        return next(iter(self._made_from(video, [video.stem])), None)
+
+    def upscales_with_or_without_sound(self, video) -> list[Path]:
+        video = Path(video)
+        silent = video.stem.removesuffix(SOUND_MARK)
+        return self._made_from(video, [silent, silent + SOUND_MARK])
+
+    def _made_from(self, video: Path, stems: list[str]) -> list[Path]:
+        if media_type_from_filename(video.name) != MediaType.VIDEO:
+            return []
+        return [self.by_stem[stem] for stem in stems if stem in self.by_stem and is_file(self.by_stem[stem])]
 
 
 def filed_upscales(upscaled_dir) -> list[tuple[str, Path]]:

@@ -117,3 +117,10 @@ def test_the_library_s_enhanced_versions_are_read_from_whichever_layout_it_has(t
     assert EvolverUpscales.of_the_library(today, kinos, EVOLVER_SOURCE).by_stem == {"clip_00001_": in_kino}
     assert EvolverUpscales.of_the_library(reorganized, kinos, EVOLVER_SOURCE).by_stem == {
         "clip_00002_": among_the_enhanced}
+
+
+def test_a_numbered_copy_never_answers_with_the_enhanced_version_of_the_video_it_copies(tmp_path):
+    copy = _file(tmp_path / "output" / "video" / "clip_00001_ (2).mp4")
+    _upscale(tmp_path)
+
+    assert _upscales(tmp_path).upscales_with_or_without_sound(copy) == []

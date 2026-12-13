@@ -387,6 +387,7 @@ class Core(QMainWindow):
         self._fun_time = session
         self._together.stop()
         self._sides.on_top.stand_alone(False)
+        self.hide()
         if self._taskbar is not None and session.taskbar_identity:
             self._taskbar.join(session.taskbar_identity)
         self._title.hide()

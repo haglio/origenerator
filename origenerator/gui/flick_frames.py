@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from funestra.flick_decode import load_flick_frames
+from funestra.flick_scrub_by_the_host import frame_at
 from PySide6.QtCore import QObject, Qt, QTimer
 from PySide6.QtGui import QImage
 from PySide6.QtMultimedia import QVideoFrame
@@ -82,13 +83,14 @@ class FlickFrames(QObject):
 
     def scrub_to(self, ms: int) -> None:
         self._scrubbed = True
-        self._show(round(ms * self._frames_per_second / 1000))
+        self._show(frame_at(ms, frames_per_second=self._frames_per_second,
+                            frame_count=len(self._frames)))
 
     def let_go(self) -> None:
         self._scrubbed = False
 
     def _show(self, frame: int) -> None:
-        frame = min(max(0, frame), len(self._frames) - 1)
+        frame = min(frame, len(self._frames) - 1)
         if frame == self._drawn:
             return
         self._drawn = frame

@@ -9,13 +9,26 @@ import threading
 from pathlib import Path
 
 import pytest
+from app_support import win32
+from app_support.one_copy import NamedMemory
 from shared_ui.second_copy import END_OTHER_AND_RETRY
 from shared_ui.testing import asked_to_end_the_other_copy
 
+from origenerator import another_copy
 from origenerator.single_instance import ALREADY_RUNNING, Copies
 from tests.children import a_child_no_run_can_starve
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+HOLD_AND_CLOSE = textwrap.dedent("""
+    import sys, time
+    from pathlib import Path
+    from origenerator.single_instance import Copies
+    claim = Copies(Path(sys.argv[1])).claim_the_library()
+    claim._say_it_is_closing()
+    print("held", flush=True)
+    time.sleep(600)
+""")
 
 
 @pytest.fixture
@@ -54,6 +67,30 @@ def test_the_claim_a_running_copy_holds_is_read_without_taking_it(tmp_path, clai
 
     assert copies.one_holds_the_library()
     assert copies.claim_the_library() is None
+
+
+def test_a_copy_that_has_ended_holds_nothing_though_windows_still_keeps_its_names(tmp_path):
+    ended = subprocess.Popen([sys._base_executable, "-c", HOLD_AND_CLOSE, str(tmp_path / "state")],
+                             stdout=subprocess.PIPE, text=True,
+                             env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+    copies = Copies(tmp_path / "state")
+    try:
+        ended.stdout.readline()
+        kept_by_windows = [win32.share_mutex(copies._holding), win32.share_mutex(copies._closing)]
+        board = NamedMemory(copies._holding)
+        board.write(board.read())
+        assert copies.one_holds_the_library()
+        assert copies.one_is_closing()
+    finally:
+        ended.kill()
+        ended.wait()
+
+    assert not copies.one_holds_the_library()
+    assert not copies.one_is_closing()
+    assert another_copy.main(copies=copies) == 0
+    copies.claim_the_library().let_go()
+    for handle in kept_by_windows:
+        win32.release_mutex(handle)
 
 
 def test_a_library_let_go_of_is_free_for_the_next_copy(tmp_path, claims):

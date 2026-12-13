@@ -70,10 +70,13 @@ class Copies:
         return None if handle is None else LibraryClaim(handle, self._closing)
 
     def one_holds_the_library(self) -> bool:
-        return is_mutex_held(self._holding)
+        return self._is_held_by_a_running_copy(self._holding)
 
     def one_is_closing(self) -> bool:
-        return is_mutex_held(self._closing)
+        return self._is_held_by_a_running_copy(self._closing)
+
+    def _is_held_by_a_running_copy(self, name: str) -> bool:
+        return is_mutex_held(name) and not self._the_copy.the_holder_has_ended()
 
     def claim_the_library_once_the_closing_one_lets_go(
             self, *, sleep: Callable[[float], None] = time.sleep,

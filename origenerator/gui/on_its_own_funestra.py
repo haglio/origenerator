@@ -119,8 +119,7 @@ class PlayerOnItsOwnFunestra:
         self.script_drives = False
 
     def heard(self, fields: dict) -> None:
-        self.script_drives = (fields.get("has_funscript") == "1"
-                              and fields.get("funscript_resting") != "1")
+        self.script_drives = fields.get("funscript_driving") == "1"
 
     def position(self) -> int:
         return self.playhead.position()

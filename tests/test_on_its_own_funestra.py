@@ -3266,14 +3266,12 @@ def test_the_drive_is_told_the_funestra_holds_the_scripts_depth_to_the_max_inten
     assert view.program.sent[-1] == "SET_MAX_INTENSITY 60"
 
 
-@pytest.mark.parametrize(("has_funscript", "resting", "drives"),
-                         [("1", "0", True), ("1", "1", False), ("0", "0", False)])
-def test_the_script_has_the_osr2_while_the_funestra_has_one_that_is_not_resting(
-        has_funscript, resting, drives):
+@pytest.mark.parametrize(("said", "drives"), [("1", True), ("0", False)])
+def test_the_script_has_the_osr2_while_the_funestra_says_one_is_driving(said, drives):
     player = PlayerOnItsOwnFunestra(send=lambda _verb: True, readout=lambda hand: hand)
 
-    player.heard({"position_ms": "0", "has_funscript": has_funscript,
-                  "funscript_resting": resting})
+    player.heard({"position_ms": "0", "has_funscript": "1", "funscript_resting": "0",
+                  "funscript_driving": said})
 
     assert player.script_drives is drives
 
@@ -3282,11 +3280,11 @@ def test_the_slideshow_says_when_its_funestra_takes_the_osr2_or_gives_it_up(qtbo
     view = _view(qtbot, [("b.mp4", "video", "id-b")])
     turns = []
     view.slideshow.script_turn_changed.connect(lambda: turns.append(view.player.script_drives))
-    fields = {"position_ms": "0", "has_funscript": "1", "funscript_resting": "0"}
+    fields = {"position_ms": "0", "funscript_driving": "1"}
 
     view.shown._heard_from_the_funestra(fields, {})
     view.shown._heard_from_the_funestra(fields, {})
-    view.shown._heard_from_the_funestra({**fields, "funscript_resting": "1"}, {})
+    view.shown._heard_from_the_funestra({**fields, "funscript_driving": "0"}, {})
 
     assert turns == [True, False]
 

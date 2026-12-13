@@ -96,6 +96,7 @@ _CYCLES_TOWARD = {SEED: "right", ACTION: "down"}
 
 
 class FunestraSlideshow(QObject):
+    genau = None
     open_requested = Signal(str)
     closed = Signal(object)
     media_changed = Signal()

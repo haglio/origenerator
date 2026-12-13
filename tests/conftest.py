@@ -36,6 +36,7 @@ from origenerator import (
 from origenerator.gui import (
     action_row,
     enhancements,
+    flick_frames,
     funestra_program,
     funestra_slideshow,
     gallery_view,
@@ -653,7 +654,8 @@ def _off_thread_work_runs_inline(request, monkeypatch):
 
     monkeypatch.setattr(GalleryView, "off_thread",
                         lambda self, work, done: done(work()))
-    for module in (action_row, viewport, funestra_slideshow, enhancements, region_openings):
+    for module in (action_row, viewport, funestra_slideshow, enhancements, region_openings,
+                   flick_frames):
         monkeypatch.setattr(module, "run_off_thread",
                             lambda work, done, *, owner: done(work()))
     monkeypatch.setattr(CombineController, "_after_painting",

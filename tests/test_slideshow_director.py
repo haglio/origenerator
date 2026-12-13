@@ -3993,7 +3993,7 @@ def test_a_spoken_pause_pauses_the_room_once_and_play_plays_it_again(slideshows)
 
 def _genau_shows(monkeypatch, flick: str) -> None:
     beat = BeatInProcess(BEAT_TOLD_BY)
-    beat.other_shows(FlickShowing(flick, 60, 30.0, False))
+    beat.other_shows(FlickShowing(flick, 0, 60, 30.0, False))
     monkeypatch.setattr(osr2_beat_here, "_here", [beat])
 
 

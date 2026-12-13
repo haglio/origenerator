@@ -3,7 +3,9 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtCore import QObject, QTimer
+from PySide6.QtMultimedia import QVideoFrame
 
+from origenerator.gui.flick_frames import FlickFrames
 from origenerator.gui.funestra_playhead import FunestraPlayhead
 
 _TOO_FAR_TO_CATCH_UP_MS = 150
@@ -58,9 +60,12 @@ class KeepingStep:
 
 class StepWithTheSlideshows(QObject):
     def __init__(self, player, *, showing: Callable[[], str | None],
-                 pause_moved: Callable[[], None], parent: QObject) -> None:
+                 pause_moved: Callable[[], None], draw: Callable[[QVideoFrame], None],
+                 moved: Callable[[int], None], parent: QObject) -> None:
         super().__init__(parent)
+        self._player = player
         self._step = KeepingStep(player)
+        self._frames = FlickFrames(draw, moved=moved, ready=self.keep, parent=self)
         self._showing = showing
         self._pause_moved = pause_moved
         self._slideshow_playing: Callable[[str], object] | None = None
@@ -78,6 +83,7 @@ class StepWithTheSlideshows(QObject):
     def watch(self, seen: bool) -> None:
         if not seen or self._slideshow_playing is None:
             self._timer.stop()
+            self._follow_genau(None)
             self.paused = False
             return
         self._timer.start()
@@ -98,9 +104,19 @@ class StepWithTheSlideshows(QObject):
         if self._held:
             return
         slideshow = self._found()
+        self._follow_genau(None if slideshow is None else slideshow.genau)
+        if self._frames.in_step:
+            self.paused = True
+            return
         playhead = None if slideshow is None else slideshow.playhead
         self.paused = playhead is not None and playhead.paused
         self._step.keep(playhead)
+
+    def _follow_genau(self, genau) -> None:
+        drawn_until = self._frames.position_ms if self._frames.in_step else None
+        self._frames.follow(genau)
+        if drawn_until is not None and not self._frames.in_step:
+            self._player.setPosition(drawn_until)
 
     def _found(self):
         prompt_id = self._showing()
@@ -113,11 +129,16 @@ class StepWithTheSlideshows(QObject):
         self._scrubbing = self._found()
 
     def scrub_to(self, ms: int) -> None:
+        if self._frames.in_step:
+            self._frames.scrub_to(ms)
+        else:
+            self._player.setPosition(ms)
         if self._scrubbing is not None:
             self._scrubbing.scrub_to(ms)
 
     def let_go(self) -> None:
         self._held = False
+        self._frames.let_go()
         scrubbing, self._scrubbing = self._scrubbing, None
         if scrubbing is not None:
             scrubbing.scrub_done()

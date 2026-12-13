@@ -178,17 +178,48 @@ def test_while_it_drives_the_osr2_it_tells_the_beat_of_its_loop(qtbot):
         "origenerator", driver.state.phase, 60.0 / driver.state.bpm)
 
 
-def test_moved_to_a_moment_its_loop_goes_on_from_there(qtbot):
+@pytest.mark.parametrize("human_inspired", [False, True])
+def test_the_beat_says_where_the_osr2_is_and_where_it_was_just_sent(qtbot, human_inspired):
     broker, clock = FakeBroker(), FakeClock()
     beat = _telling(clock)
-    driver = Osr2MotionDriver(broker, now_source=clock, ticker_factory=FakeTicker,
-                              beat=beat)
+    driver = Osr2MotionDriver(broker, now_source=clock, ticker_factory=FakeTicker, beat=beat)
+    driver.set_learned(human_inspired)
     driver.start()
 
-    driver.go_to(0.75)
-    driver.poll()
+    for _ in range(40):
+        clock.t += 0.025
+        driver.poll()
 
-    assert beat.last_told.phase == pytest.approx(0.75)
+    sent, lead_ms = broker.positions[-1]
+    moving = beat.last_told.moving
+    assert (moving.height, moving.toward, moving.over_s) == pytest.approx(
+        (motion_engine.position(driver.state) / 100, sent / 100, lead_ms / 1000))
+
+
+def test_a_robot_hand_turned_off_says_nothing_of_where_the_osr2_is(qtbot):
+    clock = FakeClock()
+    beat = _telling(clock)
+    driver = Osr2MotionDriver(FakeBroker(), now_source=clock, ticker_factory=FakeTicker, beat=beat)
+    driver.turn_the_robot_hand_off()
+
+    driver.start()
+
+    assert beat.last_told.moving is None
+
+
+@pytest.mark.parametrize(("shown_at", "height", "goes_up"), [(0.2, 0.4, True), (0.8, 0.4, False)])
+def test_moved_to_a_moment_of_the_flick_the_osr2_goes_on_from_where_that_moment_has_it(
+        qtbot, shown_at, height, goes_up):
+    clock = FakeClock()
+    beat = _telling(clock)
+    driver = Osr2MotionDriver(FakeBroker(), now_source=clock, ticker_factory=FakeTicker, beat=beat)
+    driver.start()
+
+    driver.go_to(shown_at)
+
+    moving = beat.last_told.moving
+    assert moving.height == pytest.approx(height, abs=0.02)
+    assert (moving.toward > moving.height) is goes_up
 
 
 def test_held_still_by_a_pause_it_tells_its_beat_standing_still(qtbot):
@@ -200,7 +231,8 @@ def test_held_still_by_a_pause_it_tells_its_beat_standing_still(qtbot):
 
     driver.set_frozen(True)
 
-    assert beat.last_told.loop_seconds == 0.0
+    still = beat.last_told.moving
+    assert (beat.last_told.loop_seconds, still.toward) == (0.0, still.height)
 
 
 def test_with_the_osr2_switched_off_it_leaves_the_beat_to_genau(qtbot):

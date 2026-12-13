@@ -503,11 +503,6 @@ def hold_every_recorded_name(conn) -> None:
         conn.execute(f"CREATE TRIGGER IF NOT EXISTS {name} {when} BEGIN SELECT RAISE(IGNORE); END")
 
 
-def let_go_of_every_recorded_name(conn) -> None:
-    for name in _A_RECORDED_NAME_STAYS:
-        conn.execute(f"DROP TRIGGER IF EXISTS {name}")
-
-
 def keep_a_day_another_site_gave_a_day(conn) -> None:
     made_elsewhere = ", ".join(f"'{source}'" for source in sorted(MADE_ELSEWHERE))
     conn.execute(

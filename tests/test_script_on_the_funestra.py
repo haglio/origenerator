@@ -5,10 +5,9 @@ import os
 from app_support.osr2_hold import PARK, RESUME
 
 from origenerator import script_on_the_funestra
-from origenerator.funscript import funscript_path_for
-from origenerator.output_places import OutputPlaces
 from origenerator.script_on_the_funestra import DriveScripts, ScriptOnTheFunestra, drive_script
-from tests.funscript_files import write_funscript
+from tests.funscript_files import script_a_video, write_funscript
+from tests.library_items import item_place
 
 
 class FakePlayer:
@@ -175,14 +174,9 @@ def test_a_room_frozen_with_nothing_driving_tells_nobody():
     assert asked == []
 
 
-def _scripted(monkeypatch, tmp_path, name="video one.mp4", actions=ACTIONS):
-    places = OutputPlaces.in_one_folder(tmp_path)
-    monkeypatch.setattr(script_on_the_funestra, "OUTPUT_PLACES", places)
-    video = tmp_path / "video" / name
-    script = funscript_path_for(video, places=places)
-    script.parent.mkdir(parents=True, exist_ok=True)
-    write_funscript(script, actions)
-    return str(video), script
+def _scripted(tmp_path, name="video one.mp4"):
+    video = item_place(tmp_path, "originals", name)
+    return str(video), script_a_video(video, ACTIONS)
 
 
 LONG_AFTER_ANY_STAMP_NS = 2**62
@@ -198,17 +192,17 @@ def _counting_reads(kept: int = 4):
     return DriveScripts(read=reading, kept=kept, now_ns=lambda: LONG_AFTER_ANY_STAMP_NS), read
 
 
-def test_a_funscript_unchanged_since_it_was_read_is_not_read_again(monkeypatch, tmp_path):
-    video, _script = _scripted(monkeypatch, tmp_path)
+def test_a_funscript_unchanged_since_it_was_read_is_not_read_again(tmp_path):
+    video, _script = _scripted(tmp_path)
     scripts, read = _counting_reads()
 
     first, again = scripts.script_of(video), scripts.script_of(video)
 
-    assert (first, again, read) == (SCRIPT, SCRIPT, ["video one.mp4.funscript"])
+    assert (first, again, read) == (SCRIPT, SCRIPT, ["video one.funscript"])
 
 
-def test_a_funscript_written_again_is_read_again(monkeypatch, tmp_path):
-    video, script = _scripted(monkeypatch, tmp_path)
+def test_a_funscript_written_again_is_read_again(tmp_path):
+    video, script = _scripted(tmp_path)
     scripts, _read = _counting_reads()
     scripts.script_of(video)
 
@@ -220,38 +214,37 @@ def test_a_funscript_written_again_is_read_again(monkeypatch, tmp_path):
     assert scripts.script_of(video) == drive_script(rewritten)
 
 
-def test_a_funscript_read_ahead_is_not_read_again_when_its_video_comes_on(monkeypatch, tmp_path):
-    video, _script = _scripted(monkeypatch, tmp_path)
+def test_a_funscript_read_ahead_is_not_read_again_when_its_video_comes_on(tmp_path):
+    video, _script = _scripted(tmp_path)
     scripts, read = _counting_reads()
 
     scripts.keep(scripts.read_ahead(video))
 
-    assert (scripts.script_of(video), read) == (SCRIPT, ["video one.mp4.funscript"])
+    assert (scripts.script_of(video), read) == (SCRIPT, ["video one.funscript"])
 
 
-def test_a_video_with_no_funscript_is_read_as_none_and_kept_as_nothing(monkeypatch, tmp_path):
-    monkeypatch.setattr(script_on_the_funestra, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path))
+def test_a_video_with_no_funscript_is_read_as_none_and_kept_as_nothing(tmp_path):
     scripts, read = _counting_reads()
 
-    scripts.keep(scripts.read_ahead(str(tmp_path / "video" / "unscripted.mp4")))
+    scripts.keep(scripts.read_ahead(str(item_place(tmp_path, "originals", "unscripted.mp4"))))
 
-    assert (scripts.script_of(str(tmp_path / "video" / "unscripted.mp4")), read) == (None, [])
+    assert (scripts.script_of(str(item_place(tmp_path, "originals", "unscripted.mp4"))), read) == (None, [])
 
 
-def test_only_the_last_few_funscripts_read_are_kept(monkeypatch, tmp_path):
-    videos = [_scripted(monkeypatch, tmp_path, f"video {n}.mp4")[0] for n in range(3)]
+def test_only_the_last_few_funscripts_read_are_kept(tmp_path):
+    videos = [_scripted(tmp_path, f"video {n}.mp4")[0] for n in range(3)]
     scripts, read = _counting_reads(kept=2)
 
     for video in [*videos, videos[0]]:
         scripts.script_of(video)
 
-    assert read == ["video 0.mp4.funscript", "video 1.mp4.funscript", "video 2.mp4.funscript",
-                    "video 0.mp4.funscript"]
+    assert read == ["video 0.funscript", "video 1.funscript", "video 2.funscript",
+                    "video 0.funscript"]
 
 
-def test_a_funscript_already_kept_is_not_read_ahead_again(monkeypatch, tmp_path):
-    video, _script = _scripted(monkeypatch, tmp_path)
+def test_a_funscript_already_kept_is_not_read_ahead_again(tmp_path):
+    video, _script = _scripted(tmp_path)
     scripts, read = _counting_reads()
     scripts.script_of(video)
 
-    assert (scripts.read_ahead(video), read) == (None, ["video one.mp4.funscript"])
+    assert (scripts.read_ahead(video), read) == (None, ["video one.funscript"])

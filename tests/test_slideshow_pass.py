@@ -2,11 +2,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from origenerator.gui import slideshow_pass
 from origenerator.gui.slideshow_pass import playlist_item, rotated_onto
 from origenerator.media import MediaType
-from origenerator.output_places import OutputPlaces
-from tests.funscript_files import back_and_forth_actions, write_funscript
+from tests.funscript_files import script_a_video
+from tests.library_items import item_place
 
 
 @dataclass
@@ -34,14 +33,8 @@ def test_a_pass_with_nothing_on_screen_or_without_the_slide_on_screen_is_left_al
     assert rotated_onto(items, _Slide(None)) is items
 
 
-def test_an_upscale_another_site_made_plays_with_the_script_filed_for_it_in_the_library(
-        tmp_path, monkeypatch):
-    library = tmp_path / "videos" / "videos"
-    upscale = library / "kino" / "2D" / "AI" / "landscape" / "example_site" / "video_one_topaz.mp4"
-    script = tmp_path / "videos" / "scripts" / "scripts" / "kino" / "2D" / "AI" / "landscape" / (
-        "example_site/video_one_topaz.funscript")
-    write_funscript(script, back_and_forth_actions(2.0, hz=1.0))
-    monkeypatch.setattr(slideshow_pass, "OUTPUT_PLACES",
-                        OutputPlaces.in_one_folder(tmp_path / "output", library=library))
+def test_an_enhanced_video_from_a_site_plays_with_the_script_of_its_item(tmp_path):
+    enhanced = item_place(tmp_path, "enhanced", "video one_topaz.mp4", category="external_site")
+    script = script_a_video(enhanced)
 
-    assert playlist_item(upscale, MediaType.VIDEO).funscript == script
+    assert playlist_item(enhanced, MediaType.VIDEO).funscript == script

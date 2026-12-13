@@ -25,9 +25,8 @@ from shared_ui.message_shape import (
 )
 from shared_ui.testing import appending_to
 
-from origenerator import fun_time_mode, script_on_the_funestra
+from origenerator import fun_time_mode
 from origenerator.fun_time_mode import FunestraChannel
-from origenerator.funscript import funscript_path_for
 from origenerator.gui import frame_files, funestra_slideshow, slideshow_pass
 from origenerator.gui.frame_files import FrameFiles
 from origenerator.gui.funestra_slideshow import (
@@ -44,10 +43,10 @@ from origenerator.gui.slideshow_clip_seconds import DEFAULT_S, SlideshowClipSeco
 from origenerator.gui.slideshow_hud import slideshow_hud_model
 from origenerator.gui.slideshow_wiring import HudFacts, SlideshowActions
 from origenerator.one_look import one_look
-from origenerator.output_places import OutputPlaces
 from origenerator.slideshow import Slide, SlideshowFilters, SlideshowState, in_order
 from origenerator.slideshow_buttons import LOCK_ON_LED_BY_THE_SESSION, answer
-from tests.funscript_files import back_and_forth_actions, write_funscript
+from tests.funscript_files import script_a_video
+from tests.library_items import item_place
 from tests.slideshow_support import (
     deleting_through_the_gallery,
     slides_named,
@@ -313,34 +312,30 @@ def test_a_slideshow_hands_the_funestra_the_pass_it_is_to_play(qtbot, tmp_path):
     assert played == ["one.png", "two.png", "three.png"]
 
 
-def _scripted(monkeypatch, tmp_path, *videos: str) -> dict[str, Path]:
-    output = tmp_path / "output"
-    monkeypatch.setattr(slideshow_pass, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
-    scripts = {}
-    for video in videos:
-        script = funscript_path_for(video, places=OutputPlaces.in_one_folder(output))
-        script.parent.mkdir(parents=True, exist_ok=True)
-        script.write_text("{}", encoding="utf-8")
-        scripts[video] = script
-    return scripts
+def _in_the_library(tmp_path, name: str) -> str:
+    return str(item_place(tmp_path / "library", "originals", name))
 
 
-def test_a_clip_is_handed_over_with_the_script_the_funestra_drives_the_osr2_by(
-        qtbot, tmp_path, monkeypatch):
-    scripts = _scripted(monkeypatch, tmp_path, "clip.mp4")
-    items = [("one.png", "image", "id-1"), ("clip.mp4", "video", "id-2"),
-             ("bare.mp4", "video", "id-3")]
+def _a_scripted_video(tmp_path) -> tuple[str, Path]:
+    video = _in_the_library(tmp_path, "clip.mp4")
+    return video, script_a_video(Path(video))
+
+
+def test_a_clip_is_handed_over_with_the_script_the_funestra_drives_the_osr2_by(qtbot, tmp_path):
+    video, script = _a_scripted_video(tmp_path)
+    items = [("one.png", "image", "id-1"), (video, "video", "id-2"),
+             (_in_the_library(tmp_path, "bare.mp4"), "video", "id-3")]
 
     slideshow = _slideshow(qtbot, tmp_path, items=items)
 
     handed = [item.funscript for item in read_playlist(slideshow.channel.playlist)]
-    assert handed == [None, scripts["clip.mp4"], None]
+    assert handed == [None, script, None]
 
 
 def test_a_slideshow_opened_in_one_look_finds_its_videos_scripts_by_listing_their_folders(
         qtbot, tmp_path, monkeypatch):
-    scripts = _scripted(monkeypatch, tmp_path, "clip.mp4")
-    items = [("clip.mp4", "video", "id-1"), ("bare.mp4", "video", "id-2")]
+    video, script = _a_scripted_video(tmp_path)
+    items = [(video, "video", "id-1"), (_in_the_library(tmp_path, "bare.mp4"), "video", "id-2")]
     is_file = Path.is_file
 
     def refused(path):
@@ -353,14 +348,14 @@ def test_a_slideshow_opened_in_one_look_finds_its_videos_scripts_by_listing_thei
         slideshow = _slideshow(qtbot, tmp_path, items=items)
 
     handed = [item.funscript for item in read_playlist(slideshow.channel.playlist)]
-    assert handed == [scripts["clip.mp4"], None]
+    assert handed == [script, None]
 
 
 def test_every_later_hand_over_finds_its_videos_scripts_by_listing_their_folders(
         qtbot, tmp_path, monkeypatch):
-    scripts = _scripted(monkeypatch, tmp_path, "clip.mp4")
-    items = [("clip.mp4", "video", "id-1"), ("bare.mp4", "video", "id-2"),
-             ("more.mp4", "video", "id-3")]
+    video, script = _a_scripted_video(tmp_path)
+    items = [(video, "video", "id-1"), (_in_the_library(tmp_path, "bare.mp4"), "video", "id-2"),
+             (_in_the_library(tmp_path, "more.mp4"), "video", "id-3")]
     slideshow = _slideshow(qtbot, tmp_path, items=items)
     is_file = Path.is_file
 
@@ -374,13 +369,13 @@ def test_every_later_hand_over_finds_its_videos_scripts_by_listing_their_folders
         slideshow.play(Playing(items, shuffle=in_order))
 
     handed = [item.funscript for item in read_playlist(slideshow.channel.playlist)]
-    assert handed == [scripts["clip.mp4"], None, None]
+    assert handed == [script, None, None]
 
 
 def test_a_hand_over_looks_for_its_videos_scripts_where_the_list_is_written(
         qtbot, tmp_path, monkeypatch):
-    scripts = _scripted(monkeypatch, tmp_path, "clip.mp4")
-    items = [("one.png", "image", "id-1"), ("clip.mp4", "video", "id-2"),
+    video, script = _a_scripted_video(tmp_path)
+    items = [("one.png", "image", "id-1"), (video, "video", "id-2"),
              ("bare.mp4", "video", "id-3")]
     held_back = []
     monkeypatch.setattr(funestra_slideshow, "run_off_thread",
@@ -388,7 +383,7 @@ def test_a_hand_over_looks_for_its_videos_scripts_where_the_list_is_written(
     looked = []
     look = slideshow_pass.funscript_of
     monkeypatch.setattr(slideshow_pass, "funscript_of",
-                        lambda path, **kwargs: looked.append(Path(path).name) or look(path, **kwargs))
+                        lambda path: looked.append(Path(path).name) or look(path))
 
     _slideshow(qtbot, tmp_path, items=items)
     looked_on_the_window = list(looked)
@@ -400,23 +395,21 @@ def test_a_hand_over_looks_for_its_videos_scripts_where_the_list_is_written(
         "looking up every video's funscript on disk at each hand over held the window "
         "0.6 to 1.9 s with a slideshow of thousands of items")
     assert [item.funscript for item in read_playlist(_channel(tmp_path).playlist)] == [
-        None, scripts["clip.mp4"], None]
+        None, script, None]
 
 
-def test_a_funscript_that_appears_or_goes_is_handed_over_as_it_now_is(
-        qtbot, tmp_path, monkeypatch):
-    _scripted(monkeypatch, tmp_path)
-    items = [("clip.mp4", "video", "id-1"), ("more.mp4", "video", "id-2")]
+def test_a_funscript_that_appears_or_goes_is_handed_over_as_it_now_is(qtbot, tmp_path):
+    items = [(_in_the_library(tmp_path, "clip.mp4"), "video", "id-1"), ("more.mp4", "video", "id-2")]
     slideshow = _slideshow(qtbot, tmp_path, items=items)
-    scripts = _scripted(monkeypatch, tmp_path, "clip.mp4")
+    _video, script = _a_scripted_video(tmp_path)
 
     slideshow.play(Playing(items, shuffle=in_order))
     appeared = [item.funscript for item in read_playlist(slideshow.channel.playlist)]
-    scripts["clip.mp4"].unlink()
+    script.unlink()
     slideshow.play(Playing(items, shuffle=in_order))
     gone = [item.funscript for item in read_playlist(slideshow.channel.playlist)]
 
-    assert (appeared, gone) == ([scripts["clip.mp4"], None], [None, None])
+    assert (appeared, gone) == ([script, None], [None, None])
 
 
 def test_a_video_the_session_s_funestra_plays_is_none_on_this_app_s_own_screen(qtbot, tmp_path):
@@ -425,13 +418,9 @@ def test_a_video_the_session_s_funestra_plays_is_none_on_this_app_s_own_screen(q
     assert slideshow.video_on_screen() is None
 
 
-def test_the_osr2_follows_nothing_on_a_session_s_funestra(qtbot, tmp_path, monkeypatch):
-    places = OutputPlaces.in_one_folder(tmp_path / "output")
-    monkeypatch.setattr(script_on_the_funestra, "OUTPUT_PLACES", places)
-    script = funscript_path_for("clip.mp4", places=places)
-    script.parent.mkdir(parents=True)
-    write_funscript(script, back_and_forth_actions(2.0, hz=1.0))
-    slideshow = _slideshow(qtbot, tmp_path, items=[("clip.mp4", "video", "id-1")])
+def test_the_osr2_follows_nothing_on_a_session_s_funestra(qtbot, tmp_path):
+    video, _script = _a_scripted_video(tmp_path)
+    slideshow = _slideshow(qtbot, tmp_path, items=[(video, "video", "id-1")])
 
     assert slideshow.osr2_drive_target() is None, (
         "on a session's Funestra the OSR2 is the Main Funestra's, so this app's switch drives nothing")
@@ -1736,19 +1725,18 @@ class TestVersions:
         assert "one.png" not in played
         assert _sent(slideshow)[-1] == "NEXT_VERSION one_1.png|one_base.png"
 
-    def test_a_videos_other_version_is_handed_over_with_its_own_script(
-            self, qtbot, tmp_path, monkeypatch):
-        scripts = _scripted(monkeypatch, tmp_path, "clip.mp4")
+    def test_a_videos_other_version_is_handed_over_with_its_own_script(self, qtbot, tmp_path):
+        video, script = _a_scripted_video(tmp_path)
         slideshow = _slideshow(qtbot, tmp_path, items=[("clip_evolved.mp4", "video", "id-1")])
         _says(slideshow, video="clip_evolved.mp4")
         slideshow.tick()
         _sent(slideshow)
         slideshow.set_versions({"clip_evolved.mp4": [("clip_evolved.mp4", "video", "Evolved"),
-                                                   ("clip.mp4", "video", "Original")]})
+                                                   (video, "video", "Original")]})
 
         slideshow.slideshow_step_version(1)
 
-        assert _sent(slideshow)[-1] == f"NEXT_VERSION clip_evolved.mp4|clip.mp4\t{scripts['clip.mp4']}"
+        assert _sent(slideshow)[-1] == f"NEXT_VERSION clip_evolved.mp4|{video}\t{script}"
 
     def test_stepping_on_and_back_hands_the_funestra_the_same_versions_each_way(
             self, qtbot, tmp_path):
@@ -3108,19 +3096,18 @@ def test_a_ready_opening_hands_over_its_scripts_without_looking_on_disk(
         "clip.mp4": script, "other.mp4": None}
 
 
-def test_after_opening_a_slideshow_looks_on_disk_for_a_script_again(
-        qtbot, tmp_path, monkeypatch):
-    items = [("clip.mp4", "video", "id-1")]
+def test_after_opening_a_slideshow_looks_on_disk_for_a_script_again(qtbot, tmp_path):
+    items = [(_in_the_library(tmp_path, "clip.mp4"), "video", "id-1")]
     slideshow = FunestraSlideshow(
-        Playing(items, opening=_ready_opening(items, scripts={"clip.mp4": None})),
+        Playing(items, opening=_ready_opening(items, scripts={items[0][0]: None})),
         _seat(tmp_path))
     stop_the_poll_to_tick_by_hand(slideshow)
-    scripts = _scripted(monkeypatch, tmp_path, "clip.mp4")
+    _video, script = _a_scripted_video(tmp_path)
 
     qtbot.waitUntil(lambda: not slideshow._scripts_on_opening)
     slideshow.play(Playing(items))
 
-    assert read_playlist(slideshow.channel.playlist)[0].funscript == scripts["clip.mp4"]
+    assert read_playlist(slideshow.channel.playlist)[0].funscript == script
 
 
 def test_a_ready_opening_leads_with_the_slide_whose_map_it_already_has(qtbot, tmp_path):

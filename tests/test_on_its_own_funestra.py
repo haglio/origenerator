@@ -50,7 +50,8 @@ from origenerator.gui.slideshow_clip_seconds import SlideshowClipSeconds
 from origenerator.gui.slideshow_wiring import HudFacts, SlideshowActions
 from origenerator.script_on_the_funestra import DriveScripts
 from origenerator.slideshow import LIVE, Slide, SlideshowFilters, in_order
-from tests.funscript_files import back_and_forth_actions, write_funscript
+from tests.funscript_files import script_a_video
+from tests.library_items import item_place
 from tests.marked_words import words
 from tests.motion_doubles import FakeMotion
 from tests.own_funestra_support import VIEWPORT, EachTime
@@ -2090,9 +2091,8 @@ def test_it_plays_audio_unlike_the_muted_inline_preview(qtbot):
 
 
 def test_a_scripted_clip_hands_its_motion_to_the_hud(qtbot, tmp_path):
-    vid = tmp_path / "c.mp4"
-    write_funscript(vid.with_suffix(".funscript"),
-                    back_and_forth_actions(2.0, hz=1.0))
+    vid = item_place(tmp_path, "originals", "c.mp4")
+    script_a_video(vid)
     view = _view(qtbot, [(str(vid), "video")])
     assert view.funestra.playback.has_funscript
 
@@ -2118,9 +2118,8 @@ def test_releasing_another_file_leaves_the_slideshow_alone(qtbot, tmp_path):
 
 
 def test_osr2_drive_target_bundles_the_scripted_video(qtbot, tmp_path):
-    vid = tmp_path / "c.mp4"
-    write_funscript(vid.with_suffix(".funscript"),
-                    back_and_forth_actions(2.0, hz=1.0))
+    vid = item_place(tmp_path, "originals", "c.mp4")
+    script_a_video(vid)
     view = _standalone([(str(vid), "video")], shuffle=lambda order: None)
 
     target = view.slideshow.osr2_drive_target()
@@ -2134,9 +2133,9 @@ def test_osr2_drive_target_bundles_the_scripted_video(qtbot, tmp_path):
 
 
 def test_the_next_video_s_funscript_is_read_before_it_comes_on(qtbot, tmp_path, monkeypatch):
-    first, following = tmp_path / "c.mp4", tmp_path / "d.mp4"
+    first, following = (item_place(tmp_path, "originals", name) for name in ("c.mp4", "d.mp4"))
     for video in (first, following):
-        write_funscript(video.with_suffix(".funscript"), back_and_forth_actions(2.0, hz=1.0))
+        script_a_video(video)
     read = []
 
     def reading(path):

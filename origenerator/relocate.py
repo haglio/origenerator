@@ -5,7 +5,8 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 
-from origenerator.funscript import funscript_path_for
+from app_support import library_layout
+
 from origenerator.gallery.output import parse_file_list, place_of_its_own
 from origenerator.output_places import OutputPlaces
 
@@ -25,16 +26,14 @@ def _followed(files: list, index: dict[str, set[str]], places: OutputPlaces) -> 
         if len(holders) != 1 or was in holders:
             continue
         record["subfolder"] = next(iter(holders))
-        _move_script(places.folder(was) / name, places.folder(record["subfolder"]) / name,
-                     places)
+        _move_script(places.folder(was) / name, places.folder(record["subfolder"]) / name)
         moved += 1
     return moved
 
 
-def _move_script(was: Path, now: Path, places: OutputPlaces) -> None:
-    script = funscript_path_for(was, places=places)
-    destination = funscript_path_for(now, places=places)
-    if script.is_file() and not destination.exists():
+def _move_script(was: Path, now: Path) -> None:
+    script, destination = library_layout.funscript_of(was), library_layout.funscript_of(now)
+    if script is not None and destination is not None and script.is_file() and not destination.exists():
         try:
             destination.parent.mkdir(parents=True, exist_ok=True)
             script.rename(destination)

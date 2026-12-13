@@ -15,7 +15,6 @@ from PySide6.QtMultimedia import QMediaMetaData, QMediaPlayer, QVideoFrame
 from PySide6.QtWidgets import QApplication, QWidget
 
 from origenerator.fun_time_mode import FunestraChannel
-from origenerator.funscript import funscript_path_for
 from origenerator.gui import (
     corner_buttons,
     drag_thumbnail,
@@ -33,19 +32,18 @@ from origenerator.gui.funestra_slideshow import FunestraSlideshow, Playing, Seat
 from origenerator.gui.generation_drag import GENERATION_MIME
 from origenerator.gui.viewport import Viewport
 from origenerator.media import MediaType, ShownFile
-from origenerator.output_places import OutputPlaces
 from tests.drawn_on_the_graphics_card import drawn_on_the_graphics_card
-from tests.funscript_files import back_and_forth_actions, write_funscript
+from tests.funscript_files import script_a_video
 from tests.heard_drags import HeardDrags
+from tests.library_items import item_place
 from tests.media_files import write_mp4
 from tests.slideshow_support import stop_the_poll_to_tick_by_hand
 
 
 def _scripted_video(tmp_path, name="clip.mp4"):
-    vid = tmp_path / name
-    write_funscript(vid.with_suffix(".funscript"),
-                    back_and_forth_actions(2.0, hz=1.0))
-    return vid
+    video = item_place(tmp_path, "originals", name)
+    script_a_video(video)
+    return video
 
 
 def _make_png(path):
@@ -557,20 +555,6 @@ def test_no_timeline_unless_opted_in(make_preview, tmp_path):
 def test_a_scripted_video_fills_its_timeline_with_the_motion(qtbot, tmp_path):
     w = _scrubber_preview(qtbot)
     w.show_video(_scripted_video(tmp_path))
-    assert w._scrubber._actions
-    assert not w._scrubber.isHidden()
-
-
-def test_a_script_in_the_scripts_folder_fills_the_timeline(qtbot, tmp_path, monkeypatch):
-    monkeypatch.setattr(viewport, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path))
-    vid = tmp_path / "video" / "filed.mp4"
-    vid.parent.mkdir()
-    write_funscript(funscript_path_for(vid, places=OutputPlaces.in_one_folder(tmp_path)),
-                    back_and_forth_actions(2.0, hz=1.0))
-
-    w = _scrubber_preview(qtbot)
-    w.show_video(vid)
-
     assert w._scrubber._actions
     assert not w._scrubber.isHidden()
 

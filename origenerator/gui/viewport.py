@@ -29,7 +29,6 @@ from shared_ui.message_shape import MESSAGE_PAD_H, MESSAGE_PAD_V, MESSAGE_RADIUS
 from shared_ui.palette import BLACK, WHITE, as_hex, as_rgba
 
 from origenerator import crash_notes
-from origenerator.config import OUTPUT_PLACES
 from origenerator.funscript import funscript_of
 from origenerator.gui import omnipause
 from origenerator.gui.combination_view import CombinationView
@@ -479,7 +478,7 @@ class Viewport(QWidget):
     def _show_scrubber(self, video_path) -> None:
         if self._scrubber is None:
             return
-        actions = (read_actions(funscript_of(video_path, places=OUTPUT_PLACES))
+        actions = (read_actions(funscript_of(video_path))
                    if video_path else [])
         self._scrubber.set_actions(actions)
         self._scrubber.set_position(self._player.position())

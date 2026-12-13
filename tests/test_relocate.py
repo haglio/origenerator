@@ -6,12 +6,13 @@ from pathlib import Path
 from app_support.funscript import read_actions
 
 from origenerator.db import Database, NewGeneration
-from origenerator.funscript import funscript_of, funscript_path_for
+from origenerator.funscript import funscript_of
 from origenerator.gallery import output_file_path, resolve_preview
 from origenerator.importer import import_comfyui_output
 from origenerator.output_places import OutputPlaces
 from origenerator.relocate import relocate_moved_outputs
-from tests.funscript_files import back_and_forth_actions, write_funscript
+from tests.funscript_files import back_and_forth_actions, script_a_video
+from tests.library_items import item_place, library_places
 
 
 def _library(tmp_path, rows):
@@ -172,52 +173,44 @@ def test_a_followed_row_previews_again(tmp_path):
         output_dir / "video" / "clip.mp4", "video")
 
 
+def _a_scripted_video_moved_to_another_folder(tmp_path):
+    places = library_places(tmp_path)
+    was, now = (item_place(tmp_path / "library", "originals", "wan22_i2v_00001_.mp4", subcategory=folder)
+                for folder in ("example_workflow", "tidied"))
+    db, _output_dir = _library(tmp_path, {"a": [_file(was.name, places.subfolder_of(was.parent))]})
+    script_a_video(was)
+    now.parent.mkdir(parents=True)
+    now.write_bytes(b"mp4")
+    return db, places, now
+
+
 def test_a_moved_videos_script_moves_with_it(tmp_path):
-    db, output_dir = _library(tmp_path, {"a": [_file("wan22_i2v_00001_.mp4", "video")]})
-    was = output_dir / "video" / "wan22_i2v_00001_.mp4"
-    write_funscript(funscript_path_for(was, places=OutputPlaces.in_one_folder(output_dir)),
-                    back_and_forth_actions(2.0, hz=1.0))
-    moved = output_dir / "tidied" / "wan22_i2v_00001_.mp4"
-    moved.parent.mkdir()
-    moved.write_bytes(b"mp4")
+    db, places, moved = _a_scripted_video_moved_to_another_folder(tmp_path)
 
-    relocate_moved_outputs(db, OutputPlaces.in_one_folder(output_dir))
+    relocate_moved_outputs(db, places)
 
-    assert read_actions(funscript_of(moved, places=OutputPlaces.in_one_folder(output_dir))) == back_and_forth_actions(
-        2.0, hz=1.0)
+    assert read_actions(funscript_of(moved)) == back_and_forth_actions(2.0, hz=1.0)
 
 
 def test_a_script_already_where_a_video_went_is_left_as_it_is(tmp_path):
-    db, output_dir = _library(tmp_path, {"a": [_file("wan22_i2v_00001_.mp4", "video")]})
-    write_funscript(funscript_path_for(output_dir / "video" / "wan22_i2v_00001_.mp4",
-                                       places=OutputPlaces.in_one_folder(output_dir)),
-                    back_and_forth_actions(2.0, hz=1.0))
-    moved = output_dir / "tidied" / "wan22_i2v_00001_.mp4"
-    moved.parent.mkdir()
-    moved.write_bytes(b"mp4")
-    already = funscript_path_for(moved, places=OutputPlaces.in_one_folder(output_dir))
-    write_funscript(already, back_and_forth_actions(5.0, hz=1.0))
+    db, places, moved = _a_scripted_video_moved_to_another_folder(tmp_path)
+    already = script_a_video(moved, back_and_forth_actions(5.0, hz=1.0))
 
-    assert relocate_moved_outputs(db, OutputPlaces.in_one_folder(output_dir)) == 1
+    assert relocate_moved_outputs(db, places) == 1
 
     assert read_actions(already) == back_and_forth_actions(5.0, hz=1.0)
 
 
 def test_a_script_that_will_not_move_leaves_its_video_followed(tmp_path, monkeypatch):
-    db, output_dir = _library(tmp_path, {"a": [_file("wan22_i2v_00001_.mp4", "video")]})
-    write_funscript(funscript_path_for(output_dir / "video" / "wan22_i2v_00001_.mp4",
-                                       places=OutputPlaces.in_one_folder(output_dir)),
-                    back_and_forth_actions(2.0, hz=1.0))
-    (output_dir / "tidied").mkdir()
-    (output_dir / "tidied" / "wan22_i2v_00001_.mp4").write_bytes(b"mp4")
+    db, places, moved = _a_scripted_video_moved_to_another_folder(tmp_path)
 
     def held_open(self, target):
         raise PermissionError("in use by another process")
 
     monkeypatch.setattr(Path, "rename", held_open)
 
-    assert relocate_moved_outputs(db, OutputPlaces.in_one_folder(output_dir)) == 1
-    assert _files(db, "a")[0]["subfolder"] == "tidied"
+    assert relocate_moved_outputs(db, places) == 1
+    assert _files(db, "a")[0]["subfolder"] == places.subfolder_of(moved.parent)
 
 
 def test_a_video_kept_in_the_library_is_not_followed(tmp_path):

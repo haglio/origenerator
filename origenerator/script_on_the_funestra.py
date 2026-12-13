@@ -13,7 +13,6 @@ from app_support.written_file import Look, ReadEachWhenChanged
 from funestra.funscript import Funscript
 from funestra.robot_hand import FULL_INTENSITY
 
-from origenerator.config import OUTPUT_PLACES
 from origenerator.funscript import funscript_of
 from origenerator.osr2 import SHARED_STATE_DIR
 
@@ -62,7 +61,7 @@ class DriveScripts:
 
 
 def _script_path_of(video_path) -> Path | None:
-    return funscript_of(video_path, places=OUTPUT_PLACES)
+    return funscript_of(video_path)
 
 
 SCRIPTS = DriveScripts()

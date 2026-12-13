@@ -36,6 +36,10 @@ class TrashStore(Store):
             ).fetchall()
             return [trashed for r in rows if _of_a_known_source(trashed := _trashed_record(r))]
 
+    def prompt_ids(self) -> set[str]:
+        with self._connect() as conn:
+            return {prompt_id for (prompt_id,) in conn.execute("SELECT prompt_id FROM deletions")}
+
     def get_trashed(self, prompt_id: str) -> dict | None:
         with self._connect() as conn:
             record = conn.execute(

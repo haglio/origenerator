@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import subprocess as sp
-from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -23,7 +21,6 @@ from origenerator.importer import (
     backfill_shared_thumbnails,
     import_comfyui_output,
     merge_video_sidecar_rows,
-    name_start_images_by_their_library_places,
 )
 from origenerator.output_places import OutputPlaces
 from origenerator.thumbnail import animated_thumbnail_path
@@ -36,6 +33,10 @@ def _make_png_with_metadata(path, prompt_data, size=(64, 64)):
     pnginfo = PngInfo()
     pnginfo.add_text("prompt", json.dumps(prompt_data))
     img.save(path, pnginfo=pnginfo)
+
+
+def _metadata_read_from(path: Path) -> dict:
+    return imp._extract_metadata(path, imp.graph_in_file(path, path.suffix))
 
 
 def test_import_png_extracts_metadata(tmp_path):
@@ -472,7 +473,7 @@ def test_extract_metadata_from_video_recovers_prompts_image_dims(tmp_path, monke
             "width": 768, "height": 512, "length": 81}},
     }
     monkeypatch.setattr(imp, "_video_prompt_graph", lambda p: graph)
-    meta = imp._extract_metadata(tmp_path / "wan22_i2v_555_00001_.mp4", ".mp4")
+    meta = _metadata_read_from(tmp_path / "wan22_i2v_555_00001_.mp4")
     assert meta["positive_prompt"] == "a serene lake"
     assert meta["negative_prompt"] == "blurry"
     assert meta["seed"] == 555
@@ -509,7 +510,7 @@ def test_a_plain_samplers_seed_stands_over_a_later_sampler_that_adds_no_noise(tm
     }
     monkeypatch.setattr(imp, "_video_prompt_graph", lambda p: graph)
 
-    meta = imp._extract_metadata(tmp_path / "flf2v_loop_00001_.mp4", ".mp4")
+    meta = _metadata_read_from(tmp_path / "flf2v_loop_00001_.mp4")
 
     assert meta["seed"] == 77
 
@@ -524,7 +525,7 @@ def test_extract_metadata_keeps_the_seed_that_added_noise_as_the_videos_seed(tmp
     }
     monkeypatch.setattr(imp, "_video_prompt_graph", lambda p: graph)
 
-    meta = imp._extract_metadata(tmp_path / "flf2v_loop_00001_.mp4", ".mp4")
+    meta = _metadata_read_from(tmp_path / "flf2v_loop_00001_.mp4")
 
     assert meta["params"]["noise_seed"] == 555
 
@@ -537,7 +538,7 @@ def test_extract_metadata_reads_a_videos_sound_settings(tmp_path, monkeypatch):
     }
     monkeypatch.setattr(imp, "_video_prompt_graph", lambda p: graph)
 
-    meta = imp._extract_metadata(tmp_path / "wan22_i2v_00001_.mp4", ".mp4")
+    meta = _metadata_read_from(tmp_path / "wan22_i2v_00001_.mp4")
 
     assert {key: meta["params"][key] for key in _AUDIO_PARAMS} == _AUDIO_PARAMS
     assert meta["params"]["steps"] == 8
@@ -564,7 +565,7 @@ def test_extract_metadata_reads_high_low_unet_and_lora_from_graph(tmp_path, monk
                "inputs": {"model": ["9", 0], "add_noise": "disable"}},
     }
     monkeypatch.setattr(imp, "_video_prompt_graph", lambda p: graph)
-    meta = imp._extract_metadata(tmp_path / "wan22_i2v_00001_.mp4", ".mp4")
+    meta = _metadata_read_from(tmp_path / "wan22_i2v_00001_.mp4")
 
     assert meta["workflow_name"] == "wan22_i2v"
     assert meta["params"]["unet_high"] == "wan_high.safetensors"
@@ -608,7 +609,7 @@ def test_an_import_of_no_known_workflow_records_its_orientation_so_its_folder_ha
     path = tmp_path / "mystery_00001_.png"
     Image.new("RGB", (480, 832)).save(path)
 
-    meta = imp._extract_metadata(path, ".png")
+    meta = _metadata_read_from(path)
 
     assert meta["workflow_name"] == "unknown"
     assert meta["params"] == {"orientation": "portrait"}
@@ -628,7 +629,7 @@ def test_a_video_import_of_no_workflow_that_makes_videos_takes_its_orientation_f
     monkeypatch.setattr(imp.shutil, "which", lambda n: "ffprobe")
     monkeypatch.setattr(imp.subprocess, "run", fake_run)
 
-    meta = imp._extract_metadata(tmp_path / "sdxl_t2i_00001.mp4", ".mp4")
+    meta = _metadata_read_from(tmp_path / "sdxl_t2i_00001.mp4")
 
     assert meta["workflow_name"] == "unknown"
     assert meta["params"] == {"orientation": "portrait"}
@@ -1108,7 +1109,7 @@ def test_extract_metadata_identifies_flux_t2i_upscaled_from_graph(tmp_path):
                "inputs": {"filename_prefix": "image/flux_t2i_upscaled"}},
     }
     _make_png_with_metadata(tmp_path / "renamed_flux.png", graph)
-    meta = imp._extract_metadata(tmp_path / "renamed_flux.png", ".png")
+    meta = _metadata_read_from(tmp_path / "renamed_flux.png")
 
     assert meta["workflow_name"] == "flux_t2i_upscaled"
     assert meta["positive_prompt"] == "a portrait"
@@ -1123,7 +1124,7 @@ def test_an_sdxl_image_whose_prompts_were_read_in_boxes_re_imports_in_its_boxes(
                                         negative_prompt=f"blurry{BOX_BREAK}dim"))
     _make_png_with_metadata(tmp_path / "renamed.png", graph)
 
-    meta = imp._extract_metadata(tmp_path / "renamed.png", ".png")
+    meta = _metadata_read_from(tmp_path / "renamed.png")
 
     assert (meta["positive_prompt"], meta["negative_prompt"]) == (
         f"a harbor{BOX_BREAK}at dawn", f"blurry{BOX_BREAK}dim")
@@ -1135,7 +1136,7 @@ def test_a_krea2_images_own_graph_re_imports_as_krea2(tmp_path):
                                       seed=4242, unet="a_krea2_model.safetensors"))
     _make_png_with_metadata(tmp_path / "renamed.png", graph)
 
-    meta = imp._extract_metadata(tmp_path / "renamed.png", ".png")
+    meta = _metadata_read_from(tmp_path / "renamed.png")
 
     assert meta["workflow_name"] == "krea2_t2i"
     assert meta["positive_prompt"] == "a harbor at dawn"
@@ -1250,7 +1251,7 @@ def test_extract_metadata_identifies_wan22_t2i_from_graph(tmp_path):
         "116": {"class_type": "SaveImage", "inputs": {"filename_prefix": "image/wan22_t2i"}},
     }
     _make_png_with_metadata(tmp_path / "renamed_99.png", graph)
-    meta = imp._extract_metadata(tmp_path / "renamed_99.png", ".png")
+    meta = _metadata_read_from(tmp_path / "renamed_99.png")
 
     assert meta["workflow_name"] == "wan22_t2i"
     assert meta["positive_prompt"] == "a kitten"
@@ -1265,7 +1266,7 @@ def test_extract_metadata_reads_the_base_sampler_not_the_enhance_pass(tmp_path):
         steps=50, enhance=True, enhance_steps=20, enhance_denoise=0.3,
     ))
     _make_png_with_metadata(tmp_path / "sdxl_t2i_00001_.png", graph)
-    meta = imp._extract_metadata(tmp_path / "sdxl_t2i_00001_.png", ".png")
+    meta = _metadata_read_from(tmp_path / "sdxl_t2i_00001_.png")
 
     assert meta["workflow_name"] == "sdxl_t2i"
     assert meta["positive_prompt"] == "a harbor at dawn"
@@ -1280,7 +1281,7 @@ def test_an_image_this_app_made_re_imports_at_the_size_it_was_made(tmp_path):
     path = tmp_path / "sdxl_t2i_00001_.png"
     _make_png_with_metadata(path, wf.build_api_payload(portrait))
 
-    params = imp._extract_metadata(path, ".png")["params"]
+    params = _metadata_read_from(path)["params"]
 
     assert (params["width"], params["height"]) == (720, 1280)
 
@@ -1291,7 +1292,7 @@ def test_an_image_this_app_made_re_imports_with_what_it_was_told_to_avoid(tmp_pa
     path = tmp_path / "sdxl_t2i_00001_.png"
     _make_png_with_metadata(path, wf.build_api_payload(made_with))
 
-    meta = imp._extract_metadata(path, ".png")
+    meta = _metadata_read_from(path)
 
     assert (meta["positive_prompt"], meta["negative_prompt"]) == ("a lighthouse", "fog")
 
@@ -1308,7 +1309,7 @@ def test_the_prompts_wired_to_the_sampler_beat_a_title_left_on_an_unused_one(tmp
     path = tmp_path / "sdxl_t2i_00001_.png"
     _make_png_with_metadata(path, graph)
 
-    meta = imp._extract_metadata(path, ".png")
+    meta = _metadata_read_from(path)
 
     assert (meta["positive_prompt"], meta["negative_prompt"]) == ("a harbor at dawn", "fog")
 
@@ -1334,7 +1335,7 @@ def test_an_image_made_with_pose_transfer_re_imports_with_it_on(tmp_path, settin
     made = tmp_path / "posed.png"
     _make_png_with_metadata(made, _posed_sdxl_graph(**settings))
 
-    params = imp._extract_metadata(made, ".png")["params"]
+    params = _metadata_read_from(made)["params"]
 
     expected = {"pose_transfer": True, "structure_image": "standing.png", **settings}
     assert {key: params.get(key) for key in expected} == expected
@@ -1367,7 +1368,7 @@ def test_an_import_whose_graph_states_no_size_takes_the_size_of_its_own_image(tm
     path = tmp_path / "sdxl_t2i_00001_.png"
     _make_png_with_metadata(path, img2img, size=(720, 1072))
 
-    params = imp._extract_metadata(path, ".png")["params"]
+    params = _metadata_read_from(path)["params"]
 
     assert (params["width"], params["height"]) == (720, 1072)
 
@@ -1398,7 +1399,7 @@ def test_the_graphs_nodes_name_the_workflow(tmp_path, node_types, expected):
     path = tmp_path / "renamed_00001_.png"
     _make_png_with_metadata(path, _graph_of(*node_types))
 
-    assert imp._extract_metadata(path, ".png")["workflow_name"] == expected
+    assert _metadata_read_from(path)["workflow_name"] == expected
 
 
 def test_a_text_encoder_loaded_over_a_video_latent_is_not_read_as_krea_2():
@@ -1412,7 +1413,7 @@ def test_the_graph_overrules_what_the_filename_claimed(tmp_path):
     path = tmp_path / "sdxl_t2i_00001_.png"
     _make_png_with_metadata(path, _graph_of("WanImageToVideo"))
 
-    assert imp._extract_metadata(path, ".png")["workflow_name"] == "wan22_i2v", (
+    assert _metadata_read_from(path)["workflow_name"] == "wan22_i2v", (
         "the workflow's name is stored in the row at import and never read from the file again")
 
 
@@ -1425,21 +1426,21 @@ def test_every_workflows_own_output_re_imports_as_itself(tmp_path, name):
     path = tmp_path / f"{prefix}_00001_.png"
     _make_png_with_metadata(path, workflow.build_api_payload(dict(workflow.default_params())))
 
-    assert imp._extract_metadata(path, ".png")["workflow_name"] == name
+    assert _metadata_read_from(path)["workflow_name"] == name
 
 
 def test_a_graph_that_names_nothing_leaves_the_filenames_guess_standing(tmp_path):
     path = tmp_path / "flux_t2i_upscaled_00001_.png"
     _make_png_with_metadata(path, _graph_of("SomeNodeNobodyHasHeardOf"))
 
-    assert imp._extract_metadata(path, ".png")["workflow_name"] == "flux_t2i_upscaled"
+    assert _metadata_read_from(path)["workflow_name"] == "flux_t2i_upscaled"
 
 
 def test_a_file_with_no_embedded_graph_keeps_the_filenames_guess(tmp_path):
     path = tmp_path / "wan22_t2i_00001_.png"
     Image.new("RGB", (8, 8)).save(path)
 
-    meta = imp._extract_metadata(path, ".png")
+    meta = _metadata_read_from(path)
 
     assert meta["workflow_name"] == "wan22_t2i"
     assert meta["prompt_data"] == {}
@@ -1449,7 +1450,7 @@ def test_a_file_with_no_embedded_graph_still_says_how_big_it_is(tmp_path):
     path = tmp_path / "wan22_t2i_00001_.png"
     Image.new("RGB", (832, 480)).save(path)
 
-    assert imp._extract_metadata(path, ".png")["params"] == {"width": 832, "height": 480}
+    assert _metadata_read_from(path)["params"] == {"width": 832, "height": 480}
 
 
 def test_an_imported_performance_gains_the_video_it_performed(tmp_path):
@@ -1518,65 +1519,45 @@ def test_the_thumbnail_repair_lists_the_thumbnails_folder_rather_than_asking_aft
     assert asked == []
 
 
-def _a_start_image_and_its_temp_copy(output_dir: Path) -> str:
-    start = output_dir / "image" / "start_00001_.png"
-    start.parent.mkdir(parents=True, exist_ok=True)
-    Image.new("RGB", (8, 8), (0, 90, 0)).save(start)
-    content = hashlib.sha256(start.read_bytes()).hexdigest()[:12]
-    return f"origenerator/{content}/start_00001_.png [temp]"
+def _saved_by_the_run(prompt_id: str, path: Path, start_image: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _make_png_with_metadata(path, {
+        "1": {"class_type": "LoadImage", "inputs": {"image": start_image}},
+        "2": {"class_type": "SaveImage", "inputs": {"filename_prefix": f"origenerator/{prompt_id}/image/made"}},
+    })
 
 
-def test_an_import_names_its_start_image_by_its_library_place_not_comfyuis_copy(tmp_path):
-    output_dir = tmp_path / "output"
-    copy = _a_start_image_and_its_temp_copy(output_dir)
-    _make_png_with_metadata(output_dir / "made_00001_.png",
-                            {"1": {"class_type": "LoadImage", "inputs": {"image": copy}}})
+def test_a_file_a_run_of_this_app_saved_is_never_an_item_beside_the_runs_own(tmp_path):
+    _saved_by_the_run("still being filed", tmp_path / "output" / "image" / "made_00001_.png",
+                      "origenerator/0123456789ab/start_00001_.png [temp]")
+    db = Database(tmp_path / "test.db")
+    db.insert_generation(NewGeneration(prompt_id="still being filed", workflow_name="sdxl_t2i", workflow_version="1",
+                                       params_json="{}", workflow_json="{}"))
+
+    assert import_comfyui_output(OutputPlaces.in_one_folder(tmp_path / "output"), db, tmp_path / "thumbs") == 0
+    assert [row["prompt_id"] for row in db.list_generations()] == ["still being filed"]
+
+
+def test_what_is_left_of_an_item_whose_trash_was_emptied_never_comes_back_as_an_item(tmp_path):
+    _saved_by_the_run("deleted", tmp_path / "output" / "image" / "made_00001_.png", "start_00001_.png")
+    db = Database(tmp_path / "test.db")
+    db.record_trashed("deleted", {"prompt_id": "deleted", "source": "generated"}, {"emptied": True})
+
+    assert import_comfyui_output(OutputPlaces.in_one_folder(tmp_path / "output"), db, tmp_path / "thumbs") == 0
+
+
+def test_a_run_no_record_names_still_has_what_it_saved_brought_in(tmp_path):
+    _saved_by_the_run("forgotten", tmp_path / "output" / "image" / "made_00001_.png", "start_00001_.png")
     db = Database(tmp_path / "test.db")
 
-    import_comfyui_output(OutputPlaces.in_one_folder(output_dir), db, tmp_path / "thumbs")
-
-    [made] = [r for r in db.list_generations() if r["output_files"] and "made_" in r["output_files"]]
-    assert json.loads(made["params_json"])["input_image"] == "image/start_00001_.png [output]"
+    assert import_comfyui_output(OutputPlaces.in_one_folder(tmp_path / "output"), db, tmp_path / "thumbs") == 1
 
 
-def test_items_naming_comfyuis_copy_of_a_start_image_name_its_library_place_instead(tmp_path):
-    output_dir = tmp_path / "output"
-    copy = _a_start_image_and_its_temp_copy(output_dir)
+def test_an_import_never_takes_the_copy_handed_to_comfyui_as_its_start_image(tmp_path):
+    _saved_by_the_run("forgotten", tmp_path / "output" / "image" / "made_00001_.png",
+                      "origenerator/0123456789ab/start_00001_.png [temp]")
     db = Database(tmp_path / "test.db")
-    for prompt_id, source, start in (("re-rolled", "generated", copy), ("imported", "imported", copy),
-                                     ("from a download", "imported", "origenerator/0123456789ab/x.jpg [temp]")):
-        db.insert_generation(NewGeneration(prompt_id=prompt_id, workflow_name="wan22_i2v", workflow_version="1",
-                                           params_json=json.dumps({"input_image": start, "steps": 4}), workflow_json="{}",
-                                           source=source))
-    places = OutputPlaces.in_one_folder(output_dir)
 
-    assert name_start_images_by_their_library_places(db, places) == 2
-    assert name_start_images_by_their_library_places(db, places) == 0
+    import_comfyui_output(OutputPlaces.in_one_folder(tmp_path / "output"), db, tmp_path / "thumbs")
 
-    def start_of(prompt_id):
-        return json.loads(db.get_generation(prompt_id)["params_json"])
-    assert start_of("re-rolled") == {"input_image": "image/start_00001_.png [output]", "steps": 4}
-    assert start_of("imported")["input_image"] == "image/start_00001_.png [output]"
-    assert start_of("from a download")["input_image"] == "origenerator/0123456789ab/x.jpg [temp]"
-
-
-def test_a_start_image_a_reorganized_library_files_under_its_items_is_named_there(tmp_path, monkeypatch):
-    library = tmp_path / "library"
-    kept = library / "items/enhanced/images/2D/portrait/AI/origenerator/T2I_SDXL"
-    copy = _a_start_image_and_its_temp_copy(tmp_path / "output")
-    kept.mkdir(parents=True)
-    (tmp_path / "output/image/start_00001_.png").rename(kept / "start_00001_.png")
-    db = Database(tmp_path / "test.db")
-    for prompt_id in ("one", "another"):
-        db.insert_generation(NewGeneration(prompt_id=prompt_id, workflow_name="wan22_i2v", workflow_version="1",
-                                           params_json=json.dumps({"input_image": copy}), workflow_json="{}"))
-    places = replace(OutputPlaces.in_one_folder(tmp_path / "output"), reorganized_library=library)
-    looks = []
-    listed = OutputPlaces.files
-    monkeypatch.setattr(OutputPlaces, "files", lambda self: looks.append(self) or listed(self))
-
-    assert name_start_images_by_their_library_places(db, places) == 2
-
-    assert json.loads(db.get_generation("one")["params_json"])["input_image"] == (
-        "items/enhanced/images/2D/portrait/AI/origenerator/T2I_SDXL/start_00001_.png [output]")
-    assert len(looks) == 1
+    assert "input_image" not in json.loads(db.list_generations()[0]["params_json"])

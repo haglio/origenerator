@@ -472,10 +472,13 @@ on that run's own row: a run ComfyUI finished and then forgot (it forgets every
 run when it restarts) is written down at launch from what its folder holds
 (`inflight.reconcile_in_flight`), and nothing else ever moves a run's files.
 What a run left with no row to take it -- one canceled that ComfyUI finished
-anyway -- stays where ComfyUI saved it, because the import writing a run of
-this app's down as an item of its own is how four videos lost their start
-images in October 2026: the item it made names ComfyUI's temporary copy of the
-start image. The library's upkeep (`file_what_comfyui_left`) files only what
+anyway -- stays where ComfyUI saved it, and a file already in the library whose
+graph names a run this app has a record of, deleted items' runs included, is
+passed over by the import (`library_filing.run_that_saved`). Importing such a
+file as an item of its own is how items came to name ComfyUI's temporary copy
+of their start image, October to December 2026: the graph in the file names
+the copy ComfyUI was handed, and only the run's own row names the image. So
+nothing read from a graph is ever a `[temp]` name either. The library's upkeep (`file_what_comfyui_left`) files only what
 another program left in ComfyUI's folder.
 
 That folder still holds four links from the old scheme (`image`, `video`,

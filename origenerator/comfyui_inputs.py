@@ -8,8 +8,7 @@ import os
 import shutil
 import uuid
 from collections.abc import Callable
-from functools import cached_property
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import NamedTuple
 
 from app_support.comfy_file_refs import OUTPUT_TAG, TEMP_TAG, split_annotation
@@ -50,26 +49,6 @@ def reachable(ref: str, folders: ComfyFolders) -> str:
         return ref
     copy = _copied_in(file, folders.temp / HANDED_OVER)
     return f"{copy.relative_to(folders.temp).as_posix()} {TEMP_TAG}"
-
-
-class LibraryOriginals:
-    def __init__(self, places: OutputPlaces) -> None:
-        self._places = places
-
-    @cached_property
-    def _subfolders(self) -> dict[str, set[str]]:
-        return self._places.subfolders_by_filename()
-
-    def behind(self, ref: str) -> str:
-        file, tag = split_annotation(ref)
-        parts = PurePosixPath(file or "").parts
-        if tag != TEMP_TAG or len(parts) != 3 or parts[0] != HANDED_OVER:
-            return ref
-        _, content, name = parts
-        for subfolder in sorted(self._subfolders.get(name, ())):
-            if _content_of(self._places.folder(subfolder) / name) == content:
-                return f"{PurePosixPath(subfolder) / name} {OUTPUT_TAG}"
-        return ref
 
 
 def file_named_by(ref: str | None, folders: ComfyFolders) -> Path | None:

@@ -144,10 +144,6 @@ def _backfill_import_params(library: KeptLibrary) -> int:
     return importer.backfill_import_params(library.db, library.places)
 
 
-def _name_start_images_by_their_library_places(library: KeptLibrary) -> int:
-    return importer.name_start_images_by_their_library_places(library.db, library.places)
-
-
 def _backfill_imported_video_seeds(library: KeptLibrary) -> int:
     return importer.backfill_imported_video_seeds(library.db)
 
@@ -240,9 +236,6 @@ UPKEEP = (
                failure="Workflow backfill failed: %s"),
     UpkeepPass(_backfill_import_params, "Read settings off the graph of %d imports",
                failure="Reading settings off imports failed: %s"),
-    UpkeepPass(_name_start_images_by_their_library_places,
-               "Named the library place of the start image of %d item(s) that named ComfyUI's copy",
-               failure="Naming start images by their library places failed: %s"),
     UpkeepPass(_backfill_imported_video_seeds, "Put back the seed of %d video imports",
                failure="Video-import seed repair failed: %s"),
     UpkeepPass(_fold_enhancements, "Moved %d enhancement(s) of deleted images to the Trash",

@@ -5,7 +5,7 @@ import os
 import threading
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from app_support import flick_folder, library_layout
 from app_support.video_names import stem_as_made
@@ -38,6 +38,16 @@ def _saving_under(node: dict, run: str) -> dict:
     if not isinstance(prefix, str):
         return node
     return {**node, "inputs": {**node["inputs"], "filename_prefix": f"{run}/{prefix}"}}
+
+
+def run_that_saved(graph: dict, places: OutputPlaces) -> str | None:
+    runs = places.working.relative_to(places.comfyui).parts
+    for node in graph.values():
+        prefix = node.get("inputs", {}).get("filename_prefix")
+        parts = PurePosixPath(prefix).parts if isinstance(prefix, str) else ()
+        if parts[:len(runs)] == runs and len(parts) > len(runs):
+            return parts[len(runs)]
+    return None
 
 
 def saved_in_its_run_folder(payload: dict, places: OutputPlaces, prompt_id: str) -> dict:

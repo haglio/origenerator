@@ -3453,6 +3453,18 @@ def test_a_slideshow_of_one_kinds_latest_takes_a_new_run_of_that_kind_alone(slid
     assert made[0].generating == [("v-run", b"frame")]
 
 
+def test_a_slideshow_is_told_whether_a_run_being_made_is_an_image_or_a_video(slideshows):
+    video_run = _row("v-run", workflow_name="wan22_i2v", files=())
+    director, _host, made = slideshows(db=_db_of([video_run, _row("i-run", files=())]))
+    director.open([("a.png", "image", "g1", None)])
+
+    kind_being_made = made[0].actions.kind_being_made
+
+    assert kind_being_made("v-run") == "video"
+    assert kind_being_made("i-run") == "image"
+    assert kind_being_made("no-such-run") is None
+
+
 def test_a_latest_slideshow_turns_down_a_run_asked_for_in_the_other_orientation(slideshows):
     run = _row("g-run")
     run["params_json"] = json.dumps({"width": 1024, "height": 768})

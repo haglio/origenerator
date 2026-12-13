@@ -106,6 +106,16 @@ def test_images_only_and_videos_only_keep_that_kind_of_item_alone():
     assert [item.prompt_id for item in slideshow_set.playlist.items] == ["id-2"]
 
 
+def test_a_run_being_made_joins_videos_only_when_it_is_a_video():
+    making = {"image-run": "image", "video-run": "video"}
+    slideshow_set, _dealt = _set([("two.mp4", "video", "id-2"), ("one.png", "image", "id-1")],
+                                 kind_being_made=making.get)
+    slideshow_set.set_filters(SlideshowFilters(images=False))
+
+    assert slideshow_set.join_live("image-run", b"frame") is False
+    assert slideshow_set.join_live("video-run", b"frame") is True
+
+
 def test_portrait_only_and_landscape_only_keep_items_of_that_orientation_alone():
     orientations = {"id-1": "portrait", "id-2": "landscape", "id-3": "portrait"}
     slideshow_set, _dealt = _set(orientation_of=orientations.get)

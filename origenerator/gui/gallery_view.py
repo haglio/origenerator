@@ -228,7 +228,6 @@ from origenerator.one_look import Look, a_look_in, folders_listed_in, looking_on
 from origenerator.output_places import OutputFolders
 from origenerator.prompt_tokens import boxed_as_typed
 from origenerator.radio import OrigeneratorRadio
-from origenerator.request_seed_remake import RemakesInTheQueue
 from origenerator.setting_advice import files_not_installed, made_with_files_not_installed
 from origenerator.trash import Genau, KeptBesideItsTrash, Kino, Trash
 from origenerator.voice.app_commands import AppCommand
@@ -468,7 +467,6 @@ class GalleryView(QWidget):
 
     def _build_the_queue_of_runs(self, db, client):
         self._jobs = JobQueue(db, client)
-        self._remakes = RemakesInTheQueue(db, self._jobs, client=client, places=OUTPUT_PLACES)
         self._jobs.changed.connect(self._rerender_current_leaf)
         self._jobs.changed.connect(self._reconcile_generating)
         self._jobs.preview.connect(self._on_reroll_preview)
@@ -2103,7 +2101,6 @@ class GalleryView(QWidget):
     def _after_the_running_jobs(self):
         self.combine.carry_out_the_presses_a_close_cut_off()
         self._voice.ask_again_what_a_close_cut_off()
-        self._remakes.start(run=self.off_thread)
 
     def _cancel_job(self, prompt_id: str):
         key = self._job_folder_key(self._jobs.job_for_prompt(prompt_id))
@@ -2131,8 +2128,7 @@ class GalleryView(QWidget):
         launcher = (None if self._populate.note_landed(origin=run, prompt_id=prompt_id)
                     else self.generate_pane.tab_that_launched(run))
         finished_row = self._db.get_generation(prompt_id)
-        if finished_row is None or finished_row.get("source") in (GenerationSource.EXPERIMENT,
-                                                                  GenerationSource.REMAKE):
+        if finished_row is None or finished_row.get("source") == GenerationSource.EXPERIMENT:
             self.refresh_off_the_window_thread(lambda: self._populate.note_finished(key))
             return
         folded = False

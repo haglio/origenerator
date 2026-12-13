@@ -209,16 +209,13 @@ class StandaloneGenau:
         self._tell(LOCK_ON)
         self._tell("SHUFFLE")
 
-    def _flick_on_screen(self) -> Flick | None:
-        return self._flicks.get(Path(self.heard.flick)) if self.heard.flick else None
-
     def _flip(self) -> None:
-        flick = self._flick_on_screen()
-        if flick is None:
+        prompt_id = self.prompt_id_on_screen()
+        if prompt_id is None:
             return
         flipped = not self.heard.flipped
-        self._flipped_here[flick.prompt_id] = flipped
-        self._sources.flip(flick.prompt_id, flipped)
+        self._flipped_here[prompt_id] = flipped
+        self._sources.flip(prompt_id, flipped)
 
     def _trash(self) -> None:
         prompt_id = self.prompt_id_on_screen()

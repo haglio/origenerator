@@ -15,7 +15,7 @@ import pytest
 import shiboken6
 from app_support import win32 as windows_api
 from app_support.testing import StandInWindows
-from funestra.osr2_beat import BEAT_PORTS_ENV
+from funestra.testing import the_beat_reaches_no_one
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, Signal, qInstallMessageHandler
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
@@ -716,6 +716,6 @@ def another_program():
 
 @pytest.fixture(autouse=True)
 def _every_test_hears_the_osr2_beat_on_a_port_of_its_own_and_tells_it_to_no_one(monkeypatch):
-    monkeypatch.setenv(BEAT_PORTS_ENV, '{"genau": 0, "origenerator": 0}')
+    the_beat_reaches_no_one(monkeypatch.setenv)
     yield
     let_go_of_the_beat()

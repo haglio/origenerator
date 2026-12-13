@@ -89,13 +89,13 @@ class _FakeDriver:
     def hand_over(self):
         self.stop()
 
-    def trace(self, count, seconds):
-        return ()
-
 
 class _SlideshowInFront:
     def osr2_drive_target(self):
         return None
+
+    def osr2_readout(self, hand):
+        return hand
 
 
 def _in_front_of(view):

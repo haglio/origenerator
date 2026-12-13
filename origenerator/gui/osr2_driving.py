@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from funestra.osr2_visualizer import DRIVEN_BY_ROBOT_HAND
+from funestra.osr2_visualizer import DRIVEN_BY_ROBOT_HAND, DriveHud
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QApplication
 
@@ -50,6 +50,12 @@ class Osr2Driving(QObject):
 
     def robot_hand_drives(self) -> bool:
         return self.control.source() == DRIVEN_BY_ROBOT_HAND
+
+    def readout(self, hand: DriveHud) -> DriveHud:
+        in_front = self._slideshow_in_front()
+        if in_front is None or not self.control.funscripts_on:
+            return hand
+        return in_front.osr2_readout(hand)
 
     def reconcile(self) -> None:
         if self.driver is None or self._reconciling:

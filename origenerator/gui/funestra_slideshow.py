@@ -36,6 +36,7 @@ from funestra.inclusion_pair import (
 )
 from funestra.loop_cycle import ACTION, LOCK, SEED
 from funestra.on_screen_history import OnScreenHistory
+from funestra.osr2_visualizer import DriveHud
 from funestra.playlist import PlaylistItem
 from funestra.status import STATUS_INTERVAL_S, parse_status
 from PySide6.QtCore import QObject, QTimer, Signal
@@ -910,6 +911,10 @@ class FunestraSlideshow(QObject):
         target = drive_target_for(self._video_on_screen(), player)
         self._read_the_next_script_ahead()
         return target
+
+    def osr2_readout(self, hand: DriveHud) -> DriveHud:
+        player = self.shown.player
+        return hand if player is None else player.readout(hand)
 
     @property
     def following(self):

@@ -124,14 +124,18 @@ class _HandedStraightAcross:
 
 
 class FakeProgram:
-    def __init__(self, folder: Path, wearing: Wearing = USUAL_WEARING, *, clock=NO_HOSTING.clock) -> None:
+    def __init__(self, folder: Path, wearing: Wearing = USUAL_WEARING, *, clock=NO_HOSTING.clock,
+                 off_the_loop=AtOnce) -> None:
         folder.mkdir(parents=True, exist_ok=True)
         self.wearing = wearing
+        self.off_the_loop = off_the_loop
         self._clock = clock
         self.channel = _HandedStraightAcross(self, folder)
         self.asks_file = folder / "asks.txt"
         self.paused_file = folder / "paused.txt"
         self.funestras_messages_file = folder / "funestras_messages.txt"
+        self.robot_hands_drive_file = folder / "robot_hands_drive.txt"
+        self.osr2_readout_file = folder / "osr2_readout.txt"
         self.genau = genau_beside(folder)
         self.engine = FakeEngine()
         self.window = _Window()
@@ -158,6 +162,8 @@ class FakeProgram:
             return
         self.funestra = Funestra(self.engine, FunestraSetup(
             channels=Channels(hud=self.channel.hud_file, dashboard_cmd=self.asks_file,
+                              drive=self.robot_hands_drive_file,
+                              osr2_readout=self.osr2_readout_file,
                               notice=self.funestras_messages_file),
             playlist=self.items, audible=True, clock=self._clock,
             users=kino_and_genau(self.genau, notice=self.funestras_messages_file,
@@ -225,9 +231,10 @@ class StandaloneSlideshow:
     def __init__(self, folder: Path, items, *, orientation: str = "", start=None, shuffle=None,
                  actions=None, hud=None, versions=None, clip_seconds=None, frames=None,
                  locked: bool = False, motion=None, radio=None, volume=None,
-                 clock=NO_HOSTING.clock, message=None, engine=None, genau=None) -> None:
+                 clock=NO_HOSTING.clock, message=None, engine=None, genau=None,
+                 off_the_loop=AtOnce) -> None:
         self._clock = clock
-        self.program = FakeProgram(folder, clock=clock)
+        self.program = FakeProgram(folder, clock=clock, off_the_loop=off_the_loop)
         if engine is not None:
             self.program.engine = engine
         self.program.start()

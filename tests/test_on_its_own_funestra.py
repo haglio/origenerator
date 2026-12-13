@@ -8,10 +8,18 @@ from typing import NamedTuple
 import pytest
 from app_support.funscript import read_actions
 from app_support.threading_utils import wait_until
+from funestra.drive_layout import TRACE_SAMPLES
 from funestra.hud_placement import HudCorner
 from funestra.hud_title import LATEST_LABEL
 from funestra.messages import MessageWriter
 from funestra.modes import MainMode, MessageLevel
+from funestra.off_the_loop import AtOnce
+from funestra.osr2_visualizer import (
+    DRIVEN_BY_FUNSCRIPT,
+    DRIVEN_BY_ROBOT_HAND,
+    DriveHud,
+    drive_text,
+)
 from funestra.said_to_either_app import SAVE_FLICK
 from funestra.satellite_hud import parse_hud
 from funestra.session_quit import SESSION_QUIT
@@ -3169,7 +3177,67 @@ def test_the_volume_it_was_opened_at_is_no_move_of_his_to_tell_the_gallery(qtbot
     assert moved == []
 
 
-def test_the_drive_is_told_where_the_video_has_got_to_since_the_funestra_last_said(qtbot):
+def _a_scripted_video_with_its_hud_up(qtbot, tmp_path, **how):
+    video = tmp_path / "c.mp4"
+    write_funscript(video.with_suffix(".funscript"), back_and_forth_actions(60.0, hz=0.9))
+    return _view(qtbot, [(str(video), "video")], orientation="portrait", motion=FakeMotion(), **how)
+
+
+def _readout_at(view, position_ms: float, hand: DriveHud) -> DriveHud:
+    view.player.readout(hand)
+    _engine(view).position_ms = position_ms
+    view._clock.now += 0.1
+    view.slideshow.tick()
+    view.shown.hud_changed()
+    view.tick_the_funestra()
+    return view.player.readout(hand)
+
+
+_HAND = DriveHud(speed=40, amplitude=60, center=50, position=4000, driven=DRIVEN_BY_ROBOT_HAND,
+                 let_go=0.4, waveform=(0.4,) * TRACE_SAMPLES, edge=0.4)
+
+
+def test_core_draws_the_readout_the_funestra_works_out_and_none_of_its_own(qtbot, tmp_path):
+    view = _a_scripted_video_with_its_hud_up(qtbot, tmp_path)
+
+    _readout_at(view, 1234.0, _HAND)
+    readout = view.slideshow.osr2_readout(_HAND)
+
+    assert drive_text(readout) == view.program.osr2_readout_file.read_text(encoding="utf-8")
+    assert (readout.driven, readout.speed) == (DRIVEN_BY_FUNSCRIPT, _HAND.speed)
+
+
+def test_the_peaks_of_the_funscripts_line_keep_their_heights_as_the_video_plays(qtbot, tmp_path):
+    view = _a_scripted_video_with_its_hud_up(qtbot, tmp_path)
+    readouts = [_readout_at(view, 5000.0 + at, _HAND) for at in range(0, 700, 37)]
+
+    heights_at_either_end = {*readouts[0].waveform, *readouts[-1].waveform}
+    for readout in readouts:
+        assert set(readout.waveform[10:-10]) <= heights_at_either_end
+
+
+def test_the_robot_hands_own_readout_shows_until_the_funestra_has_one(qtbot, tmp_path):
+    view = _a_scripted_video_with_its_hud_up(qtbot, tmp_path)
+
+    assert view.player.readout(_HAND) == _HAND
+
+
+def test_a_funestra_that_has_gone_is_listened_to_no_longer(qtbot, tmp_path):
+    class Listening(AtOnce):
+        closed = False
+
+        def close(self):
+            self.closed = True
+
+    listening = Listening()
+    view = _a_scripted_video_with_its_hud_up(qtbot, tmp_path, off_the_loop=lambda: listening)
+
+    view.close()
+
+    assert listening.closed
+
+
+def test_the_player_says_where_the_video_has_got_to_since_the_funestra_last_said(qtbot):
     clock = _Clock()
     view = _view(qtbot, [("b.mp4", "video", "id-b")], clock=clock)
     assert view.slideshow.playhead.position() == 0
@@ -3202,7 +3270,7 @@ def test_the_drive_is_told_the_funestra_holds_the_scripts_depth_to_the_max_inten
                          [("1", "0", True), ("1", "1", False), ("0", "0", False)])
 def test_the_script_has_the_osr2_while_the_funestra_has_one_that_is_not_resting(
         has_funscript, resting, drives):
-    player = PlayerOnItsOwnFunestra(send=lambda _verb: True)
+    player = PlayerOnItsOwnFunestra(send=lambda _verb: True, readout=lambda hand: hand)
 
     player.heard({"position_ms": "0", "has_funscript": has_funscript,
                   "funscript_resting": resting})

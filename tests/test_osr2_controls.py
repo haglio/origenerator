@@ -3,6 +3,7 @@ from __future__ import annotations
 import itertools
 import os
 import random
+from dataclasses import replace
 
 import pytest
 from app_support.broker_state import BrokerState
@@ -21,7 +22,12 @@ from funestra.main_hud import (
 from funestra.main_hud_painter import hud_xy
 from funestra.modes import MainMode, Osr2State
 from funestra.osr2_part_painter import Osr2PartPainter
-from funestra.osr2_visualizer import DRIVEN_BY_NOTHING, DRIVEN_BY_PARKED, DRIVEN_BY_ROBOT_HAND
+from funestra.osr2_visualizer import (
+    DRIVEN_BY_FUNSCRIPT,
+    DRIVEN_BY_NOTHING,
+    DRIVEN_BY_PARKED,
+    DRIVEN_BY_ROBOT_HAND,
+)
 from funestra.robot_hand import POSITION_MAX
 from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, Qt, Signal
 from PySide6.QtGui import QMouseEvent
@@ -310,9 +316,11 @@ def test_the_readout_under_a_funscript_carries_the_max_intensity_too(qtbot):
     _panel, motion = _controls(qtbot, control=control)
     motion.set_max_intensity(40)
 
-    drive = osr2_controls_hud(motion, Osr2Situation(control=control.state(), script=script)).drive
+    drive = osr2_controls_hud(motion, Osr2Situation(
+        control=control.state(), script=script,
+        readout=FakeReadout(driven=DRIVEN_BY_FUNSCRIPT))).drive
 
-    assert (drive.driven, drive.max_intensity) == ("funscript", 40)
+    assert (drive.driven, drive.max_intensity) == (DRIVEN_BY_FUNSCRIPT, 40)
 
 
 def test_the_speed_plus_dims_where_the_max_intensity_stops_the_speed(qtbot):
@@ -405,34 +413,52 @@ def test_a_panel_with_no_switch_still_holds_the_motion(qtbot):
 class FakeScript:
     parked_by_the_pause = False
 
-    def __init__(self, active=True, heights=None):
+    def __init__(self, active=True):
         self.active = active
-        self._heights = heights or tuple(i / 79 for i in range(80))
 
-    def trace(self, count, seconds):
-        return self._heights[:count]
+
+class FakeReadout:
+    def __init__(self, **worked_out):
+        self._worked_out = worked_out
+        self.handed = []
+
+    def __call__(self, hand):
+        self.handed.append(hand)
+        return replace(hand, **self._worked_out)
 
 
 def test_a_script_with_the_device_draws_its_own_line_in_green(qtbot):
     script = FakeScript()
     control = FakeControl(script=script)
     _panel, motion = _controls(qtbot, control=control)
+    readout = FakeReadout(driven=DRIVEN_BY_FUNSCRIPT, position=1234, waveform=(0.1, 0.9))
 
-    hud = osr2_controls_hud(motion, Osr2Situation(control=control.state(), script=script))
+    hud = osr2_controls_hud(
+        motion, Osr2Situation(control=control.state(), script=script, readout=readout))
 
-    assert hud.drive.driven == "funscript"
-    assert hud.drive.waveform == script.trace(80, 12.0)
+    assert hud.drive == readout(readout.handed[0])
     assert hud.main_hud_model.osr2 is Osr2State.FUNSCRIPT
 
 
-def test_the_dot_sits_where_the_script_has_the_device_now(qtbot):
-    script = FakeScript(heights=tuple([0.25] * 80))
-    control = FakeControl(script=script)
-    _panel, motion = _controls(qtbot, control=control)
+def test_a_script_with_the_device_is_told_where_the_robot_hand_let_go_of_it(qtbot):
+    motion, readout = FakeMotion(), FakeReadout()
 
-    hud = osr2_controls_hud(motion, Osr2Situation(control=control.state(), script=script))
+    osr2_controls_hud(motion, Osr2Situation(script=FakeScript(), readout=readout))
+    motion.active = True
+    osr2_controls_hud(motion, Osr2Situation(readout=readout))
 
-    assert hud.drive.position == round(0.25 * POSITION_MAX)
+    scripted, driving = readout.handed
+    assert scripted.let_go == scripted.position / POSITION_MAX
+    assert driving.let_go is None
+    assert scripted.driven == driving.driven == DRIVEN_BY_ROBOT_HAND
+
+
+def test_a_parked_device_asks_the_funestra_for_no_readout(qtbot):
+    readout = FakeReadout(driven=DRIVEN_BY_FUNSCRIPT)
+
+    hud = osr2_controls_hud(FakeMotion(), Osr2Situation(control=OSR2_PARKED, readout=readout))
+
+    assert (readout.handed, hud.drive.driven) == ([], DRIVEN_BY_NOTHING)
 
 
 def test_the_motion_is_drawn_again_once_the_script_is_done(qtbot):

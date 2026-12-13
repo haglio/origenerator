@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from app_support import osr2_hold
@@ -80,19 +80,6 @@ def read_the_script_ahead(video_path, run, *, owner) -> None:
     run(lambda: scripts.read_ahead(video_path), scripts.keep, owner=owner)
 
 
-@dataclass(frozen=True)
-class _Drive:
-    player: object
-    script: Funscript
-    duration_ms: int = field(init=False)
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "duration_ms", self.script.actions[-1][0])
-
-    def folded(self, at_ms: int) -> int:
-        return at_ms % self.duration_ms if self.duration_ms > 0 else at_ms
-
-
 def ask_the_broker(verb: str) -> None:
     osr2_hold.ask_the_broker(SHARED_STATE_DIR, verb)
 
@@ -104,7 +91,7 @@ def _the_brokers_asked(verb: str) -> None:
 class ScriptOnTheFunestra:
     def __init__(self, *, ask_the_broker: Callable[[str], None] | None = None) -> None:
         self._ask = ask_the_broker if ask_the_broker is not None else _the_brokers_asked
-        self._drive: _Drive | None = None
+        self._player: object | None = None
         self._frozen = False
         self._max_intensity = FULL_INTENSITY
 
@@ -115,25 +102,25 @@ class ScriptOnTheFunestra:
     @max_intensity.setter
     def max_intensity(self, level: int) -> None:
         self._max_intensity = level
-        if self._drive is not None:
-            self._drive.player.set_max_intensity(level)
+        if self._player is not None:
+            self._player.set_max_intensity(level)
 
     def set_frozen(self, frozen: bool) -> None:
         if frozen == self._frozen:
             return
         self._frozen = frozen
-        if self._drive is None:
+        if self._player is None:
             return
-        self._drive.player.let_the_script_drive(not frozen)
+        self._player.let_the_script_drive(not frozen)
         self._ask(PARK if frozen else RESUME)
 
     @property
     def parked_by_the_pause(self) -> bool:
-        return self._drive is not None and self._frozen
+        return self._player is not None and self._frozen
 
     def start(self, player, script: Funscript) -> None:
         self.hand_over()
-        self._drive = _Drive(player, script)
+        self._player = player
         player.set_max_intensity(self._max_intensity)
         self._ask(PARK if self._frozen else RESUME)
         if not self._frozen:
@@ -149,22 +136,12 @@ class ScriptOnTheFunestra:
         logger.info("The slideshow's Funestra let go of the OSR2: parked")
 
     def hand_over(self) -> bool:
-        if self._drive is None:
+        if self._player is None:
             return False
-        self._drive.player.let_the_script_drive(False)
-        self._drive = None
+        self._player.let_the_script_drive(False)
+        self._player = None
         return True
 
     @property
     def active(self) -> bool:
-        return self._drive is not None
-
-    def trace(self, count: int, seconds: float) -> tuple[float, ...]:
-        drive = self._drive
-        if drive is None or count <= 0:
-            return ()
-        now = int(drive.player.position())
-        step = seconds * 1000 / max(1, count - 1)
-        return tuple(drive.script.paced_position_at(drive.folded(now + round(i * step)), 1.0,
-                                                    max_intensity=self._max_intensity) / 100
-                     for i in range(count))
+        return self._player is not None

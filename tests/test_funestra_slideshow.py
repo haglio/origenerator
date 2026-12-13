@@ -1931,6 +1931,16 @@ def test_an_image_made_while_a_loop_plays_is_shown_finished_once_the_loop_is_off
     assert _played_round(slideshow) == ["one.png", "two.png", "three.png", "new.png"]
 
 
+def test_a_slideshow_holds_a_run_being_made_that_waits_for_its_loop_to_be_off(qtbot, tmp_path):
+    slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(neighbors=_around))
+    slideshow.slideshow_loop("seed")
+
+    slideshow.note_generating("id-new", FRAME)
+
+    assert slideshow.holds("id-new"), (
+        "its file is handed over as it lands only to a slideshow that holds the run")
+
+
 def test_taking_and_losing_the_osr2_leaves_a_loop_as_it_was(qtbot, tmp_path):
     slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(neighbors=_around))
     slideshow.slideshow_loop("seed")

@@ -796,7 +796,7 @@ class FunestraSlideshow(QObject):
         return showing[1] if showing else None
 
     def holds(self, prompt_id: str) -> bool:
-        return self._set.playlist.holds(prompt_id)
+        return self._set.holds(prompt_id)
 
     def note_added(self, slide: Slide) -> None:
         prompt_id = slide.prompt_id

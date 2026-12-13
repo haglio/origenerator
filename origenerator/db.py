@@ -161,8 +161,11 @@ class Database:
     def output_files_of_every_row(self) -> list[str]:
         return self.generations.output_files_of_every_row()
 
-    def ids_of_every_run(self) -> set[str]:
-        return self.generations.prompt_ids() | self.deletions.prompt_ids()
+    def prompt_ids(self) -> set[str]:
+        return self.generations.prompt_ids()
+
+    def deleted_prompt_ids(self) -> set[str]:
+        return self.deletions.deleted_prompt_ids()
 
     def get_generation(self, prompt_id: str) -> dict | None:
         return self.generations.get_generation(prompt_id)

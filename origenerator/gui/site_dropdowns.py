@@ -19,7 +19,7 @@ from origenerator.sites import (
 
 MODEL, STYLE, QUALITY, CREATIVITY = "model", "style", "quality", "creativity"
 WIDTH_ROW, HEIGHT_ROW = "resolution", "aspect_ratio"
-_ORIENTATION_WORDS = {PORTRAIT: "Portrait", SQUARE: "Square", LANDSCAPE: "Landscape"}
+_GEOMETRY_WORDS = {PORTRAIT: "Portrait", SQUARE: "Square", LANDSCAPE: "Landscape"}
 
 
 def _offer(dropdown: QComboBox, shown_and_kept: list[tuple[str, str]], chosen: int) -> None:
@@ -71,12 +71,12 @@ def _offer_only_the_sites_and_the_one_held(dropdown: QComboBox, the_sites: tuple
                 dropdown.removeItem(row)
 
 
-class OrientationRadios(QWidget):
+class GeometryRadios(QWidget):
     picked = Signal(str)
 
     def __init__(self, geometries: tuple[str, ...], parent=None):
         super().__init__(parent)
-        self._radios = {geometry: QRadioButton(_ORIENTATION_WORDS[geometry]) for geometry in geometries}
+        self._radios = {geometry: QRadioButton(_GEOMETRY_WORDS[geometry]) for geometry in geometries}
         self._any = QButtonGroup(self)
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
@@ -87,7 +87,7 @@ class OrientationRadios(QWidget):
             radio.clicked.connect(lambda _checked, geometry=geometry: self.picked.emit(geometry))
         row.addStretch(1)
 
-    def show_orientation(self, held: str | None, sizes: dict[str, str]) -> None:
+    def show_geometry(self, held: str | None, sizes: dict[str, str]) -> None:
         self._any.setExclusive(False)
         for geometry, radio in self._radios.items():
             radio.setChecked(geometry == held)
@@ -102,7 +102,7 @@ class OrientationRadios(QWidget):
 class SiteDropdowns:
     def __init__(self, options: SiteOptions, dropdowns: dict[str, QComboBox],
                  show_row: Callable[[str, bool], None], changed: Callable[[], None],
-                 geometry: OrientationRadios | None = None, prices=NO_PRICES,
+                 geometry: GeometryRadios | None = None, prices=NO_PRICES,
                  tokens_left: QLabel | None = None):
         self._options, self._show_row, self._changed = options, show_row, changed
         self._geometry, self._prices, self._tokens_left = geometry, prices, tokens_left
@@ -118,7 +118,7 @@ class SiteDropdowns:
         show_row(WIDTH_ROW, False)
         show_row(HEIGHT_ROW, False)
         if geometry is not None:
-            geometry.picked.connect(self._on_orientation_picked)
+            geometry.picked.connect(self._on_geometry_picked)
         self.offer_what_the_site_allows()
 
     def filled(self, params: dict) -> None:
@@ -154,20 +154,20 @@ class SiteDropdowns:
                 self._height.setCurrentIndex(row)
                 return
 
-    def _orientation_held(self) -> str | None:
+    def _geometry_held(self) -> str | None:
         return geometry_of(self._width.currentData() or "")
 
-    def _on_orientation_picked(self, geometry: str) -> None:
-        if self._orientation_held() != geometry:
+    def _on_geometry_picked(self, geometry: str) -> None:
+        if self._geometry_held() != geometry:
             self._turn(geometry)
-        self._show_orientation()
+        self._show_geometry()
         self._changed()
 
-    def _show_orientation(self) -> None:
+    def _show_geometry(self) -> None:
         if self._geometry is None:
             return
         offered = self._options.sizes_under(self._model_today(), self._quality_today())
-        self._geometry.show_orientation(self._orientation_held(), {geometry_of(size): size for size in offered.values()})
+        self._geometry.show_geometry(self._geometry_held(), {geometry_of(size): size for size in offered.values()})
 
     def _quality_today(self) -> str:
         return self._options.quality_named_today(self._model_today(), self._quality.currentData() or "")
@@ -184,7 +184,7 @@ class SiteDropdowns:
         self._offer_qualities(model)
         self._offer_durations(model)
         self._offer_sizes(self._width.currentData() or "", self._height.currentData() or "")
-        self._show_orientation()
+        self._show_geometry()
         self._ask_for_prices()
 
     def _offer_qualities(self, model: str) -> None:
@@ -200,7 +200,7 @@ class SiteDropdowns:
                      if old and today(model, old) == named_today), named_today)
 
     def _as_offered(self, model: str, quality: str) -> str:
-        size = _words_of(size_of(self._options.size_under(model, quality, self._orientation_held())))
+        size = _words_of(size_of(self._options.size_under(model, quality, self._geometry_held())))
         shown = f"{quality} ({size})" if size else quality
         cost = self._prices.costs(model, self._duration_shown()).get(quality)
         return shown if cost is None else f"{shown}, {_tokens(cost)}"
@@ -266,7 +266,7 @@ class SiteDropdowns:
         if allowed:
             geometry = self._height.currentData() or ""
             if geometry not in allowed:
-                geometry = next((s for s, kept in allowed.items() if geometry_of(kept) == self._orientation_held()),
+                geometry = next((s for s, kept in allowed.items() if geometry_of(kept) == self._geometry_held()),
                              next(iter(allowed)))
             self._offer_sizes(allowed[geometry], geometry)
         self.offer_what_the_site_allows()

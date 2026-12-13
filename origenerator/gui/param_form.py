@@ -55,7 +55,7 @@ from origenerator.gui.preset_dropdown import PresetDropdown
 from origenerator.gui.prompt_boxes import PromptBoxes, mark_in_use, set_in_use
 from origenerator.gui.request_exchange import RequestExchange
 from origenerator.gui.scenes_editor import SPOKEN_OVER, ScenesEditor
-from origenerator.gui.site_dropdowns import NO_PRICES, QUALITY, OrientationRadios, SiteDropdowns
+from origenerator.gui.site_dropdowns import NO_PRICES, QUALITY, GeometryRadios, SiteDropdowns
 from origenerator.gui.stylesheet import CHOSEN
 from origenerator.gui.training_controls import TrainingRows
 from origenerator.gui.warning_mark import WarningMark
@@ -160,7 +160,7 @@ class ParamForm(QWidget):
     seed_drawn = Signal(str, object)
     item_activated = Signal(str)
     _site: SiteDropdowns | None = None
-    _geometry: OrientationRadios | None = None
+    _geometry: GeometryRadios | None = None
     _tokens_left: QLabel | None = None
 
     def __init__(
@@ -773,16 +773,16 @@ class ParamForm(QWidget):
         if self._site_options is None:
             return None
         site = SiteDropdowns(self._site_options, self._widgets, self._set_row_visible,
-                             self.changed.emit, self._orientation_row(), self._site_prices,
+                             self.changed.emit, self._geometry_row(), self._site_prices,
                              self._tokens_left)
         self.changed.connect(site.offer_what_the_site_allows)
         self._site_prices.when_priced(self._show_site_prices)
         return site
 
-    def _orientation_row(self) -> OrientationRadios | None:
+    def _geometry_row(self) -> GeometryRadios | None:
         if not self._site_options.geometries:
             return None
-        self._geometry = OrientationRadios(self._site_options.geometries)
+        self._geometry = GeometryRadios(self._site_options.geometries)
         form = self._sections["Size"].content_form()
         label_cell = LabelCell(WarningMark(), ElidingLabel("Geometry"), form.label_column)
         form.addRow(label_cell, self._field_cell(self._geometry, (), None, label_cell))

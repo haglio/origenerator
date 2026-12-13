@@ -128,7 +128,7 @@ def test_a_video_is_asked_for_at_the_length_picked_and_at_the_shortest_when_none
     assert ["Duration", "5 seconds"] in left["settings"]
 
 
-def test_a_video_from_before_the_site_changed_its_orientations_is_asked_for_in_the_orientation_lying_the_same_way(
+def test_a_video_from_before_the_site_changed_its_geometries_is_asked_for_in_the_geometry_lying_the_same_way(
         video_options):
     tall = _asked(sites.address_asking_for("a-site", MediaType.VIDEO, {
         **VIDEO, "aspect_ratio": "7:9", "resolution": "560x720"}))

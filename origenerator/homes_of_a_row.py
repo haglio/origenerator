@@ -13,9 +13,9 @@ from origenerator.gallery.output import (
     parse_file_list,
     place_of_its_own,
 )
+from origenerator.library_homes import orientation_of_a_saved_file
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.record_fold import file_key
-from origenerator.reorganized_homes import orientation_of_a_saved_file
 from origenerator.workflows import workflow_named
 
 

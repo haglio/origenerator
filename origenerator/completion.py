@@ -7,7 +7,7 @@ from pathlib import Path
 
 from app_support import library_layout
 
-from origenerator import content, fixes_kept, reorganized_homes
+from origenerator import content, fixes_kept, library_homes
 from origenerator.config import COMFYUI_INPUT_DIR, COMFYUI_TEMP_DIR, OUTPUT_PLACES
 from origenerator.file_refs import reference_place
 from origenerator.fix_switches import FIXES_KEY, KEPT_KEY
@@ -46,18 +46,18 @@ def extract_completion(workflow, history_data, folders: OutputFolders, prompt_id
 
 
 def home_of_what_it_makes(workflow, folders: OutputFolders, params: dict, *,
-                          orientation_of=reorganized_homes.orientation_of_a_saved_file) -> HomeOf:
+                          orientation_of=library_homes.orientation_of_a_saved_file) -> HomeOf:
     places, thumb_dir = folders
     filed_under = workflow_named(params.get(IMAGE_MADE_BY)) or workflow
     among_the_enhanced = _among_the_enhanced_of_its_image(params, places) if workflow.name == ENHANCE_WORKFLOW else {}
     if filed_under.site_that_made_its_images is not None:
-        return reorganized_homes.home_of_a_sites_images(
+        return library_homes.home_of_a_sites_images(
             filed_under.site_that_made_its_images, orientation_of=orientation_of, **among_the_enhanced)
     _one_flick, many_flicks = content.genau_flick_words()
-    return reorganized_homes.home_of_what_a_workflow_makes(
+    return library_homes.home_of_what_a_workflow_makes(
         workflow_name=filed_under.name, shown_as=filed_under.display_name,
         videos_are_kept_among=many_flicks if workflow.item_type is ItemType.FLICK else library_layout.VIDEOS,
-        folders=reorganized_homes.WorkflowFolders.kept_beside(thumb_dir),
+        folders=library_homes.WorkflowFolders.kept_beside(thumb_dir),
         orientation_of=orientation_of, **among_the_enhanced)
 
 

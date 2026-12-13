@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import json
 
-from origenerator import reorganized_homes
-from origenerator.reorganized_homes import WorkflowFolders
+from origenerator import library_homes
+from origenerator.library_homes import WorkflowFolders
 
 
 def _home_of(tmp_path, **given):
     given = {"workflow_name": "alpha_i2v", "shown_as": "Alpha I2V", "videos_are_kept_among": "videos",
              "orientation_of": lambda saved: "portrait", **given}
-    return reorganized_homes.home_of_what_a_workflow_makes(
+    return library_homes.home_of_what_a_workflow_makes(
         folders=WorkflowFolders(tmp_path / "workflow_folders.json"), **given)
 
 
@@ -65,16 +65,16 @@ def test_a_workflow_keeps_its_first_folder_when_the_app_shows_it_under_a_new_nam
 
 
 def test_a_saved_video_is_measured_by_its_frame_and_a_file_that_cannot_be_read_has_no_orientation(tmp_path, monkeypatch):
-    monkeypatch.setattr(reorganized_homes, "video_frame_size", lambda saved: (9, 16))
+    monkeypatch.setattr(library_homes, "video_frame_size", lambda saved: (9, 16))
     not_an_image = tmp_path / "image one.png"
     not_an_image.write_bytes(b"no image")
 
-    assert reorganized_homes.orientation_of_a_saved_file(tmp_path / "video one.mp4") == "portrait"
-    assert reorganized_homes.orientation_of_a_saved_file(not_an_image) is None
+    assert library_homes.orientation_of_a_saved_file(tmp_path / "video one.mp4") == "portrait"
+    assert library_homes.orientation_of_a_saved_file(not_an_image) is None
 
 
 def test_a_sites_image_is_kept_among_the_originals_under_that_site_and_nothing_else_of_its_is_moved(tmp_path):
-    home_of = reorganized_homes.home_of_a_sites_images("a-site", orientation_of=lambda saved: "portrait")
+    home_of = library_homes.home_of_a_sites_images("a-site", orientation_of=lambda saved: "portrait")
 
     assert (home_of("image", tmp_path / "a.webp"), home_of("audio", tmp_path / "a.mp3")) == (
         "items/originals/images/2D/portrait/AI/external_site/a-site", "audio")

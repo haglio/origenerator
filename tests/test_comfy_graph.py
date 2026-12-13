@@ -178,12 +178,12 @@ def test_input_image_name_none_without_a_string_source():
 def test_the_video_a_graph_performed_is_read_back_with_the_second_it_started_at():
     graph = {
         "12": {"class_type": "VHS_LoadVideoPath",
-               "inputs": {"video": "C:/library/videos/videos/scene one.mp4", "force_rate": 16,
+               "inputs": {"video": "C:/library/items/originals/videos/scene one.mp4", "force_rate": 16,
                           "skip_first_frames": 40, "frame_load_cap": 81}},
         "19": {"class_type": "WanAnimateToVideo", "inputs": {"pose_video": ["18", 0]}},
     }
 
-    assert driving_video_params(graph) == {"video": "C:/library/videos/videos/scene one.mp4",
+    assert driving_video_params(graph) == {"video": "C:/library/items/originals/videos/scene one.mp4",
                                            "video_start": 2.5}
 
 

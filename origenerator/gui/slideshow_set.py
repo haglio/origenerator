@@ -263,6 +263,10 @@ class SlideshowSet:
     def whole_set(self) -> list[Slide]:
         return [kept for kept in self.all_items if not kept.is_live]
 
+    def holds(self, prompt_id) -> bool:
+        return prompt_id is not None and (self.playlist.holds(prompt_id)
+                                          or any(kept.prompt_id == prompt_id for kept in self.all_items))
+
     def live_ids(self) -> list:
         return [kept.prompt_id for kept in self.all_items if kept.is_live]
 

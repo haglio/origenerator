@@ -153,7 +153,8 @@ def position_ahead(motion: Motion, lead_s: float) -> float:
 def device_moving(motion: Motion, lead_s: float) -> DeviceMoving | None:
     if motion.state.off:
         return None
-    return DeviceMoving(position(motion) / 100.0, position_ahead(motion, lead_s) / 100.0, lead_s)
+    return DeviceMoving(position(motion) / 100.0, position_ahead(motion, lead_s) / 100.0, lead_s,
+                        turns_at=motion.hand.turns_at(motion.phase) / 100.0)
 
 
 def trace_window(motion: Motion, samples: int, span_s: float) -> tuple[list[float], float]:

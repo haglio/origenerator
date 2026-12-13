@@ -7,6 +7,7 @@ from itertools import pairwise
 
 import pytest
 from app_support.osr2_hold import PARK, RESUME, RETRACT
+from funestra.flick_scrub import FlickScrub
 from funestra.learned_model import LearnedModel, Phrase, classify
 from funestra.main_hud import OSR2_PARKED, OSR2_RETRACTED
 from funestra.robot_hand import RobotHandState, set_max_intensity, travel_cap
@@ -194,6 +195,31 @@ def test_the_beat_says_where_the_osr2_is_and_where_it_was_just_sent(qtbot, human
     moving = beat.last_told.moving
     assert (moving.height, moving.toward, moving.over_s) == pytest.approx(
         (motion_engine.position(driver.state) / 100, sent / 100, lead_ms / 1000))
+
+
+@pytest.mark.parametrize("human_inspired", [False, True])
+def test_a_flick_played_by_what_the_beat_says_only_moves_forward_with_no_skip_at_a_turn(
+        qtbot, human_inspired):
+    clock = FakeClock()
+    beat = _telling(clock)
+    driver = Osr2MotionDriver(FakeBroker(), now_source=clock, ticker_factory=FakeTicker, beat=beat)
+    driver.set_amplitude(37)
+    driver.set_learned(human_inspired)
+    driver.start()
+    flick, shown = FlickScrub(), []
+
+    for _ in range(40 * 30):
+        clock.t += 0.025
+        driver.poll()
+        for late in (0.0, 0.0125):
+            now = beat.last_told.at + late
+            height, turns_at = beat.last_told.travel_at(now)
+            shown.append(flick.follow(height, now, turns_at=turns_at))
+
+    steps = [(after - before + 0.5) % 1.0 - 0.5 for before, after in pairwise(shown)]
+    assert min(steps) >= 0.0
+    assert max(steps) < 0.1
+    assert sum(steps) > 1
 
 
 def test_a_robot_hand_turned_off_says_nothing_of_where_the_osr2_is(qtbot):

@@ -8,14 +8,13 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
-from app_support import library_plays
+from app_support import haglio_settings, library_plays
 from app_support.gallery_records import GalleryReading, size_labels
 from app_support.gallery_rows import made_here
 from app_support.kino_folder import is_ai_video
 from app_support.threading_utils import start_daemon_timer
 
 from origenerator import config, content
-from origenerator.evolver_agreement import evolver_checkout, records_folder
 from origenerator.evolver_export import PARTIAL_MARKER
 from origenerator.media import MediaType, VideoHeader, media_type_from_filename, video_header
 from origenerator.non_ai_videos import played_from_a_reorganized_library
@@ -91,10 +90,9 @@ class PhoneRecords:
 
     @classmethod
     def of_this_library(cls, db, *, preview: bool, **timing) -> PhoneRecords:
-        records = None if preview else records_folder(evolver_checkout(), config.LIBRARY_ROOT)
-        held = records is not None and records.is_dir()
+        warm_guns_data = Path(haglio_settings.value("warm_gun_journal_dir"))
         reorganized = config.OUTPUT_PLACES.reorganized_library
-        return cls(db, write_to=records / FILE_NAME if held else None,
+        return cls(db, write_to=None if preview or not warm_guns_data.is_dir() else warm_guns_data / FILE_NAME,
                    played_from=PlayedFrom(config.LIBRARY_ROOT, config.KINO_UPSCALES_DIR, config.GENAU_DIR)
                    if reorganized is None else PlayedFromAReorganizedLibrary(reorganized), **timing)
 

@@ -417,7 +417,7 @@ def test_a_slide_taken_away_leaves_the_loop_it_was_in():
 
     slideshow_set.forget_id("id-1b")
 
-    assert [slide.prompt_id for slide in slideshow_set.loop.pool] == ["id-1", "id-1c"]
+    assert [slide.prompt_id for slide in slideshow_set.playlist.items] == ["id-1", "id-1c"]
     assert [cell.prompt_id for cell in slideshow_set.map().seeds] == ["id-1c"]
 
 
@@ -428,7 +428,7 @@ def test_a_loop_down_to_one_slide_is_one_to_end():
     slideshow_set.playlist.drop("id-1c")
 
     assert slideshow_set.end_a_loop_of_one() is True
-    assert slideshow_set.loop is None
+    assert slideshow_set.playlist.loop == OFF
 
 
 def test_a_loop_with_somewhere_to_go_is_not_one_to_end():
@@ -436,7 +436,7 @@ def test_a_loop_with_somewhere_to_go_is_not_one_to_end():
     slideshow_set.start_loop("seed")
 
     assert slideshow_set.end_a_loop_of_one() is False
-    assert slideshow_set.loop is not None
+    assert slideshow_set.playlist.loop == SEED
 
 
 def test_the_loop_key_steps_the_lock_then_seeds_then_configs_then_off_and_round_again():
@@ -504,7 +504,7 @@ def test_more_seeds_with_nothing_beyond_the_row_changes_nothing():
 
     assert slideshow_set.more_seeds() is False
     assert dealt == []
-    assert slideshow_set.loop is None
+    assert slideshow_set.playlist.loop == OFF
 
 
 def test_a_map_cell_the_pass_never_held_is_spliced_in_and_jumped_to():
@@ -546,7 +546,7 @@ def test_a_jump_off_a_loops_axis_ends_the_loop():
 
     slideshow_set.jump_to(slideshow_set.slide_for_path("one-x.png"))
 
-    assert slideshow_set.loop is None
+    assert slideshow_set.playlist.loop == OFF
     assert slideshow_set.current_prompt_id() == "id-1x"
 
 
@@ -578,7 +578,7 @@ def test_a_switch_ends_a_loop_and_deals_the_browse():
 
     slideshow_set.set_filters(SlideshowFilters(favorites=True))
 
-    assert slideshow_set.loop is None
+    assert slideshow_set.playlist.loop == OFF
     assert _ids(slideshow_set.playlist.items) == ["id-2"]
 
 
@@ -593,16 +593,55 @@ def test_a_set_with_nothing_in_it_has_nothing_to_map_loop_widen_or_walk():
     assert dealt == []
 
 
-def test_a_slide_that_joined_the_pass_mid_loop_is_mapped_as_itself():
+@pytest.mark.parametrize("axis", [SEED, ACTION])
+def test_the_loop_on_the_map_is_every_slide_the_playlist_plays_and_no_other(axis):
     slideshow_set, _dealt = _mapped()
-    slideshow_set.start_loop("seed")
-    slideshow_set.playlist.add(Slide("new.png", "image", "id-new"))
-    slideshow_set.playlist.advance()
+    slideshow_set.start_loop(axis)
 
-    shown = slideshow_set.map()
+    for slide in slideshow_set.playlist.in_play_order():
+        shown = slideshow_set.map()
+        looped = (shown.corner, *(shown.seeds if axis == SEED else shown.actions))
+        bucket, index = shown.playing
+        assert shown.loop == axis
+        assert looped == tuple(slideshow_set.playlist.items)
+        assert looped[0 if bucket == "corner" else index + 1] == slide
+        slideshow_set.playlist.advance()
 
-    assert shown.corner.prompt_id == "id-new"
-    assert (shown.playing, shown.loop) == (("corner", 0), "")
+
+@pytest.mark.parametrize("axis", [SEED, ACTION])
+@pytest.mark.parametrize("made", [Slide("new.png", "image", "id-new"),
+                                  Slide(b"frame", LIVE, "id-new")])
+def test_a_slide_from_outside_the_loop_cannot_join_it(axis, made):
+    slideshow_set, _dealt = _mapped()
+    slideshow_set.start_loop(axis)
+    looped = slideshow_set.playlist.items
+
+    assert slideshow_set.join(made) is False
+
+    assert (slideshow_set.playlist.loop, slideshow_set.playlist.items) == (axis, looped)
+
+
+def test_an_action_landing_in_a_column_that_is_looping_joins_the_loop():
+    landed = Slide("one-y.png", "image", "id-1y")
+    actions = [Slide("one-x.png", "image", "id-1x")]
+    slideshow_set, _dealt = _set(neighbors=lambda pid: NavMapNeighbors(
+        group=(Slide.of(_ITEMS[0]),) if pid == "id-1y" else tuple(actions)))
+    slideshow_set.start_loop(ACTION)
+    actions.append(landed)
+    slideshow_set.remember(landed)
+
+    assert slideshow_set.join(landed) is True
+
+    assert _ids(slideshow_set.map().actions) == ["id-1x", "id-1y"]
+
+
+def test_a_looping_slide_given_a_better_file_is_mapped_with_the_file_that_plays():
+    slideshow_set, _dealt = _mapped()
+    slideshow_set.start_loop(SEED)
+
+    slideshow_set.playlist.replace_item("id-1b", "one-b-better.png")
+
+    assert [slide.path for slide in slideshow_set.map().seeds] == ["one-b-better.png", "one-c.png"]
 
 
 _ROW = [("one.png", "image", "id-1"), ("one-b.png", "image", "id-1b"),
@@ -676,13 +715,13 @@ def _falls_back(answer=True):
 
 def test_a_loop_over_a_set_that_is_one_row_ends_somewhere_else_entirely():
     slideshow_set, dealt = _set(items=_ROW, neighbors=_row_mates)
-    fall_back, asked = _falls_back()
 
-    assert slideshow_set.end_loop(fall_back) is True
+    assert slideshow_set.end_loop(
+        lambda: slideshow_set.reorder(_ITEMS, order_label=LATEST_LABEL) or True) is True
 
-    assert asked == [True]
-    assert slideshow_set.loop is None
-    assert dealt == []
+    assert slideshow_set.playlist.loop == OFF
+    assert _ids(slideshow_set.playlist.items) == ["id-1", "id-2", "id-3"]
+    assert dealt == [False]
 
 
 def test_a_loop_with_a_set_under_it_ends_into_that_set_rather_than_falling_back():
@@ -734,10 +773,10 @@ def test_a_set_taken_up_under_the_slide_is_no_row_to_be_dealt_as_a_loop():
     slideshow_set, _dealt = _set(items=_ROW, neighbors=_row_mates)
 
     slideshow_set.reorder(_ROW, order_label=LATEST_LABEL, keep_slide=True)
-    assert slideshow_set.loop is None
+    assert slideshow_set.playlist.loop == OFF
 
     slideshow_set.reorder(_ROW, order_label=LATEST_LABEL)
-    assert slideshow_set.loop is not None
+    assert slideshow_set.playlist.loop == SEED
 
 
 def test_a_generation_landing_in_a_row_that_is_looping_joins_the_loop():
@@ -745,12 +784,32 @@ def test_a_generation_landing_in_a_row_that_is_looping_joins_the_loop():
     landed = Slide.of(_ROW[2])
 
     slideshow_set.remember(landed)
-    slideshow_set.playlist.add(landed)
+    slideshow_set.join(landed)
     slideshow_set.playlist.advance()
 
     shown = slideshow_set.map()
     assert _ids((shown.corner, *shown.seeds)) == ["id-1", "id-1b", "id-1c"]
     assert (shown.loop, shown.playing) == ("seed", ("seed", 1))
+
+
+def test_a_seed_of_the_looping_row_joins_the_loop_while_it_is_still_being_made():
+    slideshow_set, _dealt = _set(items=_ROW[:2], neighbors=lambda pid: NavMapNeighbors(
+        seeds=tuple(Slide.of(item) for item in _ROW[:2] if item[2] != pid)))
+
+    assert slideshow_set.join_live("id-1c", b"frame") is True
+
+    assert _ids(slideshow_set.map().seeds) == ["id-1b", "id-1c"]
+
+
+def test_a_run_he_asked_to_watch_is_shown_by_ending_a_loop_it_is_no_part_of():
+    slideshow_set, dealt = _set(items=_ROW[:2], neighbors=_row_mates)
+    slideshow_set.watched = "id-run"
+
+    assert slideshow_set.join_live("id-run", b"frame") is True
+
+    assert slideshow_set.map().loop == ""
+    assert "id-run" in _ids(slideshow_set.playlist.items)
+    assert dealt == [True]
 
 
 def test_a_loop_is_left_naming_what_it_plays_with_the_slide_it_began_on_first():
@@ -944,13 +1003,13 @@ def test_a_set_of_two_rows_is_no_loop_while_the_video_from_one_of_them_sits_the_
     slideshow_set = _shuffled_rows([*_A_ROW_OF_VIDEOS, _FROM_ANOTHER_ROW], "two.mp4")
     assert _in_the_pass(slideshow_set) == ["id-1", "id-1b"]
 
-    assert slideshow_set.loop is None
+    assert slideshow_set.playlist.loop == OFF
 
 
 def test_a_set_that_is_one_row_loops_all_of_it_though_he_always_skips_one_of_its_videos():
     slideshow_set = _shuffled_rows(_A_ROW_OF_VIDEOS, "one-b.mp4")
 
-    assert sorted(slide.prompt_id for slide in slideshow_set.loop.pool) == ["id-1", "id-1b"]
+    assert sorted(slide.prompt_id for slide in slideshow_set.playlist.items) == ["id-1", "id-1b"]
     assert _in_the_pass(slideshow_set) == ["id-1", "id-1b"]
 
 
@@ -1111,7 +1170,7 @@ def test_a_set_that_is_one_row_loops_all_of_it_though_its_group_would_deal_one()
             seeds=tuple(Slide.of(item) for item in row if item[2] != pid)),
         group_of=lambda slide, by_seed_group: "one image"))
 
-    assert sorted(slide.prompt_id for slide in slideshow_set.loop.pool) == ["id-1", "id-1b"]
+    assert sorted(slide.prompt_id for slide in slideshow_set.playlist.items) == ["id-1", "id-1b"]
     assert _dealt_ids(slideshow_set) == {"id-1", "id-1b"}
 
 

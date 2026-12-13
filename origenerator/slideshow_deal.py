@@ -20,9 +20,6 @@ def _never(*_args) -> bool:
     return False
 
 
-def as_its_loop(order: list) -> None: ...
-
-
 @dataclass(frozen=True)
 class Dealing:
     weight_of: Callable[[object], float] | None = None
@@ -45,6 +42,10 @@ def dealt(items, *, order, start, dealing: Dealing) -> SlideshowPlaylist:
     if order is in_order:
         return newest_first(items, start=start, dealing=dealing)
     return SlideshowPlaylist(items, shuffle=order, start=start)
+
+
+def looping(slides, axis: str, *, start: int | None = None) -> SlideshowPlaylist:
+    return SlideshowPlaylist(slides, shuffle=in_order, start=start, loop=axis)
 
 
 def taken_up(order_ids, current_id, *, passing, dealt_pass: SlideshowPlaylist,

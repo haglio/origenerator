@@ -108,7 +108,8 @@ def in_order(order: list) -> None: ...
 
 
 class SlideshowPlaylist:
-    def __init__(self, items, *, shuffle=random.shuffle, start=None, order=None):
+    def __init__(self, items, *, shuffle=random.shuffle, start=None, order=None, loop=""):
+        self.loop = loop
         self._items = [Slide.of(item) for item in items]
         self._shuffle = shuffle
         self._order = list(range(len(self._items))) if order is None else list(order)
@@ -130,6 +131,10 @@ class SlideshowPlaylist:
     @property
     def index(self) -> int:
         return self._pos
+
+    @property
+    def current_item_index(self) -> int:
+        return self._order[self._pos]
 
     @property
     def order(self) -> list:

@@ -6,7 +6,7 @@ from typing import NamedTuple
 
 from funestra.loop_cycle import SEED
 
-from origenerator.slideshow import Slide
+from origenerator.slideshow import Slide, SlideshowPlaylist
 
 Cell = tuple[str, int]
 CORNER: Cell = ("corner", 0)
@@ -30,19 +30,6 @@ NO_NEIGHBORS = NavMapNeighbors()
 
 
 @dataclass(frozen=True)
-class Loop:
-    axis: str
-    pool: tuple[Slide, ...]
-
-    def position_of(self, slide: Slide) -> int | None:
-        for index, held in enumerate(self.pool):
-            if held is slide or (held.prompt_id is not None
-                                 and held.prompt_id == slide.prompt_id):
-                return index
-        return None
-
-
-@dataclass(frozen=True)
 class NavMap:
     corner: Slide
     seeds: tuple[Slide, ...]
@@ -59,23 +46,26 @@ class NavMap:
         return (self.corner, *self.seeds, *self.actions)
 
 
-def build_nav_map(current: Slide, loop: Loop | None,
-              neighbors_of: Callable[[str | None], NavMapNeighbors]) -> NavMap:
-    at = loop.position_of(current) if loop is not None else None
-    if loop is None or at is None:
+def build_nav_map(playlist: SlideshowPlaylist,
+                  neighbors_of: Callable[[str | None], NavMapNeighbors]) -> NavMap | None:
+    current = playlist.current()
+    if current is None:
+        return None
+    if not playlist.loop:
         around = neighbors_of(current.prompt_id)
         return NavMap(current, around.seeds, around.column, CORNER, "",
                             around.label)
-    anchor = loop.pool[0]
-    playing = CORNER if at == 0 else (loop.axis, at - 1)
+    anchor, *others = playlist.items
+    at = playlist.current_item_index
+    playing = CORNER if at == 0 else (playlist.loop, at - 1)
     at_anchor = neighbors_of(anchor.prompt_id)
-    if loop.axis == SEED:
+    if playlist.loop == SEED:
         lit = neighbors_of(current.prompt_id)
-        return NavMap(anchor, loop.pool[1:], lit.column, playing, loop.axis,
+        return NavMap(anchor, tuple(others), lit.column, playing, playlist.loop,
                             at_anchor.label)
     column = tuple(NavMapRow(slide, neighbors_of(slide.prompt_id).label)
-                   for slide in loop.pool[1:])
-    return NavMap(anchor, at_anchor.seeds, column, playing, loop.axis,
+                   for slide in others)
+    return NavMap(anchor, at_anchor.seeds, column, playing, playlist.loop,
                         at_anchor.label)
 
 

@@ -2,12 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from funestra.hud_kinds import HudFacts, HudKind, slideshow_title
+from funestra.hud_kinds import HudFacts, HudKind
 from funestra.hud_title import IN_ORDER_LABELS, LATEST_LABEL
 from funestra.inclusion_pair import media_pair, orientation_pair
-from funestra.loop_cycle import SEED
 from funestra.modes import Osr2State
-from funestra.satellite_hud import HudCell, HudModel, next_up_waits_for, place_rects
+from funestra.satellite_hud import HudCell, HudModel, place_rects, showing_the_loop
 
 from origenerator.gui.slideshow_set import thumb_of
 
@@ -63,13 +62,12 @@ def slideshow_hud_model(orientation: str, slideshow, placement: HudPlacement = U
         other_versions=slideshow.other_versions, clip_seconds=slideshow.clip_seconds,
         has_osr2=placement.drives_the_osr2 or slideshow.transport.has_osr2,
         **slideshow.transport.row_facts())
-    return HudModel(
+    return showing_the_loop(HudModel(
         funestra=orientation,
         osr2=Osr2State.ROBOT_HAND if placement.drives_the_osr2 else "",
         locked=facts.locked,
         kind=HudKind.SLIDESHOW,
         facts=facts,
-        title=slideshow_title(facts, loop=shown.loop, action_filter=action_filter),
         is_favorite=facts.favorite,
         item_name=slideshow.hud_item_name,
         item_note=slideshow.hud_item_note,
@@ -79,11 +77,9 @@ def slideshow_hud_model(orientation: str, slideshow, placement: HudPlacement = U
         actions=tuple(_cell(row.slide, slideshow, row.label)
                       for row in shown.column[:len(placed.actions)]),
         current_action=shown.label,
-        filter_query=action_filter or (shown.label if shown.loop == SEED else ""),
+        action_filter=action_filter,
         seed_count=len(shown.seeds) + 1,
         action_count=len(shown.column) + 1,
         playing=shown.playing,
-        active_loop=shown.loop,
         next_up=None if slideshow.following is None else _cell(slideshow.following, slideshow),
-        next_up_waits=next_up_waits_for(locked=facts.locked, loop=shown.loop),
-    )
+    ), shown.loop)

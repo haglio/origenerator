@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
 
-from funestra.playlist import PlaylistItem
+from funestra.playlist import Playlist, PlaylistItem
 
 from origenerator.config import OUTPUT_PLACES
 from origenerator.funscript import funscript_of
@@ -22,10 +22,10 @@ def playlist_item(path, media_type: str, points_of_interest: tuple = (), *,
     return PlaylistItem(path, funscript_of(path, places=OUTPUT_PLACES))
 
 
-def playlist_items(entries, *, scripts: Mapping = MappingProxyType({})) -> list[PlaylistItem]:
+def playlist_items(entries, *, loop: str, scripts: Mapping = MappingProxyType({})) -> Playlist:
     with one_look():
-        return [playlist_item(path, media_type, points_of_interest, scripts=scripts)
-                for path, media_type, points_of_interest in entries]
+        return Playlist((playlist_item(path, media_type, points_of_interest, scripts=scripts)
+                         for path, media_type, points_of_interest in entries), loop=loop)
 
 
 def rotated_onto(items: list, current) -> list:

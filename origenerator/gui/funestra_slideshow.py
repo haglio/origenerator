@@ -192,6 +192,7 @@ class FunestraSlideshow(QObject):
             return
         rotated = rotated_onto(self._set.playlist.in_play_order(), current)
         self._outbox.write_playlist(partial(playlist_items, [self._entry(item) for item in rotated],
+                                            loop=self._set.playlist.loop,
                                             scripts=self._scripts_on_opening))
         lands = land and current is not None and self._file_of(current) != self._on_funestra.item
         if lands and self._comparing:

@@ -1891,13 +1891,14 @@ def test_a_loop_hands_the_funestra_the_row_to_play_and_its_ending_hands_back_the
     assert played == ["one.png", "one-b.png"]
     assert "RELOAD_PLAYLIST" in _sent(slideshow)
     assert said == ["Looping seeds: 2"]
-    assert parse_hud(slideshow.channel.hud_file.read_text(encoding="utf-8")).active_loop == "seed"
+    assert read_playlist(slideshow.channel.playlist).loop == "seed"
 
     slideshow.slideshow_loop_cycle()
     slideshow.slideshow_loop_cycle()
 
     played = [str(item.path) for item in read_playlist(slideshow.channel.playlist)]
     assert played == ["one.png", "two.png", "three.png"]
+    assert read_playlist(slideshow.channel.playlist).loop == ""
     assert said[-1] == "Loop off"
 
 

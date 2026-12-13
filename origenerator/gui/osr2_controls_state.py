@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, replace
+from dataclasses import dataclass, replace
 from types import SimpleNamespace
 
 from app_support.osr2_device import Osr2Mode, Osr2Trouble
@@ -27,14 +27,13 @@ from funestra.osr2_part_painter import Osr2PartPainter
 from funestra.osr2_visualizer import (
     DRIVEN_BY_NOTHING,
     DriveHud,
-    driven_by_the_robot_hand,
+    bars_of,
 )
 from funestra.robot_hand import (
     AMPLITUDE_STEP,
     CENTER_STEP,
     POSITION_MAX,
     SPEED_STEP,
-    control_limits,
 )
 
 from origenerator import motion_engine, osr2
@@ -48,21 +47,16 @@ REPAINT_MS = 100
 
 def drive_hud(state, active: bool) -> DriveHud:
     heights, slide = motion_engine.trace_window(state, drive_layout.TRACE_SAMPLES, _TRACE_SECONDS)
-    return DriveHud(
-        **_bars_drawn(state.state),
+    bars = bars_of(state.state)
+    return replace(
+        bars,
         position=round(POSITION_MAX * motion_engine.position(state) / 100),
-        driven=driven_by_the_robot_hand(state.state) if active else DRIVEN_BY_NOTHING,
+        driven=bars.driven if active else DRIVEN_BY_NOTHING,
         trace_seconds=_TRACE_SECONDS,
         waveform=tuple(heights[:drive_layout.TRACE_SAMPLES]),
         slide=slide,
         edge=heights[drive_layout.TRACE_SAMPLES],
     )
-
-
-def _bars_drawn(bars) -> dict:
-    return dict(speed=bars.speed, amplitude=bars.amplitude, center=bars.center,
-                shape=bars.shape.value, max_intensity=bars.max_intensity,
-                **asdict(control_limits(bars)))
 
 
 def _the_robot_hands_own(hand: DriveHud) -> DriveHud:

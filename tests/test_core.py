@@ -2121,6 +2121,21 @@ def test_a_window_names_the_side_its_gallerys_slideshow_is_showing_on(
     assert win.slideshow_showing_on() == "portrait"
 
 
+def test_a_window_fun_time_takes_over_is_off_the_screen_before_the_gallery_is_rearranged_for_it(
+        qtbot, tmp_path, monkeypatch):
+    win = _window(qtbot, tmp_path)
+    win.show()
+    shown_meanwhile = []
+    rearranged = win._gallery_view.become_hosted
+    monkeypatch.setattr(win._gallery_view, "become_hosted", lambda session: (
+        shown_meanwhile.append(win.isVisible()), rearranged(session)))
+
+    win.become_hosted(_fun_time_session())
+
+    assert shown_meanwhile == [False]
+    assert win.isMinimized()
+
+
 def test_a_standalone_window_taken_into_a_session_is_hosted_at_the_rect_it_names(qtbot, tmp_path):
     win = _window(qtbot, tmp_path)
 

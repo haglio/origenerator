@@ -1457,7 +1457,7 @@ def test_an_imported_performance_gains_the_video_it_performed(tmp_path):
     db = Database(tmp_path / "t.db")
     graph = {
         "12": {"class_type": "VHS_LoadVideoPath",
-               "inputs": {"video": "C:/library/videos/videos/scene one.mp4", "force_rate": 16,
+               "inputs": {"video": "C:/library/items/originals/videos/scene one.mp4", "force_rate": 16,
                           "skip_first_frames": 32, "frame_load_cap": 81}},
         "19": {"class_type": "WanAnimateToVideo", "inputs": {"length": 81}},
     }
@@ -1470,7 +1470,7 @@ def test_an_imported_performance_gains_the_video_it_performed(tmp_path):
     assert backfill_import_params(db, places_in(tmp_path)) == 1
 
     params = json.loads(db.get_generation("performed")["params_json"])
-    assert params["video"] == "C:/library/videos/videos/scene one.mp4"
+    assert params["video"] == "C:/library/items/originals/videos/scene one.mp4"
     assert params["video_start"] == 2.0
 
 

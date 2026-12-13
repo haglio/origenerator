@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from PIL import Image
 
-from origenerator import reorganized_homes
+from origenerator import library_homes
 from origenerator.completion import home_of_what_it_makes, mark_generation_completed
 from origenerator.gallery.output import output_file_path
 from origenerator.gallery.signatures import parse_params
@@ -42,7 +42,7 @@ def take_in(db, prompt_id: str, made: Made, image: bytes, folders: OutputFolders
         return False
     now = now or datetime.now(UTC)
     places, thumb_dir = folders
-    waiting = places.run(prompt_id) / reorganized_homes.IMAGES_KIND
+    waiting = places.run(prompt_id) / library_homes.IMAGES_KIND
     waiting.mkdir(parents=True, exist_ok=True)
     site = outside_source(row["workflow_name"])
     name = f"{site}_image_00001_{kind_of(image)}"

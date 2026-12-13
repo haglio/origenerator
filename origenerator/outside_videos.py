@@ -23,11 +23,11 @@ from origenerator.gallery.output import generations_by_stem, parse_file_list
 from origenerator.gallery.signatures import parse_params
 from origenerator.gallery.source_image import videos_from_source_image
 from origenerator.generation_state import GenerationSource, GenerationStatus
+from origenerator.library_homes import enhanced_and_made_by_a_model
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.one_at_a_time import WAIT_S, Turn
 from origenerator.one_look import looking_once, stat_of
 from origenerator.output_files import library_paths_in
-from origenerator.reorganized_homes import enhanced_and_made_by_a_model
 from origenerator.starting_frames import FrameFolders, filed_frame
 from origenerator.thumbnail import generate_animated_thumbnail, generate_thumbnail
 from origenerator.workflows.outside import VideoKind, outside_source, outside_workflow

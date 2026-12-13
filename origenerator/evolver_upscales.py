@@ -7,9 +7,9 @@ from pathlib import Path
 from app_support import library_layout
 from app_support.video_names import SOUND_MARK, UPSCALE_SUFFIX
 
+from origenerator.library_homes import enhanced_and_made_by_a_model
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.one_look import is_file, stat_of
-from origenerator.reorganized_homes import enhanced_and_made_by_a_model
 
 
 @dataclass(frozen=True)

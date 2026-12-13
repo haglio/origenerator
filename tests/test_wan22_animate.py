@@ -11,7 +11,7 @@ from origenerator.workflows.model_arch import WAN, WAN_ANIMATE, WAN_I2V
 from origenerator.workflows.model_files import NO_LORA
 from origenerator.workflows.wan22_animate import DISTILL_LORA, Wan22AnimateWorkflow
 
-VIDEO = "C:/library/videos/videos/2D/sample/scene one.mp4"
+VIDEO = "C:/library/items/originals/videos/2D/sample/scene one.mp4"
 
 
 def _params(**overrides) -> dict:

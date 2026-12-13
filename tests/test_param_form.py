@@ -637,7 +637,7 @@ def test_the_derived_size_follows_the_field_the_workflow_sizes_itself_off(qtbot)
     qtbot.addWidget(form)
     assert form._dim_value_labels["width"].text() == "—"
 
-    form._widgets["video"].set_item("C:/library/videos/videos/scene one.mp4")
+    form._widgets["video"].set_item("C:/library/items/originals/videos/scene one.mp4")
 
     assert (form._dim_value_labels["width"].text(), form._dim_value_labels["height"].text()) == ("864", "480")
     assert form._unlock_btn.toolTip() == "Unlock to override the size derived from the video to perform"

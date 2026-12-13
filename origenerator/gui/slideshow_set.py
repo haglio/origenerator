@@ -41,13 +41,8 @@ def _nothing_is(_prompt_id: str) -> bool:
     return False
 
 
-def _no_orientation(_prompt_id: str) -> None:
+def _not_known(_prompt_id: str) -> None:
     return None
-
-
-def _of_an_included_kind(item, filters: SlideshowFilters) -> bool:
-    included = {MediaType.IMAGE: filters.images, MediaType.VIDEO: filters.videos}
-    return included.get(item.media_type, True)
 
 
 class SlideshowSet:
@@ -67,7 +62,8 @@ class SlideshowSet:
         self._on_filters_change = actions.filters_changed
         self._is_favorite = actions.is_favorite or _nothing_is
         self._is_enhanced = actions.is_enhanced or _nothing_is
-        self._orientation_of = actions.orientation_of or _no_orientation
+        self._orientation_of = actions.orientation_of or _not_known
+        self._kind_being_made = actions.kind_being_made or _not_known
         self.filters = SlideshowFilters()
         self._enhancements_asked: set[str] = set()
         self._enhance_frames: dict[str, bytes] = {}
@@ -205,12 +201,16 @@ class SlideshowSet:
             return False
         if filters.enhanced and not self._is_enhanced(prompt_id):
             return False
-        if not (_of_an_included_kind(item, filters) and self._of_an_included_orientation(prompt_id, filters)):
+        if not (self._of_an_included_kind(item, filters) and self._of_an_included_orientation(prompt_id, filters)):
             return False
         return not filters.action or actions_are_filtered(self._named_for(prompt_id), filters.action)
 
     def _is_watched(self, prompt_id) -> bool:
         return prompt_id is not None and prompt_id == self.watched
+
+    def _of_an_included_kind(self, item, filters: SlideshowFilters) -> bool:
+        kind = self._kind_being_made(item.prompt_id) if item.is_live else item.media_type
+        return {MediaType.IMAGE: filters.images, MediaType.VIDEO: filters.videos}.get(kind, True)
 
     def _of_an_included_orientation(self, prompt_id, filters: SlideshowFilters) -> bool:
         if (filters.portrait and filters.landscape) or prompt_id is None:

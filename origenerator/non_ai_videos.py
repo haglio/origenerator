@@ -7,7 +7,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from app_support import favorites, library_layout, library_plays, video_ids
 from app_support.mirrored_tree import filed_record, record_path
@@ -205,7 +205,7 @@ def put_in_the_folders_their_homes_name(db, homes: Iterable[Path]) -> int:
 
 def _put_in_folder(db, row: dict, folder: str) -> bool:
     params, workflow_name = json.loads(row["params_json"]), non_ai_workflow(folder_named(folder))
-    if (row["workflow_name"], params.get(FOLDER_KEY)) == (workflow_name, folder):
+    if row["workflow_name"] == workflow_name and PurePosixPath(params.get(FOLDER_KEY, "")).is_relative_to(folder):
         return False
     db.set_workflow_name(row["prompt_id"], workflow_name)
     db.set_params_json(row["prompt_id"], json.dumps({**params, FOLDER_KEY: folder}))

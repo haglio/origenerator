@@ -579,8 +579,14 @@ folders first (`folder_kind`). The folder's name shows with its first letter
 capitalized, a first folder called other shows as (other/unknown), and the
 overlay's `display_names` can give any of them another name
 (`workflows/non_ai.py`). A Non-AI folder holds its leaf folders directly, with
-no Model or LoRA folder between, one leaf per folder on disk, labeled with that
-folder's path past the two parts that name the N folder. The command Evolver
+no Model or LoRA folder between, one leaf per folder on disk, labeled the same
+way with that folder's path past the two parts that name the N folder. In a
+reorganized library the folder is worked out from where the video is filed
+(`folder_of_what_is_filed_at`), by his design: the subcategory then
+the category ("sample full"), VR before both for a VR video, and one folder for
+all of Genaumacher's, holding a leaf per subcategory and one for VR. A video
+already somewhere inside the folder its place names stays in the leaf it is in,
+since the leaves from before the reorganization are his. The command Evolver
 runs for a Site's videos (`outside_video_entries`) brings these in too. A
 video Evolver replaces with its enhanced copy keeps its item, which then
 names that copy (`follow_enhanced_copies`, at every scan).

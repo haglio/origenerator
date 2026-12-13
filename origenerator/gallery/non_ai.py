@@ -4,16 +4,15 @@ from origenerator.gallery.signatures import parse_params
 from origenerator.output_files import library_paths_in
 from origenerator.workflows.non_ai import (
     FOLDER_KEY,
-    FOLDER_PARTS_IN_A_NAME,
     TITLE_KEY,
     VERSION_GROUP_KEY,
     non_ai_folder,
+    shown_inside,
 )
 
 
 def leaf_folder_label(row: dict) -> str:
-    parts = parse_params(row.get("params_json")).get(FOLDER_KEY, "").split("/")
-    return "/".join(parts[FOLDER_PARTS_IN_A_NAME:] or parts[-1:])
+    return shown_inside(parse_params(row.get("params_json")).get(FOLDER_KEY, ""))
 
 
 def started_from_no_image(row: dict) -> bool:

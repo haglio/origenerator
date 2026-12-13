@@ -145,7 +145,8 @@ class Trash:
         if self._reorganized_library is None:
             return set()
         trash = Path(self._reorganized_library, library_layout.ITEMS, library_layout.TRASH)
-        return {name for _where, _folders, names in os.walk(trash) for name in names}
+        return {name for kept_in in library_layout.everywhere_filed(trash)
+                for _where, _folders, names in os.walk(kept_in) for name in names}
 
     def purge_orphans(self, keep) -> int:
         held = {_spelled_alike(path) for path in keep if path}

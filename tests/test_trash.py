@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from app_support.testing import no_wait_for_a_held_file
+from app_support.testing import give_the_trash_a_place_in_pcloud, no_wait_for_a_held_file
 
 import origenerator.trash as trash_mod
 from origenerator.trash import Trash, TrashedBatch
@@ -323,6 +323,13 @@ def test_a_number_held_in_the_library_s_trash_is_not_given_out_again(tmp_path):
     trash.store([video])
 
     assert "made_00001_.mp4" in trash.held_names()
+
+
+def test_a_number_held_in_the_trash_in_pcloud_is_not_given_out_again_either(tmp_path, monkeypatch):
+    in_pcloud = give_the_trash_a_place_in_pcloud(tmp_path, monkeypatch)
+    _filed_in(in_pcloud, "items/trash", "made_00001_.mp4")
+
+    assert Trash(tmp_path / "app_trash", reorganized_library=tmp_path).held_names() == {"made_00001_.mp4"}
 
 
 def _with_all_that_is_kept_for_it(tmp_path):

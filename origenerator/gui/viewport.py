@@ -115,8 +115,6 @@ class Viewport(QWidget):
         self.customContextMenuRequested.connect(self._on_context_menu)
 
         self._player = player if player is not None else make_player(self)
-        self._step = StepWithTheSlideshows(self._player, showing=self.video_on_screen,
-                                           pause_moved=self._play_where_it_is_seen, parent=self)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -124,6 +122,9 @@ class Viewport(QWidget):
         self._media_host = media_host = QWidget()
         outer.addWidget(media_host, 1)
         self._build_the_pages(media_host, make_player)
+        self._step = StepWithTheSlideshows(
+            self._player, showing=self.video_on_screen, pause_moved=self._play_where_it_is_seen,
+            draw=self._video.video_sink().setVideoFrame, moved=self._the_flick_moved, parent=self)
         media_host.installEventFilter(self)
         self._player.setVideoOutput(self._video.video_sink())
         self._player.setLoops(QMediaPlayer.Loops.Infinite)
@@ -166,10 +167,13 @@ class Viewport(QWidget):
         scrubber.hide()
         self._player.durationChanged.connect(scrubber.set_duration)
         self._player.positionChanged.connect(scrubber.set_position)
-        scrubber.scrubbed.connect(self._player.setPosition)
         scrubber.scrubbed.connect(self._step.scrub_to)
         scrubber.held.connect(self._hold_for_a_scrub)
         return scrubber
+
+    def _the_flick_moved(self, position_ms: int) -> None:
+        if self._scrubber is not None:
+            self._scrubber.set_position(position_ms)
 
     def _hold_for_a_scrub(self, held: bool) -> None:
         if held:
@@ -264,8 +268,8 @@ class Viewport(QWidget):
         self._image_label.clear()
         self._player.setSource(QUrl.fromLocalFile(str(Path(path))))
         self._stack.setCurrentWidget(self._video)
-        self._play_where_it_is_seen()
         self._show_scrubber(path)
+        self._play_where_it_is_seen()
 
     def show_frame(self, data: bytes, *, enhancing: bool = False,
                    generation: str | None = None) -> None:
@@ -538,6 +542,7 @@ class Viewport(QWidget):
 
     def release_player(self) -> None:
         self._inline_gallery.clear()
+        self._step.watch(False)
         release_media_player(self._player)
 
     def _set_movie(self, movie: QMovie | None, native_size=None) -> None:

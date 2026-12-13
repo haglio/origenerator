@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from funestra import hand_motion
 from funestra.hand_motion import HandMotion, ways_the_hand_moves
 from funestra.learned_motion import LearnedMotionState, load_default_model
+from funestra.osr2_beat import DeviceMoving
 from funestra.robot_hand import (
     MAX_SPEED,
     MAX_TICK_SECONDS,
@@ -40,8 +41,10 @@ __all__ = [
     "advance",
     "bpm_for_speed",
     "cycle_shape",
+    "device_moving",
     "disable_learned_motion",
     "enable_learned_motion",
+    "go_to",
     "position",
     "position_ahead",
     "set_amplitude",
@@ -76,6 +79,11 @@ class Motion:
 def advance(motion: Motion, dt_s: float) -> None:
     motion.phase = phase_advanced(motion.phase, motion.state.bpm, dt_s)
     motion.phase_total += max(0.0, min(dt_s, MAX_TICK_SECONDS)) * motion.state.bpm / 60.0
+
+
+def go_to(motion: Motion, phase: float) -> None:
+    motion.phase_total += phase - motion.phase
+    motion.phase = phase
 
 
 def tick_learned_motion(motion: Motion, now: float) -> None:
@@ -140,6 +148,12 @@ def _envelope_fraction(motion: Motion) -> float:
 def position_ahead(motion: Motion, lead_s: float) -> float:
     # The OSR2 is told a place and how long to take getting there; aimed at the present it only chases.
     return motion.hand.height(motion.phase, lead_s=lead_s)
+
+
+def device_moving(motion: Motion, lead_s: float) -> DeviceMoving | None:
+    if motion.state.off:
+        return None
+    return DeviceMoving(position(motion) / 100.0, position_ahead(motion, lead_s) / 100.0, lead_s)
 
 
 def trace_window(motion: Motion, samples: int, span_s: float) -> tuple[list[float], float]:

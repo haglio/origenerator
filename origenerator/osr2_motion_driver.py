@@ -7,6 +7,7 @@ from contextlib import ExitStack
 from functools import partial
 
 from app_support.osr2_hold import PARK, RESUME
+from funestra.flick_scrub import motion_phase_showing
 from funestra.main_hud import HOLD_VERB
 from funestra.osr2_moves import Osr2Moves
 from PySide6.QtCore import QObject, Signal
@@ -123,7 +124,7 @@ class Osr2MotionDriver(QObject):
             if self._active:
                 self._ask_the_broker(HOLD_VERB[self._held] if self._held else PARK)
             if self.parked_by_the_pause:
-                self._beat.tell(self._state.phase, loop_seconds=0.0)
+                self._tell_the_beat_standing_still()
             else:
                 self._beat.stop()
 
@@ -144,7 +145,20 @@ class Osr2MotionDriver(QObject):
 
     def go_to(self, phase: float) -> None:
         with self._lock:
-            self._state.phase = phase
+            motion_engine.go_to(self._state, motion_phase_showing(phase, self._state.state))
+            if self._sending():
+                self._tell_the_beat(_LOOKAHEAD_MS)
+            elif self.parked_by_the_pause:
+                self._tell_the_beat_standing_still()
+
+    def _tell_the_beat(self, lead_ms: int) -> None:
+        bpm, lead_s = self._state.bpm, lead_ms / 1000.0
+        self._beat.tell(self._state.phase, loop_seconds=60.0 / bpm if bpm > 0 else 0.0,
+                        moving=motion_engine.device_moving(self._state, lead_s))
+
+    def _tell_the_beat_standing_still(self) -> None:
+        self._beat.tell(self._state.phase, loop_seconds=0.0,
+                        moving=motion_engine.device_moving(self._state, 0.0))
 
     def poll(self) -> None:
         if not self._sending():
@@ -154,13 +168,12 @@ class Osr2MotionDriver(QObject):
         with self._lock:
             motion_engine.advance(self._state, now - self._last_tick)
             self._last_tick = now
-            phase, bpm = self._state.phase, self._state.state.bpm
             motion_engine.tick_learned_motion(self._state, now)
             pos = motion_engine.position_ahead(self._state, lead_ms / 1000.0)
             catching_up = self._moves.ms_to_catch_up(
                 pos, now, self._state.state.max_intensity, tick_ms=_LOOKAHEAD_MS)
+            self._tell_the_beat(lead_ms)
         self._moves.send(pos, max(lead_ms, catching_up), now)
-        self._beat.tell(phase, loop_seconds=60.0 / bpm if bpm > 0 else 0.0)
         if not self._streaming:
             self._streaming = True
             logger.info("OSR2 motion streaming: first T-code pos=%.0f", pos)

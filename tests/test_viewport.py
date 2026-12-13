@@ -4,8 +4,10 @@ import gc
 from io import BytesIO
 from unittest.mock import MagicMock, call
 
+import numpy as np
 import pytest
 from app_support.black_margins import ShownPart
+from funestra.osr2_beat import FlickShowing
 from PIL import Image
 from PySide6.QtCore import SIGNAL, QEvent, QPoint, QPointF, QSize, Qt, QUrl
 from PySide6.QtGui import QColor, QHideEvent, QImage, QMouseEvent, QMovie, QResizeEvent, QShowEvent
@@ -17,6 +19,7 @@ from origenerator.funscript import funscript_path_for
 from origenerator.gui import (
     corner_buttons,
     drag_thumbnail,
+    flick_frames,
     icons,
     inline_gallery,
     omnipause,
@@ -1711,6 +1714,8 @@ def test_dragging_an_item_out_leaves_the_pause_as_it_was(make_preview, tmp_path,
 
 
 class _ASlideshow:
+    genau = None
+
     def __init__(self, *, position_ms: int = 1_700, paused: bool = False) -> None:
         self.playhead = FunestraPlayhead(lambda: 100.0)
         self.says(position_ms=position_ms, paused=paused)
@@ -1821,3 +1826,91 @@ def test_a_drag_cut_short_by_another_item_lets_the_slideshows_video_go(qtbot, tm
     w.show_image(_make_png(tmp_path / "p.png"))
 
     assert slideshow.scrubs == [900, "done"]
+
+
+class _GenauWithAFlick:
+    playhead = None
+
+    def __init__(self) -> None:
+        self.frame = 2
+        self.scrubs: list = []
+
+    @property
+    def genau(self):
+        return self
+
+    def showing(self) -> FlickShowing:
+        return FlickShowing("C:/flicks/flick one.mp4", self.frame, 8, 4.0, False)
+
+    def scrub_to(self, ms: int) -> None:
+        self.scrubs.append(ms)
+
+    def scrub_done(self) -> None:
+        self.scrubs.append("done")
+
+
+@pytest.fixture
+def beside_genau(qtbot, tmp_path, monkeypatch):
+    monkeypatch.setattr(flick_frames, "load_flick_frames", lambda _flick, *, longest_side: [
+        np.full((4, 6, 3), 10 * index, dtype=np.uint8) for index in range(8)])
+
+    def build(genau):
+        w = _viewport_beside(qtbot, tmp_path, genau)
+        w._step.keep()
+        return w
+    return build
+
+
+def _frame_drawn(w) -> int:
+    return w._video.current_frame().pixelColor(2, 2).red() // 10
+
+
+def test_a_flick_genau_plays_is_drawn_frame_for_frame_with_the_player_paused(beside_genau):
+    genau = _GenauWithAFlick()
+    w = beside_genau(genau)
+    at_first, paused = _frame_drawn(w), _pauses_and_plays(w._player)[-1]
+
+    genau.frame = 5
+    w._step._frames.draw_what_genau_shows()
+
+    assert (at_first, _frame_drawn(w), paused) == (2, 5, call.pause())
+
+
+def test_the_cursor_is_at_the_frame_of_the_flick_genau_shows(beside_genau):
+    w = beside_genau(_GenauWithAFlick())
+
+    assert w._scrubber._position == 500
+
+
+def test_a_drag_on_the_timeline_of_a_flick_moves_genau_and_leaves_the_player_alone(beside_genau):
+    genau = _GenauWithAFlick()
+    w = beside_genau(genau)
+    w._player.reset_mock()
+
+    w._scrubber.held.emit(True)
+    w._scrubber.scrubbed.emit(1_500)
+    drawn = _frame_drawn(w)
+    w._scrubber.held.emit(False)
+
+    assert (genau.scrubs, drawn) == ([1_500, "done"], 6)
+    w._player.setPosition.assert_not_called()
+
+
+def test_a_flick_genau_leaves_plays_on_by_itself_from_the_frame_it_had(beside_genau):
+    w = beside_genau(_GenauWithAFlick())
+    w._player.reset_mock()
+
+    w.follow(lambda _prompt_id: None)
+    w._step.keep()
+
+    w._player.setPosition.assert_called_once_with(500)
+    assert _pauses_and_plays(w._player)[-1] == call.play()
+
+
+def test_a_viewport_letting_go_of_its_player_stops_following_genau(beside_genau):
+    genau = _GenauWithAFlick()
+    w = beside_genau(genau)
+
+    w.release_player()
+
+    assert (w._step._frames.in_step, w._step._timer.isActive()) == (False, False)

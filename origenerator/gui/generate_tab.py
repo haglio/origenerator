@@ -125,7 +125,7 @@ from origenerator.gui.param_form import (
     WorkflowTraits,
 )
 from origenerator.gui.prompt_marks import RESOLVE_DUPLICATES
-from origenerator.gui.related_media import RelatedLookups, RelatedMedia
+from origenerator.gui.related_media import RelatedLookups, RelatedMedia, structure_image_named_by
 from origenerator.gui.request_aims import RequestAim, RequestAims
 from origenerator.gui.request_answering import RequestAnswerer
 from origenerator.gui.saved_tabs import SavedTab
@@ -164,11 +164,9 @@ from origenerator.workflows import (
     WORKFLOW_REGISTRY,
     grouped_by_item_type,
     offered_workflows,
-    pose_transfer,
     workflow_named,
 )
 from origenerator.workflows.base import ParamType
-from origenerator.workflows.pose_transfer import STRUCTURE_IMAGE
 
 logger = logging.getLogger(__name__)
 
@@ -716,8 +714,7 @@ class GenerateTab(DropZones):
     def _made_with_the_structure_image(self, held: str) -> Compared:
         role = "Image with structure applied"
         shown = self._shown_row() or {}
-        made_with = gallery.parse_params(shown.get("params_json"))
-        if not pose_transfer.is_on(made_with) or made_with[STRUCTURE_IMAGE] != held:
+        if structure_image_named_by(shown) != held:
             return Compared(role, explanation=_HOW_TO_SEE_THE_POSE_TRANSFERRED)
         return Compared(role, shown.get("thumbnail_path"), self._names.of(shown.get("prompt_id")))
 

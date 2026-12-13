@@ -100,7 +100,7 @@ class _HandedStraightAcross:
         self.message_file = None
 
     def write_playlist(self, items) -> None:
-        self._program.items = list(items)
+        self._program.items = items
         self._program.open_if_it_has_a_list()
 
     def send(self, verb: str) -> bool:

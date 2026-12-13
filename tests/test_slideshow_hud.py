@@ -5,18 +5,20 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
-from funestra.funestra_verbs import NEXT
+from funestra.funestra_verbs import NEXT, RELOAD_PLAYLIST
 from funestra.hud_controls import TRASH_ICON
 from funestra.hud_corners import CORNER_PLUS_OVERLAY_ID
 from funestra.hud_overlay import HUD_OVERLAY_ID
 from funestra.hud_place import HudPlace
 from funestra.hud_placement import HudCorner
+from funestra.loop_cycle import SEED
 from funestra.satellite_hud import MARGIN, parse_hud
 from funestra.satellite_hud_paint import HudRenderer
 from funestra.scrubber_bar import SCRUBBER_HEIGHT
 from funestra.testing import FakeEngine
 from PySide6.QtCore import QRect
 
+from origenerator.gui.hud_nav_map import NavMapNeighbors, NavMapRow
 from origenerator.gui.hud_queue import CANCEL, OPEN
 from origenerator.gui.inflight import InFlightItem, RunReading
 from origenerator.gui.on_its_own_funestra import HudWear
@@ -24,7 +26,7 @@ from origenerator.gui.osr2_controls import Osr2Controls
 from origenerator.gui.slideshow_clip_seconds import MAX_S, MIN_S, STEP_S, SlideshowClipSeconds
 from origenerator.gui.slideshow_hud import HudPlacement, slideshow_hud_model
 from origenerator.gui.slideshow_wiring import HudFacts, SlideshowActions
-from origenerator.slideshow import in_order
+from origenerator.slideshow import Slide, in_order
 from origenerator.slideshow_buttons import answer
 from tests.motion_doubles import FakeMotion
 from tests.own_funestra_support import VIEWPORT, standalone
@@ -728,3 +730,41 @@ def test_a_slideshow_of_one_item_has_nothing_next(qtbot):
     window = _window([("scene one.png", "image")])
 
     assert slideshow_hud_model("portrait", window.slideshow).next_up is None
+
+
+def _a_row_of_seeds(prompt_id):
+    if prompt_id != "id-one":
+        return NavMapNeighbors()
+    return NavMapNeighbors(seeds=(Slide("scene one b.png", "image", "id-one-b"),),
+                           column=(NavMapRow(Slide("scene two.png", "image", "id-two"), "dawn"),),
+                           label="fox")
+
+
+def _losing_every_reload(window) -> None:
+    program = window.program
+    apply = program.apply
+    program.apply = lambda verb: None if verb == RELOAD_PLAYLIST else apply(verb)
+
+
+def test_a_funestra_whose_reload_was_lost_shows_the_loop_of_the_list_it_still_plays(qtbot):
+    window = _dressed([("scene one.png", "image", "id-one"), ("scene one b.png", "image", "id-one-b"),
+                       ("scene two.png", "image", "id-two")],
+                      actions=SlideshowActions(neighbors=_a_row_of_seeds))
+    window.slideshow.slideshow_loop(SEED)
+    window.tick_the_funestra()
+    _losing_every_reload(window)
+
+    window.slideshow.slideshow_loop("")
+    window.tick_the_funestra()
+
+    assert (_published(window).active_loop, window.program.funestra.hud.active_loop) == ("", SEED)
+
+
+def test_a_hud_looping_seeds_publishes_the_filter_he_set_apart_from_the_act_it_lights(qtbot):
+    window = _dressed([("scene one.png", "image", "id-one"), ("scene one b.png", "image", "id-one-b"),
+                       ("scene two.png", "image", "id-two")],
+                      actions=SlideshowActions(neighbors=_a_row_of_seeds))
+
+    window.slideshow.slideshow_loop(SEED)
+
+    assert (_published(window).filter_query, _published(window).action_filter) == ("fox", "")

@@ -3,8 +3,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from PySide6.QtCore import Signal
+
 from origenerator import fun_time_mode as contract
 from origenerator import hosted_rehearsal
+from origenerator.gui.off_the_machine import DeafHearing
+from origenerator.voice.hearing import Hearing
 from tests.children import run_python
 
 A_REHEARSAL_S = hosted_rehearsal.REHEARSAL_BUDGET_S + 60
@@ -47,3 +51,10 @@ def test_a_rehearsal_that_meets_an_error_filling_a_satellite_fails_with_its_last
     assert failed != 0
     assert any(f"TypeError: an invented fault filling the {orientation} Satellite" in said
                for orientation in contract.ORIENTATIONS), said
+
+
+def test_the_deaf_microphone_of_a_rehearsal_has_every_signal_the_real_one_has():
+    def signals_of(kind) -> set[str]:
+        return {name for name, value in vars(kind).items() if isinstance(value, Signal)}
+
+    assert signals_of(DeafHearing) == signals_of(Hearing)

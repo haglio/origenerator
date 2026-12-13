@@ -16,7 +16,6 @@ from origenerator import (
     gallery,
     importer,
     item_orientation,
-    library_filing,
     log_backfill,
     provenance,
     published_actions,
@@ -104,10 +103,6 @@ def _copy_the_records_for_backup(library: KeptLibrary) -> int:
 
 def _tend_the_trash(library: KeptLibrary) -> int:
     return trash_collection.tend_the_trash(library.db, library.places)
-
-
-def _file_what_comfyui_left(library: KeptLibrary) -> int:
-    return library_filing.file_what_comfyui_left(library.places)
 
 
 def _follow_moved_files(library: KeptLibrary) -> int:
@@ -221,8 +216,6 @@ UPKEEP = (
                failure="Copying the records for backup failed: %s"),
     UpkeepPass(_tend_the_trash, "Emptied %d item(s) that had been in the Trash for a day",
                failure="Tending the Trash failed: %s"),
-    UpkeepPass(_file_what_comfyui_left, "Filed %d file(s) ComfyUI had saved into the library",
-               failure="Filing what ComfyUI saved failed: %s"),
     UpkeepPass(_follow_moved_files, "Followed %d output file(s) to where they moved",
                failure="Relocating moved output files failed: %s"),
     UpkeepPass(_import_new_files, "Imported %d existing files from ComfyUI output",

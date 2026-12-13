@@ -42,7 +42,6 @@ from origenerator.gui.inflight import InFlightItem, RunReading, cancel_tooltip
 from origenerator.gui.inflight_tile import InFlightTile
 from origenerator.item_orientation import base_of
 from origenerator.media import ItemType
-from origenerator.output_places import OutputPlaces
 from origenerator.pressed_combine import PressedCombine
 from origenerator.slideshow import SlideshowFilters
 from origenerator.trash import Trash
@@ -92,6 +91,7 @@ from tests.gallery_view_support import (
     held_off_the_window_thread,
     land,
 )
+from tests.places_support import places_in
 from tests.qt_exec import faking_exec
 from tests.real_db import database_of, keep_on_disk, keep_rows_on_disk, put_rows
 from tests.slideshow_hud_support import engine_of, funestra_of, press_key_on
@@ -2734,7 +2734,7 @@ def test_restoring_an_emptied_item_runs_it_again_in_its_own_folder_and_brings_it
     db.update_generation("p1", status="completed",
                          output_files=json.dumps([{"filename": "a.png", "subfolder": ""}]))
     view = GalleryView(db, client=_reroll_client(),
-                       actions=GalleryEdits(db, OutputPlaces.in_one_folder(tmp_path / "out"),
+                       actions=GalleryEdits(db, places_in(tmp_path / "out"),
                                               Trash(tmp_path / "trash")))
     qtbot.addWidget(view)
     view.refresh()

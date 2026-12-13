@@ -11,9 +11,9 @@ from origenerator.comfyui_client import ComfyUIClient
 from origenerator.comfyui_inputs import ComfyFolders
 from origenerator.db import Database, NewGeneration
 from origenerator.gui.core import Core
-from origenerator.output_places import OutputPlaces
 from origenerator.workflows import detail_parts
 from tests.comfyui_folders import SUITE_FOLDERS
+from tests.places_support import places_in
 
 FIXED = {"enhance_detail_fixes": {"faces": 0.45}}
 
@@ -26,7 +26,7 @@ def _installed_detectors(monkeypatch):
 @pytest.fixture
 def folders(tmp_path) -> ComfyFolders:
     return ComfyFolders(input=tmp_path / "input", temp=tmp_path / "temp",
-                        places=OutputPlaces.in_one_folder(tmp_path / "output"))
+                        places=places_in(tmp_path / "output"))
 
 
 def _file(name, **extra):

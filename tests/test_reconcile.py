@@ -17,8 +17,10 @@ from origenerator.favorite_reconcile import (
 from origenerator.gallery.orientations import LANDSCAPE, PORTRAIT
 from origenerator.inflight import in_flight_at, reconcile_in_flight
 from origenerator.library_filing import saving_into_its_run_folder
-from origenerator.output_places import OutputFolders, OutputPlaces
+from origenerator.output_places import OutputFolders
 from origenerator.workflows import WORKFLOW_REGISTRY
+from tests.library_items import library_places
+from tests.places_support import places_in
 
 SDXL_HISTORY = {"outputs": {"7": {"images": [{"filename": "a.png", "subfolder": ""}]}}}
 
@@ -61,7 +63,7 @@ def test_finished_row_is_finalized_from_history(tmp_path):
     Image.new("RGB", (8, 8), (1, 2, 3)).save(out / "a.png")
 
     summary = reconcile_in_flight(db, FakeComfy(histories={"p1": SDXL_HISTORY}),
-                                  OutputFolders(OutputPlaces.in_one_folder(out), tmp_path / "thumbs"))
+                                  OutputFolders(places_in(out), tmp_path / "thumbs"))
 
     row = db.get_generation("p1")
     assert row["status"] == "completed"
@@ -77,10 +79,7 @@ def test_an_enhancement_that_finished_while_the_app_was_closed_is_filed_among_th
         prompt_id="p1", workflow_name="image_enhance", workflow_version="v", workflow_json="{}",
         params_json=json.dumps({"input_image": f"items/originals/{filed_as}/image one.png [output]"})))
     db.update_generation("p1", status="running")
-    library = tmp_path / "library"
-    places = OutputPlaces(comfyui=tmp_path / "comfyui saves", images=library / "images",
-                          videos=library / "videos", scripts=library / "scripts",
-                          audio=library / "sounds", reorganized_library=library)
+    places = library_places(tmp_path)
     (places.run("p1") / "image").mkdir(parents=True)
     Image.new("RGB", (16, 8), (1, 2, 3)).save(places.run("p1") / "image" / "a.png")
     saved = {"outputs": {"12": {"images": [
@@ -89,14 +88,14 @@ def test_an_enhancement_that_finished_while_the_app_was_closed_is_filed_among_th
     reconcile_in_flight(db, FakeComfy(histories={"p1": saved}),
                         OutputFolders(places, tmp_path / "records" / "thumbs"))
 
-    assert (library / "items/enhanced" / filed_as / "a.png").is_file()
+    assert (places.library / "items/enhanced" / filed_as / "a.png").is_file()
 
 
 def test_still_queued_row_is_left_running(tmp_path):
     db = Database(tmp_path / "t.db")
     _insert_in_flight(db, "p1")
 
-    summary = reconcile_in_flight(db, FakeComfy(queue={"p1"}), OutputFolders(OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs"))
+    summary = reconcile_in_flight(db, FakeComfy(queue={"p1"}), OutputFolders(places_in(tmp_path), tmp_path / "thumbs"))
 
     assert db.get_generation("p1")["status"] == "running"
     assert summary["running"] == 1
@@ -106,7 +105,7 @@ def test_a_row_the_queue_is_still_holding_is_left_alone(tmp_path):
     db = Database(tmp_path / "t.db")
     _insert_in_flight(db, "p1", status="pending")
 
-    summary = reconcile_in_flight(db, FakeComfy(), OutputFolders(OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs"))
+    summary = reconcile_in_flight(db, FakeComfy(), OutputFolders(places_in(tmp_path), tmp_path / "thumbs"))
 
     assert db.get_generation("p1") is not None, (
         "ComfyUI has never heard of a job the app's own queue still holds, and the queue takes "
@@ -119,7 +118,7 @@ def test_gone_row_is_cleared(tmp_path):
     db = Database(tmp_path / "t.db")
     _insert_in_flight(db, "p1")
 
-    summary = reconcile_in_flight(db, FakeComfy(), OutputFolders(OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs"))
+    summary = reconcile_in_flight(db, FakeComfy(), OutputFolders(places_in(tmp_path), tmp_path / "thumbs"))
 
     assert db.get_generation("p1") is None
     assert summary["cleared"] == 1
@@ -131,7 +130,7 @@ def test_a_run_of_a_form_this_copy_lacks_is_left_for_a_copy_that_has_it(tmp_path
 
     summary = reconcile_in_flight(
         db, FakeComfy(histories={"p1": SDXL_HISTORY}),
-        OutputFolders(OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs"))
+        OutputFolders(places_in(tmp_path), tmp_path / "thumbs"))
 
     assert db.get_generation("p1")["status"] == "running"
     assert summary == {"finalized": 0, "running": 0, "cleared": 0}
@@ -139,7 +138,7 @@ def test_a_run_of_a_form_this_copy_lacks_is_left_for_a_copy_that_has_it(tmp_path
 
 def test_a_run_comfyui_is_still_making_keeps_what_its_folder_holds_so_far(tmp_path):
     db = Database(tmp_path / "t.db")
-    places = OutputPlaces.in_one_folder(tmp_path / "saves")
+    places = places_in(tmp_path / "saves")
     workflow = WORKFLOW_REGISTRY["sdxl_t2i"]
     payload = saving_into_its_run_folder(workflow.build_api_payload(workflow.default_params()),
                                          places, "p1")
@@ -162,7 +161,7 @@ def test_completed_rows_are_untouched(tmp_path):
     _insert_in_flight(db, "done", status="completed")
     _insert_in_flight(db, "in-flight")
 
-    reconcile_in_flight(db, FakeComfy(), OutputFolders(OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs"))
+    reconcile_in_flight(db, FakeComfy(), OutputFolders(places_in(tmp_path), tmp_path / "thumbs"))
 
     assert db.get_generation("done") is not None
 
@@ -171,7 +170,7 @@ def test_server_unreachable_leaves_rows_intact(tmp_path):
     db = Database(tmp_path / "t.db")
     _insert_in_flight(db, "p1")
 
-    summary = reconcile_in_flight(db, FakeComfy(queue_error=True), OutputFolders(OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs"))
+    summary = reconcile_in_flight(db, FakeComfy(queue_error=True), OutputFolders(places_in(tmp_path), tmp_path / "thumbs"))
 
     assert db.get_generation("p1") is not None, (
         "a server that cannot be read is no evidence the job is gone")
@@ -185,7 +184,7 @@ def test_a_reconcile_among_the_runs_in_flight_at_launch_leaves_a_later_run_alone
     at_launch = in_flight_at(db)
     _insert_in_flight(db, "this-session")
 
-    summary = reconcile_in_flight(db, FakeComfy(), OutputFolders(OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs"),
+    summary = reconcile_in_flight(db, FakeComfy(), OutputFolders(places_in(tmp_path), tmp_path / "thumbs"),
                                   among=at_launch)
 
     assert db.get_generation("from-before") is None
@@ -197,7 +196,7 @@ def test_no_in_flight_rows_is_a_noop(tmp_path):
     db = Database(tmp_path / "t.db")
     _insert_in_flight(db, "done", status="completed")
 
-    summary = reconcile_in_flight(db, FakeComfy(), OutputFolders(OutputPlaces.in_one_folder(tmp_path), tmp_path / "thumbs"))
+    summary = reconcile_in_flight(db, FakeComfy(), OutputFolders(places_in(tmp_path), tmp_path / "thumbs"))
 
     assert summary == {"finalized": 0, "running": 0, "cleared": 0}
 
@@ -663,7 +662,7 @@ def test_an_empty_library_builds_no_tree_at_all(tmp_path, monkeypatch):
 
 
 def _landed_while_closed(db, tmp_path, prompt_id, history):
-    places = OutputPlaces.in_one_folder(tmp_path / "out")
+    places = places_in(tmp_path / "out")
     reconcile_in_flight(db, FakeComfy(histories={prompt_id: history}),
                         OutputFolders(places, tmp_path / "thumbs"))
 

@@ -22,14 +22,14 @@ from origenerator.library_upkeep import (
     UpkeepPass,
     keep_up,
 )
-from origenerator.output_places import OutputPlaces
 from tests.inbox_support import InboxThatKeepsAList
+from tests.places_support import places_in
 
 
 def _kept(tmp_path, db=None, places=None, inbox=None) -> KeptLibrary:
     return KeptLibrary(
         db=db or Database(tmp_path / "t.db"),
-        places=places or OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash"),
+        places=places or places_in(tmp_path / "output", trash=tmp_path / "trash"),
         thumb_dir=tmp_path / "thumbs", log_dir=tmp_path / "logs", inbox=inbox, root=tmp_path / "library")
 
 
@@ -258,10 +258,7 @@ def _saved_long_enough_ago(file):
 
 
 def test_what_a_run_left_in_its_folder_never_becomes_an_item_of_its_own(tmp_path):
-    library_root = tmp_path / "library"
-    places = OutputPlaces(comfyui=tmp_path / "saves", images=library_root / "images",
-                          videos=library_root / "videos", scripts=library_root / "scripts",
-                          audio=library_root / "sounds")
+    places = places_in(tmp_path / "saves")
     db = Database(tmp_path / "test.db")
     db.insert_generation(NewGeneration(prompt_id="going", workflow_name="sdxl_t2i", workflow_version="v1",
                          params_json="{}", workflow_json="{}"))
@@ -273,7 +270,6 @@ def test_what_a_run_left_in_its_folder_never_becomes_an_item_of_its_own(tmp_path
         _saved_long_enough_ago(saved)
     library = _kept(tmp_path, db, places)
 
-    _the_pass("_file_what_comfyui_left").run(library)
     _the_pass("_import_new_files").run(library)
 
     assert [row["prompt_id"] for row in db.list_generations()] == ["going"]

@@ -7,23 +7,16 @@ from collections import defaultdict
 from collections.abc import Callable, Iterator
 from pathlib import Path, PurePosixPath
 
-from app_support import flick_folder, library_layout
+from app_support import library_layout
 from app_support.video_names import stem_as_made
 
 from origenerator.file_numbers import NUMBERED, next_number, numbered
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.numbers_given import NumbersGiven
-from origenerator.output_places import (
-    ITEMS_OF_THE_REORGANIZED_LIBRARY,
-    OutputPlaces,
-    files_under,
-    folders_in,
-)
+from origenerator.output_places import OutputPlaces
 from origenerator.trash import Trash
 from origenerator.workflows.base import silent_copies_of
 from origenerator.workflows.video_writer import VIDEO_WRITER
-
-ADD_ON_SCRATCH = frozenset({"VRGDG_TEMP"})
 
 filing_one_at_a_time = threading.Lock()
 
@@ -80,13 +73,13 @@ HomeOf = Callable[[str, Path], str]
 
 
 def file_into_library(files: list[dict], places: OutputPlaces, prompt_id: str, *,
-                      home_of: HomeOf | None = None) -> list[dict]:
+                      home_of: HomeOf) -> list[dict]:
     with filing_one_at_a_time:
         return _file_the_run_into_the_library(files, places, prompt_id, home_of)
 
 
 def _file_the_run_into_the_library(files: list[dict], places: OutputPlaces,
-                                   prompt_id: str, home_of: HomeOf | None) -> list[dict]:
+                                   prompt_id: str, home_of: HomeOf) -> list[dict]:
     run = _run_subfolder(places, prompt_id)
     held = _numbers_given(places)
     homes = _Homes()
@@ -95,8 +88,7 @@ def _file_the_run_into_the_library(files: list[dict], places: OutputPlaces,
         subfolder, name = _key(record)
         if (subfolder, name) in filed or not subfolder.startswith(f"{run}/"):
             continue
-        kind = subfolder.removeprefix(f"{run}/")
-        home = kind if home_of is None else home_of(kind, places.comfyui / subfolder / name)
+        home = home_of(subfolder.removeprefix(f"{run}/"), places.comfyui / subfolder / name)
         moved = _file_into_its_home(places.comfyui / subfolder, name, places.folder(home), held,
                                     homes)
         filed.update({(subfolder, was): (home, now) for was, now in moved.items()})
@@ -104,70 +96,32 @@ def _file_the_run_into_the_library(files: list[dict], places: OutputPlaces,
     return [_as_filed(record, filed) for record in files]
 
 
-def file_what_comfyui_left(places: OutputPlaces) -> int:
-    if places.keeps_outputs_in_comfyuis_folder():
-        return 0
-    with filing_one_at_a_time:
-        return _file_everything_comfyui_left(places)
-
-
-def _file_everything_comfyui_left(places: OutputPlaces) -> int:
-    held, homes = _numbers_given(places), _Homes()
-    return sum(_file_everything_under(top, places, held, homes) for top in folders_in(places.comfyui)
-               if top != places.working and top.name not in ADD_ON_SCRATCH)
-
-
 def _numbers_given(places: OutputPlaces) -> NumbersGiven:
     return NumbersGiven(places.numbers_given,
-                        lambda: _held_in_trash(places) | _names_down_the_lanes(places))
+                        lambda: _held_in_trash(places) | _names_worn_in_the_library(places))
 
 
 def _held_in_trash(places: OutputPlaces) -> set[str]:
     return Trash.of(places).held_names() if places.trash is not None else set()
 
 
-def _names_down_the_lanes(places: OutputPlaces) -> set[str]:
-    return {made_as for lane in where_a_filed_name_may_be_worn(places) for made_as, _path in made_as_down(lane)}
+def _names_worn_in_the_library(places: OutputPlaces) -> set[str]:
+    in_pcloud = library_layout.everywhere_filed(places.items / library_layout.TRASH)[1:]
+    return {made_as for items in (places.items, *in_pcloud) for made_as, _path in made_as_among(items)}
 
 
-def made_as_down(lane: Path) -> Iterator[tuple[str, Path]]:
-    for path in Path(lane).rglob("*"):
+def made_as_among(items: Path) -> Iterator[tuple[str, Path]]:
+    for path in items.rglob("*"):
         yield stem_as_made(path) + path.suffix, path
 
 
 def copies_in_use_by_the_name_each_was_made_under(places: OutputPlaces) -> dict[str, list[Path]]:
     copies = defaultdict(list)
-    for lane in where_a_filed_name_may_be_worn(places):
-        for made_as, copy in made_as_down(lane):
-            if copy.is_file() and not _held_in_a_trash(copy, Path(lane)):
-                copies[made_as].append(copy)
+    for made_as, copy in made_as_among(places.items):
+        filed = library_layout.place_filed_at(copy)
+        if filed is not None and filed.stage != library_layout.TRASH and copy.is_file():
+            copies[made_as].append(copy)
     return {made_as: sorted(worn) for made_as, worn in copies.items()}
-
-
-def _held_in_a_trash(copy: Path, lane: Path) -> bool:
-    filed = library_layout.place_filed_at(copy)
-    if filed is not None:
-        return filed.stage == library_layout.TRASH
-    return copy.is_relative_to(flick_folder.trash_folder_in(lane))
-
-
-def where_a_filed_name_may_be_worn(places: OutputPlaces) -> tuple[Path, ...]:
-    if places.reorganized_library is not None:
-        items = places.reorganized_library / ITEMS_OF_THE_REORGANIZED_LIBRARY
-        return (items, *library_layout.everywhere_filed(items / library_layout.TRASH)[1:])
-    return places.down_the_lanes
-
-
-def _file_everything_under(top: Path, places: OutputPlaces, held: NumbersGiven,
-                           homes: _Homes) -> int:
-    filed = 0
-    for folder, names in files_under(top):
-        home = places.folder(folder.relative_to(places.comfyui).as_posix())
-        for name in names:
-            if (folder / name).is_file():
-                filed += len(_file_into_its_home(folder, name, home, held, homes))
-    _remove_what_is_left_empty(top)
-    return filed
 
 
 def _remove_what_is_left_empty(folder: Path) -> None:

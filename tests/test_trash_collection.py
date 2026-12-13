@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -13,9 +12,11 @@ from origenerator.db import Database, NewGeneration
 from origenerator.db_connection import SqliteFile
 from origenerator.gallery.output import resolve_preview
 from origenerator.media import MediaType
-from origenerator.output_places import OutputFolders, OutputPlaces
+from origenerator.output_places import OutputFolders
 from origenerator.trash import Trash
 from origenerator.workflows import WORKFLOW_REGISTRY
+from tests.library_items import library_places
+from tests.places_support import places_in
 
 _NOW = datetime(2026, 8, 15, 3, 0, 0, tzinfo=UTC).replace(tzinfo=None)
 
@@ -134,7 +135,7 @@ def test_restore_puts_the_row_and_its_files_back(tmp_path):
     assert db.get_trashed("p1") is None
 
 
-def _trashed_before_the_library_was_reorganized(tmp_path) -> tuple[Database, OutputFolders]:
+def _trashed_before_items_had_homes(tmp_path) -> tuple[Database, OutputFolders]:
     db = Database(tmp_path / "test.db")
     db.insert_generation(NewGeneration(prompt_id="p1", workflow_name="sdxl_t2i",
                          workflow_version="v1", params_json="{}", workflow_json="{}"))
@@ -142,15 +143,15 @@ def _trashed_before_the_library_was_reorganized(tmp_path) -> tuple[Database, Out
     db.update_generation("p1", status="completed", output_files=kept, original_files=kept)
     db.update_generation("p1", shape="portrait")
     row = db.get_generation("p1")
-    places = OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash")
+    places = library_places(tmp_path)
     batch = Trash.of(places).store([_file(tmp_path / "output" / "image" / "one.png", b"data")])
     db.delete_generation("p1")
     db.record_trashed("p1", row, batch.record())
-    return db, OutputFolders(replace(places, reorganized_library=tmp_path / "library"), tmp_path / "thumbnails")
+    return db, OutputFolders(places, tmp_path / "thumbnails")
 
 
-def test_an_item_trashed_before_the_library_was_reorganized_is_restored_to_the_home_a_new_one_would_get(tmp_path):
-    db, folders = _trashed_before_the_library_was_reorganized(tmp_path)
+def test_an_item_trashed_before_items_had_homes_is_restored_to_the_home_a_new_one_would_get(tmp_path):
+    db, folders = _trashed_before_items_had_homes(tmp_path)
 
     trash_collection.restore(db, db.get_trashed("p1"), where_it_would_be_made_today=folders)
 
@@ -169,7 +170,7 @@ def test_what_was_trashed_from_beside_an_items_file_under_its_name_is_restored_b
     db.update_generation("p1", status="completed", shape="portrait", output_files=json.dumps(
         [{"filename": "one.png", "subfolder": "image", "type": "output"}]))
     row = db.get_generation("p1")
-    places = OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash")
+    places = library_places(tmp_path)
     batch = Trash.of(places).store([_file(tmp_path / "output" / "image" / "one.png"),
                                     _file(tmp_path / "output" / "image" / "one.mp4", b"beside"),
                                     _file(tmp_path / "thumbnails" / "p1.jpg", b"thumb")])
@@ -177,7 +178,7 @@ def test_what_was_trashed_from_beside_an_items_file_under_its_name_is_restored_b
     db.record_trashed("p1", row, batch.record())
 
     trash_collection.restore(db, db.get_trashed("p1"), where_it_would_be_made_today=OutputFolders(
-        replace(places, reorganized_library=tmp_path / "library"), tmp_path / "thumbnails"))
+        places, tmp_path / "thumbnails"))
 
     filed = tmp_path / "library/items/originals/images/2D/portrait/AI/origenerator/T2I_SDXL"
     assert ((filed / "one.mp4").read_bytes(), (tmp_path / "thumbnails" / "p1.jpg").read_bytes()) == (
@@ -186,7 +187,7 @@ def test_what_was_trashed_from_beside_an_items_file_under_its_name_is_restored_b
 
 def test_an_item_trashed_before_orientations_were_recorded_is_restored_by_the_orientation_its_trashed_file_measures(tmp_path):
     db = Database(tmp_path / "test.db")
-    places = OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash")
+    places = library_places(tmp_path)
     made = tmp_path / "output" / "image" / "one.png"
     made.parent.mkdir(parents=True)
     Image.new("RGB", (30, 20)).save(made)
@@ -197,7 +198,7 @@ def test_an_item_trashed_before_orientations_were_recorded_is_restored_by_the_or
     db.record_trashed("p1", row, batch.record())
 
     trash_collection.restore(db, db.get_trashed("p1"), where_it_would_be_made_today=OutputFolders(
-        replace(places, reorganized_library=tmp_path / "library"), tmp_path / "thumbnails"))
+        places, tmp_path / "thumbnails"))
 
     assert (tmp_path / "library/items/originals/images/2D/landscape/AI/origenerator/T2I_SDXL/one.png").is_file()
 
@@ -326,7 +327,7 @@ def _held_item(tmp_path, db, prompt_id="p1", *, days=2):
 
 
 def _places(tmp_path):
-    return OutputPlaces.in_one_folder(tmp_path / "out")
+    return places_in(tmp_path / "out")
 
 
 def test_a_day_in_the_trash_leaves_only_the_thumbnail(tmp_path):
@@ -493,7 +494,7 @@ def test_a_canceled_job_puts_the_item_back_in_the_trash(tmp_path):
 
 
 def _places_with_trash(tmp_path):
-    return OutputPlaces.in_one_folder(tmp_path / "out", trash=tmp_path / "trash")
+    return places_in(tmp_path / "out", trash=tmp_path / "trash")
 
 
 def test_a_launch_empties_what_has_waited_a_day_and_says_how_many(tmp_path):

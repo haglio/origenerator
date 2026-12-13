@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 import os
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from app_support import (
     haglio_settings,
-    kino_folder,
     library_folder_setting,
     library_layout,
     siblings,
@@ -95,19 +93,10 @@ LIBRARY_OVERLAY_PATH = LIBRARY_STATE_DIR.parent / "content.local.json"
 COMFYUI_DIR = LIBRARY_ROOT / "projects" / "ComfyUIApp" / "ComfyUI"
 
 
-LIBRARY_VIDEOS_DIR = LIBRARY_ROOT / "videos" / "videos"
-
-EVOLVER_AI_DIR = LIBRARY_VIDEOS_DIR / "2D" / "AI"
 VIDEO_RECORDS_DIR = LIBRARY_ROOT / library_layout.METADATA
-KINO_DIR = kino_folder.kino_dir()
-GENAU_DIR = Path(haglio_settings.value("genau_dir"))
-
-OUTPUT_PLACES = replace(
-    OutputPlaces.from_settings(haglio_settings.load(), comfyui_dir=COMFYUI_DIR, trash=TRASH_DIR,
-                               down_the_lanes=(EVOLVER_AI_DIR, KINO_DIR, GENAU_DIR),
-                               library=LIBRARY_VIDEOS_DIR,
-                               reorganized_library=haglio_settings.the_library_if_reorganized()),
-    numbers_given=LIBRARY_STATE_DIR / "numbers_given.json")
+OUTPUT_PLACES = OutputPlaces(
+    comfyui=Path(haglio_settings.load().get("comfyui_output_dir") or COMFYUI_DIR / "output"),
+    library=LIBRARY_ROOT, trash=TRASH_DIR, numbers_given=LIBRARY_STATE_DIR / "numbers_given.json")
 COMFYUI_INPUT_DIR = COMFYUI_DIR / "input"
 COMFYUI_TEMP_DIR = COMFYUI_DIR / "temp"
 # ComfyUI writes its console log here (rotated as comfyui.log, .prev.log, …);

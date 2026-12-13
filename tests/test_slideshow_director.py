@@ -57,7 +57,6 @@ from origenerator.library_views import LibrarySnapshot
 from origenerator.media import MediaType
 from origenerator.one_look import entries_in
 from origenerator.osr2_beat_here import BEAT_TOLD_BY
-from origenerator.output_places import OutputPlaces
 from origenerator.slideshow import Slide, SlideshowFilters, SlideshowState
 from origenerator.video_records import FiledLoops
 from origenerator.voice.app_commands import AppCommand
@@ -66,6 +65,7 @@ from tests.his_monitors import LANDSCAPE_MONITOR, PORTRAIT_MONITOR
 from tests.library_items import file_an_item
 from tests.motion_doubles import FakeMotion
 from tests.own_funestra_support import FakeProgram
+from tests.places_support import places_in
 from tests.real_db import database_of, on_disk
 from tests.slideshow_hud_support import open_both_orientations, program_of
 
@@ -762,7 +762,7 @@ def test_a_double_clicked_item_s_slideshow_finds_its_files_by_listing_their_fold
         slideshows, monkeypatch, tmp_path):
     for n in range(3):
         (tmp_path / f"g{n}.png").write_bytes(b"x")
-    monkeypatch.setattr(library_views, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path))
+    monkeypatch.setattr(library_views, "OUTPUT_PLACES", places_in(tmp_path))
     rows = [_row(f"g{n}", files=(f"g{n}.png",)) for n in range(3)]
     director, _host, made = slideshows(FakeHost(rows=rows))
     del director.items_of
@@ -1588,7 +1588,7 @@ def test_a_landed_enhancement_reaches_every_surface(slideshows, tmp_path, monkey
     output = tmp_path / "output"
     output.mkdir()
     (output / "better.png").write_bytes(b"pixels")
-    monkeypatch.setattr(module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
+    monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
     director, _host, made = slideshows(fun_time=FakeSession())
     director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
     director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
@@ -1607,7 +1607,7 @@ def test_a_landed_enhancement_hands_every_slideshow_its_new_thumbnail(
     output = tmp_path / "output"
     output.mkdir()
     (output / "better.png").write_bytes(b"pixels")
-    monkeypatch.setattr(module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
+    monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
     director, _host, made = slideshows(fun_time=FakeSession())
     director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
 
@@ -1629,7 +1629,7 @@ def _evolver_upscaled_video(tmp_path, monkeypatch):
     video.write_bytes(b"video")
     os.utime(video, _WELL_BEFORE_ITS_UPSCALE)
     upscale = file_an_item(tmp_path, "enhanced", "clip_topaz.mp4")
-    monkeypatch.setattr(library_views, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
+    monkeypatch.setattr(library_views, "OUTPUT_PLACES", places_in(output))
     monkeypatch.setattr(library_views, "LIBRARY_ROOT", tmp_path)
     return _row("g1", files=("clip.mp4",)), video, upscale
 
@@ -1667,7 +1667,7 @@ def _enhanced_with(places: list[dict]) -> dict:
 
 
 def test_each_version_of_an_enhanced_image_brings_the_places_its_fixes_found(tmp_path, monkeypatch):
-    monkeypatch.setattr(library_views, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path))
+    monkeypatch.setattr(library_views, "OUTPUT_PLACES", places_in(tmp_path))
     face = {"part": "faces", "left": 0.4, "top": 0.1, "right": 0.6, "bottom": 0.3}
 
     ((_key, (enhanced, original)),) = _director().versions_of([_enhanced_with([face])]).items()
@@ -1678,7 +1678,7 @@ def test_each_version_of_an_enhanced_image_brings_the_places_its_fixes_found(tmp
 
 def test_the_eyes_of_two_faces_in_an_enhanced_image_come_back_as_a_close_up_of_each_pair(
         tmp_path, monkeypatch):
-    monkeypatch.setattr(library_views, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path))
+    monkeypatch.setattr(library_views, "OUTPUT_PLACES", places_in(tmp_path))
     eyes = [{"part": "eyes", "left": left, "top": 0.1, "right": right, "bottom": 0.19}
             for left, right in ((0.10, 0.25), (0.20, 0.35), (0.33, 0.48), (0.43, 0.58))]
 
@@ -2587,7 +2587,7 @@ def test_every_surface_hears_which_file_and_versions_an_item_has_left_after_a_de
     output = tmp_path / "output"
     output.mkdir()
     (output / "better.png").write_bytes(b"pixels")
-    monkeypatch.setattr(module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
+    monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
     director, _host, made = slideshows(fun_time=FakeSession())
     director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
     director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
@@ -2604,7 +2604,7 @@ def test_every_surface_is_told_to_show_again_an_enhancement_whose_file_was_drawn
     output = tmp_path / "output"
     output.mkdir()
     (output / "better.png").write_bytes(b"pixels")
-    monkeypatch.setattr(module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
+    monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
     director, _host, made = slideshows(fun_time=FakeSession())
     director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
     director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
@@ -3383,7 +3383,7 @@ def test_a_landed_enhancement_hands_every_slideshow_the_images_new_versions(
     output = tmp_path / "output"
     output.mkdir()
     (output / "better.png").write_bytes(b"pixels")
-    monkeypatch.setattr(module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
+    monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
     director, _host, made = slideshows(fun_time=FakeSession())
     director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
     director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)

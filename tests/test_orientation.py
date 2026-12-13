@@ -41,8 +41,8 @@ from origenerator.item_orientation import (
     row_orientation,
     split_key,
 )
-from origenerator.output_places import OutputPlaces
 from tests.gallery_view_support import _image, _orientation_rows, _row
+from tests.places_support import places_in
 from tests.real_db import database_of, put_rows
 from tests.test_folder_tree import _shown
 from tests.test_icons import (
@@ -133,7 +133,7 @@ def test_a_video_with_a_thumbnail_goes_by_its_thumbnail_before_its_start_frame(t
 
 
 def test_an_image_whose_thumbnail_and_file_disagree_goes_by_its_thumbnail(tmp_path, monkeypatch):
-    places = OutputPlaces.in_one_folder(tmp_path / "output")
+    places = places_in(tmp_path / "output")
     monkeypatch.setattr(item_orientation, "OUTPUT_PLACES", places)
     image = _row("i1", "image_enhance", {"positive_prompt": "scene seven"}, "image_enhance_i1.png")
     places.comfyui.mkdir()

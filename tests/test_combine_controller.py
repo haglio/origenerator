@@ -36,7 +36,6 @@ from origenerator.gui.recent_videos import RecentVideo
 from origenerator.gui.starting_rows import StartingRows
 from origenerator.item_actions import ItemActions
 from origenerator.media import ItemType, MediaType
-from origenerator.output_places import OutputPlaces
 from origenerator.outside_videos import (
     OutsideVideo,
     Record,
@@ -46,6 +45,7 @@ from origenerator.pressed_combine import UNSTARTED_KIND, PressedCombine
 from origenerator.starting_frames import FrameFolders
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests.inbox_support import InboxThatKeepsAList, handed_to_evolver
+from tests.places_support import places_in
 from tests.real_db import database_in, put_rows
 from tests.thumbnail_rows import square
 
@@ -414,7 +414,7 @@ def test_a_video_this_app_made_from_words_alone_lends_the_image_slot_its_startin
                                  "output_files": json.dumps([{"filename": file.name,
                                                               "library_path": str(file)}])}])
     starting_frames.give_starting_frames(
-        db, OutputPlaces.in_one_folder(tmp_path), FrameFolders(tmp_path / "frames", tmp_path / "thumbs"),
+        db, places_in(tmp_path), FrameFolders(tmp_path / "frames", tmp_path / "thumbs"),
         grab=lambda _path: Image.new("RGB", (64, 96)))
     rows = db.list_generations()
     controller, _host = combine(
@@ -947,7 +947,7 @@ def test_a_curated_action_opened_shows_the_images_full_size_file_over_its_thumbn
     output = tmp_path / "output"
     output.mkdir()
     (output / "one.png").write_bytes(b"pixels")
-    monkeypatch.setattr(module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
+    monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
 
     tab = _a_curated_action_opened(combine, monkeypatch)
 
@@ -1097,7 +1097,7 @@ def test_a_spoken_clip_hands_itself_on_when_it_lands(combine, monkeypatch, tmp_p
     output = tmp_path / "output"
     output.mkdir()
     (output / "clip.mp4").write_bytes(b"pixels")
-    monkeypatch.setattr(module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
+    monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
     sent = handed_to_evolver(monkeypatch)
     db = stored()
     controller, _host = combine(db=db)
@@ -1113,7 +1113,7 @@ def test_the_clip_lands_in_the_inbox_this_controller_was_handed(qtbot, combine, 
     output = tmp_path / "output"
     output.mkdir()
     (output / "clip.mp4").write_bytes(b"pixels")
-    monkeypatch.setattr(module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
+    monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
     inbox = InboxThatKeepsAList()
     parts = CombineParts(jobs=FakeReroll(), client=_A_CLIENT, info_tabs_of=FakeTabs,
                          slideshows=FakeSlideshows(), starting=starting,
@@ -1140,7 +1140,7 @@ def test_a_failed_hand_off_leaves_the_clip_in_the_gallery(combine, monkeypatch,
     output = tmp_path / "output"
     output.mkdir()
     (output / "clip.mp4").write_bytes(b"pixels")
-    monkeypatch.setattr(module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output))
+    monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
 
     handed_to_evolver(monkeypatch, refuses=OSError("the inbox is not there"))
     db = stored()

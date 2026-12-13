@@ -4,23 +4,22 @@ import json
 from pathlib import Path
 
 import pytest
-from app_support import flick_folder
 from app_support.video_probe import NoAnswer
 
 from origenerator import comfyui_api, gallery, giving_videos_audio, library_filing
 from origenerator.db import Database, NewGeneration
 from origenerator.giving_videos_audio import AskedOfComfyUI, CouldNotMake, Places, Tools
-from origenerator.output_places import OutputPlaces
 from origenerator.video_audio import DidNotRun, Look, Shown, Wording
 from origenerator.workflows.audio_for_video import AUDIO_FOR_VIDEO
+from tests.library_items import file_an_item, library_places
 
 WORDING = Wording(description="The wind is heard.", soundscape="Wind.")
 SILENT = b"silent video"
 WITH_AUDIO = b"has audio: "
 
 
-def _places(tmp_path, *, lanes=(), old_audio=None) -> Places:
-    return Places(output=OutputPlaces.in_one_folder(tmp_path / "out", down_the_lanes=tuple(lanes)),
+def _places(tmp_path, *, old_audio=None) -> Places:
+    return Places(output=library_places(tmp_path),
                   temp=tmp_path / "temp", work=tmp_path / "work", old_audio=old_audio)
 
 
@@ -198,39 +197,34 @@ def test_old_audio_already_kept_is_never_written_over(tmp_path):
     assert kept.read_bytes() == b"the first audio"
 
 
-def test_an_identical_copy_down_the_lanes_takes_the_finished_file_and_a_different_one_its_own_audio(
+def test_an_identical_copy_elsewhere_in_the_library_takes_the_finished_file_and_a_different_one_its_own_audio(
         tmp_path):
     db = Database(tmp_path / "t.db")
-    lane = tmp_path / "lane"
     video = _video(db, tmp_path, "a video", sent=True)
-    identical = lane / "inbox" / video.name
-    enhanced = lane / "library" / video.name
-    in_trash = flick_folder.trash_folder_in(lane) / video.name
-    for copy, holds in ((identical, SILENT), (enhanced, b"enhanced"), (in_trash, SILENT)):
-        copy.parent.mkdir(parents=True, exist_ok=True)
-        copy.write_bytes(holds)
+    identical, enhanced, in_trash = (
+        file_an_item(tmp_path / "library", stage, name, holding=holds)
+        for stage, name, holds in (("inbox", video.name, SILENT),
+                                   ("enhanced", f"{video.stem}_topaz.mp4", b"enhanced"), ("trash", video.name, SILENT)))
 
-    _give(db, _places(tmp_path, lanes=[lane]), _Made(tmp_path))
+    _give(db, _places(tmp_path), _Made(tmp_path))
 
     assert identical.read_bytes() == video.read_bytes() == WITH_AUDIO + b"audio 1 on " + SILENT
     assert enhanced.read_bytes() == WITH_AUDIO + b"audio 1 on enhanced"
     assert in_trash.read_bytes() == SILENT
 
 
-def test_the_lanes_are_walked_once_however_many_videos_are_given_audio(tmp_path, monkeypatch):
+def test_the_library_is_walked_once_however_many_videos_are_given_audio(tmp_path, monkeypatch):
     db = Database(tmp_path / "t.db")
-    lane = tmp_path / "lane"
-    lane.mkdir()
     for name in ("one", "two", "three"):
         _video(db, tmp_path, name)
     walked = []
-    walk = library_filing.made_as_down
-    monkeypatch.setattr(library_filing, "made_as_down",
+    walk = library_filing.made_as_among
+    monkeypatch.setattr(library_filing, "made_as_among",
                         lambda folder: walked.append(folder) or walk(folder))
 
-    _give(db, _places(tmp_path, lanes=[lane]), _Made(tmp_path))
+    _give(db, _places(tmp_path), _Made(tmp_path))
 
-    assert walked == [lane]
+    assert walked == [tmp_path / "library" / "items"]
 
 
 def test_a_video_whose_audio_could_not_be_made_is_left_as_it_was_and_tried_once_more(tmp_path):

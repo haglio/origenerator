@@ -4,15 +4,15 @@ import json
 
 from origenerator.comfyui_inputs import ComfyFolders
 from origenerator.one_look import one_look
-from origenerator.output_places import OutputPlaces
 from origenerator.regeneration import why_it_cannot_be_made_again
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.non_ai import non_ai_workflow
 from origenerator.workflows.outside import MADE_ELSEWHERE_TIP, outside_workflow
+from tests.places_support import places_in
 
 
 def _folders(tmp_path):
-    return ComfyFolders(input=tmp_path / "input", places=OutputPlaces.in_one_folder(tmp_path / "out"),
+    return ComfyFolders(input=tmp_path / "input", places=places_in(tmp_path / "out"),
                         temp=tmp_path / "temp")
 
 

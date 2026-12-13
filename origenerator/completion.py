@@ -46,10 +46,8 @@ def extract_completion(workflow, history_data, folders: OutputFolders, prompt_id
 
 
 def home_of_what_it_makes(workflow, folders: OutputFolders, params: dict, *,
-                          orientation_of=reorganized_homes.orientation_of_a_saved_file) -> HomeOf | None:
+                          orientation_of=reorganized_homes.orientation_of_a_saved_file) -> HomeOf:
     places, thumb_dir = folders
-    if places.reorganized_library is None:
-        return None
     filed_under = workflow_named(params.get(IMAGE_MADE_BY)) or workflow
     among_the_enhanced = _among_the_enhanced_of_its_image(params, places) if workflow.name == ENHANCE_WORKFLOW else {}
     if filed_under.site_that_made_its_images is not None:

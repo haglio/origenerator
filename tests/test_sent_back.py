@@ -8,8 +8,8 @@ from origenerator import sent_back
 from origenerator.db import Database, NewGeneration
 from origenerator.item_actions import ItemActions, actions_of
 from origenerator.media import MediaType
-from origenerator.output_places import OutputPlaces
 from tests.library_items import file_an_item
+from tests.places_support import places_in
 
 
 def _a_finished(db, prompt_id: str, workflow: str, output: dict, **params) -> None:
@@ -57,7 +57,7 @@ def test_a_video_with_no_actions_sent_back_is_left_as_it_is(tmp_path):
 
 def test_a_video_fun_time_said_was_wrong_is_sent_back_when_the_app_takes_it_in(tmp_path):
     db = _a_library(tmp_path)
-    places = OutputPlaces.in_one_folder(tmp_path)
+    places = places_in(tmp_path)
     kept = sent_back.SentBack(tmp_path / "sent_back.json")
     wrong_actions.say(tmp_path, tmp_path / "video one.mp4")
 
@@ -69,7 +69,7 @@ def test_a_video_fun_time_said_was_wrong_is_sent_back_when_the_app_takes_it_in(t
 
 def test_the_enhanced_version_of_one_of_the_apps_videos_is_that_video(tmp_path):
     db = _a_library(tmp_path)
-    places = OutputPlaces.in_one_folder(tmp_path)
+    places = places_in(tmp_path)
     kept = sent_back.SentBack(tmp_path / "sent_back.json")
     wrong_actions.say(tmp_path, file_an_item(tmp_path, "enhanced", "video one_topaz.mp4"))
 
@@ -87,7 +87,7 @@ def test_a_video_from_a_site_is_found_by_where_it_was_brought_in_from(tmp_path):
     kept = sent_back.SentBack(tmp_path / "sent_back.json")
     wrong_actions.say(tmp_path, brought_in)
 
-    assert sent_back.take_in(db, OutputPlaces.in_one_folder(tmp_path), tmp_path, kept) == 1
+    assert sent_back.take_in(db, places_in(tmp_path), tmp_path, kept) == 1
     assert _item_actions(db, "outside-one", MediaType.VIDEO) == ItemActions()
 
 
@@ -96,7 +96,7 @@ def test_a_video_the_app_has_no_item_for_is_let_go(tmp_path):
     kept = sent_back.SentBack(tmp_path / "sent_back.json")
     wrong_actions.say(tmp_path, tmp_path / "somebody elses video.mp4")
 
-    assert sent_back.take_in(db, OutputPlaces.in_one_folder(tmp_path), tmp_path, kept) == 0
+    assert sent_back.take_in(db, places_in(tmp_path), tmp_path, kept) == 0
     assert wrong_actions.take(tmp_path) == ()
 
 

@@ -28,7 +28,6 @@ from origenerator.gui.generation_job import (
 from origenerator.gui.job_queue import hand_over_off_the_window_thread
 from origenerator.gui.job_records import insert_generation_row
 from origenerator.gui.off_thread import run_off_thread
-from origenerator.output_places import OutputPlaces
 from origenerator.provenance import BASIS, WORKFLOW, WORKFLOW_VERSION
 from origenerator.thumbnail import animated_thumbnail_path
 from origenerator.workflows import WORKFLOW_REGISTRY
@@ -36,6 +35,7 @@ from tests.children import HANG_AFTER_S
 from tests.comfyui_folders import SUITE_FOLDERS
 from tests.media_files import write_mp4
 from tests.never_answered import NeverAnswered
+from tests.places_support import places_in
 
 SDXL = WORKFLOW_REGISTRY["sdxl_t2i"]
 I2V = WORKFLOW_REGISTRY["wan22_i2v"]
@@ -58,13 +58,13 @@ def _params_with_the_two_sampler_enhance_tail():
 
 def _started_job(tmp_path):
     client = _client()
-    job = GenerationJob(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="comfy-A"), JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="comfy-A"), JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
     job.start()
     return job, client
 
 
 def test_a_jobs_payload_saves_into_the_folder_named_for_its_run(qtbot, tmp_path):
-    job = GenerationJob(_client(), JobSpec(SDXL, SDXL.default_params(), prompt_id="comfy-A"), JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob(_client(), JobSpec(SDXL, SDXL.default_params(), prompt_id="comfy-A"), JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
 
     prefixes = {node["inputs"]["filename_prefix"] for node in job.payload.values()
                 if "filename_prefix" in node.get("inputs", {})}
@@ -97,7 +97,7 @@ def test_a_submit_run_off_the_window_touches_nothing_of_the_jobs_there(
     client = _client()
     client.fetch_history = MagicMock(return_value=history)
     job = GenerationJob(client, JobSpec(SDXL, SDXL.default_params()), JobFolders(
-        places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+        places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
     job.sent.connect(lambda: touched_on.append(threading.get_ident()))
     job.finished.connect(lambda *told: touched_on.append(threading.get_ident()))
 
@@ -113,7 +113,7 @@ def test_a_submit_run_off_the_window_touches_nothing_of_the_jobs_there(
 
 def test_a_launched_row_records_which_version_of_its_workflow_ran(qtbot, tmp_path):
     db = Database(tmp_path / "test.db")
-    job = GenerationJob(_client(), JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail()), JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob(_client(), JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail()), JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
 
     insert_generation_row(db, job)
 
@@ -148,7 +148,7 @@ def test_progress_for_our_id_marks_started_and_forwards(qtbot, tmp_path):
 def test_progress_accumulates_across_sampler_stages(qtbot, tmp_path):
     wf = WORKFLOW_REGISTRY["wan22_i2v"]
     client = _client()
-    job = GenerationJob(client, JobSpec(wf, {**wf.default_params(), "steps": 20}, prompt_id="comfy-A"), JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob(client, JobSpec(wf, {**wf.default_params(), "steps": 20}, prompt_id="comfy-A"), JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
     job.start()
     seen = []
     job.progress.connect(lambda v, m: seen.append((v, m)))
@@ -168,7 +168,7 @@ def test_progress_accumulates_across_sampler_stages(qtbot, tmp_path):
 def test_a_single_pass_job_reports_no_pass_of_its_own(qtbot, tmp_path):
     wf = WORKFLOW_REGISTRY["sdxl_t2i"]
     client = _client()
-    job = GenerationJob(client, JobSpec(wf, wf.default_params(), prompt_id="comfy-A"), JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob(client, JobSpec(wf, wf.default_params(), prompt_id="comfy-A"), JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
     job.start()
 
     client.node_executing.emit("comfy-A", "4")
@@ -183,7 +183,7 @@ def test_a_single_pass_job_reports_no_pass_of_its_own(qtbot, tmp_path):
 def test_the_stage_is_named_from_the_first_node_long_before_any_step(qtbot, tmp_path):
     wf = WORKFLOW_REGISTRY["wan22_i2v"]
     client = _client()
-    job = GenerationJob(client, JobSpec(wf, wf.default_params(), prompt_id="comfy-A"), JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob(client, JobSpec(wf, wf.default_params(), prompt_id="comfy-A"), JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
     job.start()
 
     client.node_executing.emit("comfy-A", "4")
@@ -202,7 +202,7 @@ def test_a_step_that_counts_nothing_yet_shows_the_whole_jobs_percentage_and_an_e
         qtbot, tmp_path):
     wf = WORKFLOW_REGISTRY["wan22_i2v"]
     client = _client()
-    job = GenerationJob(client, JobSpec(wf, {**wf.default_params(), "steps": 20}, prompt_id="comfy-A"), JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob(client, JobSpec(wf, {**wf.default_params(), "steps": 20}, prompt_id="comfy-A"), JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
     job.start()
 
     client.node_executing.emit("comfy-A", "4")
@@ -259,7 +259,7 @@ def test_completion_generates_thumbnail_when_output_exists(qtbot, tmp_path):
     out.mkdir()
     Image.new("RGB", (10, 10), (200, 50, 50)).save(out / "a.png")
     client = _client()
-    job = GenerationJob(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="comfy-A"), JobFolders(places=OutputPlaces.in_one_folder(out), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="comfy-A"), JobFolders(places=places_in(out), thumb_dir=tmp_path / "thumbs"))
     job.start()
     finished = []
     job.finished.connect(lambda files, thumb, dur: finished.append((files, thumb, dur)))
@@ -284,7 +284,7 @@ class _Later:
 
 
 def _video_job_that_has_rendered(tmp_path, *, run):
-    places = OutputPlaces.in_one_folder(tmp_path / "out")
+    places = places_in(tmp_path / "out")
     job = GenerationJob(_client(), JobSpec(I2V, I2V.default_params(), prompt_id="comfy-A"), JobFolders(places=places, thumb_dir=tmp_path / "thumbs"), run=run)
     job.start()
     subfolder = places.run("comfy-A").relative_to(places.comfyui).as_posix() + "/video"
@@ -294,7 +294,7 @@ def _video_job_that_has_rendered(tmp_path, *, run):
 
 
 def _image_job_that_has_rendered(tmp_path, *, run):
-    places = OutputPlaces.in_one_folder(tmp_path / "out")
+    places = places_in(tmp_path / "out")
     job = GenerationJob(_client(), JobSpec(SDXL, SDXL.default_params(), prompt_id="comfy-A"),
                         JobFolders(places=places, thumb_dir=tmp_path / "thumbs"), run=run)
     job.start()
@@ -611,7 +611,7 @@ def test_cancel_detaches_from_client(qtbot, tmp_path):
 
 def test_reconnect_attaches_without_submitting(qtbot, tmp_path):
     client = _client()
-    job = GenerationJob.reconnect(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="running-id"), folders=JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob.reconnect(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="running-id"), folders=JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
     client.submit_job.assert_not_called()
     assert job.prompt_id == "running-id"
 
@@ -622,21 +622,21 @@ def test_reconnect_attaches_without_submitting(qtbot, tmp_path):
 
 
 def test_a_job_taken_back_with_no_start_recorded_waits_on_the_server(qtbot, tmp_path):
-    job = GenerationJob.reconnect(_client(), JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="pid"), folders=JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob.reconnect(_client(), JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="pid"), folders=JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
 
     assert job.state == "queued", (
         "a closing app hands ComfyUI every run still waiting, and most are still queued when it reopens")
 
 
 def test_a_job_taken_back_that_had_started_is_still_being_made(qtbot, tmp_path):
-    job = GenerationJob.reconnect(_client(), JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="pid"), folders=JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"), progress_state={"last_progress": [30, 70], "started_at": time.time() - 60})
+    job = GenerationJob.reconnect(_client(), JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="pid"), folders=JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"), progress_state={"last_progress": [30, 70], "started_at": time.time() - 60})
 
     assert job.state == "running"
 
 
 def test_progress_state_snapshots_the_live_progress(qtbot, tmp_path):
     wf = WORKFLOW_REGISTRY["wan22_i2v"]
-    job = GenerationJob(_client(), JobSpec(wf, {**wf.default_params(), "steps": 20}, prompt_id="pid"), JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob(_client(), JobSpec(wf, {**wf.default_params(), "steps": 20}, prompt_id="pid"), JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
     job._on_progress("pid", "15", 10, 10)
     job._on_progress("pid", "16", 3, 10)
 
@@ -670,14 +670,14 @@ def test_progress_state_carries_the_start_time(qtbot, tmp_path):
 
 def test_reconnect_resumes_the_elapsed_count_from_the_real_start(qtbot, tmp_path):
     began = time.time() - 600
-    job = GenerationJob.reconnect(_client(), JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="pid"), folders=JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"), progress_state={"last_progress": [30, 70], "started_at": began})
+    job = GenerationJob.reconnect(_client(), JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="pid"), folders=JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"), progress_state={"last_progress": [30, 70], "started_at": began})
     assert job.started_at == began
 
 
 def test_a_run_comfyui_starts_before_its_send_returns_keeps_its_real_start(qtbot, tmp_path):
     client = _client()
     now = [100.0]
-    job = GenerationJob(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="comfy-A"), JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"),
+    job = GenerationJob(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="comfy-A"), JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"),
                         clock=lambda: now[0])
 
     def send_that_returns_later(payload, prompt_id):
@@ -694,7 +694,7 @@ def test_a_run_comfyui_starts_before_its_send_returns_keeps_its_real_start(qtbot
 
 
 def test_reconnect_without_a_start_time_stamps_one_at_the_first_tick(qtbot, tmp_path):
-    job = GenerationJob.reconnect(_client(), JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="pid"), folders=JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob.reconnect(_client(), JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="pid"), folders=JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
     assert job.started_at is None
     job._on_progress("pid", "5", 5, 50)
     assert job.started_at is not None, (
@@ -708,7 +708,7 @@ def _reconnected_from_a_snapshot_with_no_pass_count(tmp_path, last_progress, ban
                          "stage_seconds": 40.5, "last_value": 3, "node": "16"}}
     return GenerationJob.reconnect(
         _client(), JobSpec(wf, {**wf.default_params(), "steps": 20}, prompt_id="pid"),
-        folders=JobFolders(places=OutputPlaces.in_one_folder(tmp_path),
+        folders=JobFolders(places=places_in(tmp_path),
                            thumb_dir=tmp_path / "thumbs"),
         progress_state=state)
 
@@ -733,7 +733,7 @@ def test_a_first_pass_snapshot_with_no_pass_count_reads_its_pass_from_the_payloa
 
 
 def test_reconnect_without_a_snapshot_starts_blank(qtbot, tmp_path):
-    job = GenerationJob.reconnect(_client(), JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="pid"), folders=JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob.reconnect(_client(), JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="pid"), folders=JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
     assert job.last_progress == (0, 0)
 
 
@@ -805,7 +805,7 @@ def test_a_job_that_has_not_started_is_not_on_the_server(qtbot, tmp_path):
 def test_a_job_taken_back_lands_the_run_the_last_copy_had_already_sent(qtbot, tmp_path):
     client = _client()
     client.fetch_history = MagicMock(return_value=SDXL_HISTORY)
-    job = GenerationJob(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="held-1"), JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="held-1"), JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
     finished = []
     job.finished.connect(lambda files, thumb, dur: finished.append(files))
 
@@ -818,7 +818,7 @@ def test_a_job_taken_back_lands_the_run_the_last_copy_had_already_sent(qtbot, tm
 
 def test_a_job_taken_back_reports_the_run_it_is_finally_given(qtbot, tmp_path):
     client = _client()
-    job = GenerationJob(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="held-1"), JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="held-1"), JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
     job.start()
     finished = []
     job.finished.connect(lambda *a: finished.append(a))
@@ -894,7 +894,7 @@ def test_a_deferred_job_sent_again_first_forgets_its_false_start(qtbot, tmp_path
 
 def test_a_job_taken_over_from_another_copy_forgets_its_false_start_when_sent_again(qtbot, tmp_path):
     client = _client()
-    job = GenerationJob.reconnect(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="comfy-A"), folders=JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob.reconnect(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="comfy-A"), folders=JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
     client.fetch_history = MagicMock(return_value={"outputs": {}})
     job.defer()
 
@@ -949,7 +949,7 @@ def test_every_state_a_job_walks_through_is_named_once():
 
 def test_a_row_inserted_for_a_job_has_the_source_the_job_carries(qtbot, tmp_path):
     db = Database(tmp_path / "test.db")
-    job = GenerationJob(_client(), JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), source="experiment"), JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob(_client(), JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), source="experiment"), JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
 
     insert_generation_row(db, job)
 
@@ -960,7 +960,7 @@ def test_a_row_inserted_for_a_job_has_the_source_the_job_carries(qtbot, tmp_path
 def test_a_server_that_cannot_be_asked_after_the_stopped_run_is_taken_to_hold_nothing(qtbot, tmp_path):
     client = _client()
     client.fetch_history.side_effect = OSError("ComfyUI is down")
-    job = GenerationJob(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="comfy-A"), JobFolders(places=OutputPlaces.in_one_folder(tmp_path), thumb_dir=tmp_path / "thumbs"))
+    job = GenerationJob(client, JobSpec(SDXL, _params_with_the_two_sampler_enhance_tail(), prompt_id="comfy-A"), JobFolders(places=places_in(tmp_path), thumb_dir=tmp_path / "thumbs"))
 
     job.start()
 
@@ -972,7 +972,7 @@ def test_a_server_that_cannot_be_asked_after_the_stopped_run_is_taken_to_hold_no
 def _job_on_a_clock(tmp_path, now):
     client = _client()
     job = GenerationJob(client, JobSpec(SDXL, SDXL.default_params(), prompt_id="comfy-A"),
-                        JobFolders(places=OutputPlaces.in_one_folder(tmp_path),
+                        JobFolders(places=places_in(tmp_path),
                                    thumb_dir=tmp_path / "thumbs"),
                         clock=lambda: now[0])
     job.start()

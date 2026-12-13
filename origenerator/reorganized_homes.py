@@ -10,8 +10,8 @@ from app_support.json_store import locked_update, read_json_or_empty
 from shared_ui.orientation import orientation_of_size
 
 from origenerator.media import MediaType, image_size, media_type_from_filename, video_frame_size
-from origenerator.output_places import IMAGES
 
+IMAGES_KIND = "image"
 VIDEOS_KIND = "video"
 MADE_HERE = "origenerator"
 _ORIENTATION_OF_WHAT_CANNOT_BE_MEASURED = "landscape"
@@ -48,7 +48,7 @@ def home_of_what_a_workflow_makes(*, workflow_name: str, shown_as: str, videos_a
                                   orientation_of: Callable[[Path], str | None],
                                   stage: str = library_layout.ORIGINALS,
                                   enhanced_from: Path | None = None) -> Callable[[str, Path], str]:
-    return _home_among({IMAGES: library_layout.IMAGES, VIDEOS_KIND: videos_are_kept_among},
+    return _home_among({IMAGES_KIND: library_layout.IMAGES, VIDEOS_KIND: videos_are_kept_among},
                        MADE_HERE, lambda: folders.of(workflow_name, shown_as=shown_as),
                        orientation_of=orientation_of, stage=stage, enhanced_from=enhanced_from)
 
@@ -56,7 +56,7 @@ def home_of_what_a_workflow_makes(*, workflow_name: str, shown_as: str, videos_a
 def home_of_a_sites_images(site: str, *, orientation_of: Callable[[Path], str | None],
                            stage: str = library_layout.ORIGINALS,
                            enhanced_from: Path | None = None) -> Callable[[str, Path], str]:
-    return _home_among({IMAGES: library_layout.IMAGES}, library_layout.EXTERNAL_SITE, lambda: site,
+    return _home_among({IMAGES_KIND: library_layout.IMAGES}, library_layout.EXTERNAL_SITE, lambda: site,
                        orientation_of=orientation_of, stage=stage, enhanced_from=enhanced_from)
 
 

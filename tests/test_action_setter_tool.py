@@ -24,10 +24,10 @@ from origenerator.db import Database, NewGeneration
 from origenerator.gui.action_setter_window import ask_to_keep_going
 from origenerator.item_actions import ItemActions, actions_of
 from origenerator.media import ItemType, MediaType, ShownFile
-from origenerator.output_places import OutputPlaces
 from origenerator.sent_back import Returned, SentBack
 from tests import gestures
 from tests.media_files import write_mp4
+from tests.places_support import places_in
 
 
 def _a_finished_image(db, prompt_id: str, seed: int, prompt: str = "a red kite") -> None:
@@ -45,7 +45,7 @@ def _an_image_file(path: Path) -> None:
 
 
 def _waiting(db, tmp_path, side=MediaType.IMAGE, first="", **kwargs):
-    return waiting_folders(db, OutputPlaces.in_one_folder(tmp_path), side, first, **kwargs)
+    return waiting_folders(db, places_in(tmp_path), side, first, **kwargs)
 
 
 def _in_each(folders) -> list[list[str]]:

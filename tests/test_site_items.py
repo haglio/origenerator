@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import io
 import json
-from dataclasses import replace
 from datetime import UTC, datetime
 from urllib.parse import unquote
 
@@ -15,9 +14,10 @@ from origenerator.db import Database
 from origenerator.gallery.output import is_in_progress, output_file_path, parse_file_list
 from origenerator.generation_state import GenerationSource, GenerationStatus
 from origenerator.media import MediaType
-from origenerator.output_places import OutputFolders, OutputPlaces
+from origenerator.output_places import OutputFolders
 from origenerator.site_generation import Made
 from origenerator.workflows.outside import outside_workflow
+from tests.library_items import library_places
 
 A_SITES_IMAGES = outside_workflow("madeup", MediaType.IMAGE)
 ASKED = {"positive_prompt": "a red apple", "negative_prompt": "blurry", "model": "Made Up",
@@ -34,7 +34,7 @@ def _webp() -> bytes:
 
 @pytest.fixture
 def library(tmp_path):
-    folders = OutputFolders(OutputPlaces.in_one_folder(tmp_path / "out"), tmp_path / "thumbs")
+    folders = OutputFolders(library_places(tmp_path), tmp_path / "thumbs")
     return Database(tmp_path / "test.db"), folders
 
 
@@ -66,16 +66,14 @@ def test_what_the_site_made_is_filed_with_the_images_under_the_seed_the_site_use
     assert row["created_at"] == "2026-03-01 12:00:00"
     (filed,) = parse_file_list(row["output_files"])
     kept = output_file_path(filed, folders.places)
-    assert kept.parent == folders.places.images
     assert kept.name == "madeup_image_00001_.webp"
     assert kept.read_bytes() == _webp()
     assert Image.open(row["thumbnail_path"]).size[0] > 0
     assert not folders.places.run(prompt_id).exists()
 
 
-def test_in_a_reorganized_library_a_sites_image_is_filed_among_the_originals_under_that_site(library, tmp_path):
+def test_a_sites_image_is_filed_among_the_originals_under_that_site(library, tmp_path):
     db, folders = library
-    folders = OutputFolders(replace(folders.places, reorganized_library=tmp_path / "library"), folders.thumb_dir)
     prompt_id = site_items.begin(db, A_SITES_IMAGES, ASKED, now=WHEN_ASKED)
 
     site_items.take_in(db, prompt_id, Made("https://example.com/made/a.webp"), _webp(), folders, now=WHEN_MADE)
@@ -116,7 +114,7 @@ def test_an_image_whose_item_was_deleted_meanwhile_is_not_filed(library):
 
     assert not site_items.take_in(db, prompt_id, Made("https://example.com/a.webp"), _webp(),
                                   folders)
-    assert not folders.places.images.exists()
+    assert not folders.places.library.exists()
 
 
 def test_an_image_the_site_refused_is_marked_failed_with_the_reason(library):

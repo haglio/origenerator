@@ -12,9 +12,9 @@ from origenerator.comfyui_client import ComfyUIClient
 from origenerator.comfyui_inputs import ComfyFolders
 from origenerator.db import Database
 from origenerator.gui.job_queue import JobQueue
-from origenerator.output_places import OutputPlaces
 from origenerator.workflows import WORKFLOW_REGISTRY, detail_parts
 from tests.comfyui_folders import SUITE_FOLDERS
+from tests.places_support import places_in
 from tests.test_flick_finales import a_flick_sent_to_genau
 from tests.unsent_jobs import leave_every_job_unsent
 
@@ -221,7 +221,7 @@ def _answered(request, timeout):
 def test_the_command_evolver_runs_hands_comfyui_each_file_a_run_reads_as_a_copy_it_can_open(
         monkeypatch, tmp_path):
     folders = ComfyFolders(input=tmp_path / "input", temp=tmp_path / "temp",
-                           places=OutputPlaces.in_one_folder(tmp_path / "output"))
+                           places=places_in(tmp_path / "output"))
     for name, value in (("LIBRARY_STATE_DIR", tmp_path), ("STATE_DIR", tmp_path),
                         ("UI_STATE_PATH", tmp_path / "ui_state.json"),
                         ("FIX_TRAINING_DIR", tmp_path / "fix training")):

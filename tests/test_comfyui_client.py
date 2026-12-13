@@ -12,8 +12,8 @@ from origenerator.comfyui_api import ComfyUIApi
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.comfyui_inputs import ComfyFolders
 from origenerator.gui.off_the_machine import a_port_nothing_answers_on
-from origenerator.output_places import OutputPlaces
 from tests.comfyui_folders import SUITE_FOLDERS
+from tests.places_support import places_in
 
 
 def test_stop_interrupts_reconnect_sleep_promptly(qtbot):
@@ -181,7 +181,7 @@ def test_a_binary_frame_too_short_to_hold_a_preview_is_ignored(qtbot):
 
 
 def test_the_client_hands_its_folders_to_the_api(qtbot, tmp_path):
-    folders = ComfyFolders(input=tmp_path / "input", places=OutputPlaces.in_one_folder(tmp_path / "output"),
+    folders = ComfyFolders(input=tmp_path / "input", places=places_in(tmp_path / "output"),
                            temp=tmp_path / "temp")
 
     client = ComfyUIClient(folders=folders)

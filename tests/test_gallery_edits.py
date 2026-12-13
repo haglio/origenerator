@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -19,10 +18,10 @@ from origenerator.gallery_edits import (
     GalleryEdits,
     GalleryEnvironment,
 )
-from origenerator.output_places import OutputPlaces
 from origenerator.trash import Trash
 from origenerator.trash_collection import trash_items
 from tests.library_items import file_an_item, item_place, library_places
+from tests.places_support import places_in
 
 
 def _completed_row(db, output_dir, pid, file, *, thumb_dir=None):
@@ -56,7 +55,7 @@ def _actions(tmp_path, limit=50, release_files=None, cancel_enhancements=None, t
     environment = GalleryEnvironment(release_files=release_files,
                                      cancel_enhancements=cancel_enhancements,
                                      thumb_dir=thumb_dir)
-    return GalleryEdits(db, OutputPlaces.in_one_folder(output_dir), trash, limit=limit,
+    return GalleryEdits(db, places_in(output_dir), trash, limit=limit,
                           environment=environment), db, output_dir
 
 
@@ -782,21 +781,21 @@ def test_a_version_delete_leaves_the_row_thumbnail_alone(tmp_path):
 
 class TestTheFoldersItWasGiven:
     def test_the_output_places_are_the_ones_it_was_built_with(self, tmp_path):
-        places = OutputPlaces.in_one_folder(tmp_path / "output")
+        places = places_in(tmp_path / "output")
         actions = GalleryEdits(Database(tmp_path / "test.db"), places, Trash(tmp_path / "trash"))
 
         assert actions.places == places
 
     def test_the_thumbnail_folder_comes_from_the_environment_it_was_given(self, tmp_path):
         actions = GalleryEdits(
-            Database(tmp_path / "test.db"), OutputPlaces.in_one_folder(tmp_path / "output"),
+            Database(tmp_path / "test.db"), places_in(tmp_path / "output"),
             Trash(tmp_path / "trash"),
             environment=GalleryEnvironment(thumb_dir=tmp_path / "thumbs"))
 
         assert actions.thumb_dir == tmp_path / "thumbs"
 
     def test_no_thumbnail_folder_is_answered_rather_than_raised(self, tmp_path):
-        actions = GalleryEdits(Database(tmp_path / "test.db"), OutputPlaces.in_one_folder(tmp_path / "output"), Trash(tmp_path / "trash"))
+        actions = GalleryEdits(Database(tmp_path / "test.db"), places_in(tmp_path / "output"), Trash(tmp_path / "trash"))
 
         assert actions.thumb_dir is None
 
@@ -1049,13 +1048,12 @@ def test_restoring_brings_an_item_trashed_before_items_had_homes_to_the_home_a_n
                                        params_json="{}", workflow_json="{}"))
     db.update_generation("p1", status="completed", shape="portrait", output_files=json.dumps(
         [{"filename": "one.png", "subfolder": "image", "type": "output"}]))
-    before = OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash")
+    places = library_places(tmp_path)
     made = tmp_path / "output" / "image" / "one.png"
     made.parent.mkdir(parents=True)
     made.write_bytes(b"data")
-    GalleryEdits(db, before, Trash.of(before)).delete_rows([db.get_generation("p1")])
-    today = replace(before, reorganized_library=tmp_path / "library")
-    actions = GalleryEdits(db, today, Trash.of(today), environment=GalleryEnvironment(thumb_dir=tmp_path / "thumbs"))
+    GalleryEdits(db, places, Trash.of(places)).delete_rows([db.get_generation("p1")])
+    actions = GalleryEdits(db, places, Trash.of(places), environment=GalleryEnvironment(thumb_dir=tmp_path / "thumbs"))
 
     actions.restore_deleted(["p1"])
 

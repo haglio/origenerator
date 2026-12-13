@@ -39,7 +39,6 @@ from origenerator.gui import gallery_view as gallery_view_module
 from origenerator.gui.corner_buttons import ENHANCE, RESTORE, STAR, TRASH
 from origenerator.gui.gallery_view import _GROUP_ROLE, GalleryView
 from origenerator.gui.item_tile import ItemTile
-from origenerator.output_places import OutputPlaces
 from origenerator.trash import Trash
 from tests import gestures
 from tests.gallery_view_support import (
@@ -72,6 +71,7 @@ from tests.gallery_view_support import (
     held_off_the_window_thread,
     land,
 )
+from tests.places_support import places_in
 from tests.qt_exec import faking_exec
 from tests.real_db import database_of, keep_rows_on_disk, on_disk
 from tests.test_folder_tree import _shown
@@ -125,7 +125,7 @@ def test_a_deleted_item_reaches_the_collection_the_moment_it_is_deleted(qtbot, t
                          workflow_version="v1", params_json="{}", workflow_json="{}"))
     db.update_generation("p1", status="completed",
                          output_files=json.dumps([{"filename": "a.png", "subfolder": ""}]))
-    view = GalleryView(db, actions=GalleryEdits(db, OutputPlaces.in_one_folder(tmp_path / "out"),
+    view = GalleryView(db, actions=GalleryEdits(db, places_in(tmp_path / "out"),
                                                   Trash(tmp_path / "trash")))
     qtbot.addWidget(view)
     view.refresh()
@@ -208,7 +208,7 @@ def test_a_restore_puts_the_item_back_in_its_own_folder(qtbot, tmp_path):
                          params_json=json.dumps({"steps": 20}), workflow_json="{}"))
     db.update_generation("p1", status="completed",
                          output_files=json.dumps([{"filename": "a.png", "subfolder": ""}]))
-    view = GalleryView(db, actions=GalleryEdits(db, OutputPlaces.in_one_folder(tmp_path / "out"),
+    view = GalleryView(db, actions=GalleryEdits(db, places_in(tmp_path / "out"),
                                                   Trash(tmp_path / "trash")))
     qtbot.addWidget(view)
     view.refresh()
@@ -402,7 +402,7 @@ def test_a_purge_clears_the_item_off_the_collection(qtbot, tmp_path, monkeypatch
                          workflow_version="v1", params_json="{}", workflow_json="{}"))
     db.update_generation("p1", status="completed",
                          output_files=json.dumps([{"filename": "a.png", "subfolder": ""}]))
-    view = GalleryView(db, actions=GalleryEdits(db, OutputPlaces.in_one_folder(tmp_path / "out"),
+    view = GalleryView(db, actions=GalleryEdits(db, places_in(tmp_path / "out"),
                                                   Trash(tmp_path / "trash")))
     qtbot.addWidget(view)
     view.refresh()
@@ -629,7 +629,7 @@ def test_a_deleted_video_plays_its_own_file_out_of_the_trash(qtbot, tmp_path):
                          workflow_version="v1", params_json="{}", workflow_json="{}"))
     db.update_generation("v1", status="completed", output_files=json.dumps(
         [{"filename": "clip.mp4", "subfolder": "video"}]))
-    view = GalleryView(db, actions=GalleryEdits(db, OutputPlaces.in_one_folder(tmp_path / "out"),
+    view = GalleryView(db, actions=GalleryEdits(db, places_in(tmp_path / "out"),
                                                   Trash(tmp_path / "trash")))
     qtbot.addWidget(view)
     view.refresh()
@@ -677,7 +677,7 @@ def test_a_branch_session_deletes_into_the_shared_trash_through_the_actions_the_
     output_dir.mkdir()
     file_path = output_dir / "sdxl_t2i_i1.png"
     file_path.write_bytes(b"data")
-    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", OutputPlaces.in_one_folder(output_dir, trash=tmp_path / "trash"))
+    monkeypatch.setattr(gallery_view_module, "OUTPUT_PLACES", places_in(output_dir, trash=tmp_path / "trash"))
     db = database_of([_image("i1", "a cat", 50, 1)])
     view = GalleryView(db)
     qtbot.addWidget(view)
@@ -947,7 +947,7 @@ def test_deleting_a_folder_lands_on_the_parent_not_the_top(qtbot, tmp_path):
             pid, status="completed",
             output_files=json.dumps([{"filename": f"sdxl_t2i_{pid}.png", "subfolder": ""}]),
         )
-    actions = GalleryEdits(db, OutputPlaces.in_one_folder(out), Trash(tmp_path / "trash"))
+    actions = GalleryEdits(db, places_in(out), Trash(tmp_path / "trash"))
     view = GalleryView(db, actions=actions)
     qtbot.addWidget(view)
     view.refresh()
@@ -978,7 +978,7 @@ def test_deleting_a_folder_lands_on_its_parent_whatever_was_open_before(qtbot, t
             pid, status="completed",
             output_files=json.dumps([{"filename": f"sdxl_t2i_{pid}.png", "subfolder": ""}]),
         )
-    actions = GalleryEdits(db, OutputPlaces.in_one_folder(out), Trash(tmp_path / "trash"))
+    actions = GalleryEdits(db, places_in(out), Trash(tmp_path / "trash"))
     view = GalleryView(db, actions=actions)
     qtbot.addWidget(view)
     view.refresh()
@@ -1012,7 +1012,7 @@ def test_back_after_deleting_a_folder_goes_to_the_folder_open_before_it(qtbot, t
             pid, status="completed",
             output_files=json.dumps([{"filename": f"sdxl_t2i_{pid}.png", "subfolder": ""}]),
         )
-    actions = GalleryEdits(db, OutputPlaces.in_one_folder(out), Trash(tmp_path / "trash"))
+    actions = GalleryEdits(db, places_in(out), Trash(tmp_path / "trash"))
     view = GalleryView(db, actions=actions)
     qtbot.addWidget(view)
     view.refresh()
@@ -1147,7 +1147,7 @@ def test_delete_then_undo_through_the_view_round_trips(qtbot, tmp_path):
         "i1", status="completed",
         output_files=json.dumps([{"filename": "sdxl_t2i_i1.png", "subfolder": ""}]),
     )
-    actions = GalleryEdits(db, OutputPlaces.in_one_folder(output_dir), Trash(tmp_path / "trash"))
+    actions = GalleryEdits(db, places_in(output_dir), Trash(tmp_path / "trash"))
     view = GalleryView(db, actions=actions)
     qtbot.addWidget(view)
     view.refresh()
@@ -1236,7 +1236,7 @@ def test_delete_works_with_gallery_as_the_central_widget(qtbot, tmp_path):
         "i1", status="completed",
         output_files=json.dumps([{"filename": "sdxl_t2i_i1.png", "subfolder": ""}]),
     )
-    actions = GalleryEdits(db, OutputPlaces.in_one_folder(out), Trash(tmp_path / "trash"))
+    actions = GalleryEdits(db, places_in(out), Trash(tmp_path / "trash"))
     view = GalleryView(db, actions=actions)
     win = QMainWindow()
     win.setCentralWidget(view)
@@ -1518,7 +1518,7 @@ def test_a_deleted_folder_leaves_the_toc_and_a_restored_one_comes_back_before_th
                          params_json=json.dumps({"steps": 20}), workflow_json="{}"))
     db.update_generation("p1", status="completed",
                          output_files=json.dumps([{"filename": "a.png", "subfolder": ""}]))
-    view = GalleryView(db, actions=GalleryEdits(db, OutputPlaces.in_one_folder(tmp_path / "out"),
+    view = GalleryView(db, actions=GalleryEdits(db, places_in(tmp_path / "out"),
                                                   Trash(tmp_path / "trash")))
     qtbot.addWidget(view)
     view.refresh()

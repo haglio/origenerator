@@ -15,7 +15,7 @@ from origenerator.gui.behind_the_window import (
 )
 from origenerator.inflight import in_flight_at
 from origenerator.opened_library import Library
-from origenerator.output_places import OutputPlaces
+from tests.places_support import places_in
 
 logger = logging.getLogger("tests.behind_the_window")
 
@@ -39,7 +39,7 @@ def _a_launch_with_a_run_in_flight(tmp_path):
     db = Database(tmp_path / "test.db")
     _running(db, "from-before")
     library = Library(db=db, client=_ComfyUIThatRestarted(),
-                      places=OutputPlaces.in_one_folder(tmp_path / "saves"),
+                      places=places_in(tmp_path / "saves"),
                       thumb_dir=tmp_path / "thumbs", inbox=None,
                       in_flight=in_flight_at(db))
     _running(db, "this-session")

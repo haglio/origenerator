@@ -3,13 +3,13 @@ from __future__ import annotations
 from PIL import Image
 
 import origenerator.workflows.derived_size as ds
-from origenerator.output_places import OutputPlaces
 from origenerator.workflows.derived_size import (
     measure_derived_size,
     override_size,
     resolve_input_image_path,
     scale_to_total_pixels,
 )
+from tests.places_support import places_in
 
 
 def _write_image(path, size):
@@ -30,7 +30,7 @@ def test_resolve_input_image_routes_by_annotation(tmp_path, monkeypatch):
     in_dir.mkdir()
     out_dir.mkdir()
     monkeypatch.setattr(ds, "COMFYUI_INPUT_DIR", in_dir)
-    monkeypatch.setattr(ds, "OUTPUT_PLACES", OutputPlaces.in_one_folder(out_dir))
+    monkeypatch.setattr(ds, "OUTPUT_PLACES", places_in(out_dir))
     (in_dir / "frame.png").write_bytes(b"x")
     (out_dir / "gen.png").write_bytes(b"x")
 
@@ -47,7 +47,7 @@ def test_resolve_input_image_routes_a_temp_reference(tmp_path, monkeypatch):
     temp_dir = tmp_path / "temp"
     temp_dir.mkdir()
     monkeypatch.setattr(ds, "COMFYUI_INPUT_DIR", tmp_path / "input")
-    monkeypatch.setattr(ds, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path / "output"))
+    monkeypatch.setattr(ds, "OUTPUT_PLACES", places_in(tmp_path / "output"))
     monkeypatch.setattr(ds, "COMFYUI_TEMP_DIR", temp_dir)
     (temp_dir / "scratch.png").write_bytes(b"x")
 

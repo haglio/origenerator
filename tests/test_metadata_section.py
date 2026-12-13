@@ -15,9 +15,9 @@ from origenerator import config
 from origenerator.gui.collapsible_section import CollapsibleSection
 from origenerator.gui.eliding import ElidingLabel
 from origenerator.gui.metadata_section import MetadataSection
-from origenerator.output_places import OutputPlaces
 from origenerator.provenance import BASIS, WORKFLOW, WORKFLOW_VERSION
 from tests import gestures
+from tests.places_support import places_in
 
 _LEAD_VIDEO = {"filename": "lead.mp4", "subfolder": "video"}
 
@@ -170,7 +170,7 @@ def _file_value(block, name):
 
 
 def test_clicking_a_files_name_shows_the_file_in_explorer(block, monkeypatch, tmp_path):
-    monkeypatch.setattr(config, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path))
+    monkeypatch.setattr(config, "OUTPUT_PLACES", places_in(tmp_path))
     (tmp_path / "out.mp4").write_bytes(b"x")
     revealed = []
     monkeypatch.setattr(metadata_section_module, "show_in_explorer", revealed.append)
@@ -188,7 +188,7 @@ def test_clicking_a_files_name_shows_the_file_in_explorer(block, monkeypatch, tm
 
 
 def test_a_file_that_is_gone_is_named_without_a_link(block, monkeypatch, tmp_path):
-    monkeypatch.setattr(config, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path))
+    monkeypatch.setattr(config, "OUTPUT_PLACES", places_in(tmp_path))
     block.show_row(_row(output_files=json.dumps(
         [{"filename": "gone.mp4", "subfolder": ""}])))
 

@@ -65,13 +65,13 @@ from origenerator.gui.window_monitor import the_window_on
 from origenerator.inflight import in_flight_at
 from origenerator.library_filing import saving_into_its_run_folder
 from origenerator.opened_library import Library, reconnect_to_running_generations
-from origenerator.output_places import OutputPlaces
 from origenerator.workflows import WORKFLOW_REGISTRY
 from tests.children import a_child_no_run_can_starve, run_python
 from tests.comfyui_folders import SUITE_FOLDERS
 from tests.hosted_launch import hosted_launch
 from tests.loading_screens import opened_here
 from tests.media_files import write_mp4_with_a_comment_tag
+from tests.places_support import places_in
 
 COMFYUI_DIR = Path("C:/x/ComfyUIApp/ComfyUI")
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -1112,7 +1112,7 @@ def library(tmp_path, monkeypatch):
         path.mkdir(parents=True, exist_ok=True)
         monkeypatch.setattr(config, name, path)
     (tmp_path / "output").mkdir()
-    monkeypatch.setattr(config, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path / "output"))
+    monkeypatch.setattr(config, "OUTPUT_PLACES", places_in(tmp_path / "output"))
     monkeypatch.setattr(config, "DB_PATH", state / "origenerator.db")
     monkeypatch.setattr(config, "UI_STATE_PATH", state / "ui.json")
     return config.DB_PATH
@@ -1428,10 +1428,7 @@ class _ComfyUIThatRestarted:
 
 
 def test_a_run_comfyui_finished_and_then_forgot_is_written_down_on_its_own_row(tmp_path):
-    places = OutputPlaces(comfyui=tmp_path / "saves", images=tmp_path / "library" / "images",
-                          videos=tmp_path / "library" / "videos",
-                          scripts=tmp_path / "library" / "scripts",
-                          audio=tmp_path / "library" / "sounds")
+    places = places_in(tmp_path / "saves")
     workflow = WORKFLOW_REGISTRY["sdxl_t2i"]
     payload = saving_into_its_run_folder(workflow.build_api_payload(workflow.default_params()),
                                          places, "run-one")
@@ -1450,11 +1447,12 @@ def test_a_run_comfyui_finished_and_then_forgot_is_written_down_on_its_own_row(t
     [row] = db.list_generations()
     assert (row["prompt_id"], row["status"]) == ("run-one", "completed")
     assert json.loads(row["output_files"]) == [
-        {"filename": "sdxl_t2i_00001_.png", "subfolder": "image", "type": "output"}]
+        {"filename": "sdxl_t2i_00001_.png", "type": "output",
+         "subfolder": "items/originals/images/2D/landscape/AI/origenerator/T2I_SDXL"}]
 
 
 def test_reconnecting_reconciles_only_the_runs_in_flight_when_the_library_opened(tmp_path):
-    places = OutputPlaces.in_one_folder(tmp_path / "saves")
+    places = places_in(tmp_path / "saves")
     db = Database(tmp_path / "test.db")
     for prompt_id in ("from-before", "this-session"):
         db.insert_generation(NewGeneration(prompt_id=prompt_id, workflow_name="sdxl_t2i",

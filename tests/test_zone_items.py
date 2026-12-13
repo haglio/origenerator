@@ -10,8 +10,8 @@ from origenerator.gui.zone_items import FilesOnly, ZoneFolders, ZoneItems
 from origenerator.item_names import ItemNames
 from origenerator.library_views import LibraryViews
 from origenerator.media import MediaType
-from origenerator.output_places import OutputPlaces
 from tests.media_files import write_mp4
+from tests.places_support import places_in
 from tests.thumbnail_rows import square
 
 
@@ -33,7 +33,7 @@ def library(tmp_path):
     names = ItemNames.from_rows(db, db.list_generations())
     items = ZoneItems(
         db, names, LibraryViews(db),
-        ZoneFolders(places=OutputPlaces.in_one_folder(output_dir),
+        ZoneFolders(places=places_in(output_dir),
                     input_dir=tmp_path / "input", thumb_dir=tmp_path / "thumbs"),
         moving_preview=lambda row: None)
     return items, names, output_dir, thumb
@@ -128,7 +128,7 @@ def test_a_pasted_name_means_the_item_wearing_it(library):
 
 
 def test_with_no_gallery_a_zone_holds_files_alone(tmp_path):
-    items = FilesOnly(places=OutputPlaces.in_one_folder(tmp_path / "output"),
+    items = FilesOnly(places=places_in(tmp_path / "output"),
                       input_dir=tmp_path / "input")
     image = square(tmp_path, "red")
 

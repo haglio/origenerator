@@ -33,7 +33,6 @@ from origenerator.non_ai_videos import (
     row_bringing_in,
     scan,
 )
-from origenerator.output_places import OutputPlaces
 from origenerator.thumbnail import animated_thumbnail_path
 from origenerator.trash import Trash
 from origenerator.workflows import workflow_named
@@ -41,6 +40,7 @@ from origenerator.workflows.non_ai import non_ai_folder, non_ai_workflow
 from tests.comfyui_folders import SUITE_FOLDERS
 from tests.library_items import item_place
 from tests.media_files import write_mp4
+from tests.places_support import places_in
 
 
 def test_a_non_ai_folder_is_a_workflow_named_for_it_that_nothing_generates():
@@ -106,7 +106,7 @@ def test_a_scan_brings_each_non_ai_video_in_once_from_where_it_is_kept(tmp_path)
     assert json.loads(row["output_files"]) == [{"filename": "video one.mp4",
                                                 "library_path": str(kept)}]
     assert workflow_named(row["workflow_name"]).display_name == "Sample full"
-    assert resolve_preview(row, OutputPlaces.in_one_folder(tmp_path / "out")) == (
+    assert resolve_preview(row, places_in(tmp_path / "out")) == (
         kept, MediaType.VIDEO)
     assert Path(row["thumbnail_path"]).exists()
     assert animated_thumbnail_path(places.thumb_dir, row["prompt_id"]).exists()
@@ -319,7 +319,7 @@ def test_making_a_non_ai_video_a_favorite_here_changes_the_favorite_fun_time_kee
     places = _library(tmp_path)
     video = _keep(places, "full/sample", "video one.mp4")
     scan(db, places)
-    edits = GalleryEdits(db, OutputPlaces.in_one_folder(tmp_path / "out"), Trash(tmp_path / "trash"),
+    edits = GalleryEdits(db, places_in(tmp_path / "out"), Trash(tmp_path / "trash"),
                          environment=GalleryEnvironment(video_records=places.records))
     [prompt_id] = [row["prompt_id"] for row in _videos(db)]
 

@@ -7,8 +7,8 @@ from app_support.local_time import when_words
 from origenerator import config
 from origenerator.config import OUTPUT_PLACES
 from origenerator.generation_metadata import created_item, file_item, metadata_facts
-from origenerator.output_places import OutputPlaces
 from origenerator.provenance import BASIS, WORKFLOW, WORKFLOW_VERSION
+from tests.places_support import places_in
 
 
 def _row(**overrides):
@@ -187,7 +187,7 @@ def test_a_batch_lists_its_original_and_the_siblings_no_version_claims():
 
 def test_a_files_row_can_be_pointed_at_a_different_output_folder(tmp_path):
     item = file_item({"filename": "alpha_00001_.png", "subfolder": "image"},
-                     places=OutputPlaces.in_one_folder(tmp_path / "elsewhere"))
+                     places=places_in(tmp_path / "elsewhere"))
 
     assert item.reveal == str(tmp_path / "elsewhere" / "image" / "alpha_00001_.png"), (
         "the folder is an argument, as it is for its neighbors, so the signature shows the "
@@ -200,7 +200,7 @@ def test_created_reads_the_file_in_the_folder_it_is_given(tmp_path):
     (written / "alpha_00001_.png").write_bytes(b"an image")
 
     item = created_item({"filename": "alpha_00001_.png", "subfolder": "image"},
-                        "never", places=OutputPlaces.in_one_folder(tmp_path / "elsewhere"))
+                        "never", places=places_in(tmp_path / "elsewhere"))
 
     assert item.value != "never", (
         "an image's versions were made at different moments, so each is dated from its own file, "
@@ -208,7 +208,7 @@ def test_created_reads_the_file_in_the_folder_it_is_given(tmp_path):
 
 
 def test_the_output_folder_still_defaults_to_the_configured_one(tmp_path, monkeypatch):
-    monkeypatch.setattr(config, "OUTPUT_PLACES", OutputPlaces.in_one_folder(tmp_path / "configured"))
+    monkeypatch.setattr(config, "OUTPUT_PLACES", places_in(tmp_path / "configured"))
 
     item = file_item({"filename": "alpha_00001_.png", "subfolder": "image"})
 
@@ -217,7 +217,7 @@ def test_the_output_folder_still_defaults_to_the_configured_one(tmp_path, monkey
 
 def test_a_file_gone_from_disk_is_created_when_the_row_says(tmp_path):
     item = created_item({"filename": "missing.png", "subfolder": "image"}, "2026-01-02 03:04:05",
-                        places=OutputPlaces.in_one_folder(tmp_path / "nowhere"))
+                        places=places_in(tmp_path / "nowhere"))
 
     assert item.value == when_words("2026-01-02 03:04:05")
 

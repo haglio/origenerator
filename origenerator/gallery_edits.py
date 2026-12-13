@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from app_support import library_layout
 from app_support.video_names import stem_of_either_copy
 
 from origenerator import non_ai_videos, trash_collection
@@ -19,7 +20,7 @@ from origenerator.gallery.output import (
     stems_made_as,
     with_files_renamed,
 )
-from origenerator.one_look import looking_once
+from origenerator.one_look import is_file, looking_once
 from origenerator.output_files import library_paths_in
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.thumbnail import generate_thumbnail
@@ -209,9 +210,12 @@ class GalleryEdits:
                 for row in rows]
 
     def _in_the_librarys_stages(self, row: dict, enhanced) -> list[tuple]:
+        library = self._environment.library
+        if library is None:
+            return []
         made = self._made_in_the_library(row)
         versions = enhanced.upscales_with_or_without_sound(made) if made is not None else []
-        return [(self._environment.library, version) for version in versions]
+        return [(library, video) for video in dict.fromkeys(filter(is_file, [*_filed_by_another(row), *versions]))]
 
     def _copy_sent_to_evolver(self, row: dict) -> list[Path]:
         made = self._made_in_the_library(row)
@@ -421,6 +425,17 @@ def _kept_by(place, row: dict) -> list[tuple]:
         return []
     return [(place, video) for video in map(Path, library_paths_in(row.get("output_files")))
             if place.plays(video)]
+
+
+def _filed_by_another(row: dict) -> list[Path]:
+    filed = [video for video in map(Path, library_paths_in(row.get("output_files")))
+             if library_layout.place_filed_at(video) is not None]
+    return [*filed, *(library_layout.original_of(video) for video in filed if _is_an_enhanced_version(video))]
+
+
+def _is_an_enhanced_version(video: Path) -> bool:
+    filed = library_layout.place_filed_at(video)
+    return filed is not None and filed.stage == library_layout.ENHANCED
 
 
 def _copies_of(row: dict, genau_videos: list[Path]) -> list[Path]:

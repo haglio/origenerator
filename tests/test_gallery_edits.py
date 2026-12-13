@@ -5,7 +5,11 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from app_support.testing import no_wait_for_a_held_file
+from app_support.testing import (
+    give_the_trash_a_place_in_pcloud,
+    link_the_vr_videos_to_pcloud,
+    no_wait_for_a_held_file,
+)
 from PIL import Image
 
 import origenerator.trash as trash_mod
@@ -1116,6 +1120,59 @@ def test_restoring_it_puts_every_version_back_in_the_stage_it_was_in(tmp_path):
 
     assert [other.read_bytes() for other in others] == [b"enhanced", b"inbox"]
     assert (library / "items/originals" / _FILED / "wan22_i2v_00007_.mp4").is_file()
+
+
+_VR = "videos/VR/equirect_180_sbs/non_AI/full/a_site"
+
+
+def _a_vr_video_linked_to_pcloud(tmp_path, monkeypatch, *, delete_for_good=None):
+    library = tmp_path / "library"
+    in_pcloud = give_the_trash_a_place_in_pcloud(library, monkeypatch)
+    link_the_vr_videos_to_pcloud(library)
+    db = Database(tmp_path / "test.db")
+    places = replace(OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash"), reorganized_library=library)
+    actions = GalleryEdits(db, places, Trash.of(places), environment=GalleryEnvironment(
+        library=TheLibrarysStages(library, own_source="origenerator"), delete_for_good=delete_for_good))
+    video = library / "items/originals" / _VR / "video one.mp4"
+    _non_ai_item(db, video)
+    return actions, db, video, in_pcloud / "items/trash" / _VR / "video one.mp4"
+
+
+def test_a_vr_video_linked_to_pcloud_is_deleted_and_restored_like_any_other(tmp_path, monkeypatch):
+    actions, db, video, trashed = _a_vr_video_linked_to_pcloud(tmp_path, monkeypatch)
+
+    assert _deleted_then_put_back(actions, db, video, trashed) == ((False, b"non-ai video"), b"non-ai video", False)
+
+
+def test_the_original_of_a_deleted_enhanced_video_made_elsewhere_goes_with_it_and_comes_back_with_it(tmp_path):
+    site = "videos/2D/portrait/AI/external_site/a_site"
+    library = tmp_path / "library"
+    db = Database(tmp_path / "test.db")
+    places = replace(OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash"), reorganized_library=library)
+    actions = GalleryEdits(db, places, Trash.of(places), environment=GalleryEnvironment(
+        library=TheLibrarysStages(library, own_source="origenerator")))
+    original = library / "items/originals" / site / "video one.mp4"
+    original.parent.mkdir(parents=True)
+    original.write_bytes(b"as the site made it")
+    enhanced = library / "items/enhanced" / site / "video one_topaz.mp4"
+    _non_ai_item(db, enhanced)
+
+    actions.delete_rows([db.get_generation("n1")])
+    left = (original.exists(), enhanced.exists())
+    actions.restore_deleted(["n1"])
+
+    assert (left, original.read_bytes(), enhanced.read_bytes()) == (
+        (False, False), b"as the site made it", b"non-ai video")
+
+
+def test_a_vr_video_linked_to_pcloud_is_handed_to_evolver_to_delete_for_good_like_any_other(tmp_path, monkeypatch):
+    handed = []
+    actions, db, video, trashed = _a_vr_video_linked_to_pcloud(tmp_path, monkeypatch, delete_for_good=handed.extend)
+    actions.delete_rows([db.get_generation("n1")])
+
+    actions.purge_deleted(["n1"])
+
+    assert (video.exists(), handed) == (False, [trashed])
 
 
 def test_other_versions_are_kept_in_the_library_s_stages_once_it_is_reorganized_and_by_kino_and_genau_until_then(

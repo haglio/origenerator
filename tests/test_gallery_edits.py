@@ -1084,6 +1084,23 @@ def test_a_deleted_video_s_enhanced_version_and_sent_copy_go_to_the_library_s_tr
     assert not any(other.exists() for other in others)
 
 
+@pytest.mark.parametrize(("listed_as", "enhanced_as"), [
+    ("wan22_i2v_00007_.mp4", "wan22_i2v_00007_-audio_topaz.mp4"),
+    ("wan22_i2v_00007_-audio.mp4", "wan22_i2v_00007__topaz.mp4"),
+])
+def test_a_deleted_video_takes_an_enhanced_version_made_from_its_copy_with_or_without_sound(
+        tmp_path, listed_as, enhanced_as):
+    actions, db, library, (enhanced, sent) = _a_video_filed_in_a_reorganized_library(tmp_path)
+    sent.unlink()
+    enhanced.rename(enhanced.with_name(enhanced_as))
+    _completed_row(db, library, "v2", f"items/originals/{_FILED}/{listed_as}")
+
+    actions.delete_rows([db.get_generation("v2")])
+
+    assert not enhanced.with_name(enhanced_as).exists()
+    assert (library / "items/trash" / _FILED / enhanced_as).read_bytes() == b"enhanced"
+
+
 def test_restoring_it_puts_every_version_back_in_the_stage_it_was_in(tmp_path):
     actions, db, library, others = _a_video_filed_in_a_reorganized_library(tmp_path)
     actions.delete_rows([db.get_generation("v1")])

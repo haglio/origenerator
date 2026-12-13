@@ -253,8 +253,9 @@ class TheLibrarysStages:
         return EvolverUpscales.among_the_enhanced(self.library, self.own_source)
 
     def other_versions_of(self, original: Path, upscales: EvolverUpscales) -> list[Path]:
-        versions = (upscales.upscale_of(original), library_layout.sent_copy_of(original))
-        return [version for version in versions if version is not None and is_file(version)]
+        sent = library_layout.sent_copy_of(original)
+        return [*upscales.upscales_with_or_without_sound(original),
+                *([sent] if sent is not None and is_file(sent) else [])]
 
     def take(self, video: Path) -> Path:
         return _while_held(lambda: library_trash.to_the_trash(video))

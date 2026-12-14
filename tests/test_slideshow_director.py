@@ -2779,7 +2779,8 @@ def _a_sites(row):
     return {**row, "source": GenerationSource.OUTSIDE}
 
 
-def test_what_another_site_made_stays_off_the_map(slideshows, tmp_path):
+def test_another_sites_video_is_on_the_map_only_in_the_column_of_the_image_it_was_made_from(
+        slideshows, tmp_path):
     rows = [_fox("g1", seed=1), _a_sites(_fox("g2", seed=2)),
             _fox("g3", seed=3),
             _a_sites(_animation("o1", frame="g1.png", action="beta", tmp_path=tmp_path)),
@@ -2788,8 +2789,8 @@ def test_what_another_site_made_stays_off_the_map(slideshows, tmp_path):
 
     around = director.neighbors_of("g1", orientation="portrait")
 
-    mapped = [*around.seeds, *(row.slide for row in around.column), *around.group]
-    assert {slide.prompt_id for slide in mapped} == {"g3", "v1"}
+    assert [slide.prompt_id for slide in around.seeds] == ["g3"]
+    assert [row.slide.prompt_id for row in around.column] == ["o1", "v1"]
 
 
 def test_a_sites_images_in_one_folder_are_each_others_seeds_and_nothing_made_here_joins_them(
@@ -2803,7 +2804,7 @@ def test_a_sites_images_in_one_folder_are_each_others_seeds_and_nothing_made_her
     assert [slide.prompt_id for slide in around.seeds] == ["o2", "o3"]
 
 
-def test_videos_made_from_a_sites_image_stay_together_on_the_map(slideshows, tmp_path):
+def test_videos_made_from_a_sites_image_share_its_column(slideshows, tmp_path):
     rows = [_a_sites(_fox("g1", seed=1)),
             _animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path),
             _animation("v2", frame="g1.png", action="beta", tmp_path=tmp_path)]
@@ -2811,8 +2812,9 @@ def test_videos_made_from_a_sites_image_stay_together_on_the_map(slideshows, tmp
 
     around = director.neighbors_of("v1", orientation="portrait")
 
-    assert [(row.label, row.slide.prompt_id) for row in around.column] == [("beta", "v2")]
-    assert [slide.prompt_id for slide in around.group] == ["v2"]
+    assert [(row.label, row.slide.prompt_id) for row in around.column] == [
+        ("Source image", "g1"), ("beta", "v2")]
+    assert [slide.prompt_id for slide in around.group] == ["g1", "v2"]
 
 
 def test_widening_the_map_takes_in_nothing_another_site_made(slideshows, tmp_path):
@@ -3724,9 +3726,9 @@ def test_the_records_of_every_video_another_site_made_are_learned_before_one_is_
 
 def test_a_video_its_record_groups_with_none_in_the_gallery_is_mapped_alone(slideshows, tmp_path):
     director, _records = _another_sites_videos_on_file(
-        slideshows, tmp_path, {"o1.mp4": FiledLoops(actions=("gone from the gallery.mp4",))})
+        slideshows, tmp_path, {"o3.mp4": FiledLoops(actions=("gone from the gallery.mp4",))})
 
-    around = director.neighbors_of("o1", orientation="portrait")
+    around = director.neighbors_of("o3", orientation="portrait")
 
     assert (around.seeds, around.column, around.group) == ((), (), ())
 
@@ -3745,9 +3747,9 @@ def test_what_was_made_here_from_another_sites_video_stays_on_its_map_beside_its
 
     around = director.neighbors_of("o1", orientation="portrait")
 
-    assert [slide.prompt_id for slide in around.group] == ["o2", "v1"]
+    assert [slide.prompt_id for slide in around.group] == ["v1", "o2"]
     assert [(row.label, row.slide.prompt_id) for row in around.column] == [
-        ("beta", "o2"), ("gamma", "v1")]
+        ("gamma", "v1"), ("beta", "o2")]
 
 
 def test_a_video_with_no_action_has_its_row_in_the_column_of_another_sites_video(

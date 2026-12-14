@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 from typing import NamedTuple
@@ -9,7 +10,8 @@ from funestra.video_families import actions_line
 from funestra.video_groups import normalize_path_key
 
 from origenerator import gallery
-from origenerator.generation_state import GenerationSource
+from origenerator.gallery.signatures import canonical_settings, parse_params
+from origenerator.generation_state import GenerationSource, in_sight
 from origenerator.media import MediaType
 from origenerator.published_actions import published
 from origenerator.search import content_stems
@@ -49,29 +51,31 @@ class Surroundings:
     group: tuple[dict, ...] = ()
 
 
-def _source_image_id(row: dict, image_index) -> str | None:
-    if gallery.media_type_of_row(row) != MediaType.VIDEO:
-        return None
-    return gallery.source_image_id_in(row, image_index)
+def _start_image_key(video: dict, image_index) -> str:
+    return (gallery.source_image_id_in(video, image_index)
+            or gallery.start_frame_name_of(video) or video["prompt_id"])
 
 
 class _Animations:
     def __init__(self, rows, image_index) -> None:
-        images = {row["prompt_id"]: row for row in rows
-                  if gallery.media_type_of_row(row) != MediaType.VIDEO}
-        self._image_of: dict[str, dict] = {}
-        self._videos_of: dict[str, list[dict]] = {}
+        self._images: dict[str, dict] = {}
+        self._key_of: dict[str, str] = {}
+        self._videos_from: dict[str, list[dict]] = {}
         for row in rows:
-            image = images.get(_source_image_id(row, image_index))
-            if image is not None:
-                self._image_of[row["prompt_id"]] = image
-                self._videos_of.setdefault(image["prompt_id"], []).append(row)
+            if gallery.media_type_of_row(row) == MediaType.VIDEO:
+                key = self._key_of[row["prompt_id"]] = _start_image_key(row, image_index)
+                self._videos_from.setdefault(key, []).append(row)
+            else:
+                self._images[row["prompt_id"]] = row
 
-    def image_of(self, row: dict) -> dict | None:
-        return self._image_of.get(row["prompt_id"])
+    def group_key(self, row: dict) -> str:
+        return self._key_of.get(row["prompt_id"], row["prompt_id"])
+
+    def image_of(self, video: dict) -> dict | None:
+        return self._images.get(self._key_of.get(video["prompt_id"], ""))
 
     def videos_of(self, image: dict) -> list[dict]:
-        return self._videos_of.get(image["prompt_id"], [])
+        return self._videos_from.get(image["prompt_id"], [])
 
     def actions_of_row(self, row: dict) -> tuple[str, ...]:
         return published(row, self.image_of(row) or row)
@@ -80,16 +84,16 @@ class _Animations:
         source = (SOURCE_IMAGE,) if self.videos_of(row) else ()
         return actions_line((*source, *self.actions_of_row(row)))
 
+    def take_of(self, row: dict) -> Hashable:
+        workflow = row.get("workflow_name")
+        settings = canonical_settings(workflow, parse_params(row.get("params_json")))
+        return (workflow, json.dumps(settings, sort_keys=True, default=str),
+                self.actions_line_of(row))
+
     def group_of(self, row: dict) -> list[dict]:
-        image = self.image_of(row) or row
-        return [image, *self.videos_of(image)]
-
-
-def _one_per_action(labeled) -> tuple[tuple[dict, str], ...]:
-    first: dict[str, dict] = {}
-    for row, label in labeled:
-        first.setdefault(label, row)
-    return tuple((row, label) for label, row in first.items())
+        key = self.group_key(row)
+        image = [self._images[key]] if key in self._images else []
+        return [*image, *self._videos_from.get(key, [])]
 
 
 def actions_lines(rows, *, image_index) -> dict[str, str]:
@@ -167,19 +171,33 @@ def surroundings(current: dict, rows, *, image_index,
 def _surroundings(current: dict, index: NavIndex,
                   filed: FiledRows | None = None) -> Surroundings:
     animations = index.animations
-    own = animations.actions_line_of(current)
     seeds, configs, group = _made_here_around(current, index)
     if filed is not None:
-        seeds, group = (*filed.seeds, *seeds), (*filed.actions, *group)
+        seeds, group = (*filed.seeds, *seeds), _each_once((*group, *filed.actions))
+    seeds = tuple(seeds)
+    in_the_row = {row["prompt_id"] for row in seeds}
     return Surroundings(
-        label=own,
-        seeds=tuple(seeds),
+        label=animations.actions_line_of(current),
+        seeds=seeds,
         configs=tuple((row, animations.actions_line_of(row)) for row in configs),
-        actions=_one_per_action(
-            (row, label) for row, label in ((row, animations.actions_line_of(row)) for row in group)
-            if label != own),
+        actions=_one_per_other_take(
+            animations.take_of(current),
+            ((row, animations.actions_line_of(row), animations.take_of(row))
+             for row in group if row["prompt_id"] not in in_the_row)),
         group=tuple(group),
     )
+
+
+def _one_per_other_take(own: Hashable, keyed) -> tuple[tuple[dict, str], ...]:
+    first: dict[Hashable, tuple[dict, str]] = {}
+    for row, label, key in keyed:
+        if key != own:
+            first.setdefault(key, (row, label))
+    return tuple(first.values())
+
+
+def _each_once(rows) -> tuple[dict, ...]:
+    return tuple({row["prompt_id"]: row for row in rows}.values())
 
 
 def _alike_in_origin(current: dict) -> Callable[[dict], bool]:
@@ -191,20 +209,20 @@ def _alike_in_origin(current: dict) -> Callable[[dict], bool]:
 def _made_here_around(current: dict, index: NavIndex):
     animations = index.animations
     alike = _alike_in_origin(current)
-    own = animations.actions_line_of(current)
     image = animations.image_of(current)
     if image is None:
         seeds = index.seed_group(current)[1:]
         configs = index.config_family(current)[1:]
     else:
+        take = animations.take_of(current)
         seeds = [video
                  for sibling in index.seed_group(image)
                  for video in animations.videos_of(sibling)
                  if video["prompt_id"] != current["prompt_id"]
-                 and animations.actions_line_of(video) == own]
+                 and animations.take_of(video) == take]
         configs = []
     group = [row for row in animations.group_of(current)
-             if row["prompt_id"] != current["prompt_id"] and made_here(row)]
+             if row["prompt_id"] != current["prompt_id"] and in_sight(row)]
     return filter(alike, seeds), filter(alike, configs), group
 
 
@@ -212,14 +230,14 @@ def group_keys(rows, *, image_index, by_seed_group: bool = False) -> dict[str, H
     animations = _Animations(rows, image_index)
 
     def by_its_image(row: dict) -> Hashable:
-        return (animations.image_of(row) or row)["prompt_id"]
+        return animations.group_key(row)
 
     def by_its_seed_group(row: dict) -> Hashable:
         image = animations.image_of(row)
         if image is None:
             return (row.get("workflow_name"), gallery.settings_folder_key(row, image_index))
         return (image.get("workflow_name"), gallery.settings_folder_key(image, image_index),
-                animations.actions_line_of(row))
+                animations.take_of(row))
 
     def the_video_a_hidden_frame_came_from(row: dict) -> bool:
         image = animations.image_of(row)

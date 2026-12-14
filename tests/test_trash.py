@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from app_support.testing import give_the_trash_a_place_in_pcloud, no_wait_for_a_held_file
 
 import origenerator.trash as trash_mod
@@ -50,6 +51,18 @@ def test_a_file_whose_name_a_newer_file_took_comes_back_under_the_next_number(tm
     assert deleted.read_bytes() == b"newer"
     assert (tmp_path / "images" / "alpha_t2i_00006_.png").read_bytes() == b"deleted"
     assert renamed == {"alpha_t2i_00005_.png": "alpha_t2i_00006_.png"}
+
+
+def test_a_file_with_no_number_never_comes_back_over_a_newer_file_of_its_name(tmp_path):
+    deleted = _file(tmp_path / "images" / "made elsewhere.png", b"deleted")
+    batch = Trash(tmp_path / "trash").store([deleted])
+    _file(deleted, b"newer")
+
+    with pytest.raises(FileExistsError):
+        batch.restore()
+
+    assert deleted.read_bytes() == b"newer"
+    assert batch.trashed_files()[0].read_bytes() == b"deleted"
 
 
 def test_a_videos_files_come_back_together_under_one_new_number(tmp_path):

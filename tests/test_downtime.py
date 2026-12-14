@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import json
+import logging
 import types
 from dataclasses import dataclass
 from unittest.mock import MagicMock, patch
 
 import pytest
+from PySide6.QtCore import qInstallMessageHandler, qWarning
 
 from origenerator import collection_notes, downtime, flick_finales, gallery, lora_training
 from origenerator.comfyui_client import ComfyUIClient
@@ -160,6 +162,18 @@ def test_the_videos_for_genaus_flicks_stay_off_until_his_actions_and_settings_ar
     assert flick_finales.SWITCHED_ON is False
 
 
+def _say_nothing(_kind, _context, _message):
+    pass
+
+
+@pytest.fixture(autouse=True)
+def _qt_messages_go_back_where_they_went():
+    in_force = qInstallMessageHandler(_say_nothing)
+    qInstallMessageHandler(in_force)
+    yield
+    qInstallMessageHandler(in_force)
+
+
 def _the_command_on_a_scratch_library(monkeypatch, tmp_path):
     for name, path in (("LIBRARY_STATE_DIR", tmp_path), ("STATE_DIR", tmp_path),
                        ("UI_STATE_PATH", tmp_path / "ui_state.json"),
@@ -193,6 +207,18 @@ def test_the_command_evolver_runs_says_what_it_did_and_whether_it_holds_the_tile
 
     assert json.loads(capsys.readouterr().out) == {
         "did": "nothing to do while Origenerator is open", "holds_the_graphics_card": False}
+
+
+def test_the_command_evolver_runs_writes_what_qt_says_into_origenerators_log(
+        monkeypatch, tmp_path, caplog):
+    _the_command_on_a_scratch_library(monkeypatch, tmp_path)
+    _the_app_is(monkeypatch, open_now=True)
+
+    with caplog.at_level(logging.WARNING, logger="qt"):
+        downtime.main()
+        qWarning("QThread: Destroyed while an example thread is still running")
+
+    assert "Destroyed while an example thread is still running" in caplog.text
 
 
 def test_the_command_evolver_runs_keeps_up_the_library_it_was_started_on(monkeypatch, tmp_path, capsys):

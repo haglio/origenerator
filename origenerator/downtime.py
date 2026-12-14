@@ -27,6 +27,7 @@ from origenerator.experiments.background import queue_experiments
 from origenerator.experiments.policy import ExperimentPolicy
 from origenerator.generation_state import GenerationSource
 from origenerator.landed_while_away import running_trainings
+from origenerator.qt_messages import install_qt_message_logging
 from origenerator.single_instance import Copies
 from origenerator.workflows import WORKFLOW_REGISTRY
 
@@ -153,6 +154,7 @@ def main() -> int:
         return 0
     configure_logging("", config.STATE_DIR / "origenerator.log")
     install_exception_logging(logger)
+    install_qt_message_logging()
     from origenerator.comfyui_client import ComfyUIClient  # noqa: PLC0415
     from origenerator.db import Database  # noqa: PLC0415
 

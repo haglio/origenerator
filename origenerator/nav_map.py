@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 from typing import NamedTuple
@@ -10,7 +9,7 @@ from funestra.video_families import actions_line
 from funestra.video_groups import normalize_path_key
 
 from origenerator import gallery
-from origenerator.gallery.signatures import canonical_settings, parse_params
+from origenerator.gallery.signatures import signature_apart_from_its_image
 from origenerator.generation_state import GenerationSource, in_sight
 from origenerator.media import MediaType
 from origenerator.published_actions import published
@@ -86,9 +85,8 @@ class _Animations:
 
     def take_of(self, row: dict) -> Hashable:
         workflow = row.get("workflow_name")
-        settings = canonical_settings(workflow, parse_params(row.get("params_json")))
-        return (workflow, json.dumps(settings, sort_keys=True, default=str),
-                self.actions_line_of(row))
+        settings = signature_apart_from_its_image(workflow, row.get("params_json"))
+        return (workflow, settings, self.actions_line_of(row))
 
     def group_of(self, row: dict) -> list[dict]:
         key = self.group_key(row)

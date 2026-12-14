@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from PySide6.QtWidgets import QLabel, QRadioButton
+from PySide6.QtWidgets import QApplication, QLabel, QRadioButton
 
 from origenerator.gallery.signatures import settings_signature
 from origenerator.gui.param_fields import FormHelpers, WorkflowTraits
@@ -533,6 +533,25 @@ def test_each_quality_ends_with_what_it_costs_and_keeps_what_it_records(priced_i
 
     assert _offered(form, "quality") == ["Low (70 × 90), 1 token", "Top (700 × 900), 1,240 tokens"]
     assert form.get_values()["quality"] == "Top"
+
+
+def test_a_quality_that_costs_nothing_ends_with_free(qtbot, monkeypatch, tmp_path):
+    write_a_site(monkeypatch, tmp_path)
+    prices = FakePrices({("Alpha", ""): {"Low": 0, "Top": 3}})
+    form = _priced_form(qtbot, OutsideWorkflow("a-site", MediaType.IMAGE), prices)
+    form.set_values(AS_TODAY)
+
+    assert _offered(form, "quality") == ["Low (70 × 90), free", "Top (700 × 900), 3 tokens"]
+
+
+def test_the_quality_rows_copy_button_copies_the_whole_line_with_the_tokens_left(priced_image_form):
+    form, _prices = priced_image_form
+    form.set_values(AS_TODAY)
+    QApplication.clipboard().clear()
+
+    form._copy_buttons["quality"].click()
+
+    assert QApplication.clipboard().text() == "Top (700 × 900), 1,240 tokens of 2,328 left"
 
 
 def _tokens_left(form) -> QLabel:

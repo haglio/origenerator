@@ -39,7 +39,7 @@ from origenerator.gallery.orientations import BOTH
 from origenerator.genau_flicks import GenauFilters, GenauLeft
 from origenerator.genau_flicks import saved as genau_saved
 from origenerator.generation_state import GenerationSource
-from origenerator.gui import region_openings, slideshow_lock
+from origenerator.gui import omnipause, region_openings, slideshow_lock
 from origenerator.gui import slideshow_director as module
 from origenerator.gui.funestra_program import OwnFunestras
 from origenerator.gui.slideshow_clip_seconds import DEFAULT_S as DEFAULT_CLIP_SECONDS
@@ -519,6 +519,7 @@ class FakeHost:
     def set_room_paused(self, paused):
         self.room_paused.append(paused)
         self.slideshows.set_room_paused(paused)
+        omnipause.freeze(paused)
 
     def relieve(self):
         self.room_paused.append("relief")
@@ -2011,7 +2012,7 @@ def test_a_freeze_that_one_slideshow_refuses_still_reaches_the_rest(slideshows):
 
 def test_a_slideshow_opened_while_the_room_is_frozen_opens_frozen(slideshows):
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.set_room_paused(True)
+    omnipause.freeze(True)
 
     director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
 
@@ -2117,7 +2118,7 @@ def test_the_spoken_pause_pauses_the_room_and_leaves_the_slideshow_up_at_its_cli
 
 def test_the_spoken_pause_leaves_a_room_already_paused_as_it_is(slideshows):
     director, host, _made = slideshows()
-    director.set_room_paused(True)
+    omnipause.freeze(True)
 
     director.run_slideshow_command(SlideshowCommand.PAUSE, None)
 
@@ -2159,7 +2160,7 @@ def test_a_spoken_pause_or_play_asks_a_hosting_session_for_omnipause_only_to_cha
     director, _host, _made = slideshows(fun_time=session)
     director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
     director.fill_the_region(PORTRAIT)
-    director.set_room_paused(paused)
+    omnipause.freeze(paused)
 
     director.run_slideshow_command(command, PORTRAIT)
 

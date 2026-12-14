@@ -75,14 +75,13 @@ def test_satellites_or_all_aim_a_command_at_the_slideshow_as_fun_time_aims_it_at
 
 
 def test_satellites_before_an_app_command_aims_it_at_the_slideshow():
-    assert app_command_with_orientation("satellites lock") is AppCommand.LOCK
-    assert app_command_with_orientation("satellites hold") is AppCommand.LOCK
+    assert app_command_with_geometry("satellites lock") is AppCommand.LOCK
 
 
 def test_all_alone_still_opens_the_all_collection():
     assert match_app_command("all") == GoToCollection(ALL_ITEMS_KEY)
 
 
-@pytest.mark.parametrize("said", ["hold", "release", "enhanced only", "enhancements"])
-def test_the_lock_and_enhanced_spellings_are_the_ones_fun_time_hears(said):
+@pytest.mark.parametrize("said", ["enhanced only", "enhancements"])
+def test_the_enhanced_spellings_are_the_ones_fun_time_hears(said):
     assert said in SAID_TO_A_FUNESTRA

@@ -17,7 +17,7 @@ from origenerator.gallery.signatures import (
     parse_params,
     settings_signature,
 )
-from origenerator.generation_state import GenerationSource, in_sight
+from origenerator.generation_state import GenerationSource, in_sight, made_by_no_model
 from origenerator.kept_for_the_same_rows import KeptForTheSameRows
 from origenerator.media import MediaType
 
@@ -103,6 +103,8 @@ def _start_frame_of(row: dict) -> str | None:
 
 
 def keeps_its_own_starting_frame(row: dict) -> bool:
+    if made_by_no_model(row):
+        return True
     workflow = _registered(row.get("workflow_name"))
     return (made_here(row) and workflow is not None and workflow.output_type == MediaType.VIDEO
             and not workflow.starts_from_an_image())

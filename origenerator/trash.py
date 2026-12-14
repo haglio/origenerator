@@ -169,6 +169,8 @@ def _into_the_trash(path: Path, held_by_the_app: Path) -> Path:
 
 
 def _out_of_the_trash(trashed: Path, back: Path) -> None:
+    if trashed == back:
+        return
     if library_trash.where_it_was(trashed) == back:
         _while_held(lambda: library_trash.restore(trashed))
         return
@@ -209,6 +211,8 @@ def _name_before(held: str) -> str:
 
 
 def _move(src: Path, dest: Path) -> None:
+    if os.path.lexists(dest):
+        raise FileExistsError(f"Something else is at {dest} now")
     # Retry briefly: Qt's media backend closes a source on its own thread a beat after release, and Windows AV scanners or the indexer can lock any file
     try:
         _while_held(lambda: shutil.move(str(src), str(dest)))

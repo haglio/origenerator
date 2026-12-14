@@ -660,7 +660,14 @@ A preview writes to the production library's records, so a branch that
 changes how stored rows are read is checked against those records before the
 link goes out: count, on a copy of the database, the items whose name, folder
 or link the branch's reading would change, and every count above zero is the
-user's to rule on before the preview can write it.
+user's to rule on before the preview can write it -- except where each change
+only brings an item to the way the library is already kept (a duplicate
+joined, an item filed where its kind's items are filed): that is the library
+made standard, which he has always wanted, so the reply says what changed and
+how many, and asks nothing. Asked whether a preview might join a few such
+duplicates and file some misfiled images where their site's are, he answered
+that the answers were obvious. The ruling he owes is on a change that undoes
+something he set or chose.
 
 ## A video's filename is not the video
 

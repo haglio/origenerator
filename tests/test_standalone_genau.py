@@ -207,12 +207,13 @@ def test_a_geometry_left_out_takes_its_flicks_off_the_list_and_says_so(tmp_path)
     assert genau.program.sent[-1] == f"{RELOAD_FLICKS} Landscape only"
 
 
-def test_reset_puts_genau_back_as_it_starts(tmp_path):
+@pytest.mark.parametrize("pressed", ["genau_reset", "reset"])
+def test_reset_puts_genau_back_as_it_starts(tmp_path, pressed):
     genau = Genau(tmp_path, [looping_row("liked", favorite=True), looping_row("plain")])
     genau.genau.press("favorites")
     genau.genau.press("latest")
 
-    genau.genau.press("genau_reset")
+    genau.genau.press(pressed)
 
     assert genau.listed() == ["liked", "plain"]
     assert genau.told()[-2:] == ["LOCK_ON", "SHUFFLE"]

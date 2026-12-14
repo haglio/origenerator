@@ -40,7 +40,7 @@ from origenerator.voice.app_commands import AppCommand
 from origenerator.voice.commands import CollectionCommand, SurfaceCommand
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.detail_parts import part_table
-from origenerator.workflows.non_ai import non_ai_workflow
+from origenerator.workflows.non_ai import folder_named, non_ai_workflow
 from tests.gallery_view_support import (
     _collection,
     _enhanced_image,
@@ -573,7 +573,7 @@ def test_a_double_click_on_a_non_ai_video_in_a_session_plays_it_on_the_main_fune
 
 
 def _non_ai_row(prompt_id: str, video, folder: str = "sample/full") -> dict:
-    return {**_image(prompt_id, "", 50, 1), "workflow_name": non_ai_workflow(folder.replace("/", " ")),
+    return {**_image(prompt_id, "", 50, 1), "workflow_name": non_ai_workflow(folder_named(folder)),
             "source": "non_ai", "workflow_version": "non_ai",
             "params_json": json.dumps({"folder": folder}),
             "output_files": json.dumps([{"filename": video.name, "library_path": str(video)}])}

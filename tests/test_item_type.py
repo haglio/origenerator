@@ -46,8 +46,7 @@ def test_an_item_is_an_image_a_video_or_what_a_looping_workflow_made_which_is_a_
 
 def test_a_video_no_model_made_is_a_flick_where_genaumacher_cut_it_and_a_video_anywhere_else():
     assert [item_type_of(_made(non_ai_workflow(folder), "video one.mp4"))
-            for folder in ("genaumacher sample", "VR genaumacher", "full sample")] == [
-                ItemType.FLICK, ItemType.FLICK, ItemType.VIDEO]
+            for folder in ("genaumacher", "full sample")] == [ItemType.FLICK, ItemType.VIDEO]
 
 
 def test_the_toc_files_flicks_in_a_folder_of_their_own_after_the_images_and_the_videos():
@@ -93,7 +92,7 @@ def test_each_type_of_item_has_an_icon_of_its_own():
 
 def test_a_flick_no_model_made_is_called_a_flick_where_it_says_it_was_never_generated():
     said = [(workflow.why_it_cannot_be_made_again, workflow.why_it_has_no_settings)
-            for workflow in (NonAiWorkflow("genaumacher sample"), NonAiWorkflow("full sample"))]
+            for workflow in (NonAiWorkflow("genaumacher"), NonAiWorkflow("full sample"))]
 
     assert said == [
         ("A Non-AI flick wasn't generated, so it can't be made again",

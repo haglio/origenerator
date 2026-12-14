@@ -6,6 +6,7 @@ import threading
 
 import shiboken6
 from app_support.bell import ring
+from app_support.file_held_alone import held_alone, let_go_of
 from app_support.frame_channel import LOOK_AGAIN_AFTER_S
 from app_support.threading_utils import wait_until
 from funestra.file_channel import append_command, consume_command_file
@@ -638,3 +639,36 @@ def test_presses_are_read_when_the_headset_rings_their_file_not_on_a_clock(tmp_p
 
     assert listening.rung_by == [[session.input_file]], (
         "the presses were followed on a clock, not when Fun Time VR rings their file")
+
+
+def test_presses_held_by_another_program_when_rung_are_taken_once_it_lets_go(
+        tmp_path, qtbot, monkeypatch):
+    presses = tmp_path / "input.txt"
+    held: list[int] = []
+    reads: list[bool] = []
+    refused_while_held = threading.Event()
+
+    def read(path, **kwargs):
+        taken = consume_command_file(path, **kwargs)
+        reads.append(bool(held))
+        if held and not taken:
+            refused_while_held.set()
+        return taken
+
+    monkeypatch.setattr(headset_window, "consume_command_file", read)
+    window = QWidget()
+    qtbot.addWidget(window)
+    headset = HeadsetWindow(window, a_headset_session_publishing_into(tmp_path))
+    try:
+        wait_until(lambda: reads)
+        presses.write_text("press 25 35\n", encoding="utf-8")
+        held.append(held_alone(presses))
+        ring(presses)
+        refused_while_held.wait()
+        let_go_of(held.pop())
+
+        wait_until(lambda: not presses.exists())
+    finally:
+        while held:
+            let_go_of(held.pop())
+        headset.close()

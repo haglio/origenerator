@@ -157,10 +157,15 @@ def _items_by_what_names_their_video(rows) -> tuple[dict, dict]:
         side = there if any(Path(video).exists() for video in files) else gone
         given = json.loads(row["params_json"]).get(VIDEO_ID_KEY)
         names = {("id", given)} if given else set()
-        names |= {("made as", origin_stem(Path(video).stem)) for video in files}
+        names |= {("made as", _kept_among(video), origin_stem(Path(video).stem)) for video in files}
         for name in names:
             side[name].append(row)
     return _named_once(gone), _named_once(there)
+
+
+def _kept_among(video: str) -> str | None:
+    filed = library_layout.place_filed_at(Path(video))
+    return filed.item_type if filed else None
 
 
 def _one_to_one(pairs) -> list[tuple[dict, dict]]:

@@ -183,6 +183,20 @@ def test_a_video_evolver_redid_under_a_name_of_its_own_keeps_its_item_and_its_pl
         [{"filename": redone.name, "library_path": str(redone)}])
 
 
+def test_a_flick_named_for_the_video_it_was_cut_from_never_takes_over_that_videos_item(tmp_path):
+    db, places = Database(tmp_path / "test.db"), _library(tmp_path)
+    video = _keep(places, "full/sample", "video one.mp4")
+    _keep(places, "genaumacher/sample", "video one_topaz.mp4", stage="enhanced",
+          item_type="flicks", shape="landscape")
+    scan(db, places)
+    before = {row["prompt_id"]: row["output_files"] for row in _videos(db)}
+    video.unlink()
+
+    scan(db, places)
+
+    assert {row["prompt_id"]: row["output_files"] for row in _videos(db)} == before
+
+
 def _move_with_its_record(places: NonAiPlaces, video: Path, sorted_under: str) -> Path:
     moved = _move(video, _place(places, sorted_under, video.name))
     _move(_record_path(places, video), _record_path(places, moved))

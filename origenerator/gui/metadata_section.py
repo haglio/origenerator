@@ -155,6 +155,8 @@ def _value_widget(item: MetadataItem) -> QLabel:
     value.setTextInteractionFlags(_SELECTABLE)
     if item.reveal is not None:
         _link_to_the_file(value, Path(item.reveal))
+    if item.note:
+        _followed_by(value, item.note)
     value.setWordWrap(True)
     color_text(value, TEXT_MUTED)
     return value
@@ -169,6 +171,12 @@ def _link_to_the_file(value: QLabel, target: Path) -> None:
     value.setText(link("file", html.escape(value.text())))
     value.setToolTip("Show this file in Explorer")
     value.linkActivated.connect(lambda _href: show_in_explorer(target))
+
+
+def _followed_by(value: QLabel, note: str) -> None:
+    shown = value.text() if value.textFormat() == Qt.TextFormat.RichText else html.escape(value.text())
+    value.setTextFormat(Qt.TextFormat.RichText)
+    value.setText(f'{shown} <span style="color: {_h(TEXT_MUTED)};">{html.escape(note)}</span>')
 
 
 _BREAK_AFTER = "\\/_-."

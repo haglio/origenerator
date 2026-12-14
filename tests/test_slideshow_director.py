@@ -2279,7 +2279,7 @@ def test_trash_said_over_a_slide_since_left_puts_that_slide_back_and_takes_it_aw
 
 
 @pytest.mark.parametrize(("command", "words"), [
-    (AppCommand.CULL, "delete it"), (AppCommand.LOCK, "hold")])
+    (AppCommand.CULL, "delete it"), (AppCommand.LOCK, "lock video")])
 def test_trash_and_lock_say_the_words_he_said_as_fun_time_does(slideshows, command, words):
     director, _host, made = slideshows()
     director.open([("a.png", "image", "g1", None)])

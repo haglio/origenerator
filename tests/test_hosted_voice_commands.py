@@ -40,8 +40,8 @@ def test_a_hosting_session_is_told_how_this_app_writes_an_action_heard_by_anothe
     assert _told()["written_as"]["animate as al fa"] == "animate as Alpha"
 
 
-def test_the_words_for_the_lock_a_hosting_session_is_told_of_take_in_hold():
-    assert {"lock", "hold"} <= set(_told()["lock_phrases"])
+def test_the_words_for_the_lock_a_hosting_session_is_told_of_are_lock_and_lock_video():
+    assert {"lock", "lock video"} <= set(_told()["lock_phrases"])
 
 
 def test_a_hosting_session_hears_the_word_that_opens_a_request():

@@ -4,11 +4,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from app_support import osr2_hold
 from app_support.broker_state import NO_BROKER
 from app_support.osr2_device import Osr2Mode
 from funestra.funscripts_verb import SET_FUNSCRIPTS_ON
 from funestra.his_command import tell_a_funestra, tell_the_max_intensity
-from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED
+from funestra.main_hud import HOLD_VERB, OSR2_DRIVING, OSR2_PARKED
 from funestra.osr2_turns import DeviceArbiter, ScriptedStatus
 from funestra.osr2_visualizer import DRIVEN_BY_FUNSCRIPT, DRIVEN_BY_ROBOT_HAND
 from funestra.program.genau_launch import GenauLaunch
@@ -47,7 +48,8 @@ class Osr2Driving(QObject):
 
     def __init__(self, slideshow_in_front: Callable[[], object], *, hosted: bool,
                  robot_hand: RobotHandOnGenau | None = None, device_on: Callable[[], bool] | None = None,
-                 waits_for_the_window: bool = False, parent=None) -> None:
+                 waits_for_the_window: bool = False,
+                 ask_the_broker: Callable[[str], object] | None = None, parent=None) -> None:
         super().__init__(parent)
         self._slideshow_in_front = slideshow_in_front
         self._waits_for_the_window = waits_for_the_window
@@ -57,6 +59,8 @@ class Osr2Driving(QObject):
                                    parent=self)
         self.control.changed.connect(self.reconcile)
         self._device_on = device_on
+        self._ask_the_broker = ask_the_broker or osr2.ask_the_broker
+        self._told_the_broker: str | None = None
         if device_on is None and self.robot_hand is not None:
             self._the_broker_spoke.connect(self.reconcile)
             self._device_on = _TheBroker(self._the_broker_spoke.emit).device_on
@@ -94,6 +98,7 @@ class Osr2Driving(QObject):
     def reconcile(self) -> None:
         if self.robot_hand is None:
             return
+        self._tell_the_broker_how_to_hold()
         in_front = self._slideshow_in_front()
         seat = None if in_front is None else in_front.osr2_seat()
         if seat is None:
@@ -103,6 +108,12 @@ class Osr2Driving(QObject):
         if self._source() != self._last_source:
             self._last_source = self._source()
             self.control.settled.emit()
+
+    def _tell_the_broker_how_to_hold(self) -> None:
+        verb = HOLD_VERB.get(self.control.state(), osr2_hold.RESUME)
+        if verb != self._told_the_broker:
+            self._ask_the_broker(verb)
+            self._told_the_broker = verb
 
     def _let_go_of_the_seat(self) -> None:
         if self._seat is not None:

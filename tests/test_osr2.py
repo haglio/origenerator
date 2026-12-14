@@ -5,16 +5,24 @@ import threading
 
 from app_support.osr2_device import Osr2Mode, Osr2Trouble
 from app_support.osr2_turn_off_reminder import what_closed
+from app_support.state_files import BROKER_CMD
 from app_support.testing import a_broker_says
 from funestra.broker import CONTRACT_FILE
 from funestra.testing import broker_pressed
 
 from origenerator.osr2 import (
     ask_for_the_turn_off_reminder,
+    ask_the_broker,
     listen_to_the_broker,
     press_the_broker,
     what_the_broker_says,
 )
+
+
+def test_asking_the_broker_writes_the_verb_where_the_broker_reads_its_commands(tmp_path):
+    ask_the_broker("PARK", state_dir=tmp_path)
+
+    assert (tmp_path / BROKER_CMD).read_text(encoding="utf-8").split() == ["PARK"]
 
 
 def test_no_broker_means_the_osr2_is_off_and_the_broker_is_down(tmp_path):

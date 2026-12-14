@@ -61,6 +61,7 @@ def keep_off_the_device(setattr) -> None:
     setattr(osr2_controls.osr2, "listen_to_the_broker",
             lambda *_a, **_kw: _ABrokerWithTheDeviceThere())
     setattr(osr2_controls.osr2, "press_the_broker", lambda **_kw: None)
+    setattr(osr2_controls.osr2, "ask_the_broker", lambda *_a, **_kw: None)
     setattr(osr2_controls.osr2, "ask_for_the_turn_off_reminder", lambda **_kw: None)
 
 

@@ -25,6 +25,7 @@ from funestra.robot_hand import (
     set_center,
     set_max_intensity,
     set_speed,
+    travel_of,
 )
 
 _SHAPES_BY_NAME = {shape.value: shape for shape in WaveformShape}
@@ -140,8 +141,8 @@ def _envelope_fraction(motion: Motion) -> float:
     state = motion.state
     if state.amplitude <= 0:
         return 0.0
-    low = max(0.0, state.center - state.amplitude / 2)
-    span = min(100.0, state.center + state.amplitude / 2) - low
+    low, high = travel_of(state)
+    span = high - low
     return (_at(motion, motion.phase) - low) / span if span > 0 else 0.0
 
 

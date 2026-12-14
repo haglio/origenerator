@@ -61,8 +61,7 @@ def test_a_flick_longer_than_two_segments_comes_back_only_in_its_last():
 
 def test_the_form_offers_no_duration_shorter_than_two_halves():
     duration = _duration()
-    assert duration.options == [5, 10, 15, 30, 60]
-    assert min(duration.options) * H3_FPS >= duration.min_val
+    assert min(duration.options) == duration.min_val
 
 
 def test_the_plain_minimax_form_still_ends_wherever_the_model_takes_it():

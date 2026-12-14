@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from origenerator.media import ItemType, MediaType
 from origenerator.workflows.base import (
-    DURATION_OPTIONS,
     FRAME_RATE_OPTIONS,
     LONGEST_VIDEO_FRAMES,
     ParamDef,
@@ -10,6 +9,7 @@ from origenerator.workflows.base import (
     WorkflowTemplate,
     scene_prompts,
 )
+from origenerator.workflows.duration import flick_lengths
 from origenerator.workflows.frame_rate import MAX_PLAYBACK_FPS, NATIVE_FPS
 from origenerator.workflows.lora_rows import picked_loras
 from origenerator.workflows.model_files import NO_LORA
@@ -25,6 +25,10 @@ from origenerator.workflows.wan_experts import (
     wan_expert_model_params,
     wan_expert_shift_param,
 )
+
+_SHORTEST = 5
+_STEP = 4
+_LENGTHS = flick_lengths(_SHORTEST, _STEP, NATIVE_FPS)
 
 
 class Wan22Flf2vLoopWorkflow(WorkflowTemplate):
@@ -83,9 +87,8 @@ class Wan22Flf2vLoopWorkflow(WorkflowTemplate):
         defaults = self.default_params()
         return [
             ParamDef("positive_prompt", "Positive prompt", ParamType.STR, defaults["positive_prompt"], multiline=True),
-            ParamDef("scene_frames", "Scenes", ParamType.SCENES, defaults["scene_frames"], min_val=5,
-                     max_val=LONGEST_VIDEO_FRAMES, step=4, options=DURATION_OPTIONS,
-                     unit="s", shown_in_seconds_at=NATIVE_FPS),
+            ParamDef("scene_frames", "Scenes", ParamType.SCENES, defaults["scene_frames"], min_val=_SHORTEST,
+                     max_val=LONGEST_VIDEO_FRAMES, step=_STEP, options=_LENGTHS, unit="frames"),
             ParamDef("negative_prompt", "Negative prompt", ParamType.STR, defaults["negative_prompt"], multiline=True),
             ParamDef("input_image", "Start image", ParamType.IMAGE, defaults["input_image"]),
             ParamDef("enable_audio", "Enable audio", ParamType.BOOL, defaults["enable_audio"], switch=True),
@@ -93,8 +96,8 @@ class Wan22Flf2vLoopWorkflow(WorkflowTemplate):
             ParamDef("audio_negative_prompt", "Negative prompt", ParamType.STR, defaults["audio_negative_prompt"], multiline=True),
             ParamDef("noise_seed", "Seed", ParamType.SEED, defaults["noise_seed"]),
             ParamDef("audio_seed", "Audio seed", ParamType.SEED, defaults["audio_seed"]),
-            ParamDef("frame_count", "Duration", ParamType.INT, defaults["frame_count"], min_val=5, max_val=LONGEST_VIDEO_FRAMES, step=4,
-                     options=DURATION_OPTIONS, unit="s", shown_in_seconds_at=NATIVE_FPS, good=(17, 49)),
+            ParamDef("frame_count", "Duration", ParamType.INT, defaults["frame_count"], min_val=_SHORTEST, max_val=LONGEST_VIDEO_FRAMES,
+                     step=_STEP, options=_LENGTHS, unit="frames", good=(17, 49)),
             ParamDef("steps", "Steps", ParamType.INT, defaults["steps"], min_val=1, max_val=100, good=(20, 30)),
             ParamDef("cfg", "Prompt strength", ParamType.FLOAT, defaults["cfg"], min_val=0.0, max_val=30.0, step=0.1, good=(3, 4)),
             wan_expert_shift_param(defaults),

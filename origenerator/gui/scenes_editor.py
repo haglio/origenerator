@@ -40,7 +40,7 @@ from origenerator.workflows.base import (
     scene_text,
     story_of,
 )
-from origenerator.workflows.duration import frames_for_seconds, seconds_for_frames
+from origenerator.workflows.duration import shown_number, stored_number
 
 LINES_PLACEHOLDER = "What she says in this scene, spoken in the voice set under Audio"
 SPEAKING_NOTE = " — not used while this scene speaks"
@@ -173,12 +173,11 @@ class _Scene(QFrame):
             self._count_down(key)
 
     def frames(self) -> int:
-        seconds = self.length.value()
-        return (frames_for_seconds(seconds, self._pd.shown_in_seconds_at, self._pd)
-                if seconds is not None else int(self._pd.default[0]))
+        shown = self.length.value()
+        return int(stored_number(self._pd, shown)) if shown is not None else int(self._pd.default[0])
 
     def set_frames(self, frames: int) -> None:
-        self.length.set_value(seconds_for_frames(int(frames), self._pd.shown_in_seconds_at, self._pd))
+        self.length.set_value(shown_number(self._pd, int(frames)))
 
     def _settle(self) -> None:
         self.set_frames(self.frames())

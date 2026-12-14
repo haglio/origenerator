@@ -3145,3 +3145,17 @@ def test_a_form_built_a_row_at_a_time_ends_as_one_built_at_once(qtbot):
     assert steps > len(definitions) // 2, "each step builds about a row, so no turn holds them all"
     assert _rows_of(in_steps) == _rows_of(at_once)
     assert {key: in_steps.get_values()[key] for key in unseeded} == unseeded
+
+
+def test_a_flick_forms_duration_is_shown_and_edited_in_frames(qtbot):
+    form = ParamForm(WORKFLOW_REGISTRY["minimax_h3_loop"].param_definitions())
+    qtbot.addWidget(form)
+    duration = form._widgets["frame_count"]
+    assert [duration.itemText(i) for i in range(duration.count())] == ["43 frames", "60 frames", "77 frames"]
+    assert duration.currentText() == "43 frames"
+
+    duration.setCurrentText("60")
+    assert form.get_values()["frame_count"] == 60
+
+    form.set_values({"frame_count": 77})
+    assert duration.currentText() == "77 frames"

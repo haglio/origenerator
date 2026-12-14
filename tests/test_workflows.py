@@ -13,7 +13,6 @@ import origenerator.workflows.model_dropdowns as dropdowns
 from origenerator import points_of_interest
 from origenerator.box_breaks import BOX_BREAK
 from origenerator.comfy_graph import dual_sampler_model_files, graph_model_params, texts_read
-from origenerator.gui.param_fields import clamped_number
 from origenerator.gui.param_sections import section_title
 from origenerator.importer import _GRAPH_SIGNATURES, _workflow_from_nodes
 from origenerator.label_order import label_order
@@ -38,7 +37,7 @@ from origenerator.workflows.base import (
     chained_to,
 )
 from origenerator.workflows.derived_size import scale_to_total_pixels
-from origenerator.workflows.duration import seconds_for_frames
+from origenerator.workflows.duration import clamped_number, seconds_for_frames
 from origenerator.workflows.fix_finding import parts_found_by, saved_before_each_fix
 from origenerator.workflows.flux_t2i_upscaled import FluxT2iUpscaledWorkflow
 from origenerator.workflows.frame_rate import (
@@ -1762,7 +1761,8 @@ def test_the_graph_signatures_only_ever_name_a_registered_workflow():
 
 
 
-@pytest.mark.parametrize("name", _VIDEO_WORKFLOWS)
+@pytest.mark.parametrize("name", [name for name in _VIDEO_WORKFLOWS
+                                  if WORKFLOW_REGISTRY[name].item_type is not ItemType.FLICK])
 def test_a_video_workflow_offers_its_length_in_seconds_and_reachable_frame_rates(name):
     wf = WORKFLOW_REGISTRY[name]
     native = wf.native_fps
@@ -1771,8 +1771,7 @@ def test_a_video_workflow_offers_its_length_in_seconds_and_reachable_frame_rates
     assert frames.shown_in_seconds_at == native
     assert frames.options == [s for s in (1, 5, 10, 15, 30, 60) if s * native >= frames.min_val]
     assert frames.unit == "s"
-    assert frames.min_val == (43 if name == "minimax_h3_loop" else 5), (
-        "the options are seconds, while the minimum, maximum and step stay frames")
+    assert frames.min_val == 5, "the options are seconds, while the minimum, maximum and step stay frames"
     assert frames.step in (4, 8, 17)
     assert seconds_for_frames(frames.max_val, native, frames) >= max(DURATION_OPTIONS)
     assert rate.options == rate_options(native)

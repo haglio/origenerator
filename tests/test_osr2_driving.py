@@ -24,9 +24,15 @@ def device():
 
 
 @pytest.fixture
-def driving(qapp, slideshow, device):
+def broker():
+    return []
+
+
+@pytest.fixture
+def driving(qapp, slideshow, device, broker):
     omnipause.freeze(False)
-    driving = Osr2Driving(lambda: slideshow, hosted=False, device_on=lambda: device["on"])
+    driving = Osr2Driving(lambda: slideshow, hosted=False, device_on=lambda: device["on"],
+                          ask_the_broker=broker.append)
     driving.control.set_state(OSR2_DRIVING)
     yield driving
     omnipause.freeze(False)
@@ -79,6 +85,15 @@ def test_switching_control_off_parks_the_osr2(driving, slideshow):
     driving.control.set_state(OSR2_PARKED)
 
     assert slideshow.genau_told() == [TCODE_OFF, "RESUME", "PARK"]
+
+
+def test_switching_control_off_asks_the_broker_to_park_the_osr2_and_on_again_to_resume(driving, broker):
+    broker.clear()
+
+    driving.control.set_state(OSR2_PARKED)
+    driving.control.set_state(OSR2_DRIVING)
+
+    assert broker == ["PARK", "RESUME"]
 
 
 def test_pulling_the_osr2_back_retracts_it(driving, slideshow):

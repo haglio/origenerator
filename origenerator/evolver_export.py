@@ -8,7 +8,7 @@ from pathlib import Path
 
 from app_support import library_layout
 from app_support.free_names import first_free_path
-from app_support.mirrored_tree import PCLOUDS_MARK_ON_A_CONFLICTED_COPY
+from app_support.video_names import PARTIAL_MARK as PARTIAL_MARKER
 
 from origenerator import config
 
@@ -69,13 +69,6 @@ def _copy_whole(copies) -> None:
         raise
     for _, destination in copies:
         os.replace(partial_name(destination), destination)
-
-
-PARTIAL_MARKER = ".partial."
-
-
-def could_be_a_finished_video(name: str) -> bool:
-    return PARTIAL_MARKER not in name and PCLOUDS_MARK_ON_A_CONFLICTED_COPY not in name.lower()
 
 
 def partial_name(final: Path) -> Path:

@@ -13,6 +13,7 @@ from app_support import favorites, library_layout, library_plays, video_ids
 from app_support.mirrored_tree import filed_record, record_path
 from app_support.video_names import (
     UPSCALE_SUFFIX,
+    could_be_finished,
     full_video_id_of,
     origin_stem,
     title_while_playing,
@@ -20,7 +21,6 @@ from app_support.video_names import (
 )
 
 from origenerator import config, content
-from origenerator.evolver_export import could_be_a_finished_video
 from origenerator.generation_state import GenerationSource, GenerationStatus, made_by_no_model
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.one_at_a_time import WAIT_S
@@ -272,7 +272,7 @@ def tell_fun_time_of_favorites(rows, favorite: bool, records: Path, *,
 
 def finished_videos_under(folder: Path) -> list[Path]:
     return sorted(path for path in (folder.rglob("*") if folder.is_dir() else ())
-                  if path.is_file() and could_be_a_finished_video(path.name)
+                  if path.is_file() and could_be_finished(path.name)
                   and media_type_from_filename(path.name) == MediaType.VIDEO)
 
 

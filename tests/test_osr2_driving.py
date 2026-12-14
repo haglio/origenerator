@@ -54,7 +54,7 @@ def test_a_funscripts_resting_stretch_is_driven_by_the_robot_hand(driving, slide
     driving.reconcile()
     slideshow.forget_what_it_was_told()
 
-    slideshow.shows(status=replace(DRIVING_SCRIPT, funscript_resting=True))
+    slideshow.shows(status=replace(DRIVING_SCRIPT, funscript_driving=False))
     driving.reconcile()
 
     assert slideshow.told() == [TCODE_OFF]

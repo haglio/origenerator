@@ -1201,7 +1201,9 @@
         "SHAPES_FAR_APART",
         "shapes_far_apart",
         "the same shape as the Structure image",
-        "else 'shape'"
+        "else 'shape'",
+        "shape=WaveformShape(",
+        "shape=settings.waveform"
       ]
     },
     {

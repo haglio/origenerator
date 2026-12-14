@@ -37,6 +37,7 @@ from origenerator.gui.job_queue_view import (
 from origenerator.gui.stylesheet import build_stylesheet
 from origenerator.media import ItemType
 from tests.foreign_jobs import job_names, said_by
+from tests.job_queue_view_support import status_text
 from tests.marked_words import words
 from tests.qt_exec import faking_exec
 
@@ -946,7 +947,7 @@ def test_the_users_own_queue_needs_no_explaining(queue):
 
 
 def _timing(queue) -> str:
-    return queue._running.status_text()
+    return status_text(queue._running)
 
 
 def test_shows_how_far_along_it_is_and_what_is_left_as_the_huds_job_queue_does(queue):

@@ -169,11 +169,6 @@ class RunningPreview(OpensAFolder, QWidget):
             self._progress.show_progress("", None)
             self._progress.setVisible(bool(text))
 
-    def status_text(self) -> str:
-        return self._said or (
-            self._progress.caption() if self._item is not None else ""
-        )
-
     def folder_of(self, position):
         if self._item is None or not self._frame.geometry().contains(position):
             return None

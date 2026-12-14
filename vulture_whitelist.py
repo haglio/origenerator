@@ -9,11 +9,11 @@ The family's dead-code gate fails on an entry that has stopped suppressing
 anything, so nothing may stay here once its subject is gone.
 
 Everything in it is now a caller vulture cannot follow -- Qt's C++ event loop,
-sqlite3, COM, funestra, the tokenizers library, one string-dispatch table. The
+sqlite3, COM, funestra, the tokenizers library. The
 section this file opened with, the 38 names the first scan reported and nobody
 had yet judged, is empty: backlog item 24 read each one and either deleted it or
 gave it a reader.
-An entry added here from now on says which of those six it is, or it does not
+An entry added here from now on says which of those five it is, or it does not
 belong.
 """
 from __future__ import annotations
@@ -47,6 +47,3 @@ _.textVisible  # origenerator/gui/progress_bar.py:127, the QStyleOptionProgressB
 _.features  # origenerator/gui/thumbnail_dropdown.py:144, the QStyleOptionViewItem the item delegate paints from
 _.decorationSize
 _.showDecorationSelected
-
-# --- the voice's string-dispatch table, voice/app_commands.MOTION_MOVES, names the method it calls ---
-_.toggle_learned

@@ -91,6 +91,7 @@ from tests.gallery_view_support import (
     held_off_the_window_thread,
     land,
 )
+from tests.job_queue_view_support import status_text
 from tests.places_support import places_in
 from tests.qt_exec import faking_exec
 from tests.real_db import database_of, keep_on_disk, keep_rows_on_disk, put_rows
@@ -848,12 +849,12 @@ def test_start_now_on_the_job_queue_starts_the_video_waiting_out_the_minute(qtbo
     video = view._jobs.newest_job_for("video/k")
     view._jobs.cancel_job(image.prompt_id)
     view.job_queue.update()
-    assert view.job_queue.view._running.status_text().startswith("Starts in")
+    assert status_text(view.job_queue.view._running).startswith("Starts in")
 
     view.job_queue.view._running._start_now.click()
 
     assert client.submit_job.call_args_list[-1].args[1] == video.prompt_id
-    assert not view.job_queue.view._running.status_text().startswith("Starts in")
+    assert not status_text(view.job_queue.view._running).startswith("Starts in")
 
 
 def test_a_streamed_frame_ends_the_wait_text(qtbot, tmp_path):
@@ -1636,7 +1637,7 @@ def test_the_strip_times_the_job_against_the_workflows_recent_runs(qtbot):
     assert item.reading.typical_seconds == 724.0
 
     view.job_queue.update()
-    assert view.job_queue.view._running.status_text() == "50% · ~6:02 left"
+    assert status_text(view.job_queue.view._running) == "50% · ~6:02 left"
 
 
 def test_the_strip_has_no_clock_for_a_job_still_queued(qtbot):
@@ -1650,7 +1651,7 @@ def test_the_strip_has_no_clock_for_a_job_still_queued(qtbot):
     assert view.job_queue.items()[0].reading.started_at is None, (
         "nothing has begun, so there is no elapsed time to report: the wait on ComfyUI is the "
         "queue beside it to explain")
-    assert view.job_queue.view._running.status_text() == ""
+    assert status_text(view.job_queue.view._running) == ""
 
 
 def test_a_queued_job_carries_what_the_strip_leads_its_row_with(qtbot):
@@ -2457,7 +2458,7 @@ def test_the_strip_names_another_apps_queue_before_generate_is_pressed(qtbot):
 
     view._poll()
 
-    assert view.job_queue.view._running.status_text() == (
+    assert status_text(view.job_queue.view._running) == (
         "3 jobs from another app are queued on ComfyUI")
     assert not view.job_queue.view._clear.isHidden()
 
@@ -2467,7 +2468,7 @@ def test_a_queue_of_our_own_leaves_the_strip_as_it_was(qtbot):
 
     view._poll()
 
-    assert view.job_queue.view._running.status_text() == ""
+    assert status_text(view.job_queue.view._running) == ""
     assert view.job_queue.view._clear.isHidden()
 
 
@@ -2566,7 +2567,7 @@ def test_a_cleared_queue_blanks_the_bar_without_waiting_for_a_poll(qtbot):
 
     view.job_queue.view._clear.click()
 
-    assert view.job_queue.view._running.status_text() == ""
+    assert status_text(view.job_queue.view._running) == ""
     assert view.job_queue.view._clear.isHidden()
 
 

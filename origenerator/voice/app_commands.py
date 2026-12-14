@@ -160,17 +160,17 @@ for _word, _toggle, _on, _off in (
 _say(AppCommand.SWITCH, "switch")
 
 MOTION_MOVES: dict[AppCommand, str] = {
-    AppCommand.SPEED_UP: "robot_hand_speed_up",
-    AppCommand.SPEED_DOWN: "robot_hand_speed_down",
-    AppCommand.AMP_UP: "robot_hand_amplitude_up",
-    AppCommand.AMP_DOWN: "robot_hand_amplitude_down",
-    AppCommand.CENTER_UP: "robot_hand_center_up",
-    AppCommand.CENTER_DOWN: "robot_hand_center_down",
-    AppCommand.NEXT_SHAPE: "robot_hand_cycle_shape",
-    AppCommand.PREVIOUS_SHAPE: "robot_hand_cycle_shape_prev",
-    AppCommand.LEARNED: "robot_hand_toggle_learned",
-    AppCommand.LEARNED_ON: "robot_hand_learned_on",
-    AppCommand.LEARNED_OFF: "robot_hand_learned_off",
+    AppCommand.SPEED_UP: either.SPEED_UP,
+    AppCommand.SPEED_DOWN: either.SPEED_DOWN,
+    AppCommand.AMP_UP: either.AMP_UP,
+    AppCommand.AMP_DOWN: either.AMP_DOWN,
+    AppCommand.CENTER_UP: either.CENTER_UP,
+    AppCommand.CENTER_DOWN: either.CENTER_DOWN,
+    AppCommand.NEXT_SHAPE: either.NEXT_SHAPE,
+    AppCommand.PREVIOUS_SHAPE: either.PREVIOUS_SHAPE,
+    AppCommand.LEARNED: either.HUMAN_INSPIRED,
+    AppCommand.LEARNED_ON: either.HUMAN_INSPIRED_ON,
+    AppCommand.LEARNED_OFF: either.HUMAN_INSPIRED_OFF,
 }
 
 POPULATE_SWITCH, RADIO_SWITCH, DRIVE_SWITCH, FUNSCRIPTS_SWITCH, MIC_SWITCH = (

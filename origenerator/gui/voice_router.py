@@ -11,7 +11,7 @@ from funestra.omnipause import DURING_OMNIPAUSE, VoiceHolds, ignored
 from funestra.on_screen_history import OnScreenHistory
 from funestra.osr2_visualizer import DRIVEN_BY_ROBOT_HAND
 from funestra.said_to_a_funestra import missed
-from funestra.said_to_either_app import said_in
+from funestra.said_to_either_app import level_verb, said_in
 from funestra.said_to_the_osr2 import WHILE_THE_ROBOT_HAND_IS_NOT_DRIVING
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
@@ -398,7 +398,7 @@ class VoiceRouter(QObject):
 
     def _set_motion_bar(self, setting: BarSetting) -> None:
         if self._the_motion_answers(setting):
-            self._robot_hand.press(f"robot_hand_{_BARS[setting.bar]}_{setting.value}")
+            self._robot_hand.press(level_verb(_BARS[setting.bar], setting.value))
 
     def _run_in_gallery(self, command: AppCommand, said_at: float | None = None) -> None:
         if command in (AppCommand.LOCK, AppCommand.UNLOCK):

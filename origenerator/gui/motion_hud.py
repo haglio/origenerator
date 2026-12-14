@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from types import MappingProxyType
+
+from funestra.said_to_either_app import SPEED_DOWN, SPEED_UP
 
 from origenerator.gui.key_meaning import meaning_of
 
 _SPEEDS = {"speed_down": False, "speed_up": True}
+SPEED_PRESSES = MappingProxyType({"speed_down": SPEED_DOWN, "speed_up": SPEED_UP})
 
 
 def _always() -> bool:
@@ -27,5 +31,5 @@ def apply_motion(robot_hand, action: str | None, *,
         if playback_speed is not None and not robot_hand_drives():
             playback_speed(_SPEEDS[action])
             return True
-        action = f"robot_hand_{action}"
+        action = SPEED_PRESSES[action]
     return robot_hand.press(action)

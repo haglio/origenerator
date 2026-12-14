@@ -12,13 +12,12 @@ from typing import NamedTuple
 from app_support import kino_folder, library_layout
 from app_support.gallery_records import PLACES, recorded_block
 from app_support.gallery_rows import VideoRows, made_here, source_of
-from app_support.video_names import stem_as_made
+from app_support.video_names import could_be_finished, stem_as_made
 from app_support.win32 import mutex_name
 from funestra.first_frames import first_frame_of
 from funestra.video_families import seed_group_and_seed
 
 from origenerator import config
-from origenerator.evolver_export import could_be_a_finished_video
 from origenerator.evolver_upscales import filed_under, filed_upscales
 from origenerator.gallery.moments import stored_stamp
 from origenerator.gallery.output import generations_by_stem, parse_file_list
@@ -455,6 +454,6 @@ def outside_videos(filed_by_site: list[tuple[str, Path]], *, skip_sources, rows:
     return [OutsideVideo(path, source) for source, path in filed_by_site
             if source not in skip_sources
             and media_type_from_filename(path.name) == MediaType.VIDEO
-            and could_be_a_finished_video(path.name)
+            and could_be_finished(path.name)
             and str(path) not in held
             and stem_as_made(path) not in made_here]

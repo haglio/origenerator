@@ -49,7 +49,7 @@ def test_the_command_evolver_runs_writes_an_entry_for_a_video_evolver_filed_and_
 
 
 def test_the_command_evolver_runs_brings_in_the_non_ai_videos_too(tmp_path, capsys):
-    non_ai = NonAiPlaces(tmp_path, tmp_path / "thumbs")
+    non_ai = NonAiPlaces(tmp_path, tmp_path / "thumbs", tmp_path / "sessions")
     write_mp4(item_place(tmp_path, "originals", "video one.mp4", intelligence="non_AI", category="full"))
 
     assert _the_command(tmp_path, None, non_ai=non_ai) == 0

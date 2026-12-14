@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path, PurePosixPath
 
-from app_support import favorites, library_layout, library_plays, video_ids
+from app_support import cut_sessions, favorites, library_layout, library_plays, video_ids
 from app_support.mirrored_tree import filed_record, record_path
 from app_support.video_names import (
     could_be_finished,
@@ -22,8 +22,9 @@ from app_support.video_names import (
 )
 
 from origenerator import config, content
+from origenerator.gallery.output import item_type_of
 from origenerator.generation_state import GenerationSource, GenerationStatus, made_by_no_model
-from origenerator.media import MediaType, media_type_from_filename
+from origenerator.media import ItemType, MediaType, media_type_from_filename
 from origenerator.one_at_a_time import WAIT_S
 from origenerator.output_files import library_paths_in
 from origenerator.outside_videos import (
@@ -52,6 +53,7 @@ from origenerator.workflows.non_ai import (
 class NonAiPlaces:
     library: Path
     thumb_dir: Path
+    cut_sessions: Path
 
     @property
     def records(self) -> Path:
@@ -82,7 +84,8 @@ def vr_folders_in(library: Path) -> list[Path]:
 
 
 def places_here() -> NonAiPlaces:
-    return NonAiPlaces(config.LIBRARY_ROOT, config.THUMB_DIR)
+    return NonAiPlaces(config.LIBRARY_ROOT, config.THUMB_DIR,
+                       cut_sessions.folder_in(config.project_dir("genaumacher")))
 
 
 def scan_in_turn(db, places: NonAiPlaces, *, wait_s: float = WAIT_S) -> int:
@@ -218,16 +221,46 @@ def _enhanced_copies_in(folder: Path) -> dict[Path, Path]:
 
 
 def _take_up_the_records(db, places: NonAiPlaces) -> int:
+    rows = db.list_generations()
     recorded = [(row, Path(video), places.record_of(Path(video)))
-                for row in db.list_generations() if made_by_no_model(row)
+                for row in rows if made_by_no_model(row)
                 for video in library_paths_in(row["output_files"])]
     item_of = {given: row["prompt_id"] for row, _video, record in recorded
                if (given := video_ids.recorded_id(record)) is not None}
-    return sum(_take_up(db, row, video, record, item_of) for row, video, record in recorded)
+    cut_from = _VideosCutFrom(rows, item_of, places.cut_sessions)
+    return sum(_take_up(db, row, video, record, cut_from.item_of(row, video, record))
+               for row, video, record in recorded)
 
 
-def _take_up(db, row: dict, video: Path, record: dict, item_of: dict[str, str]) -> bool:
-    cut_from = item_of.get(full_video_id_of(record))
+class _VideosCutFrom:
+    def __init__(self, rows: list[dict], item_of: dict[str, str], sessions: Path) -> None:
+        self._item_of = item_of
+        self._sessions = sessions
+        videos = [(row["prompt_id"], Path(path)) for row in rows if item_type_of(row) is ItemType.VIDEO
+                  for path in library_paths_in(row["output_files"])]
+        self._at = {str(path): prompt_id for prompt_id, path in videos}
+        in_sight = set(self._at.values())
+        self._video_of = {given: prompt_id for given, prompt_id in item_of.items() if prompt_id in in_sight}
+        self._named = defaultdict(set)
+        for prompt_id, path in videos:
+            self._named[origin_stem(path.stem)].add(prompt_id)
+
+    def item_of(self, row: dict, video: Path, record: dict) -> str | None:
+        recorded = self._item_of.get(full_video_id_of(record))
+        if recorded is not None or item_type_of(row) is not ItemType.FLICK:
+            return recorded
+        return self._cut_by_genaumacher(cut_sessions.video_cut_into(video, self._sessions))
+
+    def _cut_by_genaumacher(self, reference: dict[str, str]) -> str | None:
+        given = self._video_of.get(reference.get(video_ids.REFERENCE_ID_KEY))
+        path = reference.get(video_ids.REFERENCE_PATH_KEY)
+        if given is not None or path is None:
+            return given
+        named = self._named.get(origin_stem(Path(path).stem), set())
+        return self._at.get(path) or (next(iter(named)) if len(named) == 1 else None)
+
+
+def _take_up(db, row: dict, video: Path, record: dict, cut_from: str | None) -> bool:
     relinked = row.get("trimmed_from") != cut_from
     if relinked:
         db.set_cut_from(row["prompt_id"], cut_from)

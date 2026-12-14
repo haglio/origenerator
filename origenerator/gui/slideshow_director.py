@@ -874,8 +874,7 @@ class SlideshowDirector:
         up = self._window_up() if self._fun_time is None else None
         if up is None:
             return False
-        up.shown.take_key(event)
-        return True
+        return up.shown.take_key(event)
 
     def _leave_for_core(self, prompt_id: str | None) -> bool:
         if self._fun_time is not None:

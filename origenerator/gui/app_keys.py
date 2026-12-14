@@ -15,10 +15,9 @@ from PySide6.QtWidgets import (
 )
 from shared_ui.app_wide_events import on_every
 
+from origenerator.gui.key_meaning import meaning_of
+
 _TEXT_FIELDS = (QLineEdit, QPlainTextEdit, QTextEdit, QAbstractSpinBox)
-_THE_SLIDESHOWS_KEYS = frozenset({Qt.Key.Key_Up, Qt.Key.Key_Down, Qt.Key.Key_Left, Qt.Key.Key_Right,
-                                  Qt.Key.Key_W, Qt.Key.Key_A, Qt.Key.Key_S, Qt.Key.Key_D, Qt.Key.Key_E,
-                                  Qt.Key.Key_Home, Qt.Key.Key_F})
 
 
 def typing_in_a_box() -> bool:
@@ -67,8 +66,9 @@ class AppKeys(QObject):
 
     def pressed(self, _watched: QObject, event: QKeyEvent) -> bool:
         if ((event.key() == Qt.Key.Key_Escape and self.handle_escape(event.modifiers()))
-                or self._hands_the_slideshow_its_key(event)
-                or self._accepts_what_the_mic_was_not_sure_of(event)):
+                or self._accepts_what_the_mic_was_not_sure_of(event)
+                or self._moves_the_osr2(event)
+                or self._hands_the_slideshow_its_key(event)):
             return True
         if (event.key() == Qt.Key.Key_Escape and self._find_bar.isVisible()
                 and not self.other_window_owns_keys()):
@@ -82,6 +82,9 @@ class AppKeys(QObject):
         if self.gallery_owns_keys() and (press := self._press_for_the_gallery(event)):
             press()
             return True
+        return False
+
+    def _moves_the_osr2(self, event) -> bool:
         return bool(self.gallery_owns_keys(even_from_the_generate_pane=True)
                     and not event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
                     and self._presses.motion_key(event.key()))
@@ -92,8 +95,10 @@ class AppKeys(QObject):
                 and self._presses.accept())
 
     def _hands_the_slideshow_its_key(self, event) -> bool:
-        return (event.key() in _THE_SLIDESHOWS_KEYS
-                and not event.modifiers() & Qt.KeyboardModifier.ControlModifier
+        modifiers = event.modifiers()
+        return (meaning_of(event.key(), shifted=bool(modifiers & Qt.KeyboardModifier.ShiftModifier),
+                           ctrl=bool(modifiers & Qt.KeyboardModifier.ControlModifier),
+                           alt=bool(modifiers & Qt.KeyboardModifier.AltModifier)) is not None
                 and self._screen.isVisible()
                 and not self.other_window_owns_keys()
                 and not typing_in_a_box()

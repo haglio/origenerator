@@ -1813,6 +1813,52 @@ def test_f_pressed_in_core_turns_the_slideshows_favorites_on_as_in_fun_time(qtbo
     slideshow.close()
 
 
+@pytest.mark.parametrize(("key", "step"), [(Qt.Key.Key_M, -1), (Qt.Key.Key_Period, 1)])
+def test_the_main_funestras_step_keys_pressed_in_core_step_the_slideshow_as_in_fun_time(
+        qtbot, monkeypatch, key, step):
+    view, slideshow, steps = _core_beside_its_slideshow(qtbot, monkeypatch)
+
+    taken = _arrow_pressed_in_core(view, key)
+
+    assert (taken, steps) == (True, [step])
+    slideshow.close()
+
+
+@pytest.mark.parametrize(("key", "answer"), [(Qt.Key.Key_K, "slideshow_cull"),
+                                             (Qt.Key.Key_Comma, "slideshow_toggle_lock")])
+def test_k_and_comma_pressed_in_core_delete_and_lock_on_the_slideshow_as_in_fun_time(
+        qtbot, monkeypatch, key, answer):
+    view, slideshow, _steps = _core_beside_its_slideshow(qtbot, monkeypatch)
+    answered = []
+    monkeypatch.setattr(slideshow, answer, lambda: answered.append(answer))
+
+    taken = _arrow_pressed_in_core(view, key)
+
+    assert (taken, answered) == (True, [answer])
+    slideshow.close()
+
+
+def test_a_shifted_key_of_the_slideshows_pressed_in_core_reaches_it_too(qtbot, monkeypatch):
+    view, slideshow, _steps = _core_beside_its_slideshow(qtbot, monkeypatch)
+    cycled = []
+    monkeypatch.setattr(slideshow, "slideshow_step_version", lambda *a: cycled.append(a))
+
+    taken = view.keys.pressed(view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Up,
+                                              Qt.KeyboardModifier.ShiftModifier))
+
+    assert (taken, len(cycled)) == (True, 1)
+    slideshow.close()
+
+
+def test_a_key_the_slideshow_does_not_answer_stays_with_core(qtbot, monkeypatch):
+    view, slideshow, steps = _core_beside_its_slideshow(qtbot, monkeypatch)
+
+    taken = _arrow_pressed_in_core(view, Qt.Key.Key_B)
+
+    assert (taken, steps) == (False, [])
+    slideshow.close()
+
+
 def test_ctrl_f_pressed_in_core_beside_a_slideshow_opens_the_find(qtbot, monkeypatch):
     view, slideshow, _steps = _core_beside_its_slideshow(qtbot, monkeypatch)
     toggles, finds = [], []

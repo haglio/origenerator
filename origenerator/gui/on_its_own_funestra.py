@@ -470,12 +470,13 @@ class OnItsOwnFunestra(QObject):
         else:
             self._note.hide()
 
-    def take_key(self, event) -> None:
+    def take_key(self, event) -> bool:
         answered = self._key(
             event.key(), shifted=bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier),
             ctrl=bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier),
             alt=bool(event.modifiers() & Qt.KeyboardModifier.AltModifier))
         _log_the_key(QKeySequence(event.key()).toString().lower(), answered)
+        return answered
 
     def _key_by_name(self, name: str, held: list[str], at: float) -> None:
         key = KEYS_BY_THE_NAME_A_FUNESTRA_GIVES.get(name)

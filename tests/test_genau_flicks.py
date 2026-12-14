@@ -30,7 +30,7 @@ def test_genau_lists_every_flick_newest_first_and_nothing_else():
 
 
 def test_genau_lists_the_flicks_no_model_made_among_the_ones_made_here():
-    cut_by_hand = dict(_row("cut by hand", workflow=non_ai_workflow("genaumacher sample"),
+    cut_by_hand = dict(_row("cut by hand", workflow=non_ai_workflow("genaumacher"),
                             source="non_ai"),
                        output_files=json.dumps([{"filename": "video one.mp4"}]))
     library = _Library([_row("made here"), cut_by_hand])

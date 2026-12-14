@@ -3,10 +3,9 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from app_support.file_channel import read_key_values
 from app_support.written_file import ReadWhenChanged
 from funestra.file_channel import append_command
-from funestra.genau_status import GenauStatus, genau_status_from
+from funestra.genau_status import published_genau_status
 from funestra.osr2_visualizer import DriveHud, read_drive
 from funestra.program.genau_launch import GenauLaunch
 from funestra.robot_hand_presses import genau_line
@@ -15,19 +14,11 @@ from funestra.robot_hand_settings import RobotHandSettings, lines_putting_back
 _NUMBERS = ("speed", "amplitude", "center")
 
 
-def _genau_status(path: Path) -> GenauStatus | None:
-    try:
-        values = read_key_values(path)
-    except OSError:
-        return None
-    return genau_status_from(values) if values else None
-
-
 class _Hearing:
     def __init__(self, genau: GenauLaunch, readout: Path | None) -> None:
         self.command = genau.command
         self.drive = ReadWhenChanged(genau.drive, read_drive)
-        self.status = ReadWhenChanged(genau.status, _genau_status)
+        self.status = ReadWhenChanged(genau.status, published_genau_status)
         self.readout = None if readout is None else ReadWhenChanged(readout, read_drive)
         self.drawn: DriveHud | None = None
 

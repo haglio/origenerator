@@ -139,6 +139,20 @@ def test_a_new_max_intensity_reaches_the_robot_hand_and_the_funscript(driving, s
     assert slideshow.told() == ["SET_MAX_INTENSITY 40"]
 
 
+def test_a_window_still_loading_tells_the_osr2_nothing_until_it_shows(qapp, slideshow, device):
+    omnipause.freeze(False)
+    driving = Osr2Driving(lambda: slideshow, hosted=False, device_on=lambda: device["on"],
+                          waits_for_the_window=True)
+    driving.control.set_state(OSR2_DRIVING)
+    before = (driving.control.source(), slideshow.genau_told())
+
+    driving.the_window_is_up()
+
+    assert (before[0], before[1][-3:]) == (None, [TCODE_OFF, "RESUME", "PARK"])
+    assert (driving.control.source(), slideshow.genau_told()[-2:]) == (
+        DRIVEN_BY_ROBOT_HAND, [TCODE_ON, "RESUME"])
+
+
 def test_with_no_slideshow_nothing_drives(qapp, device):
     driving = Osr2Driving(lambda: None, hosted=False, device_on=lambda: device["on"])
 

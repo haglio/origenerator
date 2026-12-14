@@ -20,6 +20,7 @@ from app_support.threading_utils import wait_until
 from funestra.file_channel import append_command
 from funestra.hud_place import HudPlace
 from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED
+from funestra.osr2_visualizer import DRIVEN_BY_ROBOT_HAND
 from funestra.robot_hand import WaveformShape
 from PIL import Image
 from PySide6.QtCore import QEvent, QPoint, QRect, Qt
@@ -75,6 +76,7 @@ from tests.his_monitors import (
     PORTRAIT_MONITOR,
     TASKBAR,
 )
+from tests.osr2_seat_support import SeatedSlideshow
 from tests.real_db import keep_on_disk
 from tests.shown_as_windows import shown_as_windows
 from tests.test_combine import _listed_under_recent
@@ -606,15 +608,17 @@ def test_reopens_in_the_osr2_control_state_it_was_left_in(qtbot, tmp_path, saved
     assert win._gallery_view.osr2.control.state() == saved
 
 
-def test_a_window_reopened_driving_moves_the_osr2_only_once_it_shows(qtbot, tmp_path):
+def test_a_window_reopened_driving_moves_the_osr2_only_once_it_shows(qtbot, tmp_path, monkeypatch):
     state = AppState(tmp_path / "ui.json")
     state.set("osr2_enabled", OSR2_DRIVING)
     win = _window(qtbot, tmp_path, state)
-    motion = win._gallery_view.osr2.motion
-    assert not motion.active, "the OSR2 moved while the loading screen was still up"
+    driving = win._gallery_view.osr2
+    monkeypatch.setattr(driving, "_slideshow_in_front", lambda: SeatedSlideshow(tmp_path))
+    driving.reconcile()
+    assert driving.control.source() is None, "the OSR2 moved while the loading screen was still up"
 
     win.show()
-    assert motion.active
+    assert driving.control.source() == DRIVEN_BY_ROBOT_HAND
 
 
 def test_persists_the_osr2_control_state_on_close(qtbot, tmp_path):
@@ -695,32 +699,31 @@ def _shown_at_the_same_size(qtbot, win):
     return win
 
 
-def test_the_motion_reopens_at_the_speed_amp_center_and_shape_it_was_left_at(qtbot, tmp_path):
+def test_the_robot_hand_reopens_at_the_speed_amp_center_and_shape_it_was_left_at(qtbot, tmp_path):
     path = tmp_path / "ui.json"
     first = _window(qtbot, tmp_path, AppState(path))
-    motion = first._gallery_view.osr2.motion
-    motion.set_amplitude(60)
-    motion.set_speed(70)
-    motion.set_center(40)
-    motion.cycle_shape()
+    robot_hand = first._gallery_view.osr2.robot_hand
+    robot_hand.settings = replace(robot_hand.settings, amplitude=60, speed=70, center=40,
+                                  waveform=WaveformShape.TRIANGLE.value)
     first.close()
 
     reopened = _window(qtbot, tmp_path, AppState(path))
 
-    bars = reopened._gallery_view.osr2.motion.state.state
-    assert (bars.speed, bars.amplitude, bars.intended_center, bars.shape) == (
-        70, 60, 40, WaveformShape.TRIANGLE)
+    settings = reopened._gallery_view.osr2.robot_hand.settings
+    assert (settings.speed, settings.amplitude, settings.center, settings.waveform) == (
+        70, 60, 40, WaveformShape.TRIANGLE.value)
 
 
-def test_the_motion_reopens_human_inspired_when_it_was_left_human_inspired(qtbot, tmp_path):
+def test_the_robot_hand_reopens_human_inspired_when_it_was_left_human_inspired(qtbot, tmp_path):
     path = tmp_path / "ui.json"
     first = _window(qtbot, tmp_path, AppState(path))
-    first._gallery_view.osr2.motion.set_learned(True)
+    robot_hand = first._gallery_view.osr2.robot_hand
+    robot_hand.settings = replace(robot_hand.settings, learned=True)
     first.close()
 
     reopened = _window(qtbot, tmp_path, AppState(path))
 
-    assert reopened._gallery_view.osr2.motion.state.learned.active
+    assert reopened._gallery_view.osr2.robot_hand.settings.learned
 
 
 def test_restores_the_radio_switch_from_app_state(qtbot, tmp_path):

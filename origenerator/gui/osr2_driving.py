@@ -6,9 +6,8 @@ from pathlib import Path
 
 from app_support.broker_state import NO_BROKER
 from app_support.osr2_device import Osr2Mode
-from funestra.file_channel import append_command
-from funestra.funestra_verbs import SET_MAX_INTENSITY
 from funestra.funscripts_verb import SET_FUNSCRIPTS_ON
+from funestra.his_command import tell_a_funestra, tell_the_max_intensity
 from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED
 from funestra.osr2_turns import DeviceArbiter, ScriptedStatus
 from funestra.osr2_visualizer import DRIVEN_BY_FUNSCRIPT, DRIVEN_BY_ROBOT_HAND
@@ -130,14 +129,13 @@ class Osr2Driving(QObject):
         level = self.control.max_intensity
         if level == self._told_max:
             return
-        for command_file in (seat.genau.command, seat.command_file):
-            append_command(command_file, f"{SET_MAX_INTENSITY} {level}")
+        tell_the_max_intensity((seat.genau.command, seat.command_file), level)
         self._told_max = level
 
     def _tell_whether_funscripts_play(self, seat: Osr2Seat) -> None:
         on = self.control.funscripts_on
         if on != self._told_funscripts:
-            append_command(seat.command_file, f"{SET_FUNSCRIPTS_ON} {int(on)}")
+            tell_a_funestra(seat.command_file, f"{SET_FUNSCRIPTS_ON} {int(on)}")
             self._told_funscripts = on
 
     def the_window_is_up(self) -> None:

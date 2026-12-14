@@ -44,7 +44,7 @@ def test_what_genau_says_of_the_robot_hand_is_what_the_robot_hand_is_left_on(tmp
     hand, genau = _following(tmp_path)
     publish_drive(genau.drive, DriveHud(speed=72, amplitude=90, center=40,
                                         shape=WaveformShape.TRIANGLE.value))
-    genau.status.write_text("learned=1\nrobot_hand_off=0\n", encoding="utf-8")
+    genau.status.write_text("locked=1\nlearned=1\nrobot_hand_off=0\n", encoding="utf-8")
 
     assert hand.saved() == {"speed": 72, "amplitude": 90, "center": 40,
                             "shape": WaveformShape.TRIANGLE.value,
@@ -55,7 +55,7 @@ def test_a_new_slideshows_genau_is_given_the_settings_the_last_one_was_left_on(t
     hand, genau = _following(tmp_path / "first")
     publish_drive(genau.drive, DriveHud(speed=72, amplitude=100, center=50,
                                         shape=WaveformShape.TRIANGLE.value))
-    genau.status.write_text("learned=1\n", encoding="utf-8")
+    genau.status.write_text("locked=1\nlearned=1\n", encoding="utf-8")
     hand.hear()
 
     _, next_genau = _following(tmp_path / "second", hand)

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import pytest
+from funestra import funestra_verbs, genau_controls
+from funestra.robot_hand_presses import genau_line
 from PySide6.QtCore import Qt
 
 from origenerator.gui.motion_hud import apply_motion_key
@@ -10,26 +12,27 @@ class _Motion:
     def __init__(self):
         self.asked = []
 
-    def __getattr__(self, name):
-        python_looking_around = name.startswith("_")
-        if python_looking_around:
-            raise AttributeError(name)
-        return lambda *args: self.asked.append((name, *args))
+    def press(self, action):
+        line = genau_line(action)
+        if line is None:
+            return False
+        self.asked.append(line)
+        return True
 
 
 _KEYS = [
-    (Qt.Key.Key_J, ("adjust_speed", -5)),
-    (Qt.Key.Key_L, ("adjust_speed", 5)),
-    (Qt.Key.Key_7, ("adjust_amplitude", -10)),
-    (Qt.Key.Key_9, ("adjust_amplitude", 10)),
-    (Qt.Key.Key_U, ("adjust_center", -5)),
-    (Qt.Key.Key_O, ("adjust_center", 5)),
-    (Qt.Key.Key_I, ("cycle_shape",)),
+    (Qt.Key.Key_J, funestra_verbs.SPEED_DOWN),
+    (Qt.Key.Key_L, funestra_verbs.SPEED_UP),
+    (Qt.Key.Key_7, genau_controls.AMPLITUDE_DOWN),
+    (Qt.Key.Key_9, genau_controls.AMPLITUDE_UP),
+    (Qt.Key.Key_U, genau_controls.CENTER_DOWN),
+    (Qt.Key.Key_O, genau_controls.CENTER_UP),
+    (Qt.Key.Key_I, genau_controls.CYCLE_SHAPE),
 ]
 
 
 @pytest.mark.parametrize(("key", "asked"), _KEYS, ids=lambda v: getattr(v, "name", None))
-def test_each_motion_key_asks_the_driver_for_its_own_move(key, asked):
+def test_each_motion_key_asks_genaus_robot_hand_for_its_own_move(key, asked):
     motion = _Motion()
 
     handled = apply_motion_key(motion, key)

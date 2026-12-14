@@ -2127,7 +2127,7 @@ def test_the_osr2_seat_says_what_the_funestra_last_said_of_its_funscript(qtbot):
     view = _view(qtbot, [("b.mp4", "video", "id-b")])
 
     view.shown._heard_from_the_funestra(
-        {"position_ms": "0", "has_funscript": "1", "funscript_resting": "0"}, {})
+        {"position_ms": "0", "has_funscript": "1", "funscript_driving": "1"}, {})
 
     assert view.slideshow.osr2_seat().status.funscript_driving
 

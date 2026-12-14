@@ -7,7 +7,8 @@ from funestra.osr2_turns import ScriptedStatus
 from origenerator.gui.funestra_program import genau_beside
 from origenerator.gui.osr2_driving import Osr2Seat
 
-DRIVING_SCRIPT = ScriptedStatus(video="C:/videos/video one.mp4", position_ms=10, has_funscript=True)
+DRIVING_SCRIPT = ScriptedStatus(video="C:/videos/video one.mp4", position_ms=10, has_funscript=True,
+                                funscript_driving=True)
 NO_SCRIPT = ScriptedStatus(video="C:/videos/video two.mp4", position_ms=10)
 
 

@@ -98,10 +98,10 @@ class FunTimeWatch(QObject):
             logger.info("The offer to Fun Time could not be read; standing ours again")
         publish_whole(offer, mine)
 
-    def _mark_the_slideshow_in(self, place: Path, orientation: str | None) -> None:
+    def _mark_the_slideshow_in(self, place: Path, geometry: str | None) -> None:
         mark = place / handoff.SHOWING
-        if orientation is not None:
-            wanted = handoff.slideshow_mark_of(self._me, orientation)
+        if geometry is not None:
+            wanted = handoff.slideshow_mark_of(self._me, geometry)
             if _what_stands_in(mark) != wanted:
                 publish_whole(mark, wanted)
             return

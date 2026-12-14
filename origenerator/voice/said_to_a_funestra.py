@@ -11,12 +11,12 @@ from funestra.said_to_either_app import SAID_TO_EITHER_APP, said_to_genau
 from voice_core.spelling import run_together
 
 from origenerator.content import genau_flick_word
-from origenerator.gallery.orientations import ORIENTATIONS
+from origenerator.gallery.geometries import GEOMETRIES
 
 
 class ToTheSlideshow(NamedTuple):
     verb: str
-    orientation: str | None = None
+    geometry: str | None = None
 
 
 def _genaus_words() -> dict[str, str]:
@@ -30,8 +30,8 @@ def _meant() -> Mapping[str, ToTheSlideshow]:
     meant: dict[str, ToTheSlideshow] = {}
     for phrase, verb in SAID_TO_A_FUNESTRA.items():
         meant[phrase] = ToTheSlideshow(verb)
-        for orientation in ORIENTATIONS:
-            meant.update(dict.fromkeys(aimed_at(orientation, phrase), ToTheSlideshow(verb, orientation)))
+        for geometry in GEOMETRIES:
+            meant.update(dict.fromkeys(aimed_at(geometry, phrase), ToTheSlideshow(verb, geometry)))
     meant.update({phrase: ToTheSlideshow(verb) for phrase, verb in _genaus_words().items()})
     return MappingProxyType(meant)
 

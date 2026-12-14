@@ -116,9 +116,9 @@ def test_a_run_being_made_joins_videos_only_when_it_is_a_video():
     assert slideshow_set.join_live("video-run", b"frame") is True
 
 
-def test_portrait_only_and_landscape_only_keep_items_of_that_orientation_alone():
-    orientations = {"id-1": "portrait", "id-2": "landscape", "id-3": "portrait"}
-    slideshow_set, _dealt = _set(orientation_of=orientations.get)
+def test_portrait_only_and_landscape_only_keep_items_of_that_geometry_alone():
+    geometries = {"id-1": "portrait", "id-2": "landscape", "id-3": "portrait"}
+    slideshow_set, _dealt = _set(geometry_of=geometries.get)
 
     assert slideshow_set.set_filters(SlideshowFilters(landscape=False)) is True
     assert [item.prompt_id for item in slideshow_set.playlist.items] == ["id-1", "id-3"]

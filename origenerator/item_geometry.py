@@ -11,7 +11,7 @@ from shared_ui.orientation import orientation_of_size
 from origenerator import gallery
 from origenerator.config import OUTPUT_PLACES
 from origenerator.gallery.collection import ALL_ITEMS_KEY, folder_collection
-from origenerator.gallery.orientations import LANDSCAPE, ORIENTATIONS_AND_BOTH, on_orientation
+from origenerator.gallery.geometries import GEOMETRIES_AND_BOTH, LANDSCAPE, on_geometry
 from origenerator.gallery.output import without_flicks
 from origenerator.gallery.signatures import canonical_settings
 from origenerator.generation_state import GenerationStatus
@@ -25,8 +25,8 @@ _INSIDE = ">"
 _STILL_BEING_MADE = frozenset({GenerationStatus.PENDING, GenerationStatus.RUNNING})
 
 
-def orientation_key(base_key: str, orientation: str, inside: tuple[str, ...] = ()) -> str:
-    return f"{base_key}{_SEPARATOR}{orientation}" + "".join(_INSIDE + key for key in inside)
+def geometry_key(base_key: str, geometry: str, inside: tuple[str, ...] = ()) -> str:
+    return f"{base_key}{_SEPARATOR}{geometry}" + "".join(_INSIDE + key for key in inside)
 
 
 def key_holds(outer: str, inner: str) -> bool:
@@ -43,8 +43,8 @@ def split_key(key: str | None) -> tuple[str | None, str | None]:
     if not key:
         return key, None
     base, _, placed = key.partition(_SEPARATOR)
-    orientation = placed.partition(_INSIDE)[0]
-    return (base, orientation) if orientation in ORIENTATIONS_AND_BOTH else (key, None)
+    geometry = placed.partition(_INSIDE)[0]
+    return (base, geometry) if geometry in GEOMETRIES_AND_BOTH else (key, None)
 
 
 def what_plays_at(key: str | None, rows: list[dict]) -> list[dict]:
@@ -68,39 +68,39 @@ def base_of(key: str | None) -> str | None:
     return split_key(key)[0]
 
 
-def orientation_of(key: str | None) -> str | None:
+def geometry_of(key: str | None) -> str | None:
     return split_key(key)[1]
 
 
-UNMEASURABLE_ORIENTATION = LANDSCAPE
+UNMEASURABLE_GEOMETRY = LANDSCAPE
 
 
-def row_orientation(row: dict) -> str:
-    return row.get("shape") or orientation_its_files_say(row) or UNMEASURABLE_ORIENTATION
+def row_geometry(row: dict) -> str:
+    return row.get("shape") or geometry_its_files_say(row) or UNMEASURABLE_GEOMETRY
 
 
-def orientation_its_files_say(row: dict) -> str | None:
-    return (_asked_orientation(row.get("workflow_name"), row.get("params_json"))
+def geometry_its_files_say(row: dict) -> str | None:
+    return (_asked_geometry(row.get("workflow_name"), row.get("params_json"))
             or _measure_any(_own_files(row))
             or _measure_any(_frame_candidate(gallery.parse_params(row.get("params_json")))))
 
 
-def record_orientations(db) -> int:
-    orientations = {row["prompt_id"]: orientation for row in db.list_generations()
+def record_geometries(db) -> int:
+    geometries = {row["prompt_id"]: geometry for row in db.list_generations()
               if not row.get("shape") and row["status"] not in _STILL_BEING_MADE
-              and (orientation := orientation_its_files_say(row)) is not None}
-    db.fill_in("shape", orientations)
-    return len(orientations)
+              and (geometry := geometry_its_files_say(row)) is not None}
+    db.fill_in("shape", geometries)
+    return len(geometries)
 
 
 @lru_cache(maxsize=READINGS_KEPT)
-def _asked_orientation(workflow_name: str | None, params_json: str | None) -> str | None:
-    return requested_orientation(canonical_settings(workflow_name, gallery.parse_params(params_json)))
+def _asked_geometry(workflow_name: str | None, params_json: str | None) -> str | None:
+    return requested_geometry(canonical_settings(workflow_name, gallery.parse_params(params_json)))
 
 
 def _measure_any(candidates) -> str | None:
-    return next((orientation for candidate in candidates
-                 if (orientation := _measured(str(candidate))) is not None),
+    return next((geometry for candidate in candidates
+                 if (geometry := _measured(str(candidate))) is not None),
                 None)
 
 
@@ -113,10 +113,10 @@ def _measured(path: str) -> str | None:
 
 @lru_cache(maxsize=READINGS_KEPT)
 def _measuring(path: str) -> ReadWhenChanged[str | None]:
-    return ReadWhenChanged(Path(path), _orientation_in)
+    return ReadWhenChanged(Path(path), _geometry_in)
 
 
-def _orientation_in(path: Path) -> str | None:
+def _geometry_in(path: Path) -> str | None:
     size = image_size(path)
     return None if size is None else orientation_of_size(*size)
 
@@ -135,7 +135,7 @@ def _frame_candidate(params: dict) -> list[Path]:
     return [frame] if frame is not None else []
 
 
-def requested_orientation(params: dict) -> str | None:
+def requested_geometry(params: dict) -> str | None:
     try:
         width, height = int(params["width"]), int(params["height"])
     except (KeyError, TypeError, ValueError):
@@ -143,5 +143,5 @@ def requested_orientation(params: dict) -> str | None:
     return orientation_of_size(width, height)
 
 
-def filter_rows(rows, orientation: str | None, orientation_of=row_orientation) -> list[dict]:
-    return on_orientation(rows, orientation, orientation_of)
+def filter_rows(rows, geometry: str | None, geometry_of=row_geometry) -> list[dict]:
+    return on_geometry(rows, geometry, geometry_of)

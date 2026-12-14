@@ -60,8 +60,8 @@ from origenerator.gallery import (
     version_matching_settings,
     workflow_output_type,
 )
+from origenerator.gallery.geometries import PORTRAIT
 from origenerator.gallery.labels import item_type_labels
-from origenerator.gallery.orientations import PORTRAIT
 from origenerator.gallery.source_image import start_images_among
 from origenerator.generation_config import (
     ConfigSnapshot,

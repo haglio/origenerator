@@ -109,12 +109,12 @@ class FunestraSlideshow(QObject):
         self._clock = hosting.clock
         self._on_screen = OnScreenHistory()
         self.playhead = FunestraPlayhead(self._clock)
-        self._orientation, self._frames, self.channel = seat.orientation, seat.frames, seat.channel
+        self._geometry, self._frames, self.channel = seat.geometry, seat.frames, seat.channel
         self._outbox = FunestraOutbox(seat.channel, run=self._off_the_window,
                                       lost=self._dropped)
         self._actions = playing.actions if playing.actions is not None else SlideshowActions()
         self.shown = hosting.shown(self) if hosting.shown is not None else OnASessionsFunestra(
-            self, seat.orientation, seat.channel, hosting.messages, actions=self._actions)
+            self, seat.geometry, seat.channel, hosting.messages, actions=self._actions)
         self._scripts_on_opening = opening.scripts if opening is not None else {}
         self._request_holds_it = False
         self._held_short = False
@@ -255,7 +255,7 @@ class FunestraSlideshow(QObject):
         self._outbox.send(verb)
 
     def _dropped(self, verb: str) -> None:
-        logger.warning("Dropped %s for the %s Funestra (command file locked)", verb, self._orientation)
+        logger.warning("Dropped %s for the %s Funestra (command file locked)", verb, self._geometry)
 
     @property
     def clip_seconds(self) -> int:
@@ -345,7 +345,7 @@ class FunestraSlideshow(QObject):
             return
         self._refusal_checked = True
         logger.warning("The %s Funestra would not open a file; stepping past it: %s, which is %s",
-                       self._orientation, status.video, _on_disk_or_not(status.video))
+                       self._geometry, status.video, _on_disk_or_not(status.video))
         self._lock(False)
         self._send(NEXT)
 
@@ -554,7 +554,7 @@ class FunestraSlideshow(QObject):
         try:
             self._actions.delete(prompt_id)
         except OSError:
-            logger.exception("The %s Funestra kept a condemned generation open", self._orientation)
+            logger.exception("The %s Funestra kept a condemned generation open", self._geometry)
             self._flash("couldn't delete that one — the Funestra still has it open",
                         kind=WARNING, mark="trash")
 
@@ -755,15 +755,15 @@ class FunestraSlideshow(QObject):
                              replace(self._set.filters, images=images, videos=videos))
 
     @property
-    def hud_orientations(self) -> Included:
+    def hud_geometries(self) -> Included:
         filters = self._set.filters
         return (filters.portrait, filters.landscape)
 
-    def set_orientations(self, included: Included) -> bool:
+    def set_geometries(self, included: Included) -> bool:
         portrait, landscape = included
         filters = replace(self._set.filters, portrait=portrait, landscape=landscape)
-        if self._actions.orientations_chosen is not None:
-            self._actions.orientations_chosen(self, filters)
+        if self._actions.geometries_chosen is not None:
+            self._actions.geometries_chosen(self, filters)
             self._set.library_moved()
         return self._include(orientation_pair(""), included, filters)
 

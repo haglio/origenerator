@@ -28,7 +28,7 @@ from origenerator.gallery.collection import (
     FAVORITES_KEY,
     TRASH_KEY,
 )
-from origenerator.gallery.orientations import LANDSCAPE, ORIENTATION_LABELS
+from origenerator.gallery.geometries import GEOMETRY_LABELS, LANDSCAPE
 from origenerator.gui.gallery_view import GalleryView
 from tests.gallery_view_support import (
     _NO_MOD,
@@ -37,13 +37,13 @@ from tests.gallery_view_support import (
     _at,
     _children_by_prompt,
     _collection,
+    _geometry,
     _i2v_video,
     _image,
     _image_workflow,
     _key,
     _of_both_kinds,
     _on_screen,
-    _orientation,
     _pane_holding,
     _press_ctrl_f,
     _row,
@@ -357,7 +357,7 @@ def test_a_folder_of_folders_scopes_the_search_and_names_its_path(qtbot):
 
     assert view.listed_prompt_ids() == ["i1"]
     assert view.search.field.placeholderText() == (
-        f"Search {ORIENTATION_LABELS[LANDSCAPE]}  \u203a  All  \u203a  Images  \u203a  {workflow.text(0)}…")
+        f"Search {GEOMETRY_LABELS[LANDSCAPE]}  \u203a  All  \u203a  Images  \u203a  {workflow.text(0)}…")
 
 
 def test_the_trash_collection_searches_what_it_is_holding(qtbot):
@@ -1081,7 +1081,7 @@ def test_with_no_row_selected_a_search_covers_the_gallerys_own_rows_and_not_the_
     qtbot.addWidget(view)
     view.refresh()
 
-    _orientation(view._tree).setCurrentItem(None)
+    _geometry(view._tree).setCurrentItem(None)
 
     assert view.search_scope().ids == {"i1"}
 

@@ -13,7 +13,7 @@ from origenerator.gallery.output import (
     parse_file_list,
     place_of_its_own,
 )
-from origenerator.library_homes import orientation_of_a_saved_file
+from origenerator.library_homes import geometry_of_a_saved_file
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.record_fold import file_key
 from origenerator.workflows import workflow_named
@@ -25,7 +25,7 @@ def homes_of_a_rows_files(row: dict, folders: OutputFolders, *,
     if not kept_here:
         return
     home_of = _home_of_what_it_made(
-        row, folders, orientation_of=lambda saved: row.get("shape") or orientation_of_a_saved_file(held_at(saved)))
+        row, folders, geometry_of=lambda saved: row.get("shape") or geometry_of_a_saved_file(held_at(saved)))
     before_it_was_enhanced = {file_key(record) for record in original_files_of(row)}
     for record in kept_here:
         kept_in, name = file_key(record)
@@ -36,9 +36,9 @@ def homes_of_a_rows_files(row: dict, folders: OutputFolders, *,
 
 
 def _home_of_what_it_made(row: dict, folders: OutputFolders, *,
-                          orientation_of: Callable[[Path], str | None]) -> Callable[[str, Path], str] | None:
+                          geometry_of: Callable[[Path], str | None]) -> Callable[[str, Path], str] | None:
     workflow = workflow_named(row["workflow_name"])
-    return workflow and home_of_what_it_makes(workflow, folders, {}, orientation_of=orientation_of)
+    return workflow and home_of_what_it_makes(workflow, folders, {}, geometry_of=geometry_of)
 
 
 def follows(record: dict, home_of: dict[Path, Path], places: OutputPlaces) -> bool:

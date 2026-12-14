@@ -19,12 +19,12 @@ from origenerator.deferred import defer
 from origenerator.fun_time_mode import (
     CLOSE_SLIDESHOWS,
     CORE_READY,
+    GEOMETRIES,
     GO_TO,
     HAND_OVER,
     HEARD,
     LOCK_HELD,
     OPEN_SLIDESHOW,
-    ORIENTATIONS,
     RELEASE,
     REQUEST_CLOSED,
     REQUEST_OPEN,
@@ -37,8 +37,8 @@ from origenerator.fun_time_mode import (
     FunTimeSession,
 )
 from origenerator.osr2_controls_commands import (
-    orientation_press,
-    orientation_spoken_to,
+    geometry_press,
+    geometry_spoken_to,
     spelled_for,
 )
 from origenerator.radio import deal_to_the_funestras
@@ -67,9 +67,9 @@ def ask_the_main_funestra_to_play(dashboard_cmd_file, video, *, in_genau: bool) 
         dashboard_cmd_file, f"{PLAY_IN_GENAU if in_genau else PLAY_IN_KINO}|{video}")
 
 
-def tell_of_a_lock(dashboard_cmd_file, orientation: str, file) -> bool:
+def tell_of_a_lock(dashboard_cmd_file, geometry: str, file) -> bool:
     return dashboard_cmd_file is not None and append_command(
-        dashboard_cmd_file, f"{spelled_for(orientation, LOCK_HELD)}|{file}")
+        dashboard_cmd_file, f"{spelled_for(geometry, LOCK_HELD)}|{file}")
 
 
 def _split_argument(line: str) -> tuple[str, str, str]:
@@ -145,10 +145,10 @@ class FunTimeBridge(QObject):
             RELEASE: self._release,
             TAKE_BACK: self.take_back_asked.emit,
         }
-        self._orientation_verbs = {
+        self._geometry_verbs = {
             OPEN_SLIDESHOW: self._gallery.fill_the_region,
         }
-        self._request_orientation: str | None = None
+        self._request_geometry: str | None = None
         self._released = False
         application = QCoreApplication.instance()
         if application is not None:
@@ -174,8 +174,8 @@ class FunTimeBridge(QObject):
     def _deal_the_radio_once(self) -> None:
         if self._radio is not None:
             return
-        playlists = {orientation: channel.playlist for orientation in ORIENTATIONS
-                     if (channel := self._session.funestra(orientation)) is not None}
+        playlists = {geometry: channel.playlist for geometry in GEOMETRIES
+                     if (channel := self._session.funestra(geometry)) is not None}
         self._radio = deal_to_the_funestras(playlists, folders=self._radio_folders)
 
     def take_the_radio_back(self) -> None:
@@ -226,14 +226,14 @@ class FunTimeBridge(QObject):
             self._gallery.trash_file(played, already_at or None)
             return
 
-        self._apply_to_a_orientation(line, keyword, marker, argument, said_at)
+        self._apply_to_a_geometry(line, keyword, marker, argument, said_at)
 
     def _the_satellites_answer_alone(self, keyword: str, marker: str, argument: str) -> bool:
-        orientation = orientation_spoken_to(keyword, ORIENTATIONS)
-        if orientation is None:
+        geometry = geometry_spoken_to(keyword, GEOMETRIES)
+        if geometry is None:
             return False
-        action, _argument = orientation_press(orientation, keyword.lower(), argument)
-        return (not marker and action in self._orientation_verbs) or action in HUD_FACTS or action in STEPS
+        action, _argument = geometry_press(geometry, keyword.lower(), argument)
+        return (not marker and action in self._geometry_verbs) or action in HUD_FACTS or action in STEPS
 
     def core_is_built(self) -> None:
         if self._waiting_for_core is None:
@@ -244,74 +244,74 @@ class FunTimeBridge(QObject):
                 return
             self._apply(line)
 
-    def _apply_to_a_orientation(self, line: str, keyword: str, marker: str, argument: str, said_at: float | None) -> None:
-        orientation = orientation_spoken_to(keyword, ORIENTATIONS)
-        if orientation is None:
+    def _apply_to_a_geometry(self, line: str, keyword: str, marker: str, argument: str, said_at: float | None) -> None:
+        geometry = geometry_spoken_to(keyword, GEOMETRIES)
+        if geometry is None:
             logger.warning("Unknown Fun Time verb dropped: %s", line)
             return
-        action, argument = orientation_press(orientation, keyword.lower(), argument)
-        if not marker and action in self._orientation_verbs:
-            self._answer_the_session(self._orientation_verbs[action], orientation)
+        action, argument = geometry_press(geometry, keyword.lower(), argument)
+        if not marker and action in self._geometry_verbs:
+            self._answer_the_session(self._geometry_verbs[action], geometry)
             return
         if action in HUD_FACTS:
-            self._gallery.tell_the_hud(orientation, action, argument)
+            self._gallery.tell_the_hud(geometry, action, argument)
             return
         if action == SAY and marker == ":":
-            self._run_what_was_said(orientation, argument, said_at)
+            self._run_what_was_said(geometry, argument, said_at)
             return
-        self._apply_orientation(orientation, action, argument, line, said_at)
+        self._apply_geometry(geometry, action, argument, line, said_at)
 
-    def _answer_the_session(self, verb, orientation: str) -> None:
+    def _answer_the_session(self, verb, geometry: str) -> None:
         try:
-            verb(orientation)
+            verb(geometry)
         except Exception as error:
             self._start_failed = _the_last_line_of(error)
             self._publish_status()
             raise
 
-    def _run_what_was_said(self, orientation: str, words: str, said_at: float | None) -> None:
+    def _run_what_was_said(self, geometry: str, words: str, said_at: float | None) -> None:
         was_taking_a_request = self._gallery.taking_a_request()
-        self._gallery.run_spoken_command(f"{orientation} {words}", said_at)
+        self._gallery.run_spoken_command(f"{geometry} {words}", said_at)
         taking_a_request = self._gallery.taking_a_request()
         if taking_a_request == was_taking_a_request:
             return
-        self._request_orientation = orientation if taking_a_request else None
+        self._request_geometry = geometry if taking_a_request else None
         logger.info("Request %s on the %s Satellite, %s",
-                    "opened" if taking_a_request else "closed", orientation,
+                    "opened" if taking_a_request else "closed", geometry,
                     "when said is unknown" if said_at is None
                     else f"{time.time() - said_at:.1f} s after it was said")
-        self._tell_the_room(spelled_for(orientation, REQUEST_OPEN if taking_a_request
+        self._tell_the_room(spelled_for(geometry, REQUEST_OPEN if taking_a_request
                                         else REQUEST_CLOSED))
 
     def _close_the_slideshows(self) -> None:
-        self._drop_the_request_said_to(self._request_orientation)
+        self._drop_the_request_said_to(self._request_geometry)
         self._gallery.close_the_slideshows()
 
-    def _drop_the_request_said_to(self, orientation: str | None) -> None:
-        if orientation is None or orientation != self._request_orientation:
+    def _drop_the_request_said_to(self, geometry: str | None) -> None:
+        if geometry is None or geometry != self._request_geometry:
             return
         self._gallery.drop_the_request()
-        self._request_orientation = None
-        self._tell_the_room(spelled_for(orientation, REQUEST_CLOSED))
+        self._request_geometry = None
+        self._tell_the_room(spelled_for(geometry, REQUEST_CLOSED))
 
     def _tell_the_room(self, line: str) -> None:
         if self._session.dashboard_cmd_file is not None:
             append_command(self._session.dashboard_cmd_file, line)
 
     def _release(self) -> None:
-        self._drop_the_request_said_to(self._request_orientation)
+        self._drop_the_request_said_to(self._request_geometry)
         self._released = True
         self.stop_listening()
         self.take_the_radio_back()
         self.released.emit()
 
-    def _apply_orientation(self, orientation: str, action: str, argument: str, line: str,
+    def _apply_geometry(self, geometry: str, action: str, argument: str, line: str,
                     said_at: float | None) -> None:
-        slideshow = self._gallery.region_slideshow(orientation)
+        slideshow = self._gallery.region_slideshow(geometry)
         if slideshow is None:
             return
         if not answer_pressed_over(slideshow, action, argument, said_at):
-            logger.warning("Unanswered press for the %s slideshow dropped: %s", orientation, line)
+            logger.warning("Unanswered press for the %s slideshow dropped: %s", geometry, line)
 
     def _apply_paused(self) -> None:
         if self._paused_flag is None:

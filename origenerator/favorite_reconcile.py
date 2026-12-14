@@ -7,8 +7,8 @@ from functools import cached_property
 
 from origenerator import gallery
 from origenerator.folder_switch_fields import SWITCH_KEYS, switches_of
-from origenerator.gallery.orientations import LANDSCAPE, PORTRAIT
-from origenerator.item_orientation import row_orientation
+from origenerator.gallery.geometries import LANDSCAPE, PORTRAIT
+from origenerator.item_geometry import row_geometry
 from origenerator.media import MediaType
 
 logger = logging.getLogger(__name__)
@@ -42,12 +42,12 @@ def index_folders(db) -> Folders:
 def reconcile_favorites(db) -> dict:
     if not db.folder_meta_full() and not db.folders_in_custom_collections():
         return {"folder_meta": dict(_NOTHING), "custom_folders": dict(_NOTHING),
-                "custom_collection_orientations": 0}
+                "custom_collection_geometries": 0}
     folders = index_folders(db)
     return {
         "folder_meta": reconcile_folder_meta(db, folders),
         "custom_folders": reconcile_custom_collections(db, folders),
-        "custom_collection_orientations": stamp_custom_collection_orientations(db, folders),
+        "custom_collection_geometries": stamp_custom_collection_geometries(db, folders),
     }
 
 
@@ -98,17 +98,17 @@ def reconcile_custom_collections(db, folders: Folders | None = None) -> dict:
     return summary
 
 
-def stamp_custom_collection_orientations(db, folders: Folders | None = None) -> int:
-    without_an_orientation = [record for record in db.list_custom_collections() if record["side"] is None]
-    if not without_an_orientation:
+def stamp_custom_collection_geometries(db, folders: Folders | None = None) -> int:
+    without_a_geometry = [record for record in db.list_custom_collections() if record["side"] is None]
+    if not without_a_geometry:
         return 0
     folders = index_folders(db) if folders is None else folders
-    for folder in gallery.build_custom_collections(folders.tree, without_an_orientation):
-        orientations = Counter(row_orientation(row) for row in gallery.rows_under(folder))
-        db.set_custom_collection_orientation(
-            folder.folder_id, PORTRAIT if orientations[PORTRAIT] > orientations[LANDSCAPE] else LANDSCAPE)
-    logger.info("Put %d custom collection(s) on a side", len(without_an_orientation))
-    return len(without_an_orientation)
+    for folder in gallery.build_custom_collections(folders.tree, without_a_geometry):
+        geometries = Counter(row_geometry(row) for row in gallery.rows_under(folder))
+        db.set_custom_collection_geometry(
+            folder.folder_id, PORTRAIT if geometries[PORTRAIT] > geometries[LANDSCAPE] else LANDSCAPE)
+    logger.info("Put %d custom collection(s) on a side", len(without_a_geometry))
+    return len(without_a_geometry)
 
 
 def _reconcile_keys(rows, folders: Folders, refresh, repoint) -> dict:

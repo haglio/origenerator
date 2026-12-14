@@ -1118,16 +1118,17 @@
         "Both",
         "Separate",
         "Together",
-        "A list for each orientation"
+        "A list for each geometry"
       ],
-      "his_word": "orientation (2026-12-05; before that shape, 2026-10-30)",
+      "his_word": "geometry (2026-12-13; before that orientation, 2026-12-05, and shape, 2026-10-30)",
       "code_today": [
-        "orientation"
+        "geometry"
       ],
-      "code_word": "orientation",
+      "code_word": "geometry",
       "status": "ruled",
-      "ruled": "2026-12-05, his ruling: say orientation, never shape, for portrait or landscape",
+      "ruled": "2026-12-13, his ruling: say geometry, never orientation or shape, for portrait or landscape",
       "retired": [
+        "orientation",
         "shape",
         "oriented key",
         "side holds"
@@ -1138,6 +1139,12 @@
         "Qt.Orientation",
         "orientation: Qt.Orientation",
         "super().__init__(orientation)",
+        "orientation == Qt.Orientation.Horizontal",
+        "setOrientation",
+        ".orientation()",
+        "orientation_of_size",
+        "orientation_pair",
+        "the_orientation_shown_in",
         "upscaled_by_orientation",
         "tile_shape",
         "CursorShape",
@@ -1165,7 +1172,7 @@
         "waveform shape",
         "shape: QSize",
         "shape: float",
-        "shape=orientation_of",
+        "shape=geometry_of",
         "shape = QImageReader",
         "surface, shape)",
         "shape: list[int]",

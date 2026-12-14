@@ -38,24 +38,24 @@ def max_intensity_said(level: int) -> str:
 FILTER = "filter"
 
 
-def orientation_press(orientation: str, verb: str, argument: str = "") -> tuple[str, str]:
-    filtering = spelled_filter(orientation, "")
+def geometry_press(geometry: str, verb: str, argument: str = "") -> tuple[str, str]:
+    filtering = spelled_filter(geometry, "")
     if verb.startswith(filtering):
         return FILTER, verb[len(filtering):]
-    return verb.removeprefix(f"{orientation}_"), argument
+    return verb.removeprefix(f"{geometry}_"), argument
 
 
-def spelled_for(orientation: str, action: str) -> str:
-    return f"{orientation}_{action}"
+def spelled_for(geometry: str, action: str) -> str:
+    return f"{geometry}_{action}"
 
 
-def spelled_filter(orientation: str, row: str) -> str:
-    return f"{FILTER}_{orientation}_{row}"
+def spelled_filter(geometry: str, row: str) -> str:
+    return f"{FILTER}_{geometry}_{row}"
 
 
-def orientation_spoken_to(keyword: str, orientations) -> str | None:
+def geometry_spoken_to(keyword: str, geometries) -> str | None:
     folded = keyword.casefold()
-    for orientation in orientations:
-        if folded.startswith((spelled_for(orientation, ""), spelled_filter(orientation, ""))):
-            return orientation
+    for geometry in geometries:
+        if folded.startswith((spelled_for(geometry, ""), spelled_filter(geometry, ""))):
+            return geometry
     return None

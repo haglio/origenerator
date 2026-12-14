@@ -394,7 +394,7 @@ _INDEX_WHAT_WAITS_FOR_ITS_FINISH = (
     "CREATE INDEX IF NOT EXISTS idx_generations_asked_when_finished ON generations(status)"
     f" WHERE {WAITS_FOR_ITS_FINISH}")
 
-_NEW_FILES_FORGET_THE_RECORDED_ORIENTATION = """CREATE TRIGGER IF NOT EXISTS new_files_forget_the_recorded_shape
+_NEW_FILES_FORGET_THE_RECORDED_GEOMETRY = """CREATE TRIGGER IF NOT EXISTS new_files_forget_the_recorded_shape
 AFTER UPDATE OF output_files, thumbnail_path, params_json, workflow_name ON generations
 WHEN NEW.shape IS OLD.shape AND NEW.shape IS NOT NULL
 BEGIN
@@ -493,7 +493,7 @@ def migrate(conn) -> None:
             if column not in existing:
                 conn.execute(
                     f"ALTER TABLE {table} ADD COLUMN {column} {declaration}")
-    conn.execute(_NEW_FILES_FORGET_THE_RECORDED_ORIENTATION)
+    conn.execute(_NEW_FILES_FORGET_THE_RECORDED_GEOMETRY)
     hold_every_recorded_name(conn)
     conn.execute(_INDEX_WHAT_WAITS_FOR_ITS_FINISH)
     conn.execute("DROP TABLE IF EXISTS branch_curation")

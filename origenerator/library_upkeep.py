@@ -15,7 +15,7 @@ from origenerator import (
     former_actions,
     gallery,
     importer,
-    item_orientation,
+    item_geometry,
     log_backfill,
     provenance,
     published_actions,
@@ -182,8 +182,8 @@ def _record_workflow_versions(library: KeptLibrary) -> int:
     return provenance.stamp_unstamped(library.db)
 
 
-def _record_orientations(library: KeptLibrary) -> int:
-    return item_orientation.record_orientations(library.db)
+def _record_geometries(library: KeptLibrary) -> int:
+    return item_geometry.record_geometries(library.db)
 
 
 def _record_video_lengths(library: KeptLibrary) -> int:
@@ -251,8 +251,8 @@ UPKEEP = (
                failure="Duration backfill failed: %s"),
     UpkeepPass(_record_workflow_versions, "Recorded the workflow version of %d generation(s)",
                failure="Recording workflow versions failed: %s"),
-    UpkeepPass(_record_orientations, "Recorded the orientation of %d item(s)",
-               failure="Recording orientations failed: %s"),
+    UpkeepPass(_record_geometries, "Recorded the geometry of %d item(s)",
+               failure="Recording geometries failed: %s"),
     UpkeepPass(_record_video_lengths, "Recorded how long %d video(s) run",
                failure="Recording how long videos run failed: %s"),
     UpkeepPass(_give_starting_frames,

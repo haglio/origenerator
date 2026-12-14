@@ -56,8 +56,8 @@ from tests.media_files import write_mp4
 from tests.places_support import places_in
 
 
-def _filed(library, orientation: str, source: str, name: str) -> Path:
-    return file_an_item(library, "enhanced", name, shape=orientation, category="external_site",
+def _filed(library, geometry: str, source: str, name: str) -> Path:
+    return file_an_item(library, "enhanced", name, shape=geometry, category="external_site",
                         subcategory=source)
 
 

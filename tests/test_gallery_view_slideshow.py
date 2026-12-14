@@ -28,12 +28,12 @@ from origenerator.gallery.collection import (
     EXPERIMENTS_KEY,
     FAVORITES_KEY,
 )
-from origenerator.gallery.orientations import LANDSCAPE
+from origenerator.gallery.geometries import LANDSCAPE
 from origenerator.gui import slideshow_director
 from origenerator.gui.gallery_view import GalleryView
 from origenerator.gui.osr2_controls import Osr2Controls
 from origenerator.gui.slideshow_hud import HudPlacement, slideshow_hud_model
-from origenerator.item_orientation import orientation_key
+from origenerator.item_geometry import geometry_key
 from origenerator.slideshow import LIVE
 from origenerator.voice.app_commands import AppCommand
 from origenerator.workflows.non_ai import non_ai_workflow
@@ -217,7 +217,7 @@ def test_minimize_this_funestra_on_a_standalone_hud_minimizes_the_slideshows_win
     slideshow = _standalone_slideshow(qtbot, monkeypatch)
     assert "minimize" in hud_button_names(slideshow.shown)
 
-    assert slideshow.shown.press(f"{slideshow.shown.hud_orientation}_minimize")
+    assert slideshow.shown.press(f"{slideshow.shown.hud_geometry}_minimize")
 
     assert program_of(slideshow).window.minimized
     slideshow.close()
@@ -226,25 +226,25 @@ def test_minimize_this_funestra_on_a_standalone_hud_minimizes_the_slideshows_win
 def test_minimize_hud_said_standalone_minimizes_the_slideshows_hud_and_restore_hud_brings_it_back(
         qtbot, monkeypatch):
     view, slideshow = _standalone_view_and_slideshow(qtbot, monkeypatch)
-    orientation = slideshow.shown.hud_orientation
+    geometry = slideshow.shown.hud_geometry
 
     assert view.run_spoken_command("minimize HUD")
-    assert view.hud_place(orientation).minimized is True
+    assert view.hud_place(geometry).minimized is True
 
     assert view.run_spoken_command("restore HUD")
-    assert view.hud_place(orientation).minimized is False
+    assert view.hud_place(geometry).minimized is False
     slideshow.close()
 
 
 def test_a_standalone_huds_transport_lands_on_the_slideshow_itself(qtbot, monkeypatch):
     slideshow = _standalone_slideshow(qtbot, monkeypatch)
-    orientation = slideshow.shown.hud_orientation
+    geometry = slideshow.shown.hud_geometry
     opened = slideshow._set.playlist.current()
 
-    slideshow.shown.press(f"{orientation}_next")
+    slideshow.shown.press(f"{geometry}_next")
     assert slideshow._set.playlist.current() != opened
 
-    slideshow.shown.press(f"{orientation}_lock")
+    slideshow.shown.press(f"{geometry}_lock")
     assert slideshow.locked is True
     slideshow.close()
 
@@ -277,12 +277,12 @@ def test_wasd_reach_a_standalone_slideshow_past_the_gallerys_own_key_filter(qtbo
     slideshow.close()
 
 
-def test_a_standalone_huds_order_pair_plays_the_library_of_its_orientation(qtbot, monkeypatch):
+def test_a_standalone_huds_order_pair_plays_the_library_of_its_geometry(qtbot, monkeypatch):
     slideshow = _standalone_slideshow(qtbot, monkeypatch)
     played = []
 
     for order in ("latest", "shuffle"):
-        slideshow.shown.press(f"{slideshow.shown.hud_orientation}_{order}")
+        slideshow.shown.press(f"{slideshow.shown.hud_geometry}_{order}")
         playlist = slideshow._set.playlist
         played.append((slideshow.hud_order_label,
                        sorted(playlist.items[index][2] for index in playlist.order)))
@@ -304,7 +304,7 @@ def _a_gallery_with_another_sites_image(qtbot, monkeypatch):
 
 def _stand_on_the_folder_of(view, prompt_id) -> None:
     folder = view.library.folder_key_of(view._db.get_generation(prompt_id))
-    view._tree.setCurrentItem(view.toc.item_for(orientation_key(folder, LANDSCAPE)))
+    view._tree.setCurrentItem(view.toc.item_for(geometry_key(folder, LANDSCAPE)))
 
 
 def _playing(slideshow) -> list[str]:
@@ -321,7 +321,7 @@ def test_a_standalone_huds_order_pair_leaves_out_what_other_sites_made(qtbot, mo
     played = []
 
     for order in ("latest", "shuffle"):
-        slideshow.shown.press(f"{slideshow.shown.hud_orientation}_{order}")
+        slideshow.shown.press(f"{slideshow.shown.hud_geometry}_{order}")
         played.append(_playing(slideshow))
 
     assert played == [["i1"], ["i1"]]
@@ -342,7 +342,7 @@ def test_a_slideshow_started_on_latest_leaves_out_what_other_sites_made(qtbot, m
 
 def test_a_slideshow_of_a_searchs_hits_plays_what_it_found(qtbot, monkeypatch):
     view = _a_gallery_with_another_sites_image(qtbot, monkeypatch)
-    view._tree.setCurrentItem(view.toc.item_for(orientation_key(gallery.ALL_KEY, LANDSCAPE)))
+    view._tree.setCurrentItem(view.toc.item_for(geometry_key(gallery.ALL_KEY, LANDSCAPE)))
     _search_for(view, "cat")
 
     view.slideshows.start()
@@ -360,7 +360,7 @@ def test_a_slideshow_of_a_searchs_hits_leaves_out_what_a_looping_workflow_made(
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1), looping]))
     qtbot.addWidget(view)
     view.refresh()
-    view._tree.setCurrentItem(view.toc.item_for(orientation_key(gallery.ALL_KEY, LANDSCAPE)))
+    view._tree.setCurrentItem(view.toc.item_for(geometry_key(gallery.ALL_KEY, LANDSCAPE)))
     _search_for(view, "cat")
 
     view.slideshows.start()
@@ -671,13 +671,13 @@ def test_a_standalone_huds_enhanceds_button_narrows_the_slideshow_to_the_enhance
     _open_all_items(view)
     view.slideshows.start()
     slideshow = view.slideshows.showing
-    slideshow.shown.press(f"{slideshow.shown.hud_orientation}_enhanced")
+    slideshow.shown.press(f"{slideshow.shown.hud_geometry}_enhanced")
 
     assert slideshow.hud_enhanced_filter is True
     assert [item[2] for item in slideshow._set.playlist._items] == ["i2"]
-    model = slideshow_hud_model(slideshow.shown.hud_orientation, slideshow, HudPlacement(hosted=False))
+    model = slideshow_hud_model(slideshow.shown.hud_geometry, slideshow, HudPlacement(hosted=False))
     lit = {button.command: button.lit for row in model.rows for button in row}
-    assert lit[f"{slideshow.shown.hud_orientation}_enhanced"]
+    assert lit[f"{slideshow.shown.hud_geometry}_enhanced"]
     assert "Enhanceds" in model.title
     slideshow.close()
 
@@ -848,7 +848,7 @@ def test_a_slideshow_wears_one_hud_and_leaves_the_osr2_to_core(qtbot, monkeypatc
     posted = [button.command for _rect, button in hud_targets(slideshow).buttons]
     assert "robot_hand_cycle_shape" not in posted
     assert any(command.endswith("_clip_seconds_up") for command in posted)
-    assert slideshow_hud_model(slideshow.shown.hud_orientation, slideshow, HudPlacement(
+    assert slideshow_hud_model(slideshow.shown.hud_geometry, slideshow, HudPlacement(
         hosted=False, drives_the_osr2=True)).drive is None
     slideshow.close()
 
@@ -1204,7 +1204,7 @@ def _slideshow_of_the_folder_of(qtbot, monkeypatch, rows, image):
     slideshow = view.slideshows.showing
     funestra_of(slideshow.shown)
     slideshow.shown.press(
-        f"{slideshow.shown.hud_orientation}_play_video|{kept_file(f'sdxl_t2i_{image}.png')}")
+        f"{slideshow.shown.hud_geometry}_play_video|{kept_file(f'sdxl_t2i_{image}.png')}")
     return view, slideshow
 
 
@@ -1214,8 +1214,8 @@ def _looping_actions_on_a_video(qtbot, monkeypatch, *, elsewhere=()):
                              _animated_from("v1", "p1", 1), _animated_from("v2", "p1", 2),
                              *elsewhere],
         "p1")
-    slideshow.shown.press(f"{slideshow.shown.hud_orientation}_action_loop")
-    slideshow.shown.press(f"{slideshow.shown.hud_orientation}_next")
+    slideshow.shown.press(f"{slideshow.shown.hud_geometry}_action_loop")
+    slideshow.shown.press(f"{slideshow.shown.hud_geometry}_next")
     return view, slideshow
 
 
@@ -1224,9 +1224,9 @@ def _widened_onto_a_seed_from_another_folder(qtbot, monkeypatch):
         qtbot, monkeypatch, [_image("p1", "a cat", 50, 1), _image("p2", "a cat", 50, 2),
                              _image("p3", "a cat sitting", 50, 3)],
         "p1")
-    slideshow.shown.press(f"{slideshow.shown.hud_orientation}_more_seeds")
-    slideshow.shown.press(f"{slideshow.shown.hud_orientation}_next")
-    slideshow.shown.press(f"{slideshow.shown.hud_orientation}_next")
+    slideshow.shown.press(f"{slideshow.shown.hud_geometry}_more_seeds")
+    slideshow.shown.press(f"{slideshow.shown.hud_geometry}_next")
+    slideshow.shown.press(f"{slideshow.shown.hud_geometry}_next")
     return view, slideshow
 
 
@@ -1295,7 +1295,7 @@ def test_the_slideshow_button_on_another_folder_plays_that_folder_not_the_loop_l
 def test_leaving_a_slideshow_on_a_slide_from_another_folder_opens_that_folder_on_it(
         qtbot, monkeypatch):
     view, _slideshow = _looping_actions_on_a_video(qtbot, monkeypatch)
-    folder_of_the_video = orientation_key(gallery.settings_folder_key(
+    folder_of_the_video = geometry_key(gallery.settings_folder_key(
         view._db.get_generation("v1"), view.library.reading.image_index), LANDSCAPE)
 
     _stop_the_slideshow(view)
@@ -1711,7 +1711,7 @@ def test_once_core_is_up_on_a_folder_with_nothing_finished_the_other_monitor_pla
     view._two_screens.core_is_up.emit()
 
     assert (view.selected_folder(), _playing(view.slideshows.showing)) == (
-        orientation_key(view.library.folder_key_of(view._db.get_generation("r1")), LANDSCAPE), ["i1"])
+        geometry_key(view.library.folder_key_of(view._db.get_generation("r1")), LANDSCAPE), ["i1"])
     view.slideshows.showing.close()
 
 
@@ -1940,7 +1940,7 @@ def test_a_slideshow_plays_in_the_order_sort_by_shows_and_its_hud_names_that_ord
     view.slideshows.start()
 
     slideshow = view.slideshows.showing
-    model = slideshow_hud_model(slideshow.shown.hud_orientation, slideshow, HudPlacement(hosted=False))
+    model = slideshow_hud_model(slideshow.shown.hud_geometry, slideshow, HudPlacement(hosted=False))
     assert _in_play_order(slideshow) == list(view.listed_prompt_ids())
     assert OLDEST_LABEL in model.title
     slideshow.close()

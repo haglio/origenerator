@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import NamedTuple
 
 from origenerator.gallery.collection import spoken_collections
-from origenerator.gallery.orientations import LANDSCAPE, PORTRAIT
+from origenerator.gallery.geometries import GEOMETRIES
 from origenerator.gallery.voice_commands import command_phrases, match_command
 from origenerator.voice.app_commands import match_app_command, phrases_answered_when_hosted
 from origenerator.voice.app_commands import spoken_phrases as app_command_phrases
@@ -20,7 +20,6 @@ from origenerator.voice.slideshow_commands import (
 )
 from origenerator.voice.text import words
 
-ORIENTATIONS = (PORTRAIT, LANDSCAPE)
 
 def _heard_by_a_surface() -> tuple:
     return tuple(spoken for spoken in spoken_collections() if spoken.voice.heard_by_a_surface)
@@ -34,58 +33,58 @@ _MAX_COLLECTION_WORDS = 3
 
 class SurfaceCommand(NamedTuple):
     command: object
-    orientation: str | None = None
+    geometry: str | None = None
 
 
 class CollectionCommand(NamedTuple):
     collection_key: str
-    orientation: str | None = None
+    geometry: str | None = None
 
 
 class SlideshowControl(NamedTuple):
     command: SlideshowCommand
-    orientation: str | None = None
+    geometry: str | None = None
 
 
 def match_voice_command(
         text: str) -> CollectionCommand | SlideshowControl | SurfaceCommand | ToTheSlideshow | None:
-    orientation, spoken = split_orientation(text)
+    geometry, spoken = split_geometry(text)
     rest = spoken.split()
-    if not rest and orientation is None:
+    if not rest and geometry is None:
         return None
 
     collection = _collection_named(rest)
     if collection is not None:
-        return CollectionCommand(collection, orientation)
+        return CollectionCommand(collection, geometry)
 
     control = match_slideshow_command(spoken)
     if control is not None:
-        return SlideshowControl(control, orientation)
+        return SlideshowControl(control, geometry)
 
     surface = match_command(spoken)
     if surface is not None:
-        return SurfaceCommand(surface, orientation)
-    return None if app_command_with_orientation(text) is not None else match_said_to_the_slideshow(text)
+        return SurfaceCommand(surface, geometry)
+    return None if app_command_with_geometry(text) is not None else match_said_to_the_slideshow(text)
 
 
-def split_orientation(text: str) -> tuple[str | None, str]:
+def split_geometry(text: str) -> tuple[str | None, str]:
     heard = words(text, keep_apostrophes=True)
-    if heard and heard[0] in ORIENTATIONS:
+    if heard and heard[0] in GEOMETRIES:
         return heard[0], " ".join(heard[1:])
     return None, " ".join(heard)
 
 
-def app_command_with_orientation(text: str):
+def app_command_with_geometry(text: str):
     words = (text or "").split()
-    orientation = words[0].lower().strip(".,!?") if words else ""
-    if orientation in ORIENTATIONS:
+    geometry = words[0].lower().strip(".,!?") if words else ""
+    if geometry in GEOMETRIES:
         rest = " ".join(words[1:])
     else:
-        orientation, rest = None, (text or "")
+        geometry, rest = None, (text or "")
     matched = match_app_command(rest)
     if matched is None:
         return None
-    return SurfaceCommand(matched, orientation) if orientation else matched
+    return SurfaceCommand(matched, geometry) if geometry else matched
 
 
 def _collection_named(words: list[str]) -> str | None:

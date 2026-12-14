@@ -14,7 +14,7 @@ from origenerator.gui.copy_names import offer_copy_names_above_a_line
 from origenerator.gui.deleting import asked_to_delete, deleting_a_folder, deleting_folders
 from origenerator.gui.folder_tree import TREE_KEY_ROLE, offer_collapse_and_expand
 from origenerator.gui.gallery_tree import GROUP_ROLE, takes_a_favorite
-from origenerator.item_orientation import base_of, orientation_of
+from origenerator.item_geometry import base_of, geometry_of
 
 
 @dataclass(frozen=True)
@@ -153,7 +153,7 @@ class TocEditing:
         if not ok or not name.strip():
             return
         folder_id = self._edits.custom_collections.create(
-            name.strip(), [self._folder_identity(f) for f in folders], self._toc.orientation_in_view()
+            name.strip(), [self._folder_identity(f) for f in folders], self._toc.geometry_in_view()
         )
         self._open_collection_of_your_own(folder_id)
 
@@ -191,11 +191,11 @@ class TocEditing:
             return None
         return self._tree.landing_on(self._tree.currentItem(), mime, source)
 
-    def _new_collection(self, orientation: str):
+    def _new_collection(self, geometry: str):
         name, ok = QInputDialog.getText(self._asks_over, "New collection", "Collection name:")
         if ok and name.strip():
             self._open_collection_of_your_own(
-                self._edits.custom_collections.create(name.strip(), [], orientation))
+                self._edits.custom_collections.create(name.strip(), [], geometry))
 
     def remove_collection(self, group):
         if not self.confirm(f"Remove the folder “{group.label}”?\n\n{_kept_on_removal(group)}"):
@@ -255,9 +255,9 @@ class TocEditing:
             stack.extend(node.child(i) for i in range(node.childCount()))
         return keys
 
-    def tree_context_menu(self, item, global_pos: QPoint, orientation: str):
+    def tree_context_menu(self, item, global_pos: QPoint, geometry: str):
         if item is None:
-            self._empty_tree_context_menu(global_pos, orientation)
+            self._empty_tree_context_menu(global_pos, geometry)
             return
         if _is_one_of_the_picked(self._toc.picked_together, item.data(0, GROUP_ROLE)):
             self._selection_context_menu(global_pos)
@@ -266,11 +266,11 @@ class TocEditing:
             self.folder_context_menu(item.data(0, TREE_KEY_ROLE), global_pos,
                                       toc_rows=[item])
 
-    def _empty_tree_context_menu(self, global_pos: QPoint, orientation: str):
+    def _empty_tree_context_menu(self, global_pos: QPoint, geometry: str):
         menu = QMenu(self._asks_over)
         new_action = menu.addAction("New collection…")
         if menu.exec(global_pos) == new_action:
-            self._new_collection(orientation)
+            self._new_collection(geometry)
 
     def _selection_context_menu(self, global_pos: QPoint):
         names = names_of_the_picked_folders(self._toc.picked_together)
@@ -310,8 +310,8 @@ class TocEditing:
     def collections_that_could_take(self, asked: FolderAsked) -> list:
         if isinstance(asked.group, gallery.CustomCollection):
             return []
-        orientation = orientation_of(asked.key) or self._toc.orientation_in_view()
-        return [f for f in self._library.customs_by_orientation.get(orientation, ())
+        geometry = geometry_of(asked.key) or self._toc.geometry_in_view()
+        return [f for f in self._library.customs_by_geometry.get(geometry, ())
                 if not any(m.key == base_of(asked.key) for m in gallery.child_groups(f))]
 
     def toggle_favorite(self, key: str):

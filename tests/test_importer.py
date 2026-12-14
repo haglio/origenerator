@@ -297,7 +297,7 @@ def test_backfill_gives_an_import_whose_graph_states_no_size_the_size_of_its_ima
     assert (params["width"], params["height"]) == (720, 1072)
 
 
-def test_backfill_splits_the_imports_of_no_known_workflow_by_their_orientation(tmp_path):
+def test_backfill_splits_the_imports_of_no_known_workflow_by_their_geometry(tmp_path):
     output_dir = tmp_path / "output"
     (output_dir / "image").mkdir(parents=True)
     db = Database(tmp_path / "test.db")
@@ -315,7 +315,7 @@ def test_backfill_splits_the_imports_of_no_known_workflow_by_their_orientation(t
     assert backfill_import_params(db, places_in(output_dir)) == 0
 
 
-def test_backfill_never_opens_again_a_file_whose_orientation_it_already_recorded(tmp_path, monkeypatch):
+def test_backfill_never_opens_again_a_file_whose_geometry_it_already_recorded(tmp_path, monkeypatch):
     output_dir = tmp_path / "output"
     (output_dir / "image").mkdir(parents=True)
     Image.new("RGB", (480, 832)).save(output_dir / "image" / "tall.png")
@@ -605,7 +605,7 @@ def test_video_prompt_graph_runs_ffprobe_without_a_console_window(tmp_path, monk
     assert captured.get("creationflags") == getattr(sp, "CREATE_NO_WINDOW", 0)
 
 
-def test_an_import_of_no_known_workflow_records_its_orientation_so_its_folder_has_one(tmp_path):
+def test_an_import_of_no_known_workflow_records_its_geometry_so_its_folder_has_one(tmp_path):
     path = tmp_path / "mystery_00001_.png"
     Image.new("RGB", (480, 832)).save(path)
 
@@ -615,7 +615,7 @@ def test_an_import_of_no_known_workflow_records_its_orientation_so_its_folder_ha
     assert meta["params"] == {"orientation": "portrait"}
 
 
-def test_a_video_import_of_no_workflow_that_makes_videos_takes_its_orientation_from_its_frames(
+def test_a_video_import_of_no_workflow_that_makes_videos_takes_its_geometry_from_its_frames(
         tmp_path, monkeypatch):
     graph = _graph_of("CheckpointLoaderSimple", "VHS_VideoCombine")
 

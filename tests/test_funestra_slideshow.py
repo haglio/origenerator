@@ -1242,7 +1242,7 @@ def test_new_clip_seconds_reaches_the_funestra(qtbot, tmp_path):
         "which is how a slide moves on at all")
 
 
-def test_a_slideshow_moved_to_the_other_orientation_plays_at_that_orientations_clip_seconds(
+def test_a_slideshow_moved_to_the_other_geometry_plays_at_that_geometry_s_clip_seconds(
         qtbot, tmp_path):
     slideshow = _slideshow(qtbot, tmp_path)
     left_behind, other = SlideshowClipSeconds(), SlideshowClipSeconds(seconds=9)
@@ -1480,13 +1480,13 @@ def test_each_press_of_the_media_pair_says_what_is_now_included(qtbot, tmp_path)
 
 def test_turning_landscape_off_plays_the_portrait_items_alone_and_says_so(qtbot, tmp_path):
     said = []
-    orientations = {"id-1": "portrait", "id-2": "landscape", "id-3": "portrait"}
+    geometries = {"id-1": "portrait", "id-2": "landscape", "id-3": "portrait"}
     slideshow = _slideshow(qtbot, tmp_path, _IMAGES_AND_A_VIDEO, say=_into(said),
-                           actions=SlideshowActions(orientation_of=orientations.get))
+                           actions=SlideshowActions(geometry_of=geometries.get))
 
     assert answer(slideshow, "orientation_portrait")
 
-    assert slideshow.hud_orientations == (True, False)
+    assert slideshow.hud_geometries == (True, False)
     assert [str(item.path) for item in read_playlist(slideshow.channel.playlist)] == [
         "one.png", "three.png"]
     assert said == ["Portrait only"]

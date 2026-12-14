@@ -13,7 +13,7 @@ from shared_ui.spacing import (
 )
 
 from origenerator import ui_scale
-from origenerator.gallery.orientations import BOTH, LANDSCAPE, PORTRAIT, SEPARATE, TOGETHER
+from origenerator.gallery.geometries import BOTH, LANDSCAPE, PORTRAIT, SEPARATE, TOGETHER
 from origenerator.gui.gallery_tree import GROUP_ROLE
 from origenerator.gui.split_folder_tree import SplitFolderTree
 from tests.test_folder_tree import _folder_row
@@ -23,9 +23,9 @@ def _toc_too_long_for_its_height(qtbot, width=400):
     toc = SplitFolderTree(GROUP_ROLE)
     qtbot.addWidget(toc)
     rows = {}
-    for orientation in (PORTRAIT, LANDSCAPE):
-        rows[orientation] = [_folder_row(f"folder {n}", f"{orientation}/{n}") for n in range(60)]
-        toc.root_for(orientation).addChildren(rows[orientation])
+    for geometry in (PORTRAIT, LANDSCAPE):
+        rows[geometry] = [_folder_row(f"folder {n}", f"{geometry}/{n}") for n in range(60)]
+        toc.root_for(geometry).addChildren(rows[geometry])
     toc.resize(width, 400)
     toc.show()
     QApplication.processEvents()
@@ -90,15 +90,15 @@ def test_landscape_has_a_reticle_and_an_up_arrow_of_its_own_at_the_right_of_its_
 
 def test_each_word_and_button_over_a_list_is_the_same_distance_from_the_line_under_it(qtbot):
     toc, rows = _toc_too_long_for_its_height(qtbot)
-    sections = {orientation: rows[orientation][0].treeWidget().parentWidget()
-                for orientation in (PORTRAIT, LANDSCAPE)}
+    sections = {geometry: rows[geometry][0].treeWidget().parentWidget()
+                for geometry in (PORTRAIT, LANDSCAPE)}
 
-    def clear_under(widget, orientation):
-        line = sections[orientation].findChild(QFrame, "treeSectionRule")
+    def clear_under(widget, geometry):
+        line = sections[geometry].findChild(QFrame, "treeSectionRule")
         return _top(toc, line) - _top(toc, widget) - widget.height()
 
-    words = {orientation: section.findChild(QLabel, "treeSectionName")
-             for orientation, section in sections.items()}
+    words = {geometry: section.findChild(QLabel, "treeSectionName")
+             for geometry, section in sections.items()}
     assert clear_under(words[PORTRAIT], PORTRAIT) == clear_under(words[LANDSCAPE], LANDSCAPE)
     assert clear_under(toc.over_landscape.up_arrow, LANDSCAPE) == GAP_MEDIUM
 
@@ -107,14 +107,14 @@ def test_together_shows_no_landscape_pair(qtbot):
     toc, _rows = _toc_too_long_for_its_height(qtbot)
     assert toc.over_landscape.reticle.isVisible()
 
-    toc.choose_orientations(TOGETHER)
+    toc.choose_geometries(TOGETHER)
 
     assert not toc.over_landscape.reticle.isVisible()
     assert toc.over_the_lists.reticle.isVisible()
 
 
 def _live_reticles(toc):
-    return {orientation for orientation, pair in _pairs(toc).items() if pair.reticle.isEnabled()}
+    return {geometry for geometry, pair in _pairs(toc).items() if pair.reticle.isEnabled()}
 
 
 def test_only_the_reticle_of_the_list_with_the_current_folder_is_live(qtbot):
@@ -177,22 +177,22 @@ def test_the_pair_over_the_lists_answers_for_the_list_shown_under_it(qtbot):
     toc.setCurrentItem(rows[PORTRAIT][5])
     rows[PORTRAIT][0].treeWidget().scrollToBottom()
 
-    toc.choose_orientations(TOGETHER)
+    toc.choose_geometries(TOGETHER)
     together = toc.over_the_lists.reticle.isEnabled(), toc.over_the_lists.up_arrow.isEnabled()
-    toc.choose_orientations(SEPARATE)
+    toc.choose_geometries(SEPARATE)
 
     assert together == (False, False)
     assert toc.over_the_lists.reticle.isEnabled()
     assert toc.over_the_lists.up_arrow.isEnabled()
 
 
-@pytest.mark.parametrize(("orientation", "other"), [(PORTRAIT, LANDSCAPE), (LANDSCAPE, PORTRAIT)])
-def test_a_lists_up_arrow_is_live_only_while_that_list_is_below_its_top(qtbot, orientation, other):
+@pytest.mark.parametrize(("geometry", "other"), [(PORTRAIT, LANDSCAPE), (LANDSCAPE, PORTRAIT)])
+def test_a_lists_up_arrow_is_live_only_while_that_list_is_below_its_top(qtbot, geometry, other):
     toc, rows = _toc_too_long_for_its_height(qtbot)
-    up_arrow = _pairs(toc)[orientation].up_arrow
+    up_arrow = _pairs(toc)[geometry].up_arrow
     at_the_top = up_arrow.isEnabled()
 
-    rows[orientation][0].treeWidget().verticalScrollBar().setValue(1)
+    rows[geometry][0].treeWidget().verticalScrollBar().setValue(1)
     scrolled = up_arrow.isEnabled(), _pairs(toc)[other].up_arrow.isEnabled()
     up_arrow.click()
 
@@ -223,44 +223,44 @@ def _scrolled_away_from(current, rows):
     return tree
 
 
-@pytest.mark.parametrize("orientation", [PORTRAIT, LANDSCAPE])
-def test_a_lists_reticle_scrolls_its_current_folder_into_view(qtbot, orientation):
+@pytest.mark.parametrize("geometry", [PORTRAIT, LANDSCAPE])
+def test_a_lists_reticle_scrolls_its_current_folder_into_view(qtbot, geometry):
     toc, rows = _toc_too_long_for_its_height(qtbot)
-    current = rows[orientation][5]
+    current = rows[geometry][5]
     toc.setCurrentItem(current)
-    tree = _scrolled_away_from(current, rows[orientation])
+    tree = _scrolled_away_from(current, rows[geometry])
 
-    _pairs(toc)[orientation].reticle.click()
+    _pairs(toc)[geometry].reticle.click()
 
     assert _in_view(tree, current)
     assert current not in tree.frozen_rows()
 
 
-@pytest.mark.parametrize(("orientation", "other"), [(PORTRAIT, LANDSCAPE), (LANDSCAPE, PORTRAIT)])
-def test_a_lists_reticle_leaves_the_other_list_where_it_is(qtbot, orientation, other):
+@pytest.mark.parametrize(("geometry", "other"), [(PORTRAIT, LANDSCAPE), (LANDSCAPE, PORTRAIT)])
+def test_a_lists_reticle_leaves_the_other_list_where_it_is(qtbot, geometry, other):
     toc, rows = _toc_too_long_for_its_height(qtbot)
-    toc.setCurrentItem(rows[orientation][5])
+    toc.setCurrentItem(rows[geometry][5])
     for each in (PORTRAIT, LANDSCAPE):
         rows[each][0].treeWidget().scrollToBottom()
     before = toc.scroll_places()
 
-    _pairs(toc)[orientation].reticle.click()
+    _pairs(toc)[geometry].reticle.click()
 
     after = toc.scroll_places()
-    assert after[orientation] < before[orientation]
+    assert after[geometry] < before[geometry]
     assert after[other] == before[other]
 
 
-@pytest.mark.parametrize(("orientation", "other"), [(PORTRAIT, LANDSCAPE), (LANDSCAPE, PORTRAIT)])
-def test_a_lists_up_arrow_scrolls_that_list_alone_to_its_top(qtbot, orientation, other):
+@pytest.mark.parametrize(("geometry", "other"), [(PORTRAIT, LANDSCAPE), (LANDSCAPE, PORTRAIT)])
+def test_a_lists_up_arrow_scrolls_that_list_alone_to_its_top(qtbot, geometry, other):
     toc, rows = _toc_too_long_for_its_height(qtbot)
     for each in (PORTRAIT, LANDSCAPE):
         rows[each][0].treeWidget().scrollToBottom()
     before = toc.scroll_places()
 
-    _pairs(toc)[orientation].up_arrow.click()
+    _pairs(toc)[geometry].up_arrow.click()
 
-    assert toc.scroll_places() == {**before, orientation: 0}
+    assert toc.scroll_places() == {**before, geometry: 0}
     assert before[other] > 0
 
 
@@ -268,7 +268,7 @@ def test_in_together_the_pair_over_the_lists_scrolls_its_one_list(qtbot):
     toc, _rows = _toc_too_long_for_its_height(qtbot)
     mixed = [_folder_row(f"folder {n}", f"{BOTH}/{n}") for n in range(60)]
     toc.root_for(BOTH).addChildren(mixed)
-    toc.choose_orientations(TOGETHER)
+    toc.choose_geometries(TOGETHER)
     QApplication.processEvents()
     toc.setCurrentItem(mixed[5])
     tree = _scrolled_away_from(mixed[5], mixed)

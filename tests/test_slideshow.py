@@ -491,7 +491,7 @@ def test_the_filters_read_back_as_they_were_saved():
     assert SlideshowFilters.restored({"favorites": 1, "act": ["alpha"]}) == SlideshowFilters()
 
 
-def test_one_kind_or_one_orientation_alone_reads_back_as_it_was_saved():
+def test_one_kind_or_one_geometry_alone_reads_back_as_it_was_saved():
     for filters in (SlideshowFilters(videos=False), SlideshowFilters(images=False),
                     SlideshowFilters(landscape=False), SlideshowFilters(portrait=False)):
         assert SlideshowFilters.restored(json.loads(json.dumps(filters.saved()))) == filters

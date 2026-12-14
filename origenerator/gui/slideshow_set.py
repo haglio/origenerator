@@ -62,7 +62,7 @@ class SlideshowSet:
         self._on_filters_change = actions.filters_changed
         self._is_favorite = actions.is_favorite or _nothing_is
         self._is_enhanced = actions.is_enhanced or _nothing_is
-        self._orientation_of = actions.orientation_of or _not_known
+        self._geometry_of = actions.geometry_of or _not_known
         self._kind_being_made = actions.kind_being_made or _not_known
         self.filters = SlideshowFilters()
         self._enhancements_asked: set[str] = set()
@@ -201,7 +201,7 @@ class SlideshowSet:
             return False
         if filters.enhanced and not self._is_enhanced(prompt_id):
             return False
-        if not (self._of_an_included_kind(item, filters) and self._of_an_included_orientation(prompt_id, filters)):
+        if not (self._of_an_included_kind(item, filters) and self._of_an_included_geometry(prompt_id, filters)):
             return False
         return not filters.action or actions_are_filtered(self._named_for(prompt_id), filters.action)
 
@@ -212,11 +212,11 @@ class SlideshowSet:
         kind = self._kind_being_made(item.prompt_id) if item.is_live else item.media_type
         return {MediaType.IMAGE: filters.images, MediaType.VIDEO: filters.videos}.get(kind, True)
 
-    def _of_an_included_orientation(self, prompt_id, filters: SlideshowFilters) -> bool:
+    def _of_an_included_geometry(self, prompt_id, filters: SlideshowFilters) -> bool:
         if (filters.portrait and filters.landscape) or prompt_id is None:
             return True
         included = {PORTRAIT: filters.portrait, LANDSCAPE: filters.landscape}
-        return included.get(self._orientation_of(prompt_id), True)
+        return included.get(self._geometry_of(prompt_id), True)
 
     def _named_for(self, prompt_id) -> str:
         if prompt_id is None or self._actions_of is None:

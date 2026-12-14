@@ -7,16 +7,16 @@ from typing import Protocol
 from funestra.genau_status import GenauStatus
 from funestra.inclusion_pair import BOTH, Included
 
-from origenerator.gallery.orientations import PORTRAIT
+from origenerator.gallery.geometries import PORTRAIT
 from origenerator.gallery.output import is_a_flick
-from origenerator.item_orientation import row_orientation
+from origenerator.item_geometry import row_geometry
 
 
 @dataclass(frozen=True)
 class GenauFilters:
     favorites: bool = False
     enhanced: bool = False
-    orientations: Included = BOTH
+    geometries: Included = BOTH
 
 
 NO_FILTER = GenauFilters()
@@ -38,7 +38,7 @@ AS_GENAU_STARTS = GenauLeft()
 def saved(left: GenauLeft) -> dict:
     filters = left.filters
     return {"favorites": filters.favorites, "enhanced": filters.enhanced,
-            "shapes": list(filters.orientations), "showing": left.showing, "latest": left.latest,
+            "shapes": list(filters.geometries), "showing": left.showing, "latest": left.latest,
             "locked": left.locked, "seconds": left.seconds, "flick": left.flick}
 
 
@@ -50,13 +50,13 @@ def _as_saved(saved_as: dict, key: str, kind: type, otherwise):
 def restored(saved_as) -> GenauLeft:
     if not isinstance(saved_as, dict):
         return AS_GENAU_STARTS
-    orientations = saved_as.get("shapes")
-    kept = (tuple(orientations) if isinstance(orientations, list) and len(orientations) == 2
-            and all(type(one) is bool for one in orientations) else NO_FILTER.orientations)
+    geometries = saved_as.get("shapes")
+    kept = (tuple(geometries) if isinstance(geometries, list) and len(geometries) == 2
+            and all(type(one) is bool for one in geometries) else NO_FILTER.geometries)
     starts = AS_GENAU_STARTS
     return GenauLeft(
         filters=GenauFilters(favorites=saved_as.get("favorites") is True,
-                             enhanced=saved_as.get("enhanced") is True, orientations=kept),
+                             enhanced=saved_as.get("enhanced") is True, geometries=kept),
         showing=saved_as.get("showing") is True, latest=saved_as.get("latest") is True,
         locked=_as_saved(saved_as, "locked", bool, starts.locked),
         seconds=_as_saved(saved_as, "seconds", int, starts.seconds),
@@ -79,9 +79,9 @@ class FlicksLibrary(Protocol):
 
 
 def _kept(row: dict, library: FlicksLibrary, filters: GenauFilters) -> bool:
-    portrait, landscape = filters.orientations
+    portrait, landscape = filters.geometries
     return (is_a_flick(row)
-            and (portrait if row_orientation(row) == PORTRAIT else landscape)
+            and (portrait if row_geometry(row) == PORTRAIT else landscape)
             and (not filters.favorites or bool(row.get("favorite")))
             and (not filters.enhanced or library.is_enhanced(row)))
 

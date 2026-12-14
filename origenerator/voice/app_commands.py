@@ -7,7 +7,7 @@ from funestra import said_to_either_app as either
 from funestra.omnipause import VoiceHold
 from funestra.robot_hand import AMPLITUDE_STEP, CENTER_STEP, SPEED_STEP
 from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA
-from funestra.said_to_either_app import SAID_TO_EITHER_APP, level_said
+from funestra.said_to_either_app import FUNSCRIPTS_SAID, SAID_TO_EITHER_APP, level_said
 from funestra.said_to_the_osr2 import SAID_TO_THE_OSR2
 from funestra.speeds_said import ASKED_FASTER, ASKED_SLOWER, speed_percent
 from voice_core.spelling import run_together
@@ -125,7 +125,7 @@ _FROM_EITHER_APP = {
     either.HUMAN_INSPIRED_ON: AppCommand.LEARNED_ON,
     either.HUMAN_INSPIRED_OFF: AppCommand.LEARNED_OFF,
 }
-for _said, _verb in SAID_TO_EITHER_APP.items():
+for _said, _verb in {**SAID_TO_EITHER_APP, **FUNSCRIPTS_SAID}.items():
     _level = level_said(_verb)
     if _level is not None:
         _say(BarSetting(*_level), _said)

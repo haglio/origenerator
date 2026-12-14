@@ -4,6 +4,7 @@ import logging
 from enum import Enum
 from typing import Protocol
 
+from funestra import drive_layout
 from funestra.main_hud import OSR2_RETRACTED
 from funestra.missed_words import DID_NOT_CATCH_IT, Miss
 from funestra.omnipause import DURING_OMNIPAUSE, VoiceHolds, ignored
@@ -97,9 +98,9 @@ _ENHANCED_SAID = {AppCommand.ENHANCED_ON: True, AppCommand.ENHANCED_OFF: False}
 
 
 _BARS = {
-    "speed": "set_speed",
-    "amp": "set_amplitude",
-    "center": "set_center",
+    "speed": drive_layout.SPEED,
+    "amp": drive_layout.AMPLITUDE,
+    "center": drive_layout.CENTER,
 }
 
 _BUTTON_REFUSALS = {
@@ -142,7 +143,7 @@ def _spoken_name(matched) -> str:
 
 
 class VoiceRouter(QObject):
-    def __init__(self, host: VoiceHost, sources: VoiceSources, *, parent: QObject, motion):
+    def __init__(self, host: VoiceHost, sources: VoiceSources, *, parent: QObject, robot_hand):
         super().__init__(parent)
         self._host = host
         self._db = sources.db
@@ -180,26 +181,18 @@ class VoiceRouter(QObject):
         self._enhance = None
         self._holds = VoiceHolds()
         self._words = ""
-        self._hold_the_motion(motion)
+        self._hold_the_motion(robot_hand)
 
-    def _hold_the_motion(self, motion) -> None:
-        self._motion = motion
-        self._motion_moves = {
-            command: (getattr(motion, method) if motion else None, argument)
-            for command, (method, argument) in _MOTION.items()
-        }
-        self._bar_setters = {
-            bar: getattr(motion, setter) if motion else None
-            for bar, setter in _BARS.items()
-        }
+    def _hold_the_motion(self, robot_hand) -> None:
+        self._robot_hand = robot_hand
 
     def become_hosted(self) -> None:
         self._hold_the_motion(None)
         self._switches.update(dict.fromkeys(SWITCHES_A_HOST_HOLDS))
         self._holds = VoiceHolds()
 
-    def become_standalone(self, motion, *, radio, drive, funscripts, mic) -> None:
-        self._hold_the_motion(motion)
+    def become_standalone(self, robot_hand, *, radio, drive, funscripts, mic) -> None:
+        self._hold_the_motion(robot_hand)
         self._switches.update({_RADIO: radio, _DRIVE: drive, _FUNSCRIPTS: funscripts,
                                _MIC: mic})
 
@@ -383,13 +376,11 @@ class VoiceRouter(QObject):
         button.setChecked(on)
 
     def _move_the_motion(self, command: AppCommand) -> None:
-        move, argument = self._motion_moves[command]
-        if not self._the_motion_answers(command, move):
-            return
-        move() if argument is None else move(argument)
+        if self._the_motion_answers(command):
+            self._robot_hand.press(_MOTION[command])
 
-    def _the_motion_answers(self, command: AppCommand | BarSetting, move) -> bool:
-        if move is None:
+    def _the_motion_answers(self, command: AppCommand | BarSetting) -> bool:
+        if self._robot_hand is None:
             self._say_the_motion_is_the_sessions()
             return False
         if sets_the_osr2s_speed(command) and not self._the_robot_hand_drives():
@@ -406,10 +397,8 @@ class VoiceRouter(QObject):
         self._slideshows.note_voice_command("the motion is the session's here", kind=WARNING)
 
     def _set_motion_bar(self, setting: BarSetting) -> None:
-        set_the_bar = self._bar_setters[setting.bar]
-        if not self._the_motion_answers(setting, set_the_bar):
-            return
-        set_the_bar(setting.value)
+        if self._the_motion_answers(setting):
+            self._robot_hand.press(f"robot_hand_{_BARS[setting.bar]}_{setting.value}")
 
     def _run_in_gallery(self, command: AppCommand, said_at: float | None = None) -> None:
         if command in (AppCommand.LOCK, AppCommand.UNLOCK):

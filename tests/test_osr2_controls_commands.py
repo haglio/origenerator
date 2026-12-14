@@ -4,41 +4,30 @@ import pytest
 from funestra import drive_layout
 from funestra.main_hud import OSR2_CONTROL_BUTTONS
 from funestra.osr2_visualizer import CONTROL_TIPS, track_command
+from funestra.robot_hand_presses import genau_line
 
 from origenerator.osr2_controls_commands import (
-    ROBOT_HAND,
     geometry_press,
     geometry_spoken_to,
-    level_asked_for,
     max_intensity_asked_for,
     spelled_for,
 )
 
 GEOMETRIES = ("portrait", "landscape")
+ROBOT_HAND = "robot_hand_"
 
 
 @pytest.mark.parametrize("axis", [drive_layout.AMPLITUDE, drive_layout.CENTER,
                                   drive_layout.SPEED])
-def test_a_level_press_is_read_back_as_the_axis_and_level_it_set(axis):
-    assert level_asked_for(f"{ROBOT_HAND}{axis}_57") == (axis, 57)
-
-
-def test_the_level_a_band_posts_is_one_this_side_reads():
-    track = drive_layout.tracks(0, 0, 50)[0]
+def test_the_level_a_band_posts_is_a_line_genau_answers(axis):
+    track = next(track for track in drive_layout.tracks(0, 0, 50) if track.axis == axis)
     posted = track_command(track, track.rect[0] + 1, track.rect[1] + 1)
-    assert level_asked_for(posted) is not None
+    assert genau_line(posted) is not None
 
 
-def test_every_verb_the_readout_names_is_spelled_the_way_this_side_expects():
+def test_every_verb_the_readout_names_is_spelled_as_a_robot_hand_press():
     assert all(verb.startswith(ROBOT_HAND) for verb in CONTROL_TIPS)
     assert any(verb.startswith(ROBOT_HAND) for verb in OSR2_CONTROL_BUTTONS.values())
-
-
-def test_a_press_that_is_not_a_level_is_left_for_the_rest_of_the_router():
-    assert level_asked_for(f"{ROBOT_HAND}speed_up") is None
-    assert level_asked_for(f"{ROBOT_HAND}amp_") is None
-    assert level_asked_for("main_lock") is None
-    assert level_asked_for("") is None
 
 
 def test_the_max_intensity_a_slider_posts_is_read_back_as_the_level_it_set():

@@ -4,14 +4,12 @@ import logging
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from functools import partial
 
 from funestra.dashboard import ALREADY_DONE
 from funestra.funestra_verbs import (
     LOCK_PRESSED,
-    SET_MAX_INTENSITY,
-    SET_TCODE_ENABLED,
     SHOW,
     SPEED_DOWN,
     SPEED_UP,
@@ -25,7 +23,7 @@ from funestra.hud_place import WORN, HudPlace
 from funestra.hud_placement import HudCorner
 from funestra.messages import MessageReader
 from funestra.modes import MainMode
-from funestra.osr2_visualizer import DriveHud, DrivePublisher, HeardDrive
+from funestra.osr2_turns import ScriptedStatus, scripted_fields
 from funestra.pointer import OMNIPAUSE_TOGGLE
 from funestra.program.asks import FOCUSED, KEY
 from funestra.said_to_either_app import KINO, SAVE_FLICK
@@ -48,6 +46,7 @@ from origenerator.gui.key_meaning import (
 )
 from origenerator.gui.motion_hud import apply_motion
 from origenerator.gui.on_a_sessions_funestra import HudOnFile
+from origenerator.gui.osr2_driving import Osr2Seat
 from origenerator.gui.request_notes import RequestNotes
 from origenerator.gui.slideshow_hud import (
     COLLAPSES,
@@ -73,7 +72,7 @@ _ANSWERED_AS_SAID = frozenset({"prev_fix", "next_fix", "cycle_version", "cycle_v
 
 @dataclass(frozen=True)
 class OwnWiring:
-    motion: object = None
+    robot_hand: object = None
     radio: object = None
     volume: VolumeHud | None = None
     clock: Callable[[], float] = time.monotonic
@@ -99,40 +98,16 @@ def device_rect_of(screen) -> Rect:
     return Rect(area.x(), area.y(), round(area.width() * scale), round(area.height() * scale))
 
 
-class _ReadoutOfTheFunestra:
-    def __init__(self, program, clock: Callable[[], float]) -> None:
-        self._off_the_loop = program.off_the_loop()
-        self._clock = clock
-        self._hands = DrivePublisher(program.robot_hands_drive_file, publish=self._off_the_loop.publish)
-        self._heard = HeardDrive(program.osr2_readout_file, self._off_the_loop.follow)
-
-    def given(self, hand: DriveHud) -> DriveHud:
-        self._hands.publish(hand, self._clock())
-        return self._heard.latest() or hand
-
-    def close(self) -> None:
-        self._off_the_loop.close()
-
-
 class PlayerOnItsOwnFunestra:
-    def __init__(self, *, send: Callable[[str], object],
-                 readout: Callable[[DriveHud], DriveHud]) -> None:
-        self._send = send
-        self.readout = readout
+    def __init__(self) -> None:
         self.playhead = None
-        self.script_drives = False
+        self.status = ScriptedStatus()
 
     def heard(self, fields: dict) -> None:
-        self.script_drives = fields.get("funscript_driving") == "1"
+        self.status = ScriptedStatus(**asdict(parse_status(fields)), **scripted_fields(fields))
 
     def position(self) -> int:
         return self.playhead.position()
-
-    def let_the_script_drive(self, drives: bool) -> None:
-        self._send(f"{SET_TCODE_ENABLED} {int(drives)}")
-
-    def set_max_intensity(self, level: int) -> None:
-        self._send(f"{SET_MAX_INTENSITY} {level}")
 
 
 class _FollowedChannel(QObject):
@@ -173,7 +148,7 @@ class OnItsOwnFunestra(QObject):
         self.window = 0
         self._mode = MainMode.KINO
         self._actions = actions
-        self._motion = wiring.motion
+        self._robot_hand = wiring.robot_hand
         self._clock = wiring.clock
         self._hud_geometry = geometry
         self._place = HudPlace()
@@ -185,8 +160,7 @@ class OnItsOwnFunestra(QObject):
         self.over_the_funestra = _WhereTheFunestraIs()
         self.queue_foot = QueueFoot(actions, beside=lambda: self.over_the_funestra)
         self._hud = HudOnFile(program.channel.hud_file, geometry, self.queue_foot)
-        self._readout = _ReadoutOfTheFunestra(program, wiring.clock)
-        self._player = PlayerOnItsOwnFunestra(send=program.channel.send, readout=self._readout.given)
+        self._player = PlayerOnItsOwnFunestra()
         self.channel = _FollowedChannel(program.channel, self, genau)
         self.channel.heard.connect(self._heard_from_the_funestra)
         self._funestras_own = MessageReader(program.funestras_messages_file)
@@ -264,6 +238,12 @@ class OnItsOwnFunestra(QObject):
     def player(self) -> PlayerOnItsOwnFunestra | None:
         return self._player if self.plays_the_slideshow else None
 
+    def osr2_seat(self) -> Osr2Seat:
+        program = self._program
+        return Osr2Seat(command_file=program.channel.command_file, genau=program.genau,
+                        readout=program.osr2_readout_file,
+                        kino_shows=self._mode is MainMode.KINO, status=self._player.status)
+
     def show_kino(self) -> None:
         self._show(MainMode.KINO)
 
@@ -296,7 +276,7 @@ class OnItsOwnFunestra(QObject):
         genau_shows = self._mode is MainMode.GENAU
         self._program.set_paused(self._paused or genau_shows)
         if self._genau is not None:
-            self._genau.set_paused(self._paused or not genau_shows)
+            self._genau.set_paused(self._paused)
 
     def hud_changed(self) -> None:
         if self._slideshow is None or not self._up or not self._hud_geometry:
@@ -307,7 +287,7 @@ class OnItsOwnFunestra(QObject):
             return
         self._hud.publish(
             self._slideshow,
-            HudPlacement(hosted=False, drives_the_osr2=self._motion is not None), **placed)
+            HudPlacement(hosted=False, drives_the_osr2=self._robot_hand is not None), **placed)
 
     def asked(self, line: str, at: float) -> None:
         if not self._up:
@@ -390,10 +370,9 @@ class OnItsOwnFunestra(QObject):
             self._hear_genau(genaus)
         if not fields:
             return
-        script_drove = self._player.script_drives
         self._player.heard(fields)
-        if self._player.script_drives != script_drove and self._slideshow is not None:
-            self._slideshow.script_turn_changed.emit()
+        if self._slideshow is not None:
+            self._slideshow.osr2_turn_heard.emit()
         if fields.get("window"):
             self.window = int(fields["window"])
             self._note.stay_above(self.window)
@@ -407,7 +386,6 @@ class OnItsOwnFunestra(QObject):
 
     def _hear_genau(self, fields: dict) -> None:
         genau_shows = self._mode is MainMode.GENAU
-        self._genau.follow_the_speed()
         if self._genau.heard_from(fields) and genau_shows:
             self.hud_changed()
 
@@ -571,7 +549,7 @@ class OnItsOwnFunestra(QObject):
             self.flash(message)
 
     def _motions(self, action: str) -> bool:
-        return apply_motion(self._motion, action,
+        return apply_motion(self._robot_hand, action,
                             robot_hand_drives=self._actions.robot_hand_drives,
                             playback_speed=self.step_the_playback_speed)
 
@@ -597,11 +575,8 @@ class OnItsOwnFunestra(QObject):
         self.over_the_funestra.deleteLater()
         if self._tuner is not None:
             self._tuner.close()
-        if self._genau is not None:
-            self._genau.close()
         if self._asks is not None:
             self._asks.stop()
         self._hud.blank()
-        self._readout.close()
         self._program.end()
         self._slideshow.deleteLater()

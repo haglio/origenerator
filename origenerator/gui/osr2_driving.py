@@ -1,49 +1,82 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
 
-from funestra.osr2_visualizer import DRIVEN_BY_ROBOT_HAND, DriveHud
-from PySide6.QtCore import QObject
+from app_support.broker_state import NO_BROKER
+from app_support.osr2_device import Osr2Mode
+from funestra.file_channel import append_command
+from funestra.funestra_verbs import SET_MAX_INTENSITY
+from funestra.funscripts_verb import SET_FUNSCRIPTS_ON
+from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED
+from funestra.osr2_turns import DeviceArbiter, ScriptedStatus
+from funestra.osr2_visualizer import DRIVEN_BY_FUNSCRIPT, DRIVEN_BY_ROBOT_HAND
+from funestra.program.genau_launch import GenauLaunch
+from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QApplication
 
+from origenerator import osr2, osr2_beat_here
 from origenerator.gui import omnipause
 from origenerator.gui.osr2_control import Osr2Control
-from origenerator.osr2_beat_here import let_go_of_the_beat
-from origenerator.osr2_motion_driver import Osr2MotionDriver
-from origenerator.script_on_the_funestra import ScriptOnTheFunestra
+from origenerator.gui.robot_hand_on_genau import RobotHandOnGenau
+
+
+@dataclass(frozen=True)
+class Osr2Seat:
+    command_file: Path
+    genau: GenauLaunch
+    readout: Path
+    kino_shows: bool
+    status: ScriptedStatus
+
+
+class _TheBroker:
+    def __init__(self, news: Callable[[], None]) -> None:
+        self._hearing = osr2.listen_to_the_broker(news)
+
+    def device_on(self) -> bool:
+        return (self._hearing.latest or NO_BROKER).mode is not Osr2Mode.OFF
+
+
+def _let_go_of_the_beat() -> None:
+    osr2_beat_here.let_go_of_the_beat()
 
 
 class Osr2Driving(QObject):
+    _the_broker_spoke = Signal()
+
     def __init__(self, slideshow_in_front: Callable[[], object], *, hosted: bool,
-                 motion: Osr2MotionDriver | None = None, waits_for_the_window: bool = False,
-                 parent=None) -> None:
+                 robot_hand: RobotHandOnGenau | None = None, device_on: Callable[[], bool] | None = None,
+                 waits_for_the_window: bool = False, parent=None) -> None:
         super().__init__(parent)
         self._slideshow_in_front = slideshow_in_front
         self._waits_for_the_window = waits_for_the_window
-        self.motion = None if hosted else (
-            motion if motion is not None else Osr2MotionDriver(parent=self))
-        self.driver = ScriptOnTheFunestra() if self.motion is not None else None
-        for device in self._device():
-            omnipause.holds(device)
-        self.control = Osr2Control(self.motion, script=self.driver, parent=self)
+        self.robot_hand = None if hosted else (robot_hand or RobotHandOnGenau())
+        self._kept = self.robot_hand
+        self.control = Osr2Control(can_drive=self.robot_hand is not None, source=self._source,
+                                   parent=self)
         self.control.changed.connect(self.reconcile)
-        self._kept = (self.motion, self.driver)
+        self._device_on = device_on
+        if device_on is None and self.robot_hand is not None:
+            self._the_broker_spoke.connect(self.reconcile)
+            self._device_on = _TheBroker(self._the_broker_spoke.emit).device_on
+        self._frozen = omnipause.frozen()
+        self._arbiter: DeviceArbiter[Path] | None = None
+        self._seat: Osr2Seat | None = None
+        self._told_max: int | None = None
+        self._told_funscripts = True
         self._left_in = None
-        self._driving = None
-        self._reconciling = False
-        self._stop_when_the_app_quits()
+        self._last_source: str | None = None
+        if self.robot_hand is not None:
+            omnipause.holds(self)
+        if app := QApplication.instance():
+            app.aboutToQuit.connect(_let_go_of_the_beat)
 
-    def _device(self) -> tuple:
-        return (self.motion, self.driver) if self.motion is not None else ()
-
-    def _stop_when_the_app_quits(self) -> None:
-        app = QApplication.instance()
-        if app is None:
-            return
-        if self.driver is not None:
-            app.aboutToQuit.connect(self.driver.stop)
-            app.aboutToQuit.connect(self.motion.stop)
-        app.aboutToQuit.connect(let_go_of_the_beat)
+    def set_frozen(self, frozen: bool) -> None:
+        if frozen != self._frozen:
+            self._frozen = frozen
+            self.reconcile()
 
     def toggle(self) -> None:
         self.control.setChecked(not self.control.isChecked())
@@ -51,51 +84,61 @@ class Osr2Driving(QObject):
     def robot_hand_drives(self) -> bool:
         return self.control.source() == DRIVEN_BY_ROBOT_HAND
 
-    def readout(self, hand: DriveHud) -> DriveHud:
-        in_front = self._slideshow_in_front()
-        if in_front is None or not self.control.funscripts_on:
-            return hand
-        return in_front.osr2_readout(hand)
+    def _source(self) -> str | None:
+        seat = self._seat
+        if seat is None or self.control.state() != OSR2_DRIVING or self._waits_for_the_window:
+            return None
+        if seat.kino_shows and seat.status.funscript_driving:
+            return DRIVEN_BY_FUNSCRIPT
+        return DRIVEN_BY_ROBOT_HAND
 
     def reconcile(self) -> None:
-        if self.driver is None or self._reconciling:
+        if self.robot_hand is None:
             return
-        self._reconciling = True
-        try:
-            held = self.motion.held is not None
-            engaged = self.control.engaged() and not self._waits_for_the_window
-            in_front = self._slideshow_in_front()
-            target = (in_front.osr2_drive_target()
-                      if in_front is not None and engaged and not held
-                      and self.control.funscripts_on
-                      else None)
-            wants_motion = engaged and target is None
-            if not wants_motion and self.motion.active:
-                self._end(self.motion, succeeded=target is not None)
-            self._drive(target, succeeded=wants_motion and not held)
-            if wants_motion and not self.motion.active:
-                self.motion.start()
-            self.control.settled.emit()
-        finally:
-            self._reconciling = False
-
-    @staticmethod
-    def _end(sender: ScriptOnTheFunestra | Osr2MotionDriver, *, succeeded: bool) -> None:
-        if succeeded:
-            sender.hand_over()
+        in_front = self._slideshow_in_front()
+        seat = None if in_front is None else in_front.osr2_seat()
+        if seat is None:
+            self._let_go_of_the_seat()
         else:
-            sender.stop()
+            self._sit(seat)
+        if self._source() != self._last_source:
+            self._last_source = self._source()
+            self.control.settled.emit()
 
-    def _drive(self, target, *, succeeded: bool) -> None:
-        if target is None:
-            if self._driving is not None:
-                self._end(self.driver, succeeded=succeeded)
-                self._driving = None
+    def _let_go_of_the_seat(self) -> None:
+        if self._seat is not None:
+            self.robot_hand.follow(None)
+        self._seat = self._arbiter = None
+
+    def _sit(self, seat: Osr2Seat) -> None:
+        if self._seat is None or seat.command_file != self._seat.command_file:
+            self._arbiter = DeviceArbiter(
+                holders={seat.command_file: seat.command_file}, main=seat.command_file,
+                scripted_status=lambda _holder: self._seat.status,
+                genau_cmd_file=seat.genau.command, device_on=self._device_on)
+            self.robot_hand.follow(seat.genau, seat.readout)
+            self._told_max = None
+            self._told_funscripts = True
+        self._seat = seat
+        self._tell_the_max_intensity(seat)
+        self._tell_whether_funscripts_play(seat)
+        engaged = self.control.engaged() and not self._waits_for_the_window
+        self._arbiter.sync(kino_shows=seat.kino_shows, paused=self._frozen,
+                           control=self.control.state() if engaged else OSR2_PARKED)
+
+    def _tell_the_max_intensity(self, seat: Osr2Seat) -> None:
+        level = self.control.max_intensity
+        if level == self._told_max:
             return
-        video_path, player, actions = target
-        if self._driving != (video_path, player):
-            self.driver.start(player, actions)
-            self._driving = (video_path, player)
+        for command_file in (seat.genau.command, seat.command_file):
+            append_command(command_file, f"{SET_MAX_INTENSITY} {level}")
+        self._told_max = level
+
+    def _tell_whether_funscripts_play(self, seat: Osr2Seat) -> None:
+        on = self.control.funscripts_on
+        if on != self._told_funscripts:
+            append_command(seat.command_file, f"{SET_FUNSCRIPTS_ON} {int(on)}")
+            self._told_funscripts = on
 
     def the_window_is_up(self) -> None:
         if self._waits_for_the_window:
@@ -103,17 +146,16 @@ class Osr2Driving(QObject):
             self.reconcile()
 
     def let_go_for_a_session(self) -> None:
-        self.control.drive_with(None, None)
-        if self.motion is not None:
-            self.motion.stop()
+        self.control.drive_with(False)
 
     def leave_the_device_to_the_session(self) -> None:
-        self._kept = (self.motion, self.driver)
-        self.motion = self.driver = None
+        self._kept = self.robot_hand
+        self._let_go_of_the_seat()
+        self.robot_hand = None
 
     def take_the_device_back(self) -> None:
-        self.motion, self.driver = self._kept
-        self.control.drive_with(self.motion, self.driver)
+        self.robot_hand = self._kept
+        self.control.drive_with(self.robot_hand is not None)
 
     def state(self):
         if not self.control.isEnabled():
@@ -139,8 +181,8 @@ class Osr2Driving(QObject):
             self.control.set_funscripts_on(saved)
 
     def motion_settings(self) -> dict | None:
-        return None if self.motion is None else self.motion.settings()
+        return None if self.robot_hand is None else self.robot_hand.saved()
 
     def set_motion_settings(self, saved) -> None:
-        if self.motion is not None:
-            self.motion.take_settings(saved)
+        if self.robot_hand is not None:
+            self.robot_hand.take_saved(saved)

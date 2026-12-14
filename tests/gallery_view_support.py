@@ -9,11 +9,9 @@ from PIL import Image
 from PIL import Image as _Image
 from PySide6.QtCore import (
     QEvent,
-    QObject,
     QPoint,
     QRect,
     Qt,
-    Signal,
 )
 from PySide6.QtGui import (
     QImage,
@@ -46,16 +44,17 @@ from origenerator.gui.folder_tree import _action_rects
 from origenerator.gui.gallery_view import _GROUP_ROLE, GalleryView, Shared
 from origenerator.gui.inflight_tile import InFlightTile
 from origenerator.gui.new_tile import NewTile
+from origenerator.gui.robot_hand_on_genau import RobotHandOnGenau
 from origenerator.item_actions import ItemActions
 from origenerator.item_geometry import UNMEASURABLE_GEOMETRY, base_of, geometry_key
 from origenerator.media import MediaType
-from origenerator.motion_engine import Motion
 from origenerator.prompt_edit import work_out
 from origenerator.trash import Trash
 from origenerator.voice.slideshow_commands import SlideshowCommand
 from origenerator.workflows import WORKFLOW_REGISTRY, grouped_by_item_type, offered_workflows
 from tests import gestures
 from tests.comfyui_folders import SUITE_FOLDERS
+from tests.osr2_seat_support import NO_SCRIPT, SeatedSlideshow
 from tests.places_support import places_in
 from tests.qt_exec import faking_exec
 from tests.real_db import database_of, keep_on_disk, keep_rows_on_disk
@@ -755,8 +754,8 @@ def _double_click_slideshow(view, qtbot, *, media=("shown.png", "image"), target
     return slideshow
 
 
-def _aim_slideshow(view, slideshow, target):
-    slideshow.osr2_drive_target = lambda: target
+def _aim_slideshow(view, slideshow, seated):
+    slideshow.osr2_seat = seated.osr2_seat
     view.osr2.reconcile()
 
 
@@ -793,86 +792,24 @@ class _FakeRadio:
         self.frozen = frozen
 
 
-class _SignalMotion(QObject):
-    active_changed = Signal(bool)
+def _with_the_robot_hand(**shared) -> Shared:
+    return Shared(robot_hand=RobotHandOnGenau(), device_on=lambda: True, **shared)
 
-    def __init__(self):
-        super().__init__()
-        self.active = False
-        self.calls = []
-        self.state = Motion()
-        self.held = None
-        self.frozen = False
-        self.parked_by_the_pause = False
 
-    def set_frozen(self, frozen):
-        self.frozen = frozen
+def _in_front_of(view, folder, *, status=NO_SCRIPT):
+    front = SeatedSlideshow(folder, status=status)
+    view.osr2._slideshow_in_front = lambda: view._slideshow_in_front() or front
+    return front
 
-    def hold(self, control):
-        self.held = control
-        self.calls.append(("hold", control))
 
-    def release(self):
-        self.held = None
-        self.calls.append(("release",))
-
-    def set_max_intensity(self, level):
-        self.state.state.max_intensity = level
-
-    def toggle(self):
-        self.active = not self.active
-        self.calls.append(("toggle", self.active))
-        self.active_changed.emit(self.active)
-        return self.active
-
-    def start(self):
-        was_active = self.active
-        self.active = True
-        self.calls.append(("start",))
-        if not was_active:
-            self.active_changed.emit(True)
-
-    def stop(self):
-        was_active = self.active
-        self.active = False
-        self.calls.append(("stop",))
-        if was_active:
-            self.active_changed.emit(False)
-
-    def hand_over(self):
-        was_active = self.active
-        self.active = False
-        self.calls.append(("hand_over",))
-        if was_active:
-            self.active_changed.emit(False)
-
-    def adjust_speed(self, delta):
-        self.calls.append(("speed", delta))
-
-    def adjust_amplitude(self, delta):
-        self.calls.append(("amplitude", delta))
-
-    def adjust_center(self, delta):
-        self.calls.append(("center", delta))
-
-    def toggle_learned(self):
-        self.calls.append("learned")
-
-    def set_learned(self, on):
-        self.calls.append(("learned", on))
-
-    def cycle_shape(self, step=1):
-        self.calls.append(("shape", step))
-
-    def set_speed(self, value):
-        self.calls.append(("set_speed", value))
-
-    def set_amplitude(self, value):
-        self.calls.append(("set_amplitude", value))
-
-    def set_center(self, value):
-        self.calls.append(("set_center", value))
-
+def _osr2_view(qtbot, folder, *, status=NO_SCRIPT, rows=None, **shared):
+    view = GalleryView(database_of(rows if rows is not None else [_image("i1", "a cat", 50, 1)]),
+                       client=ComfyUIClient(folders=SUITE_FOLDERS),
+                       shared=_with_the_robot_hand(**shared))
+    qtbot.addWidget(view)
+    front = _in_front_of(view, folder, status=status)
+    view.osr2.reconcile()
+    return view, front
 
 
 def _a_slideshow_standing_on_its_own(qtbot, monkeypatch, **gallery):

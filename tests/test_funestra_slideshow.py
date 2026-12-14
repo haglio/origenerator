@@ -190,8 +190,9 @@ def _public(cls) -> set[str]:
             if not name.startswith("_") and not name.endswith("Event") and name != "staticMetaObject"}
 
 
-def test_what_shows_a_slideshow_and_the_slideshow_share_only_the_presses_on_the_job_queue():
-    assert _public(OnItsOwnFunestra) & _public(FunestraSlideshow) == {"press_the_queue"}
+def test_what_shows_a_slideshow_and_the_slideshow_share_only_the_queue_and_the_osr2_seat():
+    assert _public(OnItsOwnFunestra) & _public(FunestraSlideshow) == {"press_the_queue",
+                                                                       "osr2_seat"}
 
 
 def _probes_in(relative_path: str) -> list[str]:
@@ -422,7 +423,7 @@ def test_the_osr2_follows_nothing_on_a_session_s_funestra(qtbot, tmp_path):
     video, _script = _a_scripted_video(tmp_path)
     slideshow = _slideshow(qtbot, tmp_path, items=[(video, "video", "id-1")])
 
-    assert slideshow.osr2_drive_target() is None, (
+    assert slideshow.osr2_seat() is None, (
         "on a session's Funestra the OSR2 is the Main Funestra's, so this app's switch drives nothing")
 
 

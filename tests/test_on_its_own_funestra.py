@@ -6,20 +6,11 @@ from pathlib import Path
 from typing import NamedTuple
 
 import pytest
-from app_support.funscript import read_actions
 from app_support.threading_utils import wait_until
-from funestra.drive_layout import TRACE_SAMPLES
 from funestra.hud_placement import HudCorner
 from funestra.hud_title import LATEST_LABEL
 from funestra.messages import MessageWriter
 from funestra.modes import MainMode, MessageLevel
-from funestra.off_the_loop import AtOnce
-from funestra.osr2_visualizer import (
-    DRIVEN_BY_FUNSCRIPT,
-    DRIVEN_BY_ROBOT_HAND,
-    DriveHud,
-    drive_text,
-)
 from funestra.said_to_either_app import SAVE_FLICK
 from funestra.satellite_hud import parse_hud
 from funestra.session_quit import SESSION_QUIT
@@ -40,7 +31,6 @@ from shared_ui.message_shape import (
 from shared_ui.message_window import MessageWindow
 from shared_ui.testing import appending_to
 
-from origenerator import script_on_the_funestra
 from origenerator.gui import on_its_own_funestra
 from origenerator.gui.funestra_slideshow import Playing
 from origenerator.gui.hud_nav_map import NavMapNeighbors, NavMapRow
@@ -48,12 +38,10 @@ from origenerator.gui.inflight import InFlightItem, RunReading
 from origenerator.gui.on_its_own_funestra import HudWear, PlayerOnItsOwnFunestra
 from origenerator.gui.slideshow_clip_seconds import SlideshowClipSeconds
 from origenerator.gui.slideshow_wiring import HudFacts, SlideshowActions
-from origenerator.script_on_the_funestra import DriveScripts
 from origenerator.slideshow import LIVE, Slide, SlideshowFilters, in_order
-from tests.funscript_files import back_and_forth_actions, script_a_video
+from tests.funscript_files import script_a_video
 from tests.library_items import item_place
 from tests.marked_words import words
-from tests.motion_doubles import FakeMotion
 from tests.own_funestra_support import VIEWPORT, EachTime
 from tests.own_funestra_support import standalone as _standalone
 from tests.slideshow_hud_support import (
@@ -88,6 +76,15 @@ class _Clock:
 
     def __call__(self):
         return self.now
+
+
+class _RobotHand:
+    def __init__(self):
+        self.pressed = []
+
+    def press(self, action):
+        self.pressed.append(action)
+        return True
 
 
 def _view(qtbot, items=_ITEMS, **kw):
@@ -477,15 +474,14 @@ def test_culling_releases_the_lock(qtbot):
 
 
 def test_space_does_nothing_as_in_fun_time(qtbot):
-    motion = FakeMotion()
+    robot_hand = _RobotHand()
     asked = []
-    view = _view(qtbot, motion=motion, on_omnipause=lambda: asked.append(True))
-    before = list(motion.calls)
+    view = _view(qtbot, robot_hand=robot_hand, on_omnipause=lambda: asked.append(True))
 
     _press(view, Qt.Key.Key_Space)
 
     assert asked == []
-    assert motion.calls == before
+    assert robot_hand.pressed == []
     assert not view.slideshow.locked
 
 
@@ -499,9 +495,9 @@ def test_shift_esc_asks_for_the_relief_omnipause_as_fun_time_does(qtbot):
 
 
 def test_during_omnipause_only_esc_and_shift_esc_answer_as_in_fun_time(qtbot):
-    motion = FakeMotion()
+    robot_hand = _RobotHand()
     paused = []
-    view = _view(qtbot, motion=motion, on_omnipause=lambda: paused.append(True))
+    view = _view(qtbot, robot_hand=robot_hand, on_omnipause=lambda: paused.append(True))
     view.slideshow.set_paused(True)
     _press(view, Qt.Key.Key_Right)
     _press(view, Qt.Key.Key_L)
@@ -509,7 +505,7 @@ def test_during_omnipause_only_esc_and_shift_esc_answer_as_in_fun_time(qtbot):
 
     _press(view, Qt.Key.Key_Escape)
 
-    assert (paused, motion.calls, view.slideshow.locked) == ([True], [], False)
+    assert (paused, robot_hand.pressed, view.slideshow.locked) == ([True], [], False)
 
 
 def test_esc_leaves_the_slideshow_up(qtbot):
@@ -2079,9 +2075,9 @@ def test_a_run_with_no_folder_armed_behind_it_ignores_the_arrows(qtbot):
     assert _showing_a_still(view)
 
 
-def test_a_live_slideshow_drives_no_device(qtbot):
+def test_a_live_slideshow_leaves_the_osr2_to_the_robot_hand(qtbot):
     view = _following(qtbot)
-    assert view.slideshow.osr2_drive_target() is None
+    assert not view.slideshow.osr2_seat().status.funscript_driving
 
 
 def test_it_plays_audio_unlike_the_muted_inline_preview(qtbot):
@@ -2117,51 +2113,23 @@ def test_releasing_another_file_leaves_the_slideshow_alone(qtbot, tmp_path):
     assert _media_on_screen(view) == kept
 
 
-def test_osr2_drive_target_bundles_the_scripted_video(qtbot, tmp_path):
-    vid = item_place(tmp_path, "originals", "c.mp4")
-    script_a_video(vid)
-    view = _standalone([(str(vid), "video")], shuffle=lambda order: None)
+def test_the_osr2_seat_is_the_slideshows_program_and_its_genau(qtbot):
+    view = _view(qtbot, [("b.mp4", "video", "id-b")])
 
-    target = view.slideshow.osr2_drive_target()
+    seat = view.slideshow.osr2_seat()
 
-    assert target is not None
-    path, tgt_player, actions = target
-    assert path == str(vid)
-    assert tgt_player is view.player, (
-        "what the drive follows is what knows where the video on the Funestra has got to")
-    assert actions
+    assert (seat.command_file, seat.genau, seat.readout, seat.kino_shows) == (
+        view.program.channel.command_file, view.program.genau, view.program.osr2_readout_file,
+        True)
 
 
-def test_the_next_video_s_funscript_is_read_before_it_comes_on(qtbot, tmp_path, monkeypatch):
-    first, following = (item_place(tmp_path, "originals", name) for name in ("c.mp4", "d.mp4"))
-    for video in (first, following):
-        script_a_video(video)
-    read = []
+def test_the_osr2_seat_says_what_the_funestra_last_said_of_its_funscript(qtbot):
+    view = _view(qtbot, [("b.mp4", "video", "id-b")])
 
-    def reading(path):
-        read.append(path.name)
-        return read_actions(path)
+    view.shown._heard_from_the_funestra(
+        {"position_ms": "0", "has_funscript": "1", "funscript_resting": "0"}, {})
 
-    monkeypatch.setattr(script_on_the_funestra, "SCRIPTS", DriveScripts(read=reading, now_ns=lambda: 2**62))
-    view = _standalone([(str(first), "video"), (str(following), "video")],
-                       shuffle=lambda order: None)
-
-    view.slideshow.osr2_drive_target()
-    view.slideshow.osr2_drive_target()
-
-    assert read == ["c.funscript", "d.funscript"], (
-        "the video on the Funestra is read once, and the one after it is read before it comes on,"
-        " so neither is read on the window's thread at the moment it starts")
-
-
-def test_osr2_drive_target_is_none_for_an_image(qtbot, tmp_path):
-    view = _view(qtbot, [(_png(tmp_path / "p.png"), "image")])
-    assert view.slideshow.osr2_drive_target() is None
-
-
-def test_osr2_drive_target_is_none_for_an_unscripted_video(qtbot, tmp_path):
-    view = _view(qtbot, [(str(tmp_path / "c.mp4"), "video")])
-    assert view.slideshow.osr2_drive_target() is None
+    assert view.slideshow.osr2_seat().status.funscript_driving
 
 
 def test_the_video_on_screen_is_named_by_the_run_it_came_from(qtbot):
@@ -3176,66 +3144,6 @@ def test_the_volume_it_was_opened_at_is_no_move_of_his_to_tell_the_gallery(qtbot
     assert moved == []
 
 
-def _a_scripted_video_with_its_hud_up(qtbot, tmp_path, **how):
-    video = item_place(tmp_path, "originals", "c.mp4")
-    script_a_video(video, back_and_forth_actions(60.0, hz=0.9))
-    return _view(qtbot, [(str(video), "video")], geometry="portrait", motion=FakeMotion(), **how)
-
-
-def _readout_at(view, position_ms: float, hand: DriveHud) -> DriveHud:
-    view.player.readout(hand)
-    _engine(view).position_ms = position_ms
-    view._clock.now += 0.1
-    view.slideshow.tick()
-    view.shown.hud_changed()
-    view.tick_the_funestra()
-    return view.player.readout(hand)
-
-
-_HAND = DriveHud(speed=40, amplitude=60, center=50, position=4000, driven=DRIVEN_BY_ROBOT_HAND,
-                 let_go=0.4, waveform=(0.4,) * TRACE_SAMPLES, edge=0.4)
-
-
-def test_core_draws_the_readout_the_funestra_works_out_and_none_of_its_own(qtbot, tmp_path):
-    view = _a_scripted_video_with_its_hud_up(qtbot, tmp_path)
-
-    _readout_at(view, 1234.0, _HAND)
-    readout = view.slideshow.osr2_readout(_HAND)
-
-    assert drive_text(readout) == view.program.osr2_readout_file.read_text(encoding="utf-8")
-    assert (readout.driven, readout.speed) == (DRIVEN_BY_FUNSCRIPT, _HAND.speed)
-
-
-def test_the_peaks_of_the_funscripts_line_keep_their_heights_as_the_video_plays(qtbot, tmp_path):
-    view = _a_scripted_video_with_its_hud_up(qtbot, tmp_path)
-    readouts = [_readout_at(view, 5000.0 + at, _HAND) for at in range(0, 700, 37)]
-
-    heights_at_either_end = {*readouts[0].waveform, *readouts[-1].waveform}
-    for readout in readouts:
-        assert set(readout.waveform[10:-10]) <= heights_at_either_end
-
-
-def test_the_robot_hands_own_readout_shows_until_the_funestra_has_one(qtbot, tmp_path):
-    view = _a_scripted_video_with_its_hud_up(qtbot, tmp_path)
-
-    assert view.player.readout(_HAND) == _HAND
-
-
-def test_a_funestra_that_has_gone_is_listened_to_no_longer(qtbot, tmp_path):
-    class Listening(AtOnce):
-        closed = False
-
-        def close(self):
-            self.closed = True
-
-    listening = Listening()
-    view = _a_scripted_video_with_its_hud_up(qtbot, tmp_path, off_the_loop=lambda: listening)
-
-    view.close()
-
-    assert listening.closed
-
-
 def test_the_player_says_where_the_video_has_got_to_since_the_funestra_last_said(qtbot):
     clock = _Clock()
     view = _view(qtbot, [("b.mp4", "video", "id-b")], clock=clock)
@@ -3248,44 +3156,26 @@ def test_the_player_says_where_the_video_has_got_to_since_the_funestra_last_said
     assert view.slideshow.playhead.position() == 12445
 
 
-def test_the_drive_is_told_the_funestra_drives_the_osr2_from_its_videos_funscript(qtbot):
-    view = _view(qtbot, [("b.mp4", "video", "id-b")])
-
-    view.player.let_the_script_drive(True)
-    view.player.let_the_script_drive(False)
-
-    assert view.program.sent[-2:] == ["SET_TCODE_ENABLED 1", "SET_TCODE_ENABLED 0"]
-
-
-def test_the_drive_is_told_the_funestra_holds_the_scripts_depth_to_the_max_intensity(qtbot):
-    view = _view(qtbot, [("b.mp4", "video", "id-b")])
-
-    view.player.set_max_intensity(60)
-
-    assert view.program.sent[-1] == "SET_MAX_INTENSITY 60"
-
-
 @pytest.mark.parametrize(("said", "drives"), [("1", True), ("0", False)])
-def test_the_script_has_the_osr2_while_the_funestra_says_one_is_driving(said, drives):
-    player = PlayerOnItsOwnFunestra(send=lambda _verb: True, readout=lambda hand: hand)
+def test_the_script_has_the_osr2_while_the_funestra_says_its_funscript_drives(said, drives):
+    player = PlayerOnItsOwnFunestra()
 
-    player.heard({"position_ms": "0", "has_funscript": "1", "funscript_resting": "0",
-                  "funscript_driving": said})
+    player.heard({"position_ms": "0", "has_funscript": "1", "funscript_driving": said})
 
-    assert player.script_drives is drives
+    assert player.status.funscript_driving is drives
 
 
-def test_the_slideshow_says_when_its_funestra_takes_the_osr2_or_gives_it_up(qtbot):
+def test_the_slideshow_tells_the_osr2_each_time_its_funestra_speaks(qtbot):
     view = _view(qtbot, [("b.mp4", "video", "id-b")])
-    turns = []
-    view.slideshow.script_turn_changed.connect(lambda: turns.append(view.player.script_drives))
-    fields = {"position_ms": "0", "funscript_driving": "1"}
+    heard = []
+    view.slideshow.osr2_turn_heard.connect(lambda: heard.append(True))
+    fields = {"position_ms": "0", "has_funscript": "1", "funscript_driving": "1"}
 
-    view.shown._heard_from_the_funestra(fields, {})
     view.shown._heard_from_the_funestra(fields, {})
     view.shown._heard_from_the_funestra({**fields, "funscript_driving": "0"}, {})
 
-    assert turns == [True, False]
+    assert heard == [True, True], (
+        "the OSR2 tells nobody anything twice, so the slideshow need not judge what changed")
 
 
 def test_a_paused_video_stays_where_the_funestra_last_said(qtbot):

@@ -8,14 +8,15 @@ from PySide6.QtWidgets import QWidget
 from origenerator.evolver_export import EvolverInbox
 from origenerator.gallery_names_file import NamesFile
 from origenerator.gui.published_names import PublishedNames
+from origenerator.gui.robot_hand_on_genau import RobotHandOnGenau
 from origenerator.gui.two_screens import TwoScreens
-from origenerator.osr2_motion_driver import Osr2MotionDriver
 from origenerator.radio import OrigeneratorRadio
 
 
 @dataclass(frozen=True)
 class Shared:
-    osr2_motion: Osr2MotionDriver | None = None
+    robot_hand: RobotHandOnGenau | None = None
+    device_on: Callable[[], bool] | None = None
     radio: OrigeneratorRadio | None = None
     prompt_heights: object = None
     inbox: EvolverInbox | None = None

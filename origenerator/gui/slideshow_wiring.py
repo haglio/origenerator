@@ -117,7 +117,7 @@ class DirectorSources:
 @dataclass(frozen=True)
 class DirectorSurroundings:
     clip_seconds: object
-    motion: object
+    robot_hand: object
     osr2: object
     job_queue: object
     fun_time: object

@@ -1,27 +1,7 @@
 from __future__ import annotations
 
-from typing import NamedTuple
-
 from funestra import drive_layout
 from funestra.robot_hand import within_full_intensity
-
-ROBOT_HAND = "robot_hand_"
-
-AXES = (drive_layout.AMPLITUDE, drive_layout.CENTER, drive_layout.SPEED)
-
-
-class Level(NamedTuple):
-    axis: str
-    value: int
-
-
-def level_asked_for(action: str) -> Level | None:
-    if not action.startswith(ROBOT_HAND):
-        return None
-    axis, _, value = action.removeprefix(ROBOT_HAND).rpartition("_")
-    if axis in AXES and value.isdigit():
-        return Level(axis, int(value))
-    return None
 
 
 def max_intensity_asked_for(action: str) -> int | None:

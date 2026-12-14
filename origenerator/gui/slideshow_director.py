@@ -252,7 +252,7 @@ class SlideshowDirector:
         self._volume_left_at: VolumeHud | None = None
         self._runs_being_made: dict[str, dict] = {}
         self._clip_seconds = surroundings.clip_seconds
-        self._motion = surroundings.motion
+        self._robot_hand = surroundings.robot_hand
         self._osr2 = surroundings.osr2
         self._job_queue = surroundings.job_queue
         fun_time = self._fun_time = surroundings.fun_time
@@ -306,16 +306,16 @@ class SlideshowDirector:
             self._slideshow.close()
         self._fun_time = session
         self._genau_of_the_session = self._genau_told_through(session)
-        self._motion = None
+        self._robot_hand = None
         self._region_slideshows = dict.fromkeys(_GEOMETRIES)
         self.make_the_openings_ready()
 
-    def become_standalone(self, motion) -> None:
+    def become_standalone(self, robot_hand) -> None:
         self._taken_into_the_session = {}
         self.close_the_slideshows()
         self._fun_time = None
         self._genau_of_the_session = None
-        self._motion = motion
+        self._robot_hand = robot_hand
         self._region_slideshows = {}
 
     @property
@@ -677,7 +677,7 @@ class SlideshowDirector:
             slideshow.open_requested.connect(self._pick_where_it_played)
             slideshow.closed.connect(self._on_closed)
             slideshow.media_changed.connect(self._osr2.reconcile)
-            slideshow.script_turn_changed.connect(self._osr2.reconcile)
+            slideshow.osr2_turn_heard.connect(self._osr2.reconcile)
         return slideshow
 
     def _enhance_from_slideshow(self, prompt_id: str) -> bool:
@@ -751,7 +751,7 @@ class SlideshowDirector:
             unfavorite=partial(self._host.favorite_generation, favorite=False),
             trash=self._host.trash_generation, flip=self._flip_on_its_item,
             name_of=self._names.of, generation_of_file=self._db.generation_of_file,
-            motion=self._motion, starts_with=self._genau_left)
+            robot_hand=self._robot_hand, starts_with=self._genau_left)
 
     def _where_genau_stands(self) -> GenauLeft:
         up = self._window_up() if self._fun_time is None else None
@@ -818,10 +818,12 @@ class SlideshowDirector:
         program = self._own_funestras.take()
         asks = AsksFromTheFunestra(program.asks_file)
         self.two_screens.on_top.keep_on_top_too(program)
+        genau = StandaloneGenau(program, self._genau_sources())
+        genau.list_the_flicks()
         shown = OnItsOwnFunestra(
             program, geometry, showing.actions,
-            OwnWiring(motion=self._motion, **self._the_audio_standing_on_its_own()), asks=asks,
-            genau=StandaloneGenau(program, self._genau_sources()))
+            OwnWiring(robot_hand=self._robot_hand, **self._the_audio_standing_on_its_own()),
+            asks=asks, genau=genau)
         slideshow = FunestraSlideshow(
             Playing(items, actions=showing.actions, hud=showing.hud, versions=showing.versions,
                     **kwargs),

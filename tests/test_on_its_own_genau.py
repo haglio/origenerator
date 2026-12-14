@@ -10,10 +10,10 @@ from funestra.hud_kinds import HudKind, hud_rows
 from funestra.modes import MainMode
 from funestra.satellite_hud import parse_hud
 
+from origenerator.gui.robot_hand_on_genau import RobotHandOnGenau
 from origenerator.gui.slideshow_wiring import SlideshowActions
 from origenerator.gui.standalone_genau import GenauSources
 from tests.genau_support import FlicksLibrary, looping_row
-from tests.motion_doubles import FakeMotion
 from tests.own_funestra_support import EachTime, standalone
 
 GEOMETRY = "portrait"
@@ -48,7 +48,7 @@ def _shown(tmp_path, *, rows=("one", "two"), items=("a.mp4", "b.mp4", "c.mp4"), 
                                        flip=lambda _id, _flipped: None,
                                        name_of=lambda prompt_id: prompt_id,
                                        generation_of_file=lambda _flick: None,
-                                       motion=FakeMotion(),
+                                       robot_hand=RobotHandOnGenau(),
                                        flick_words=lambda: ("twirl", "twirls")))
     up.shown.wear_the_hud(GEOMETRY)
     up.tick_the_funestra()
@@ -175,13 +175,23 @@ def test_the_room_paused_while_genau_shows_pauses_genau_too(tmp_path):
     assert up.funestra.playback.is_paused
 
 
-def test_with_kino_showing_genau_is_held_still(tmp_path):
+def test_with_genau_showing_the_osr2_is_told_kino_is_not_showing(tmp_path):
+    up, _library, _gallery = _shown(tmp_path)
+
+    up.shown.show_genau()
+
+    assert not up.shown.osr2_seat().kino_shows
+
+
+def test_with_kino_showing_genau_plays_on_behind_it_to_drive_the_osr2(tmp_path):
     up, _library, _gallery = _shown(tmp_path)
     up.shown.show_genau()
 
     up.shown.show_kino()
 
-    assert up.program.genau.paused.read_text(encoding="utf-8") == "1"
+    assert up.program.genau.paused.read_text(encoding="utf-8") == "0", (
+        "as in Fun Time, Genau's Robot Hand drives the OSR2 under an image or a video with no "
+        "funscript, and whether a funscript has it instead is the OSR2's call")
 
 
 @pytest.mark.parametrize(("key", "verb"), [("right", "NEXT"), ("left", "PREV"),

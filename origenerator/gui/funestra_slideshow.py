@@ -36,7 +36,6 @@ from funestra.inclusion_pair import (
 )
 from funestra.loop_cycle import ACTION, LOCK, SEED
 from funestra.on_screen_history import OnScreenHistory
-from funestra.osr2_visualizer import DriveHud
 from funestra.playlist import PlaylistItem
 from funestra.status import STATUS_INTERVAL_S, parse_status
 from PySide6.QtCore import QObject, QTimer, Signal
@@ -70,7 +69,6 @@ from origenerator.gui.slideshow_wiring import SlideshowActions
 from origenerator.library_views import Version
 from origenerator.media import MediaType
 from origenerator.one_look import looking_once
-from origenerator.script_on_the_funestra import drive_target_for, read_the_script_ahead
 from origenerator.slideshow import Slide, SlideshowFilters, SlideshowState
 
 logger = logging.getLogger(__name__)
@@ -102,7 +100,7 @@ class FunestraSlideshow(QObject):
     open_requested = Signal(str)
     closed = Signal(object)
     media_changed = Signal()
-    script_turn_changed = Signal()
+    osr2_turn_heard = Signal()
 
     def __init__(self, playing: Playing, seat: Seat, hosting: Hosting = NO_HOSTING, parent=None):
         super().__init__(parent)
@@ -907,28 +905,13 @@ class FunestraSlideshow(QObject):
         self._hand_over(land=True)
         self._publish()
 
-    def osr2_drive_target(self):
-        player = self.shown.player
-        if player is None or not player.script_drives:
-            return None
-        target = drive_target_for(self._video_on_screen(), player)
-        self._read_the_next_script_ahead()
-        return target
-
-    def osr2_readout(self, hand: DriveHud) -> DriveHud:
-        player = self.shown.player
-        return hand if player is None else player.readout(hand)
+    def osr2_seat(self):
+        return self.shown.osr2_seat()
 
     @property
     def following(self):
         in_play = rotated_onto(self._set.playlist.in_play_order(), self._set.playlist.current())
         return in_play[1] if len(in_play) > 1 else None
-
-    def _read_the_next_script_ahead(self) -> None:
-        following = self.following
-        if (following is not None and not following.is_live
-                and following.media_type == MediaType.VIDEO):
-            read_the_script_ahead(str(following.path), self._off_the_window, owner=self)
 
     def video_on_screen(self) -> str | None:
         if self.shown.player is None or self._video_on_screen() is None:

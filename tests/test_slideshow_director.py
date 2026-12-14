@@ -41,6 +41,7 @@ from origenerator.generation_state import GenerationSource
 from origenerator.gui import omnipause, region_openings, slideshow_lock
 from origenerator.gui import slideshow_director as module
 from origenerator.gui.funestra_program import OwnFunestras
+from origenerator.gui.robot_hand_on_genau import RobotHandOnGenau
 from origenerator.gui.slideshow_clip_seconds import DEFAULT_S as DEFAULT_CLIP_SECONDS
 from origenerator.gui.slideshow_clip_seconds import ClipSeconds
 from origenerator.gui.slideshow_director import (
@@ -63,7 +64,6 @@ from origenerator.voice.app_commands import AppCommand
 from origenerator.voice.slideshow_commands import SlideshowCommand
 from tests.his_monitors import LANDSCAPE_MONITOR, PORTRAIT_MONITOR
 from tests.library_items import file_an_item
-from tests.motion_doubles import FakeMotion
 from tests.own_funestra_support import FakeProgram
 from tests.places_support import places_in
 from tests.real_db import database_of, on_disk
@@ -94,7 +94,7 @@ class FakeSignal:
 
 class FakeSlideshow(QObject):
     media_changed = Signal()
-    script_turn_changed = Signal()
+    osr2_turn_heard = Signal()
 
     def __init__(self, items=(), *, actions=None, clip_seconds=None, hud=None, versions=None, **kwargs):
         super().__init__()
@@ -263,8 +263,8 @@ class FakeSlideshow(QObject):
     def reset_in_place(self):
         self.retuned = "in place"
 
-    def osr2_drive_target(self):
-        return self.opened_with.get("drive_target")
+    def osr2_seat(self):
+        return self.opened_with.get("seat")
 
     def toggle_favorites_filter(self):
         self.hud_favorites_filter = not self.hud_favorites_filter
@@ -675,7 +675,7 @@ def slideshows(monkeypatch, tmp_path):
                                 "record_group_of": records.group_of,
                                 "record_loops_of": records.loops_of}
                                if records else {})),
-            DirectorSurroundings(clip_seconds=ClipSeconds(), motion=None, osr2=_NoOsr2(),
+            DirectorSurroundings(clip_seconds=ClipSeconds(), robot_hand=None, osr2=_NoOsr2(),
                                  job_queue=host, fun_time=fun_time,
                                  enhancing_of=lambda: host,
                                  own_funestras=OwnFunestras(tmp_path / "funestras",
@@ -1231,7 +1231,7 @@ def test_the_slideshow_a_session_took_over_is_put_back_on_the_first_opening_only
 def test_a_window_handed_back_before_its_regions_opened_lets_go_of_the_slideshow_it_held(slideshows):
     director, _watched = _a_slideshow_he_is_watching_when_the_session_takes_the_window_over(slideshows)
 
-    director.become_standalone(motion=None)
+    director.become_standalone(robot_hand=None)
     director.become_hosted(FakeSession())
     open_both_geometries(director)
 
@@ -1341,7 +1341,7 @@ def test_a_region_opened_for_the_next_session_comes_back_where_the_last_one_left
     open_both_geometries(director)
     _left_on_g5(director.region_slideshow(PORTRAIT))
 
-    director.become_standalone(motion=None)
+    director.become_standalone(robot_hand=None)
     director.become_hosted(FakeSession())
     open_both_geometries(director)
 
@@ -1460,16 +1460,16 @@ def test_a_director_handed_back_from_a_session_gives_up_its_regions_for_a_fullsc
     director, _host, made = slideshows(fun_time=FakeSession())
     open_both_geometries(director)
     director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
-    motion = FakeMotion()
+    robot_hand = RobotHandOnGenau()
 
-    director.become_standalone(motion)
+    director.become_standalone(robot_hand)
     director.open([("b.png", "image", "g2", None)])
 
     assert made[0].closes == 1
     assert director.region_slideshow(PORTRAIT) is None
     assert director.showing is made[-1]
     assert _placed(made[-1])[1]
-    assert made[-1].shown._motion is motion
+    assert made[-1].shown._robot_hand is robot_hand
 
 
 def test_a_landing_reaches_the_slideshow_whose_own_folder_holds_it(slideshows):
@@ -1641,7 +1641,7 @@ def _director():
         host,
         DirectorSources(db=db, jobs=FakeJobQueue(), names=ItemNames(db),
                         library=lambda: LibrarySnapshot([]), listing=host.listing),
-        DirectorSurroundings(clip_seconds=ClipSeconds(), motion=None, osr2=_NoOsr2(), job_queue=host,
+        DirectorSurroundings(clip_seconds=ClipSeconds(), robot_hand=None, osr2=_NoOsr2(), job_queue=host,
                              fun_time=None, enhancing_of=lambda: host))
 
 
@@ -3203,7 +3203,7 @@ def test_a_satellites_clip_seconds_are_still_set_in_the_next_session(slideshows)
     director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
     made[-1].worn_clip_seconds.set_seconds(9)
 
-    director.become_standalone(motion=None)
+    director.become_standalone(robot_hand=None)
     director.become_hosted(FakeSession())
     director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
 

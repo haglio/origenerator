@@ -105,7 +105,6 @@ from tests.gallery_view_support import (
     _search_for,
     _select_first_leaf,
     _selected_folder,
-    _SignalMotion,
     _single_i2v_db,
     _subs,
     _top_level,
@@ -113,6 +112,7 @@ from tests.gallery_view_support import (
     _tree_menu,
     _two_leaf_view,
     _video_workflow,
+    _with_the_robot_hand,
     _workflow_rows,
     held_off_the_window_thread,
     land,
@@ -2828,7 +2828,7 @@ def test_with_room_to_spare_the_enhance_settings_under_the_thumbnails_open_whole
 
 def test_with_room_to_spare_the_hud_opens_whole_at_the_top_left_even_at_its_widest(
         qtbot, tmp_path):
-    view = GalleryView(_enhanceable_db(tmp_path), client=_reroll_client(), shared=Shared(osr2_motion=_SignalMotion()))
+    view = GalleryView(_enhanceable_db(tmp_path), client=_reroll_client(), shared=_with_the_robot_hand())
     qtbot.addWidget(view)
     view.resize(1500, 1100)
     view.show()

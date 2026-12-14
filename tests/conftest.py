@@ -31,8 +31,6 @@ from origenerator import (
     config,
     enhance_presets,
     graphics_card,
-    osr2_motion_driver,
-    running_ahead,
     trash,
 )
 from origenerator.gui import (
@@ -314,14 +312,7 @@ def _never_start_the_comfyui_on_this_machine():
         yield
 
 
-def keep_off_the_device(setattr) -> None:
-    class _NoTicker:
-        def __init__(self, tick, interval_s, **_kw): pass
-        def start(self): pass
-        def stop(self): pass
-
-    off_the_machine.keep_off_the_device(setattr)
-    setattr(osr2_motion_driver, "TickThread", _NoTicker)
+keep_off_the_device = off_the_machine.keep_off_the_device
 
 
 def finish_every_job_on_the_tests_own_thread(setattr) -> None:
@@ -445,13 +436,6 @@ def alert_sounds(monkeypatch):
     return keep_silent(monkeypatch.setattr)
 
 
-def keep_the_run_at_its_own_priority(setattr) -> None:
-    setattr(running_ahead, "_THIS_APP", running_ahead.AheadWhilePlaying(contextlib.nullcontext))
-
-
-@pytest.fixture(autouse=True)
-def _never_raise_the_runs_priority(monkeypatch):
-    keep_the_run_at_its_own_priority(monkeypatch.setattr)
 
 
 def refuse_past_the_fallback(name):

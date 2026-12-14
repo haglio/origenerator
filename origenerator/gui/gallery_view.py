@@ -314,8 +314,8 @@ class GalleryView(QWidget):
         self._radio = shared.radio if shared.radio is not None else OrigeneratorRadio()
         omnipause.holds(self._radio)
         self.osr2 = Osr2Driving(
-            self._slideshow_in_front, hosted=fun_time is not None, motion=shared.osr2_motion,
-            waits_for_the_window=shared.device_waits_for_the_window, parent=self)
+            self._slideshow_in_front, hosted=fun_time is not None,
+            robot_hand=shared.robot_hand, device_on=shared.device_on, waits_for_the_window=shared.device_waits_for_the_window, parent=self)
         self._clip_seconds = ClipSeconds(parent=self)
         self._build_the_queue_of_runs(db, client)
         self._item_names = ItemNames(db)
@@ -348,7 +348,7 @@ class GalleryView(QWidget):
                                             library=lambda: self.library.reading, listing=self.listing,
                                             chosen_sort=self.sort_by.chosen),
             DirectorSurroundings(
-                clip_seconds=self._clip_seconds, motion=self.osr2.motion, osr2=self.osr2,
+                clip_seconds=self._clip_seconds, robot_hand=self.osr2.robot_hand, osr2=self.osr2,
                 job_queue=self.job_queue, fun_time=self._fun_time,
                 radio=self._radio, turn_the_radio_on=lambda: self.set_radio_enabled(True),
                 enhancing_of=lambda: self.enhance,
@@ -551,7 +551,7 @@ class GalleryView(QWidget):
                                starting=self._starting, jobs=self._jobs, setters=open_setters,
                                toc=self.toc, pane=self._gallery_pane, enhance=self.enhance,
                                combine=self.combine),
-            parent=self, motion=self.osr2.motion)
+            parent=self, robot_hand=self.osr2.robot_hand)
         self._gallery_pane.selection_changed.connect(self._note_picks_for_the_voice)
 
     def _note_picks_for_the_voice(self) -> None:
@@ -561,7 +561,7 @@ class GalleryView(QWidget):
         if key == Qt.Key.Key_Space:
             self.slideshows.set_the_room_paused(True)
             return True
-        if not apply_motion_key(self.osr2.motion, key,
+        if not apply_motion_key(self.osr2.robot_hand, key,
                                 robot_hand_drives=self.osr2.robot_hand_drives,
                                 playback_speed=self.slideshows.step_the_playback_speed):
             return False
@@ -601,10 +601,9 @@ class GalleryView(QWidget):
         sections = [finding, combining]
         self._osr2_controls = None
         self._motion_pane = None
-        if self.osr2.motion is not None:
-            self._osr2_controls = Osr2Controls(self.osr2.motion, control=self.osr2.control,
-                                               say=self.slideshows.say,
-                                               readout=self.osr2.readout)
+        if self.osr2.robot_hand is not None:
+            self._osr2_controls = Osr2Controls(self.osr2.robot_hand, control=self.osr2.control,
+                                               say=self.slideshows.say)
             hud_scroll = FittingScroll(self._osr2_controls)
             self._motion_pane, hud_column = pane()
             hud_column.addWidget(hud_scroll)
@@ -761,11 +760,11 @@ class GalleryView(QWidget):
         self._fun_time = None
         self._tree.draw_at_the_huds_scale(hosted=False)
         self._draw_every_square_again(in_fun_time=False)
-        self.slideshows.become_standalone(self.osr2.motion)
+        self.slideshows.become_standalone(self.osr2.robot_hand)
         self.generate_pane.become_standalone()
         self._buttons.become_standalone()
         self._voice.become_standalone(
-            self.osr2.motion, radio=self._radio_switch(), drive=self._the_osr2_switch(),
+            self.osr2.robot_hand, radio=self._radio_switch(), drive=self._the_osr2_switch(),
             funscripts=self._the_funscript_switch(), mic=self._mic_switch())
         self.wear_the_room(None)
 
@@ -798,10 +797,10 @@ class GalleryView(QWidget):
         self._look_training.wire(tab)
 
     def _the_osr2_switch(self):
-        return self.osr2.control if self.osr2.motion is not None else None
+        return self.osr2.control if self.osr2.robot_hand is not None else None
 
     def _the_funscript_switch(self):
-        return FunscriptsSwitch(self.osr2.control) if self.osr2.motion is not None else None
+        return FunscriptsSwitch(self.osr2.control) if self.osr2.robot_hand is not None else None
 
     def video_in_front(self) -> str | None:
         surface = self._surface_in_front()

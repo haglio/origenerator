@@ -106,6 +106,12 @@ def test_a_price_shown_when_the_script_could_not_pick_the_quality_is_no_price_of
     assert priced_on(page, ADDRESS, SCRIPT, "Top", until=without_waiting) == Priced(tokens_left=1240)
 
 
+def test_a_quality_the_page_shows_no_price_for_costs_nothing():
+    page = FakePage(prices=[{"filled": ["Alpha", "Low"], "costs": None, "left": 1240}])
+
+    assert priced_on(page, ADDRESS, SCRIPT, "Low", until=without_waiting) == Priced(costs=0, tokens_left=1240)
+
+
 def test_a_video_the_page_says_it_made_is_read_the_same_way():
     page = FakePage(answers=[{"video": "https://example.com/a.mp4", "seed": 9}])
 

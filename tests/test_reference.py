@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from funestra.as_he_reads_it import as_he_reads_it
+from funestra.robot_hand_presses import genau_line
 from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA
 from PySide6.QtGui import QKeySequence
 
@@ -47,15 +48,15 @@ def test_every_word_the_slideshow_takes_as_fun_time_does_is_on_some_row():
     assert words - _said() == set()
 
 
-def test_the_osr2_s_keys_are_the_ones_the_motion_answers():
-    class Motion:
-        def __getattr__(self, _name):
-            return lambda *_args: None
+def test_the_osr2_s_keys_are_the_ones_genaus_robot_hand_answers():
+    class RobotHand:
+        def press(self, action):
+            return genau_line(action) is not None
 
     for row in _section("OSR2").rows:
         for column in row.key_columns:
             for key in column:
-                assert apply_motion_key(Motion(), QKeySequence(key)[0].key()), key
+                assert apply_motion_key(RobotHand(), QKeySequence(key)[0].key()), key
 
 
 def test_an_action_opens_lowercase_unless_it_opens_with_a_name():

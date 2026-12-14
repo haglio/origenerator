@@ -6,6 +6,7 @@ import pytest
 from funestra.main_hud import OSR2_RETRACTED
 from funestra.missed_words import NOT_SURE_ENOUGH, Miss
 from funestra.osr2_visualizer import DRIVEN_BY_FUNSCRIPT, DRIVEN_BY_ROBOT_HAND
+from funestra.said_to_either_app import said_in
 from PySide6.QtWidgets import QWidget
 from shared_ui.message_shape import ERROR, INFO, WARNING, shows_beside_his_words
 
@@ -13,7 +14,6 @@ from origenerator import gallery
 from origenerator.action_settings import GENAU, VIDEO
 from origenerator.animate_command import AnimateRequest
 from origenerator.gallery.collection import ALL_ITEMS_KEY
-from origenerator.gallery.voice_commands import said_in
 from origenerator.gui import voice_router as module
 from origenerator.gui.gallery_pane_buttons import GROUP_TIP
 from origenerator.gui.picking import Picks

@@ -5,6 +5,8 @@ from funestra import said_to_either_app as either
 from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA
 
 from origenerator.content import genau_flick_word
+from origenerator.gallery.collection import ALL_ITEMS_KEY
+from origenerator.voice.app_commands import AppCommand, GoToCollection, match_app_command
 from origenerator.voice.commands import (
     app_command_with_geometry,
     hosted_phrases,
@@ -56,3 +58,31 @@ def test_a_phrase_the_app_already_answers_has_no_second_meaning_on_the_slideshow
 ])
 def test_genaus_words_in_fun_time_are_said_to_the_slideshow_in_standalone(said, verb):
     assert match_voice_command(said.format(genau_flick_word())) == ToTheSlideshow(verb)
+
+
+@pytest.mark.parametrize(("said", "meant"), [
+    ("satellites reset", ToTheSlideshow("reset")),
+    ("shuffle satellites", ToTheSlideshow("shuffle")),
+    ("all reset", ToTheSlideshow("reset")),
+    ("reset all", ToTheSlideshow("reset")),
+    ("all favorites", ToTheSlideshow("favorites_on")),
+    ("enhanced off all", ToTheSlideshow("enhanced_off")),
+    ("enhanced all", ToTheSlideshow("enhanced_on")),
+    ("enhanced satellites", ToTheSlideshow("enhanced_on")),
+])
+def test_satellites_or_all_aim_a_command_at_the_slideshow_as_fun_time_aims_it_at_every_one(said, meant):
+    assert match_voice_command(said) == meant
+
+
+def test_satellites_before_an_app_command_aims_it_at_the_slideshow():
+    assert app_command_with_orientation("satellites lock") is AppCommand.LOCK
+    assert app_command_with_orientation("satellites hold") is AppCommand.LOCK
+
+
+def test_all_alone_still_opens_the_all_collection():
+    assert match_app_command("all") == GoToCollection(ALL_ITEMS_KEY)
+
+
+@pytest.mark.parametrize("said", ["hold", "release", "enhanced only", "enhancements"])
+def test_the_lock_and_enhanced_spellings_are_the_ones_fun_time_hears(said):
+    assert said in SAID_TO_A_FUNESTRA

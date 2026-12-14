@@ -4,6 +4,7 @@ from funestra.as_he_reads_it import as_he_reads_it
 from funestra.hud_placement import HudCorner
 from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA, SPEEDS_SET
 from funestra.said_to_either_app import AMP, CENTER, level_words_shown
+from funestra.said_to_the_osr2 import speeds_shown
 from shared_ui.reference import CommandRef, ReferenceGroup, ReferenceSection
 
 from origenerator.gallery.collection import spoken_collections
@@ -100,8 +101,7 @@ def _osr2() -> ReferenceSection:
                  "Robot Hand drives the OSR2", ("L", "J"),
                  said=_said(AppCommand.SPEED_UP, AppCommand.SPEED_DOWN)),
             _row("set speed — only while the Robot Hand drives the OSR2",
-                 said=("OSR2 min speed", "OSR2 max speed", "OSR2 speed 0–100",
-                       "Robot Hand min speed", "Robot Hand max speed", "Robot Hand speed 0–100")),
+                 said=speeds_shown()),
             _row("amplitude up / down", ("9", "7"), said=_said(AppCommand.AMP_UP, AppCommand.AMP_DOWN)),
             _row("set amplitude", said=level_words_shown(AMP)),
             _row("center up / down", ("O", "U"),

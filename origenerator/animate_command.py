@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import NamedTuple
 
+from funestra.said_to_either_app import GENAU_SAID_WHEN_NOT_HEARD
+
 from origenerator import animation_paths
 from origenerator.action_settings import GENAU, VIDEO
 from origenerator.action_vocabulary import said_as, vocabulary
@@ -23,7 +25,6 @@ _LANE_SPELLING = {VIDEO: "Kino", GENAU: "Genau"}
 
 def lane_said_as(lane: str) -> str:
     return _LANE_SPELLING.get(lane, lane)
-GENAU_SAID_WHEN_NOT_HEARD = "go now"
 
 
 @dataclass(frozen=True)

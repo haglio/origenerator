@@ -33,6 +33,7 @@ from origenerator.gui.genau_on_screen import GenauOnScreen
 from origenerator.gui.osr2_controls_state import post_device_action
 
 GENAU_RESET = "genau_reset"
+_RESETS = (GENAU_RESET, "reset")
 _ORDERS = {"latest": True, "shuffle": False}
 _GEOMETRIES = {command.partition("_")[2]: included
                  for command, included in geometry_pair("").asked.items()}
@@ -111,7 +112,7 @@ class StandaloneGenau:
             self._tell(_LOCKS_SAID[action])
         elif flick_seconds_said(action) is not None:
             self._tell(f"{FLICK_SECONDS} {flick_seconds_said(action)}")
-        elif action == GENAU_RESET:
+        elif action in _RESETS:
             self._reset()
         elif action in _ORDERS:
             self.latest = _ORDERS[action]

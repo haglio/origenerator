@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import os
+import threading
+
+from app_support.threading_utils import wait_until
 
 from origenerator import one_look
 from origenerator.one_look import is_file, looking_once, once_a_look
@@ -101,3 +104,64 @@ def test_the_folders_one_look_listed_are_listed_ahead_for_the_next(tmp_path, mon
         found = is_file(late)
 
     assert (found, listed) == (True, [])
+
+
+class _DriveThatStopsAnswering:
+    drive = "Q:"
+
+    def __init__(self, monkeypatch):
+        self.asked = []
+        self.answers_again = threading.Event()
+        self._scandir, self._isfile = os.scandir, os.path.isfile
+        monkeypatch.setattr(one_look.os, "scandir", self.scandir)
+        monkeypatch.setattr(one_look.os.path, "isfile", self.isfile)
+
+    def _on_it(self, path) -> bool:
+        return str(path).upper().startswith(self.drive)
+
+    def _hang(self, path):
+        self.asked.append(str(path))
+        self.answers_again.wait()
+
+    def scandir(self, folder):
+        if self._on_it(folder):
+            self._hang(folder)
+            raise FileNotFoundError(folder)
+        return self._scandir(folder)
+
+    def isfile(self, path):
+        if self._on_it(path):
+            self._hang(path)
+            return False
+        return self._isfile(path)
+
+    def answer_again(self):
+        self.answers_again.set()
+        wait_until(lambda: one_look.drive_answers(self.drive))
+
+
+def test_a_file_on_a_drive_that_stops_answering_reads_as_missing_without_waiting_for_the_drive(
+        monkeypatch):
+    drive = _DriveThatStopsAnswering(monkeypatch)
+    try:
+        with one_look.one_look():
+            first = is_file("Q:/videos/scene.mp4")
+        with one_look.one_look():
+            again = is_file("Q:/videos/other.mp4")
+        outside_a_look = is_file("Q:/videos/scene.mp4")
+        still_not_answering = not drive.answers_again.is_set()
+    finally:
+        drive.answer_again()
+
+    assert (first, again, outside_a_look, still_not_answering) == (False, False, False, True)
+    assert drive.asked == ["Q:\\videos"]
+
+
+def test_a_drive_that_answers_again_is_asked_again(monkeypatch):
+    drive = _DriveThatStopsAnswering(monkeypatch)
+    is_file("Q:/videos/scene.mp4")
+    drive.answer_again()
+
+    is_file("Q:/videos/scene.mp4")
+
+    assert len(drive.asked) == 2

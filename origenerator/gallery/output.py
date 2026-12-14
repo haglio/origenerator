@@ -199,7 +199,7 @@ def animated_preview_if_made(row: dict, places: OutputPlaces, thumb_dir: Path) -
     if video_file_of(row, places) is None:
         return None
     made = animated_thumbnail_path(thumb_dir, row["prompt_id"])
-    return str(made) if made.exists() else None
+    return str(made) if is_file(made) else None
 
 
 def video_file_of(row: dict, places: OutputPlaces) -> Path | None:
@@ -215,7 +215,7 @@ def output_disk_files(row: dict, places: OutputPlaces,
         if not filename or f.get("library_path") or (names is not None and filename not in names):
             continue
         full = output_file_path(f, places)
-        if not full.exists():
+        if not is_file(full):
             continue
         paths.append(full)
         other = (MediaType.VIDEO if media_type_from_filename(filename) == MediaType.IMAGE

@@ -31,12 +31,12 @@ from origenerator.genau_flicks import (
 )
 from origenerator.geometry_presses import GEOMETRY_PRESSES
 from origenerator.gui.genau_on_screen import GenauOnScreen
+from origenerator.gui.motion_hud import SPEED_PRESSES
 
 GENAU_RESET = "genau_reset"
 _RESETS = (GENAU_RESET, "reset")
 _ORDERS = {"latest": True, "shuffle": False}
 _COLLECTIONS = ("favorites", "enhanced")
-_SPEED_STEPS = ("speed_up", "speed_down")
 
 
 @dataclass(frozen=True)
@@ -120,8 +120,8 @@ class StandaloneGenau:
             included = GEOMETRY_PRESSES[action]
             self._narrow(replace(self.filters, geometries=included),
                          says=geometry_pair("").flash(included))
-        elif action in _SPEED_STEPS and self._sources.robot_hand is not None:
-            self._sources.robot_hand.press(f"robot_hand_{action}")
+        elif action in SPEED_PRESSES and self._sources.robot_hand is not None:
+            self._sources.robot_hand.press(SPEED_PRESSES[action])
         else:
             return False
         return True

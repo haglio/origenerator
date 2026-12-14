@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import replace
 
 from origenerator.media import ItemType
-from origenerator.workflows.base import DURATION_OPTIONS, ParamDef
+from origenerator.workflows.base import ParamDef
+from origenerator.workflows.duration import flick_lengths
 from origenerator.workflows.minimax_h3_i2v import (
     FRAMES_PER_STEP,
     H3_FPS,
@@ -28,8 +29,9 @@ class MiniMaxH3LoopWorkflow(MiniMaxH3I2vWorkflow):
                 "filename_prefix": "video/minimax_h3_loop"}
 
     def param_definitions(self) -> list[ParamDef]:
-        seconds = [s for s in DURATION_OPTIONS if s * H3_FPS >= _SHORTEST_FLICK]
-        return [replace(pd, good=None, min_val=_SHORTEST_FLICK, options=seconds) if pd.key == "frame_count" else pd
+        lengths = flick_lengths(_SHORTEST_FLICK, FRAMES_PER_STEP, H3_FPS)
+        return [replace(pd, good=None, min_val=_SHORTEST_FLICK, options=lengths, unit="frames", shown_in_seconds_at=None)
+                if pd.key == "frame_count" else pd
                 for pd in super().param_definitions()]
 
     @staticmethod

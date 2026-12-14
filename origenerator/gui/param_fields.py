@@ -24,7 +24,7 @@ from origenerator.media import MediaType
 from origenerator.model_titles import model_help, option_title
 from origenerator.seed_history import SeedHistory
 from origenerator.workflows.base import ParamDef, ParamType
-from origenerator.workflows.duration import frames_for_seconds, on_grid, seconds_for_frames
+from origenerator.workflows.duration import clamped_number, shown_number, stored_number
 from origenerator.workflows.model_files import shown_with_what_is_held
 
 NOT_KNOWN = "—"
@@ -267,11 +267,10 @@ class _Presets(FieldKind):
         shown = widget.value()
         if shown is None and pd.shown_in_seconds_at:
             return pd.default
-        return _stored(pd, shown)
+        return stored_number(pd, shown)
 
     def write(self, pd, widget, value):
-        number = clamped_number(pd, value)
-        widget.set_value(seconds_for_frames(number, pd.shown_in_seconds_at, pd) if pd.shown_in_seconds_at else number)
+        widget.set_value(shown_number(pd, clamped_number(pd, value)))
 
     def copied(self, widget):
         return widget.currentText()
@@ -354,33 +353,13 @@ def choose_option(dropdown: QComboBox, value: str):
 
 
 def grey_out_of_reach(pd: ParamDef, widget: PresetDropdown) -> None:
-    out_of_reach = [v for v in pd.options if _shown(pd, _stored(pd, v)) != v]
+    out_of_reach = [v for v in pd.options if shown_number(pd, stored_number(pd, v)) != v]
     if not out_of_reach:
         return
-    ceiling = _shown(pd, _stored(pd, max(out_of_reach)))
+    ceiling = shown_number(pd, stored_number(pd, max(out_of_reach)))
     widget.set_unavailable(
         out_of_reach,
         f"More than this workflow makes — {ceiling:g} {pd.unit}".strip(),
     )
 
 
-def _stored(pd: ParamDef, shown):
-    return (frames_for_seconds(shown, pd.shown_in_seconds_at, pd) if pd.shown_in_seconds_at
-            else clamped_number(pd, shown))
-
-
-def _shown(pd: ParamDef, stored):
-    return (seconds_for_frames(stored, pd.shown_in_seconds_at, pd) if pd.shown_in_seconds_at
-            else clamped_number(pd, stored))
-
-
-def clamped_number(pd: ParamDef, value):
-    if value is None:
-        value = pd.default
-    if pd.step:
-        value = on_grid(value, pd)
-    if pd.min_val is not None:
-        value = max(pd.min_val, value)
-    if pd.max_val is not None:
-        value = min(pd.max_val, value)
-    return round(value) if pd.type == ParamType.INT else float(value)

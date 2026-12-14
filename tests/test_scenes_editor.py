@@ -156,3 +156,15 @@ def test_a_scenes_remove_mark_is_under_half_a_dressed_buttons_width(qtbot):
     assert scene.remove.sizeHint().width() * 2 < dressed.sizeHint().width(), (
         "the header is kept narrow, so its remove press is the tabs' flat mark "
         "rather than a dressed button")
+
+
+def test_a_scene_counted_in_frames_shows_and_keeps_frames(qtbot):
+    frames_def = ParamDef("scene_frames", "Scenes", "scenes", [21], min_val=5, max_val=961,
+                          step=4, options=[5, 9, 13], unit="frames")
+    editor = ScenesEditor(frames_def, lambda dropdown: None, {})
+    qtbot.addWidget(editor)
+
+    editor.set_scene_frames([17])
+
+    assert editor._scenes[0].length.currentText() == "17 frames"
+    assert editor.scene_frames() == [17]

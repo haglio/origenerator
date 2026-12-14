@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from origenerator.workflows.base import ParamDef, chained_to
+from origenerator.workflows.base import ParamDef, ParamType, chained_to
 
 
 def _origin(pd: ParamDef) -> tuple[float, float]:
@@ -49,3 +49,36 @@ def lasting(params: dict, workflow, seconds: float) -> dict:
     scenes = [int(count) for count in params["scene_frames"] or [frames]]
     return {**params, "frame_count": frames,
             "scene_frames": chained_to(frames, scenes, int(pd.min_val))}
+
+
+SECONDS_A_FLICK_LIST_REACHES = 3
+
+
+def flick_lengths(shortest: int, step: int, fps: float) -> list[int]:
+    reach = SECONDS_A_FLICK_LIST_REACHES * fps
+    lengths = [shortest]
+    while lengths[-1] < reach:
+        lengths.append(lengths[-1] + step)
+    return lengths
+
+
+def stored_number(pd: ParamDef, shown):
+    return (frames_for_seconds(shown, pd.shown_in_seconds_at, pd) if pd.shown_in_seconds_at
+            else clamped_number(pd, shown))
+
+
+def shown_number(pd: ParamDef, stored):
+    return (seconds_for_frames(stored, pd.shown_in_seconds_at, pd) if pd.shown_in_seconds_at
+            else clamped_number(pd, stored))
+
+
+def clamped_number(pd: ParamDef, value):
+    if value is None:
+        value = pd.default
+    if pd.step:
+        value = on_grid(value, pd)
+    if pd.min_val is not None:
+        value = max(pd.min_val, value)
+    if pd.max_val is not None:
+        value = min(pd.max_val, value)
+    return round(value) if pd.type == ParamType.INT else float(value)

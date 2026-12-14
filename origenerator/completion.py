@@ -50,16 +50,17 @@ def home_of_what_it_makes(workflow, folders: OutputFolders, params: dict, *,
     places, thumb_dir = folders
     if places.reorganized_library is None:
         return None
-    if workflow.site_that_made_its_images is not None:
-        return reorganized_homes.home_of_a_sites_images(workflow.site_that_made_its_images, orientation_of=orientation_of)
-    _one_flick, many_flicks = content.genau_flick_words()
     filed_under = workflow_named(params.get(IMAGE_MADE_BY)) or workflow
+    among_the_enhanced = _among_the_enhanced_of_its_image(params, places) if workflow.name == ENHANCE_WORKFLOW else {}
+    if filed_under.site_that_made_its_images is not None:
+        return reorganized_homes.home_of_a_sites_images(
+            filed_under.site_that_made_its_images, orientation_of=orientation_of, **among_the_enhanced)
+    _one_flick, many_flicks = content.genau_flick_words()
     return reorganized_homes.home_of_what_a_workflow_makes(
         workflow_name=filed_under.name, shown_as=filed_under.display_name,
         videos_are_kept_among=many_flicks if workflow.item_type is ItemType.FLICK else library_layout.VIDEOS,
         folders=reorganized_homes.WorkflowFolders.kept_beside(thumb_dir),
-        orientation_of=orientation_of,
-        **(_among_the_enhanced_of_its_image(params, places) if workflow.name == ENHANCE_WORKFLOW else {}))
+        orientation_of=orientation_of, **among_the_enhanced)
 
 
 def _among_the_enhanced_of_its_image(params: dict, places: OutputPlaces) -> dict:

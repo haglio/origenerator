@@ -9,9 +9,11 @@ from PIL import Image
 from origenerator import completion
 from origenerator.funscript import funscript_of
 from origenerator.gallery.enhance_settings import IMAGE_MADE_BY
+from origenerator.media import MediaType
 from origenerator.output_places import OutputFolders, OutputPlaces
 from origenerator.thumbnail import animated_thumbnail_path
 from origenerator.workflows import WORKFLOW_REGISTRY
+from origenerator.workflows.outside import outside_workflow
 from tests.media_files import write_mp4
 
 SDXL = WORKFLOW_REGISTRY["sdxl_t2i"]
@@ -251,6 +253,18 @@ def test_in_a_reorganized_library_an_enhanced_starting_frame_is_filed_under_what
                 IMAGE_MADE_BY: "wan22_t2v"})
 
     assert files[0]["subfolder"] == "items/enhanced/images/2D/landscape/AI/origenerator/T2V_WAN_2.2"
+
+
+def test_in_a_reorganized_library_an_enhanced_starting_frame_of_a_sites_video_is_filed_under_that_site(tmp_path):
+    places, history = _an_enhance_run_with_one_fix(tmp_path, graph=False)
+    places = replace(places, reorganized_library=tmp_path / "library")
+
+    files, _thumb, _duration = completion.extract_completion(
+        ENHANCE, history, OutputFolders(places, tmp_path / "records" / "thumbnails"), "n1",
+        params={"input_image": str(tmp_path / "records" / "starting frames" / "video one.jpg"),
+                IMAGE_MADE_BY: outside_workflow("madeup", MediaType.IMAGE)})
+
+    assert files[0]["subfolder"] == "items/enhanced/images/2D/landscape/AI/external_site/madeup"
 
 
 def test_a_finished_enhancement_keeps_what_each_fix_redrew_and_none_of_the_whole_images(tmp_path):

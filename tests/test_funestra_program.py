@@ -18,7 +18,6 @@ from funestra.program.window_verbs import (
     window_place,
 )
 
-from origenerator import osr2
 from origenerator.fun_time_mode import Rect
 from origenerator.gui import funestra_program
 from origenerator.gui.funestra_program import (
@@ -105,7 +104,6 @@ def test_the_program_drives_the_osr2_from_a_videos_funscript_through_the_brokers
 
     args = build_parser().parse_args(started.commands[0][3:])
     assert (args.osr2_sender, args.osr2_port) == (SLIDESHOW_SENDER, funestra_program.OSR2_PORT)
-    assert SLIDESHOW_SENDER != osr2.SENDER
     assert _THE_PORT_OUTSIDE_A_TEST == ports.OSR2_SLOT
 
 

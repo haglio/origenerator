@@ -516,6 +516,8 @@ class ParamForm(QWidget):
         if field is self._dim_stacks.get(key):
             return lambda: field.currentWidget().text()
         kind = self._kind(self._defs[key])
+        if key == QUALITY and self._tokens_left is not None:
+            return lambda: " ".join(filter(None, (kind.copied(field), self._tokens_left.text())))
         return lambda: kind.copied(field)
 
     def _make_extras(self, pd: ParamDef) -> list[QWidget]:

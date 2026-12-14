@@ -43,8 +43,10 @@ def _words_of(size: tuple[int, int] | None) -> str:
     return f"{size[0]} × {size[1]}" if size else ""
 
 
-def _tokens(count: int) -> str:
-    return f"{count:,} token" if count == 1 else f"{count:,} tokens"
+def _as_a_cost(tokens: int) -> str:
+    if not tokens:
+        return "free"
+    return f"{tokens:,} token" if tokens == 1 else f"{tokens:,} tokens"
 
 
 class _NoPrices:
@@ -203,7 +205,7 @@ class SiteDropdowns:
         size = _words_of(size_of(self._options.size_under(model, quality, self._geometry_held())))
         shown = f"{quality} ({size})" if size else quality
         cost = self._prices.costs(model, self._duration_shown()).get(quality)
-        return shown if cost is None else f"{shown}, {_tokens(cost)}"
+        return shown if cost is None else f"{shown}, {_as_a_cost(cost)}"
 
     def _show_tokens_left(self) -> None:
         if self._tokens_left is None:

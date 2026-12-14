@@ -589,7 +589,10 @@ the images one after another off the window's thread.
   since one profile runs one Chrome, once per model and duration while a
   site's form is in sight, and the tokens again after each item of that
   site. A video from an image has no prices, since its page opens only on
-  an image the site made, and a price not read shows nothing.
+  an image the site made, and a price not read shows nothing. A Quality the
+  site's page shows no price for ends with "free", and the Quality row's copy
+  button copies the item with the tokens left after it (his decisions,
+  2026-12-14).
 
 - A site's video made from its prompt alone is made the same way, on the
   site's video page, once the site's entry holds `video_options`

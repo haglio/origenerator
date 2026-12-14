@@ -5,7 +5,8 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app_support import library_trash
+import pytest
+from app_support import library_trash, testing
 
 from origenerator import content
 from origenerator.db import Database, NewGeneration
@@ -162,6 +163,37 @@ class TestDeletePermanently:
         library.edits.purge_deleted(["v1"])
 
         assert library.ended == []
+
+
+class TestATrashThatCannotMoveTheVideo:
+    def test_it_leaves_the_item_its_thumbnail_and_its_video_as_they_were_and_says_so(self, tmp_path):
+        library = Library(tmp_path)
+        video = library.a_sites_video("video one_topaz.mp4")
+        library.entry_for("v1", video)
+        thumbnail = tmp_path / "thumbnails" / "v1.jpg"
+        thumbnail.parent.mkdir()
+        thumbnail.write_bytes(b"a thumbnail")
+        library.db.update_generation("v1", thumbnail_path=str(thumbnail))
+
+        with video.open("rb"), testing.no_wait_for_a_held_file(), pytest.raises(PermissionError):
+            library.edits.delete_rows([library.db.get_generation("v1")])
+
+        assert library.db.get_generation("v1") is not None
+        assert library.trashed_ids() == []
+        assert (video.read_bytes(), thumbnail.read_bytes()) == (b"site video", b"a thumbnail")
+        assert not library.edits.can_undo()
+
+    def test_the_files_already_moved_come_back_when_its_enhanced_copy_cannot_follow(self, tmp_path):
+        library = Library(tmp_path)
+        made = library.made_here()
+        enhanced = file_an_item(library.items, "enhanced", ENHANCED, holding=b"enhanced")
+
+        with enhanced.open("rb"), testing.no_wait_for_a_held_file(), pytest.raises(PermissionError):
+            library.edits.delete_rows([library.db.get_generation("v1")])
+
+        assert (made.read_bytes(), enhanced.read_bytes()) == (b"made here", b"enhanced")
+        assert library.db.get_generation("v1") is not None
+        assert not list((library.items / "items" / "trash").rglob("*.mp4"))
 
 
 def test_a_trash_record_names_every_copy_taken_out_of_play(tmp_path):

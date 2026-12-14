@@ -77,7 +77,7 @@ def played_from(library: Path) -> Iterator[tuple[Path, library_layout.Place]]:
 
 def vr_folders_in(library: Path) -> list[Path]:
     _one_flick, many_flicks = content.genau_flick_words()
-    return [library / library_layout.ITEMS / library_layout.ORIGINALS / item_type / library_layout.VR
+    return [library_plays.folders_played(library, item_type)[1] / library_layout.VR
             for item_type in (library_layout.VIDEOS, many_flicks)]
 
 

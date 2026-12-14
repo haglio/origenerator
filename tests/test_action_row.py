@@ -159,6 +159,36 @@ def test_an_image_with_actions_offers_to_edit_them(action):
     assert _setter(action, MediaType.IMAGE).text() == EDIT == "Edit with setter tool…"
 
 
+def test_in_fun_time_neither_side_offers_the_setter_tool(action):
+    square_buttons.draw_in_fun_time(True)
+
+    action.show_row(_video(image=ItemActions(("alpha",)), video=ItemActions(("delta",))))
+
+    assert [_setter(action, side).isHidden() for side in (MediaType.IMAGE, MediaType.VIDEO)] == [
+        True, True], "the action setter tool is Standalone's alone"
+
+
+def test_a_window_handed_back_from_fun_time_offers_the_setter_tool_again(action):
+    square_buttons.draw_in_fun_time(True)
+    action.show_row(_row())
+
+    square_buttons.draw_in_fun_time(False)
+    for side in action_row.sides_under(_rows(action)):
+        side.draw_at_the_huds_scale_again()
+
+    assert not _setter(action, MediaType.IMAGE).isHidden()
+
+
+def test_a_window_fun_time_takes_hides_the_setter_tool_it_offered(action):
+    action.show_row(_row())
+
+    square_buttons.draw_in_fun_time(True)
+    for side in action_row.sides_under(_rows(action)):
+        side.draw_at_the_huds_scale_again()
+
+    assert _setter(action, MediaType.IMAGE).isHidden()
+
+
 def _top_left(widget: QWidget, within: QWidget) -> QPoint:
     return widget.mapTo(within, QPoint())
 

@@ -18,6 +18,7 @@ from origenerator.gui.errand import Errand
 from origenerator.gui.label_cells import LabelCell, LabelForm
 from origenerator.gui.off_thread import run_off_thread
 from origenerator.gui.pills import PillRow
+from origenerator.gui.square_buttons import drawn_in_fun_time
 from origenerator.gui.warning_mark import WarningMark
 from origenerator.item_actions import ItemActions, actions_of
 from origenerator.media import ItemType, MediaType
@@ -107,11 +108,15 @@ class _Side(QWidget):
         for box in self._boxes.values():
             box.setFixedHeight(self._pills.line_height())
         self._pills.updateGeometry()
+        self._offer_the_setter()
+
+    def _offer_the_setter(self) -> None:
+        self._setter.setVisible(self._editable and not drawn_in_fun_time())
 
     def show_actions(self, held: dict[str, ItemActions], *, editable: bool = True) -> None:
         self._held = dict(held)
         self._editable = editable
-        self._setter.setVisible(editable)
+        self._offer_the_setter()
         self._draw()
 
     def hear(self, actions_by_id: dict[str, ItemActions | None]) -> None:

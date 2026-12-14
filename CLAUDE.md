@@ -589,7 +589,8 @@ already somewhere inside the folder its place names stays in the leaf it is in,
 since the leaves from before the reorganization are his. The command Evolver
 runs for a Site's videos (`outside_video_entries`) brings these in too. A
 video Evolver replaces with its enhanced copy keeps its item, which then
-names that copy (`follow_enhanced_copies`, at every scan).
+names that copy (`follow_enhanced_copies`, at every scan); an item an earlier
+scan made for that copy alone is folded into it.
 
 What such a video is called, whether it is a favorite and which full video a
 clip was cut from are kept in the video's record under the library's

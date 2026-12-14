@@ -138,16 +138,30 @@ def scan(db, places: NonAiPlaces, *, videos_per_write: int = VIDEOS_PER_WRITE) -
 
 def follow_enhanced_copies(db) -> int:
     enhanced_copies_in = cache(_enhanced_copies_in)
-    followed = 0
-    for row in db.list_generations():
-        if not made_by_no_model(row):
-            continue
+    rows = [row for row in db.list_generations() if made_by_no_model(row)]
+    item_naming = {video: row for row in rows for video in library_paths_in(row["output_files"])}
+    followed = folded = 0
+    for row in rows:
         files = json.loads(row["output_files"] or "[]")
-        now = [_the_copy_that_plays(entry, enhanced_copies_in) for entry in files]
-        if now != files:
-            db.update_generation(row["prompt_id"], output_files=json.dumps(now))
-            followed += 1
+        now = json.dumps([_the_copy_that_plays(entry, enhanced_copies_in) for entry in files])
+        if json.loads(now) == files:
+            continue
+        for already_its_own_item in _items_naming_only(library_paths_in(now), item_naming, row):
+            _put_in_folder(db, row, json.loads(already_its_own_item["params_json"])[FOLDER_KEY])
+            fold_record_into(db, rows, already_its_own_item, row)
+            db.delete_generation(already_its_own_item["prompt_id"])
+            folded += 1
+        db.update_generation(row["prompt_id"], output_files=now)
+        followed += 1
+    if folded:
+        publish(db)
     return followed
+
+
+def _items_naming_only(videos: set[str], item_naming: dict[str, dict], keeper: dict) -> list[dict]:
+    others = {item_naming[video]["prompt_id"]: item_naming[video] for video in videos
+              if video in item_naming and item_naming[video]["prompt_id"] != keeper["prompt_id"]}
+    return [other for other in others.values() if library_paths_in(other["output_files"]) <= videos]
 
 
 def _fold_moved_videos_into_their_items(db) -> int:

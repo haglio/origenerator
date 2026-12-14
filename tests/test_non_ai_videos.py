@@ -34,6 +34,7 @@ from origenerator.non_ai_videos import (
     NonAiPlaces,
     more_places_here,
     put_in_the_folders_their_homes_name,
+    row_bringing_in,
     scan,
 )
 from origenerator.output_places import OutputPlaces
@@ -549,6 +550,25 @@ def test_in_a_reorganized_library_an_item_follows_its_video_to_an_enhanced_versi
     assert scan(db, places) == 0
     assert sorted(json.loads(row["output_files"])[0]["filename"] for row in _videos(db)) == [
         enhanced.name, "video two.mp4"]
+
+
+def test_in_a_reorganized_library_an_enhanced_version_already_its_own_item_is_folded_into_the_item_of_its_original(
+        tmp_path):
+    db, places = Database(tmp_path / "test.db"), _reorganized(tmp_path)
+    write_mp4(tmp_path / "library" / FILED.format("originals", "videos", "full") / "video one.mp4")
+    scan(db, places)
+    [before] = _videos(db)
+    enhanced = write_mp4(tmp_path / "library" / FILED.format("enhanced", "videos", "full") / "video one_apo8_iris2.mp4")
+    db.insert_rows([row_bringing_in(enhanced, "full/enhanced sample", places.thumb_dir)])
+    [brought_in_alone] = [row for row in _videos(db) if row["prompt_id"] != before["prompt_id"]]
+    db.set_actions(brought_in_alone["prompt_id"], MediaType.VIDEO, ItemActions(("alpha",)))
+
+    scan(db, places)
+
+    [row] = _videos(db)
+    assert (row["prompt_id"], json.loads(row["output_files"])[0]["library_path"], actions_of(row, MediaType.VIDEO),
+            json.loads(row["params_json"])["folder"]) == (
+        before["prompt_id"], str(enhanced), ItemActions(("alpha",)), "full/enhanced sample")
 
 
 def test_in_a_reorganized_library_a_vr_video_is_under_vr_and_its_category(tmp_path):

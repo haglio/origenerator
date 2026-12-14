@@ -147,10 +147,6 @@ for _said, _verb in SAID_TO_A_FUNESTRA.items():
     if _verb in _FROM_A_FUNESTRA:
         _say(_FROM_A_FUNESTRA[_verb], _said)
 
-_say(AppCommand.LOCK, "hold")
-_say(AppCommand.UNLOCK, "release")
-_say(AppCommand.ENHANCED_ON, "filter enhanced", "enhanced filter", "filter enhanced only",
-     "enhanced only", "enhancements", "enhancements only", "filter enhancements")
 _say(AppCommand.FAVORITE, "favorite", "favorite it", "favorite this")
 _say(AppCommand.UNDO, "undo")
 _say(AppCommand.REDO, "redo")

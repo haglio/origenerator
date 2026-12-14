@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from funestra.said_to_a_funestra import EVERY_SATELLITE
+
 from origenerator.gallery.collection import spoken_collections
 from origenerator.gallery.geometries import GEOMETRIES
 from origenerator.gallery.voice_commands import command_phrases, match_command
@@ -10,6 +12,7 @@ from origenerator.voice.app_commands import spoken_phrases as app_command_phrase
 from origenerator.voice.dictation import LEAD_WORDS
 from origenerator.voice.said_to_a_funestra import (
     ToTheSlideshow,
+    match_aimed_at_the_slideshow,
     match_said_to_the_slideshow,
     phrases_said_to_the_slideshow,
 )
@@ -61,16 +64,23 @@ def match_voice_command(
     if control is not None:
         return SlideshowControl(control, geometry)
 
+    answered_by_the_app = app_command_with_geometry(text) is not None
+    aimed = None if answered_by_the_app else match_aimed_at_the_slideshow(text)
+    if aimed is not None:
+        return aimed
+
     surface = match_command(spoken)
     if surface is not None:
         return SurfaceCommand(surface, geometry)
-    return None if app_command_with_geometry(text) is not None else match_said_to_the_slideshow(text)
+    return None if answered_by_the_app else match_said_to_the_slideshow(text)
 
 
 def split_geometry(text: str) -> tuple[str | None, str]:
     heard = words(text, keep_apostrophes=True)
     if heard and heard[0] in GEOMETRIES:
         return heard[0], " ".join(heard[1:])
+    if heard and heard[0] == EVERY_SATELLITE:
+        return None, " ".join(heard[1:])
     return None, " ".join(heard)
 
 
@@ -79,6 +89,8 @@ def app_command_with_geometry(text: str):
     geometry = words[0].lower().strip(".,!?") if words else ""
     if geometry in GEOMETRIES:
         rest = " ".join(words[1:])
+    elif geometry == EVERY_SATELLITE:
+        geometry, rest = None, " ".join(words[1:])
     else:
         geometry, rest = None, (text or "")
     matched = match_app_command(rest)

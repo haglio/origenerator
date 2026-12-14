@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from origenerator.animate_command import (
-    GENAU_SAID_WHEN_NOT_HEARD,
     animate_command_phrases,
     animate_command_spelling,
     match_animate_command,
@@ -48,13 +47,6 @@ def recognized_spelling(text: str) -> str | None:
     if trailing is None:
         return None
     return " ".join([ENHANCE_COMMAND, *trailing])
-
-
-GENAU_SAID: tuple[str, ...] = ("genau", GENAU_SAID_WHEN_NOT_HEARD)
-
-
-def said_in(phrase: str) -> str | None:
-    return "de" if any(said in phrase for said in GENAU_SAID) else None
 
 
 def command_phrases() -> frozenset[str]:

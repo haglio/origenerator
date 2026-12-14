@@ -9,6 +9,7 @@ from funestra.omnipause import DURING_OMNIPAUSE, VoiceHolds, ignored
 from funestra.on_screen_history import OnScreenHistory
 from funestra.osr2_visualizer import DRIVEN_BY_ROBOT_HAND
 from funestra.said_to_a_funestra import missed
+from funestra.said_to_either_app import said_in
 from funestra.said_to_the_osr2 import WHILE_THE_ROBOT_HAND_IS_NOT_DRIVING
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
@@ -23,7 +24,6 @@ from shared_ui.message_shape import (
 from origenerator import gallery, prompt_edit, request_settings
 from origenerator.animate_command import AnimateRequest
 from origenerator.gallery.collection import collection
-from origenerator.gallery.voice_commands import said_in
 from origenerator.generation_config import filled_params
 from origenerator.gui.inflight_items import requested_of
 from origenerator.gui.open_setters import ForTheSetter, OpenSetters

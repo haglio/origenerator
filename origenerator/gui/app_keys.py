@@ -92,7 +92,9 @@ class AppKeys(QObject):
                 and self._presses.accept())
 
     def _hands_the_slideshow_its_key(self, event) -> bool:
-        return (event.key() in _THE_SLIDESHOWS_KEYS and self._screen.isVisible()
+        return (event.key() in _THE_SLIDESHOWS_KEYS
+                and not event.modifiers() & Qt.KeyboardModifier.ControlModifier
+                and self._screen.isVisible()
                 and not self.other_window_owns_keys()
                 and not typing_in_a_box()
                 and self._presses.slideshows_key(event))

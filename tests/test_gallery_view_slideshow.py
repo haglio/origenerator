@@ -1813,6 +1813,20 @@ def test_f_pressed_in_core_turns_the_slideshows_favorites_on_as_in_fun_time(qtbo
     slideshow.close()
 
 
+def test_ctrl_f_pressed_in_core_beside_a_slideshow_opens_the_find(qtbot, monkeypatch):
+    view, slideshow, _steps = _core_beside_its_slideshow(qtbot, monkeypatch)
+    toggles, finds = [], []
+    monkeypatch.setattr(slideshow, "toggle_favorites_filter", lambda: toggles.append(True))
+    monkeypatch.setattr(view._find_bar, "open_find", lambda _fields: finds.append(True))
+    monkeypatch.setattr(view.search, "focus_field", lambda: finds.append(True))
+
+    taken = view.keys.pressed(view, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_F,
+                                              Qt.KeyboardModifier.ControlModifier))
+
+    assert (taken, toggles, finds) == (True, [], [True])
+    slideshow.close()
+
+
 def test_an_arrow_pressed_in_a_text_field_of_cores_stays_in_the_field(qtbot, monkeypatch):
     view, slideshow, steps = _core_beside_its_slideshow(qtbot, monkeypatch)
     view.activateWindow()

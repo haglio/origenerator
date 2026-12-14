@@ -54,22 +54,26 @@ def home_of_what_a_workflow_makes(*, workflow_name: str, shown_as: str, videos_a
                                   orientation_of: Callable[[Path], str | None],
                                   stage: str = library_layout.ORIGINALS,
                                   enhanced_from: Path | None = None) -> Callable[[str, Path], str]:
-    kept_among = {IMAGES: library_layout.IMAGES, VIDEOS_KIND: videos_are_kept_among}
+    return _home_among({IMAGES: library_layout.IMAGES, VIDEOS_KIND: videos_are_kept_among},
+                       MADE_HERE, lambda: folders.of(workflow_name, shown_as=shown_as),
+                       orientation_of=orientation_of, stage=stage, enhanced_from=enhanced_from)
 
+
+def home_of_a_sites_images(site: str, *, orientation_of: Callable[[Path], str | None],
+                           stage: str = library_layout.ORIGINALS,
+                           enhanced_from: Path | None = None) -> Callable[[str, Path], str]:
+    return _home_among({IMAGES: library_layout.IMAGES}, library_layout.EXTERNAL_SITE, lambda: site,
+                       orientation_of=orientation_of, stage=stage, enhanced_from=enhanced_from)
+
+
+def _home_among(kept_among: dict[str, str], category: str, subcategory: Callable[[], str], *,
+                orientation_of: Callable[[Path], str | None], stage: str,
+                enhanced_from: Path | None) -> Callable[[str, Path], str]:
     def home_of(kind: str, saved: Path) -> str:
         if kind not in kept_among:
             return kind
         return _as_a_subfolder(_enhanced_place_of(enhanced_from) or _made_by_a_model(
-            stage, kept_among[kind], orientation_of(saved), MADE_HERE, folders.of(workflow_name, shown_as=shown_as)))
-    return home_of
-
-
-def home_of_a_sites_images(site: str, *, orientation_of: Callable[[Path], str | None]) -> Callable[[str, Path], str]:
-    def home_of(kind: str, saved: Path) -> str:
-        if kind != IMAGES:
-            return kind
-        return _as_a_subfolder(_made_by_a_model(
-            library_layout.ORIGINALS, library_layout.IMAGES, orientation_of(saved), library_layout.EXTERNAL_SITE, site))
+            stage, kept_among[kind], orientation_of(saved), category, subcategory()))
     return home_of
 
 

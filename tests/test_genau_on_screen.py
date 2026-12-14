@@ -54,7 +54,7 @@ def test_a_scrub_of_genau_s_flick_is_said_to_genau_with_the_flick_it_is_aimed_at
     built.genau_shows()
     built.genau.plays("made-one")
 
-    built.genau.scrub_to(2_500)
+    built.genau.scrub_to_ms(2_500)
     built.genau.scrub_done()
 
     assert consume_command_file(tmp_path / "genau_cmd.txt", uppercase=False) == [
@@ -68,7 +68,7 @@ def test_let_go_of_a_scrub_origenerator_s_osr2_controls_are_there_before_genau_p
     built.genau_shows(frames=8, frames_per_second=4.0, flipped=flipped)
     built.genau.plays("made-one")
 
-    built.genau.scrub_to(750)
+    built.genau.scrub_to_ms(750)
     built.genau.scrub_done()
 
     assert built.went == [(phase, [scrub_to(750, _FLICK)])]

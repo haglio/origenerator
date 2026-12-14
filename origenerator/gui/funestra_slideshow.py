@@ -936,8 +936,8 @@ class FunestraSlideshow(QObject):
                 and self._set.current_prompt_id() == prompt_id
                 and self._on_funestra.file == video)
 
-    def scrub_to(self, ms: int) -> None:
-        self.playhead.scrub_to(ms)
+    def scrub_to_ms(self, ms: int) -> None:
+        self.playhead.scrub_to_ms(ms)
         self._send(scrub_to(ms, self._on_funestra.file))
 
     def scrub_done(self) -> None:

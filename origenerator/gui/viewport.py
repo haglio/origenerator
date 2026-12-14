@@ -167,7 +167,7 @@ class Viewport(QWidget):
         scrubber.hide()
         self._player.durationChanged.connect(scrubber.set_duration)
         self._player.positionChanged.connect(scrubber.set_position)
-        scrubber.scrubbed.connect(self._step.scrub_to)
+        scrubber.scrubbed.connect(self._step.scrub_to_ms)
         scrubber.held.connect(self._hold_for_a_scrub)
         return scrubber
 

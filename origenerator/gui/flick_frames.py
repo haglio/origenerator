@@ -81,7 +81,7 @@ class FlickFrames(QObject):
         if showing is not None and showing.flick == self._flick:
             self._show(showing.frame)
 
-    def scrub_to(self, ms: int) -> None:
+    def scrub_to_ms(self, ms: int) -> None:
         self._scrubbed = True
         self._show(frame_at(ms, frames_per_second=self._frames_per_second,
                             frame_count=len(self._frames)))

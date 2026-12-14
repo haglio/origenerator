@@ -189,6 +189,10 @@ def settings_signature(
                          _frame_of(workflow_name, params_json, image_index), filed=False)
 
 
+def signature_apart_from_its_image(workflow_name: str | None, params_json: str | None) -> str:
+    return _signature_of(workflow_name, params_json, None, None, filed=False)
+
+
 def folder_signature(
     workflow_name: str | None,
     params_json: str | None,

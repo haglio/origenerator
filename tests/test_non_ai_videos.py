@@ -32,6 +32,7 @@ from origenerator.non_ai_videos import (
     NonAiPlaces,
     row_bringing_in,
     scan,
+    vr_folders_in,
 )
 from origenerator.thumbnail import animated_thumbnail_path
 from origenerator.trash import Trash
@@ -493,3 +494,8 @@ def test_an_item_already_inside_the_folder_its_videos_place_names_keeps_the_fold
 
     [row] = _videos(db)
     assert (row["prompt_id"], json.loads(row["params_json"])["folder"]) == (item["prompt_id"], "sample/full/set one")
+
+
+def test_the_vr_folders_brought_up_are_where_the_vr_videos_and_the_flicks_are_kept_as_they_were_made(tmp_path):
+    assert vr_folders_in(tmp_path) == [tmp_path / "items" / "originals" / "videos" / "vr",
+                                       tmp_path / "items" / "originals" / "flicks" / "vr"]

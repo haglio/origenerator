@@ -84,7 +84,7 @@ def priced_on(page, address: str, script: str, quality: str, *,
     said: list[dict] = []
     until(lambda: _has_answered(page, said, _WHAT_IT_COSTS), timeout=LOADS_WITHIN_S)
     answer = said[0]
-    return Priced(costs=answer.get("costs") if quality in answer.get("filled", ()) else None,
+    return Priced(costs=(answer.get("costs") or 0) if quality in answer.get("filled", ()) else None,
                   tokens_left=answer.get("left"))
 
 

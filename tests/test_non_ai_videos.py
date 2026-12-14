@@ -69,7 +69,7 @@ def test_the_overlay_can_give_a_non_ai_folder_another_name_to_show(monkeypatch):
 
 
 def _library(tmp_path) -> NonAiPlaces:
-    return NonAiPlaces(tmp_path / "library", tmp_path / "thumbs")
+    return NonAiPlaces(tmp_path / "library", tmp_path / "thumbs", tmp_path / "sessions")
 
 
 def _place(places: NonAiPlaces, sorted_under: str, name: str, *, stage: str = "originals", **where) -> Path:
@@ -513,3 +513,37 @@ def test_an_item_already_inside_the_folder_its_videos_place_names_keeps_the_fold
 def test_the_vr_folders_brought_up_are_where_the_vr_videos_and_the_flicks_are_kept_as_they_were_made(tmp_path):
     assert vr_folders_in(tmp_path) == [tmp_path / "items" / "originals" / "videos" / "vr",
                                        tmp_path / "items" / "originals" / "flicks" / "vr"]
+
+
+def test_a_flick_shows_the_video_genaumacher_cut_it_from_as_its_full_video_after_that_video_moved(tmp_path):
+    db, places = Database(tmp_path / "test.db"), _library(tmp_path)
+    video = _keep(places, "full/sample", "video one.mp4")
+    _keep(places, "genaumacher/sample", "video one_topaz.mp4", stage="enhanced", item_type="flicks")
+    places.cut_sessions.mkdir(parents=True)
+    (places.cut_sessions / "video one.json").write_text(
+        json.dumps({"video_path": str(tmp_path / "where it was" / video.name)}), encoding="utf-8")
+
+    scan(db, places)
+
+    rows = {row["workflow_name"]: row for row in _videos(db)}
+    [flick] = [row for name, row in rows.items() if "genaumacher" in name]
+    [full] = [row for name, row in rows.items() if "genaumacher" not in name]
+    assert flick["trimmed_from"] == full["prompt_id"]
+    assert full["trimmed_from"] is None
+
+
+def test_a_flick_whose_genaumacher_record_names_the_flicks_own_id_still_shows_the_video_it_was_cut_from(tmp_path):
+    db, places = Database(tmp_path / "test.db"), _library(tmp_path)
+    video = _keep(places, "full/sample", "video one.mp4")
+    flick = _keep(places, "genaumacher/sample", "video one_topaz.mp4", stage="enhanced", item_type="flicks")
+    _record(places, flick, {"id": "shared-id"})
+    places.cut_sessions.mkdir(parents=True)
+    (places.cut_sessions / "video one.json").write_text(json.dumps(
+        {"video_id": "shared-id", "video_path": str(tmp_path / "where it was" / video.name)}), encoding="utf-8")
+
+    scan(db, places)
+
+    rows = {row["workflow_name"]: row for row in _videos(db)}
+    [flick_row] = [row for name, row in rows.items() if "genaumacher" in name]
+    [full] = [row for name, row in rows.items() if "genaumacher" not in name]
+    assert flick_row["trimmed_from"] == full["prompt_id"]

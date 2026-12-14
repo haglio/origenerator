@@ -4,10 +4,12 @@ import json
 from functools import partial
 
 import pytest
+from funestra.genau_controls import AMP, CENTER, CYCLE_SHAPE, LEARNED_OFF, LEARNED_ON, SPEED
 from funestra.main_hud import (
     OSR2_DRIVING,
     OSR2_PARKED,
 )
+from funestra.robot_hand_presses import genau_line
 from PySide6.QtCore import (
     Qt,
 )
@@ -17,7 +19,6 @@ from origenerator import (
     action_settings,
     config,
     gallery,
-    motion_engine,
 )
 from origenerator.animate_command import AnimateRequest
 from origenerator.box_breaks import BOX_BREAK
@@ -56,6 +57,7 @@ from tests.gallery_view_support import (
     _finish_reroll,
     _genau_db,
     _genau_view,
+    _osr2_view,
     _requesting_view,
     _reroll_client,
     _seeded_db,
@@ -1167,67 +1169,63 @@ def test_the_mic_can_be_shut_by_voice(qtbot, tmp_path):
     assert not view._voice.listener.commands_on
 
 
+def _listening_to_the_robot_hand(qtbot, tmp_path):
+    view, front = _osr2_view(qtbot, tmp_path)
+    view._app_buttons.mic.setChecked(True)
+    front.forget_what_it_was_told()
+    return view, front
+
+
 def test_a_spoken_bar_word_moves_its_bar_the_way_its_key_does(qtbot, tmp_path):
-    view = _listening(qtbot, tmp_path)
-    bars = view.osr2.motion.state.state
-    widest_travel, center = bars.amplitude, bars.center
+    view, front = _listening_to_the_robot_hand(qtbot, tmp_path)
 
     view._voice.listener.speak("amp down")
     view._voice.listener.speak("center up")
 
-    assert bars.amplitude == widest_travel - 10
-    assert bars.center == center + 5
+    assert front.genau_told() == [genau_line("robot_hand_amplitude_down"),
+                                  genau_line("robot_hand_center_up")]
 
 
 def test_a_spoken_number_puts_a_bar_where_it_says(qtbot, tmp_path):
-    view = _listening(qtbot, tmp_path)
-    bars = view.osr2.motion.state.state
+    view, front = _listening_to_the_robot_hand(qtbot, tmp_path)
 
     view._voice.listener.speak("amp fifty")
-    assert bars.amplitude == 50, (
+    view._voice.listener.speak("center 30")
+
+    assert front.genau_told() == [f"{AMP} 50", f"{CENTER} 30"], (
         "the nudges walk a bar five or ten at a time, which never arrives from the far end; a "
         "number said outright is what Fun Time answers too")
 
-    view._voice.listener.speak("center 30")
-    assert bars.intended_center == 30
 
+def test_max_and_min_speed_put_the_robot_hands_speed_at_either_end(qtbot, tmp_path):
+    view, front = _listening_to_the_robot_hand(qtbot, tmp_path)
     view.osr2.control.set_state(OSR2_DRIVING)
+    front.forget_what_it_was_told()
+
     view._voice.listener.speak("robot hand max speed")
-    assert bars.speed == motion_engine.MAX_SPEED
-
-
-def test_min_speed_lands_on_the_slowest_the_bar_actually_moves(qtbot, tmp_path):
-    view = _listening(qtbot, tmp_path)
-
-    view.osr2.control.set_state(OSR2_DRIVING)
     view._voice.listener.speak("robot hand min speed")
 
-    assert view.osr2.motion.state.state.speed == motion_engine.MIN_SPEED
+    assert front.genau_told() == [f"{SPEED} 100", f"{SPEED} 0"]
 
 
 def test_human_inspired_motion_can_be_asked_for_outright_rather_than_flipped(qtbot, tmp_path):
-    view = _listening(qtbot, tmp_path)
+    view, front = _listening_to_the_robot_hand(qtbot, tmp_path)
 
     view._voice.listener.speak("human inspired on")
-    assert view.osr2.motion.state.learned.active
-
-    view._voice.listener.speak("human inspired on")
-    assert view.osr2.motion.state.learned.active
-
     view._voice.listener.speak("human inspired off")
-    assert not view.osr2.motion.state.learned.active
+
+    assert front.genau_told() == [LEARNED_ON, LEARNED_OFF]
 
 
-def test_a_motion_word_from_a_slideshow_moves_the_motion_and_adds_nothing_to_his_words(
+def test_a_motion_word_from_a_slideshow_moves_the_robot_hand_and_adds_nothing_to_his_words(
         qtbot, tmp_path):
-    view = _listening(qtbot, tmp_path)
+    view, front = _listening_to_the_robot_hand(qtbot, tmp_path)
     surface = _VoiceSurface("orig")
     view.slideshows._slideshow = surface
-    geometry_before = view.osr2.motion.state.state.shape
 
     view._voice.listener.speak("next shape")
 
-    assert (view.osr2.motion.state.state.shape != geometry_before, surface.said) == (True, None)
+    assert (front.genau_told(), surface.said) == ([CYCLE_SHAPE], None)
 
 
 def test_a_sentence_holding_a_command_word_is_no_command(qtbot, tmp_path):

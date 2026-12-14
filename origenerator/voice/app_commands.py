@@ -5,7 +5,6 @@ from enum import Enum
 
 from funestra import said_to_either_app as either
 from funestra.omnipause import VoiceHold
-from funestra.robot_hand import AMPLITUDE_STEP, CENTER_STEP, SPEED_STEP
 from funestra.said_to_a_funestra import SAID_TO_A_FUNESTRA
 from funestra.said_to_either_app import FUNSCRIPTS_SAID, SAID_TO_EITHER_APP, level_said
 from funestra.said_to_the_osr2 import SAID_TO_THE_OSR2
@@ -160,18 +159,18 @@ for _word, _toggle, _on, _off in (
     _say(_off, f"{_word} off")
 _say(AppCommand.SWITCH, "switch")
 
-MOTION_MOVES: dict[AppCommand, tuple[str, int | bool | None]] = {
-    AppCommand.SPEED_UP: ("adjust_speed", SPEED_STEP),
-    AppCommand.SPEED_DOWN: ("adjust_speed", -SPEED_STEP),
-    AppCommand.AMP_UP: ("adjust_amplitude", AMPLITUDE_STEP),
-    AppCommand.AMP_DOWN: ("adjust_amplitude", -AMPLITUDE_STEP),
-    AppCommand.CENTER_UP: ("adjust_center", CENTER_STEP),
-    AppCommand.CENTER_DOWN: ("adjust_center", -CENTER_STEP),
-    AppCommand.NEXT_SHAPE: ("cycle_shape", 1),
-    AppCommand.PREVIOUS_SHAPE: ("cycle_shape", -1),
-    AppCommand.LEARNED: ("toggle_learned", None),
-    AppCommand.LEARNED_ON: ("set_learned", True),
-    AppCommand.LEARNED_OFF: ("set_learned", False),
+MOTION_MOVES: dict[AppCommand, str] = {
+    AppCommand.SPEED_UP: "robot_hand_speed_up",
+    AppCommand.SPEED_DOWN: "robot_hand_speed_down",
+    AppCommand.AMP_UP: "robot_hand_amplitude_up",
+    AppCommand.AMP_DOWN: "robot_hand_amplitude_down",
+    AppCommand.CENTER_UP: "robot_hand_center_up",
+    AppCommand.CENTER_DOWN: "robot_hand_center_down",
+    AppCommand.NEXT_SHAPE: "robot_hand_cycle_shape",
+    AppCommand.PREVIOUS_SHAPE: "robot_hand_cycle_shape_prev",
+    AppCommand.LEARNED: "robot_hand_toggle_learned",
+    AppCommand.LEARNED_ON: "robot_hand_learned_on",
+    AppCommand.LEARNED_OFF: "robot_hand_learned_off",
 }
 
 POPULATE_SWITCH, RADIO_SWITCH, DRIVE_SWITCH, FUNSCRIPTS_SWITCH, MIC_SWITCH = (

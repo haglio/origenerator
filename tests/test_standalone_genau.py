@@ -13,31 +13,17 @@ from funestra.playlist import read_playlist
 
 from origenerator.genau_flicks import AS_GENAU_STARTS, GenauFilters, GenauLeft
 from origenerator.gui.standalone_genau import GenauSources, StandaloneGenau
-from origenerator.osr2_motion_driver import Osr2MotionDriver
 from tests.genau_support import FlicksLibrary, looping_row
 from tests.own_funestra_support import FakeProgram
 
 
-class _Broker:
-    def want(self, _on: bool) -> None:
-        pass
+class _RobotHand:
+    def __init__(self) -> None:
+        self.pressed: list[str] = []
 
-    def ask(self, _verb: str) -> None:
-        pass
-
-    def send_position(self, _pos, _lead_ms) -> None:
-        pass
-
-
-class _Ticker:
-    def __init__(self, _poll, _interval) -> None:
-        pass
-
-    def start(self) -> None:
-        pass
-
-    def stop(self) -> None:
-        pass
+    def press(self, action: str) -> bool:
+        self.pressed.append(action)
+        return True
 
 
 class _Gallery:
@@ -56,7 +42,7 @@ class _Gallery:
 
 
 class Genau:
-    def __init__(self, tmp_path: Path, rows, *, favorites=(), motion=None,
+    def __init__(self, tmp_path: Path, rows, *, favorites=(), robot_hand=None,
                  left: GenauLeft = AS_GENAU_STARTS) -> None:
         self.library = FlicksLibrary(rows, folder=tmp_path / "videos")
         self.library.folder.mkdir()
@@ -65,13 +51,13 @@ class Genau:
         self.gallery = _Gallery(favorites)
         self.program = FakeProgram(tmp_path / "funestra")
         self.program.start()
-        self.motion = motion
+        self.robot_hand = robot_hand
         self.genau = StandaloneGenau(self.program, GenauSources(
             library=lambda: self.library, is_favorite=self.gallery.favorites.__contains__,
             unfavorite=self.gallery.unfavorite, trash=self.gallery.trash,
             flip=lambda prompt_id, flipped: self.gallery.flipped.append((prompt_id, flipped)),
             name_of=lambda prompt_id: f"name of {prompt_id}",
-            generation_of_file=lambda _flick: None, motion=motion, starts_with=left,
+            generation_of_file=lambda _flick: None, robot_hand=robot_hand, starts_with=left,
             flick_words=lambda: ("twirl", "twirls")))
 
     @property
@@ -99,8 +85,12 @@ class Genau:
         return Path(read_key_values(self.launch.status)["flick"]).stem
 
 
-def _motion() -> Osr2MotionDriver:
-    return Osr2MotionDriver(_Broker(), ticker_factory=_Ticker)
+def test_listed_before_it_shows_genau_has_its_flicks_to_drive_the_osr2_from(tmp_path):
+    genau = Genau(tmp_path, [looping_row("new"), looping_row("old")])
+
+    genau.genau.list_the_flicks()
+
+    assert genau.listed() == ["new", "old"]
 
 
 def test_shown_it_lists_every_looping_video_newest_first_and_tells_genau_to_read_them(tmp_path):
@@ -263,14 +253,13 @@ def test_a_flip_is_kept_on_the_list_written_after_it(tmp_path):
         "one"]
 
 
-def test_the_speed_buttons_move_the_apps_own_osr2_speed(tmp_path):
-    motion = _motion()
-    genau = Genau(tmp_path, [looping_row("one")], motion=motion)
-    before = motion.state.state.speed
+def test_the_speed_buttons_move_the_robot_hands_speed(tmp_path):
+    robot_hand = _RobotHand()
+    genau = Genau(tmp_path, [looping_row("one")], robot_hand=robot_hand)
 
     genau.genau.press("speed_up")
 
-    assert motion.state.state.speed == before + 5
+    assert robot_hand.pressed == ["robot_hand_speed_up"]
 
 
 def test_a_press_genau_has_no_answer_for_is_left_to_the_slideshow(tmp_path):
@@ -303,59 +292,15 @@ def test_genau_as_it_starts_has_nothing_to_reset(tmp_path):
     assert genau.genau.hud_model("portrait", None).facts.nothing_to_reset
 
 
-def test_paused_genau_is_told_to_pause_and_its_flag_is_up(tmp_path):
+def test_a_paused_room_puts_genaus_paused_flag_up_and_down_again(tmp_path):
     genau = Genau(tmp_path, [looping_row("one")])
 
     genau.genau.set_paused(True)
-
-    assert genau.told()[-1] == "PAUSE"
-    assert genau.launch.paused.read_text(encoding="utf-8") == "1"
-
-
-def test_let_go_it_is_told_to_play(tmp_path):
-    genau = Genau(tmp_path, [looping_row("one")])
-    genau.genau.set_paused(True)
-
+    paused = genau.launch.paused.read_text(encoding="utf-8")
     genau.genau.set_paused(False)
 
-    assert genau.told()[-1] == "RESUME"
-
-
-def test_closed_it_is_told_no_speed_however_the_motion_stands(tmp_path):
-    motion = _motion()
-    genau = Genau(tmp_path, [looping_row("one")], motion=motion)
-    genau.genau.close()
-    motion.start()
-
-    genau.genau.follow_the_speed()
-
-    assert genau.told() == []
-
-
-def test_with_the_osr2_not_driven_genau_loops_on_its_own_at_the_speed_bars_pace(tmp_path):
-    motion = _motion()
-    genau = Genau(tmp_path, [looping_row("one")], motion=motion)
-
-    genau.genau.follow_the_speed()
-
-    assert genau.told()[-1] == f"SPEED {motion.state.state.speed}"
-
-
-def test_told_to_pause_twice_it_is_told_once(tmp_path):
-    genau = Genau(tmp_path, [looping_row("one")])
-    genau.genau.set_paused(True)
-
-    genau.genau.set_paused(True)
-
-    assert genau.told() == ["PAUSE"]
-
-
-def test_with_no_osr2_controls_it_is_told_no_speed(tmp_path):
-    genau = Genau(tmp_path, [looping_row("one")])
-
-    genau.genau.follow_the_speed()
-
-    assert genau.told() == []
+    assert (paused, genau.launch.paused.read_text(encoding="utf-8")) == ("1", "0")
+    assert genau.told() == [], "who has the OSR2, and so whether Genau plays, is the OSR2's call"
 
 
 def test_trash_with_no_flick_up_yet_does_nothing(tmp_path):

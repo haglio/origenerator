@@ -9,7 +9,7 @@ from funestra.file_channel import append_command
 from funestra.flick_list import RELOAD_FLICKS, write_flicks
 from funestra.funestra_verbs import LOCK_OFF, LOCK_ON, NEXT, TOGGLE_LOCK, play_file
 from funestra.genau_buttons import FLIP_THE_FLICK, GENAU_VERBS, TRASH_FLICK
-from funestra.genau_controls import FLICK_SECONDS, PAUSE, RESUME
+from funestra.genau_controls import FLICK_SECONDS
 from funestra.genau_status import GenauStatus, genau_status_from
 from funestra.hud_kinds import HudFacts, HudKind, main_title
 from funestra.inclusion_pair import geometry_pair
@@ -31,14 +31,12 @@ from origenerator.genau_flicks import (
 )
 from origenerator.geometry_presses import GEOMETRY_PRESSES
 from origenerator.gui.genau_on_screen import GenauOnScreen
-from origenerator.gui.osr2_controls_state import post_device_action
 
 GENAU_RESET = "genau_reset"
 _RESETS = (GENAU_RESET, "reset")
 _ORDERS = {"latest": True, "shuffle": False}
 _COLLECTIONS = ("favorites", "enhanced")
 _SPEED_STEPS = ("speed_up", "speed_down")
-_SPEED = "SPEED"
 
 
 @dataclass(frozen=True)
@@ -50,7 +48,7 @@ class GenauSources:
     flip: Callable[[str, bool], None]
     name_of: Callable[[str], str]
     generation_of_file: Callable[[str], str | None]
-    motion: object = None
+    robot_hand: object = None
     starts_with: GenauLeft = AS_GENAU_STARTS
     flick_words: Callable[[], tuple[str, str]] = genau_flick_words
 
@@ -67,14 +65,14 @@ class StandaloneGenau:
         self.filters = sources.starts_with.filters
         self.latest = sources.starts_with.latest
         self.heard = GenauStatus()
-        self.on_screen = GenauOnScreen(program.genau.command, prompt_id_of=self._prompt_id_of,
-                                       controls_go_to=self._controls_go_to)
+        self.on_screen = GenauOnScreen(program.genau.command, prompt_id_of=self._prompt_id_of)
         self._flicks: dict[Path, Flick] = {}
         self._flipped_here: dict[str, bool] = {}
         self._gone: set[str] = set()
         self._paused: bool | None = None
-        self._speed: int | None = None
-        self._closed = False
+
+    def list_the_flicks(self) -> None:
+        self._list()
 
     def show(self, path: Path | None = None) -> None:
         self._list()
@@ -122,8 +120,8 @@ class StandaloneGenau:
             included = GEOMETRY_PRESSES[action]
             self._narrow(replace(self.filters, geometries=included),
                          says=geometry_pair("").flash(included))
-        elif action in _SPEED_STEPS:
-            post_device_action(f"robot_hand_{action}", motion=self._sources.motion)
+        elif action in _SPEED_STEPS and self._sources.robot_hand is not None:
+            self._sources.robot_hand.press(f"robot_hand_{action}")
         else:
             return False
         return True
@@ -169,23 +167,6 @@ class StandaloneGenau:
             return
         self._paused = paused
         publish_whole(self._launch.paused, "1" if paused else "0")
-        self._tell(PAUSE if paused else RESUME)
-
-    def follow_the_speed(self) -> None:
-        motion = self._sources.motion
-        if self._closed or motion is None:
-            return
-        speed = motion.state.state.speed
-        if speed != self._speed:
-            self._speed = speed
-            self._tell(f"{_SPEED} {speed}")
-
-    def _controls_go_to(self, phase: float) -> None:
-        if self._sources.motion is not None:
-            self._sources.motion.go_to(phase)
-
-    def close(self) -> None:
-        self._closed = True
 
     def _tell(self, verb: str) -> None:
         append_command(self._launch.command, verb)

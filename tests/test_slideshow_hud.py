@@ -23,6 +23,7 @@ from origenerator.gui.hud_queue import CANCEL, OPEN
 from origenerator.gui.inflight import InFlightItem, RunReading
 from origenerator.gui.on_its_own_funestra import HudWear
 from origenerator.gui.osr2_controls import Osr2Controls
+from origenerator.gui.robot_hand_on_genau import RobotHandOnGenau
 from origenerator.gui.slideshow_clip_seconds import MAX_S, MIN_S, STEP_S, SlideshowClipSeconds
 from origenerator.gui.slideshow_hud import HudPlacement, slideshow_hud_model
 from origenerator.gui.slideshow_wiring import HudFacts, SlideshowActions
@@ -30,7 +31,6 @@ from origenerator.slideshow import Slide, in_order
 from origenerator.slideshow_buttons import answer
 from tests.funscript_files import script_a_video
 from tests.library_items import file_an_item
-from tests.motion_doubles import FakeMotion
 from tests.own_funestra_support import VIEWPORT, standalone
 from tests.slideshow_hud_support import button_on_screen, hud_targets
 
@@ -167,7 +167,7 @@ def test_each_item_in_the_nav_map_carries_the_name_the_gallery_gives_it(qtbot):
 class TestTheOneHudASlideshowWears:
     @staticmethod
     def _window(**kwargs):
-        return _window(motion=FakeMotion(), **kwargs)
+        return _window(robot_hand=RobotHandOnGenau(), **kwargs)
 
     def test_the_slideshow_floats_no_second_hud(self, qtbot):
         assert self._window().slideshow.findChildren(Osr2Controls) == [], (

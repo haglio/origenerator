@@ -9,7 +9,7 @@ from typing import NamedTuple
 import shiboken6
 from funestra.file_channel import consume_command_file, publish_whole
 from funestra.hud_title import FAVORITES_LABEL
-from funestra.main_hud import OSR2_PARKED, OSR2_RETRACTED
+from funestra.main_hud import HOLD_VERB, OSR2_PARKED, OSR2_RETRACTED
 from funestra.messages import read_message
 from funestra.satellite_hud import parse_hud
 from funestra.status import FunestraStatus, status_fields
@@ -47,11 +47,11 @@ from tests.gallery_view_support import (
     _FakeRadio,
     _image,
     _keys_are_the_gallerys,
+    _osr2_view,
     _press_escape,
     _reroll_client,
     _row,
     _select_first_leaf,
-    _SignalMotion,
     _tab_with_prompts,
     _will_move_on,
 )
@@ -133,10 +133,9 @@ def test_fun_time_gallery_builds_no_shared_appliance_switches(qtbot):
 
 def test_fun_time_gallery_builds_no_osr2_surface(qtbot):
     view = _fun_time_view(qtbot)
-    assert view.osr2.motion is None, (
+    assert view.osr2.robot_hand is None, (
         "Fun Time's Main Funestra owns the OSR2 for the whole session, so a hosted Origenerator "
         "must offer no way to reach the device")
-    assert view.osr2.driver is None
     assert view.osr2.control.isEnabled() is False
     assert view.osr2.control.state() == OSR2_PARKED
     assert view._osr2_controls is None
@@ -1526,7 +1525,7 @@ def test_a_gallery_taken_into_a_session_stands_as_a_hosted_one_is_built(qtbot):
     view.set_radio_enabled(True)
     view.set_mic_enabled(True)
     assert (view.radio_enabled(), view.mic_enabled()) == (False, False)
-    assert (view.osr2.motion, view.osr2.driver) == (None, None)
+    assert view.osr2.robot_hand is None
     assert view._motion_pane.isHidden()
     assert not view.osr2.control.isEnabled()
     assert not built.osr2.control.isEnabled()
@@ -1536,45 +1535,38 @@ def test_a_gallery_taken_into_a_session_stands_as_a_hosted_one_is_built(qtbot):
     assert _placement(_shown(qtbot, view)) == _placement(_shown(qtbot, built)) == _FOLDED
 
 
-def test_a_gallery_driving_the_device_lets_go_of_it_as_a_session_takes_it_over(qtbot):
-    motion = _SignalMotion()
-    view = GalleryView(database_of([]), shared=Shared(osr2_motion=motion))
-    qtbot.addWidget(view)
+def test_a_gallery_driving_the_device_lets_go_of_it_as_a_session_takes_it_over(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path, rows=[])
     view.osr2.control.setChecked(True)
-    assert motion.active
+    assert view.osr2.robot_hand_drives()
 
     view.become_hosted(_session())
 
-    assert not motion.active
-    assert motion.calls[-1] == ("stop",)
+    assert (view.osr2.robot_hand, view.osr2.robot_hand_drives()) == (None, False)
 
 
-def test_a_gallery_a_session_never_took_over_stands_off_the_device_all_the_same(qtbot):
-    motion = _SignalMotion()
-    view = GalleryView(database_of([]), shared=Shared(osr2_motion=motion))
-    qtbot.addWidget(view)
+def test_a_gallery_a_session_never_took_over_stands_off_the_device_all_the_same(qtbot, tmp_path):
+    view, front = _osr2_view(qtbot, tmp_path, rows=[])
     view.osr2.control.setChecked(True)
 
     view.osr2.control.the_session_has_it(True)
 
-    assert not motion.active, (
+    assert front.genau_told()[-1] == HOLD_VERB[OSR2_PARKED], (
         "the takeover can miss, and a window that kept its switch keeps streaming into the one "
         "device the session is driving")
     assert not view.osr2.control.isEnabled()
     view.osr2.toggle()
-    assert not motion.active
+    assert not view.osr2.robot_hand_drives()
 
 
-def test_a_gallery_drives_again_once_the_session_beside_it_lets_the_device_go(qtbot):
-    motion = _SignalMotion()
-    view = GalleryView(database_of([]), shared=Shared(osr2_motion=motion))
-    qtbot.addWidget(view)
+def test_a_gallery_drives_again_once_the_session_beside_it_lets_the_device_go(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path, rows=[])
     view.osr2.control.the_session_has_it(True)
 
     view.osr2.control.the_session_has_it(False)
     view.osr2.toggle()
 
-    assert motion.active
+    assert view.osr2.robot_hand_drives()
 
 
 def test_a_gallery_handed_back_from_a_session_stands_as_a_standalone_one_is_built(qtbot):
@@ -1647,16 +1639,14 @@ def test_a_gallery_handed_back_from_a_session_draws_the_toc_as_it_was_left(qtbot
     assert (hosted, view._tree.geometries) == (TOGETHER, TOGETHER)
 
 
-def test_a_gallery_handed_back_from_a_session_drives_its_own_device_again(qtbot):
-    motion = _SignalMotion()
-    view = GalleryView(database_of([]), shared=Shared(osr2_motion=motion))
-    qtbot.addWidget(view)
+def test_a_gallery_handed_back_from_a_session_drives_its_own_device_again(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path, rows=[])
     view.become_hosted(_session())
 
     view.become_standalone()
     view.osr2.control.setChecked(True)
 
-    assert motion.active
+    assert view.osr2.robot_hand_drives()
     assert not view._motion_pane.isHidden()
 
 
@@ -1702,21 +1692,20 @@ def test_a_gallery_handed_back_from_a_frozen_session_lets_its_thumbnails_move_ag
     assert _moving_thumbnails(view)
 
 
-def test_a_gallery_taken_into_a_session_stops_the_sound_device_and_mic_it_ran(qtbot):
-    radio, motion = _FakeRadio(), _SignalMotion()
-    view = GalleryView(database_of([]), shared=Shared(radio=radio, osr2_motion=motion))
-    qtbot.addWidget(view)
+def test_a_gallery_taken_into_a_session_stops_the_sound_device_and_mic_it_ran(qtbot, tmp_path):
+    radio = _FakeRadio()
+    view, _front = _osr2_view(qtbot, tmp_path, rows=[], radio=radio)
     view._app_buttons.radio.setChecked(True)
     view.osr2.control.setChecked(True)
     view._app_buttons.mic.setChecked(True)
     listener = view._voice.listener
-    assert motion.active
+    assert view.osr2.robot_hand_drives()
     assert listener.commands_on
 
     view.become_hosted(_session())
 
     assert radio.stops == 1
-    assert not motion.active
+    assert not view.osr2.robot_hand_drives()
     assert not listener.commands_on
 
 
@@ -1799,15 +1788,15 @@ def test_a_slideshow_of_both_geometries_taken_into_a_session_goes_on_on_both_sat
     assert [slide.prompt_id for slide in carried["landscape"].whole_set()] == ["id-wide-1"]
 
 
-def test_a_gallery_taken_into_a_session_leaves_its_spoken_motion_words_to_the_session(qtbot):
-    motion = _SignalMotion()
-    view = GalleryView(database_of([]), shared=Shared(osr2_motion=motion))
-    qtbot.addWidget(view)
-
+def test_a_gallery_taken_into_a_session_leaves_its_spoken_motion_words_to_the_session(
+        qtbot, tmp_path):
+    view, front = _osr2_view(qtbot, tmp_path, rows=[])
     view.become_hosted(_session())
+    front.forget_what_it_was_told()
+
     view._voice.on_command(AppCommand.SPEED_UP)
 
-    assert [call for call in motion.calls if isinstance(call, tuple) and call[0] == "speed"] == []
+    assert front.genau_told() == []
 
 
 def test_a_gallery_taken_into_a_session_answers_its_switch_words_as_the_sessions(qtbot, monkeypatch):

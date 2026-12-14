@@ -20,6 +20,7 @@ from funestra.program.window_verbs import (
 
 from origenerator import osr2
 from origenerator.fun_time_mode import Rect
+from origenerator.gui import funestra_program
 from origenerator.gui.funestra_program import (
     SLIDESHOW_SENDER,
     FunestraProgram,
@@ -29,6 +30,8 @@ from origenerator.gui.funestra_program import (
 )
 from origenerator.gui.taskbar_identity import TaskbarIdentity
 from tests.own_funestra_support import FakeProgram
+
+_THE_PORT_OUTSIDE_A_TEST = funestra_program.OSR2_PORT
 
 
 class _Started:
@@ -101,18 +104,33 @@ def test_the_program_drives_the_osr2_from_a_videos_funscript_through_the_brokers
     program.start()
 
     args = build_parser().parse_args(started.commands[0][3:])
-    assert (args.osr2_sender, args.osr2_port) == (SLIDESHOW_SENDER, ports.OSR2_SLOT)
+    assert (args.osr2_sender, args.osr2_port) == (SLIDESHOW_SENDER, funestra_program.OSR2_PORT)
     assert SLIDESHOW_SENDER != osr2.SENDER
+    assert _THE_PORT_OUTSIDE_A_TEST == ports.OSR2_SLOT
 
 
-def test_the_program_draws_the_osr2s_readout_from_the_robot_hands_drive(tmp_path):
+def test_the_programs_genau_drives_the_osr2_as_the_robot_hand_through_the_brokers_slot(tmp_path):
+    program, started = _program(tmp_path)
+
+    program.start()
+
+    launch = genau_from_args(build_parser().parse_args(started.commands[0][3:]))
+    assert launch.robot_hand_port == funestra_program.OSR2_PORT
+
+
+def test_no_program_a_test_or_an_off_screen_check_starts_can_reach_the_osr2():
+    assert funestra_program.OSR2_PORT != ports.OSR2_SLOT
+
+
+def test_the_program_draws_the_osr2_from_genaus_drive_into_a_readout_of_its_own(tmp_path):
     program, started = _program(tmp_path)
 
     program.start()
 
     args = build_parser().parse_args(started.commands[0][3:])
-    assert (args.drive, args.osr2_readout) == (program.robot_hands_drive_file, program.osr2_readout_file)
-    assert len({args.drive, args.osr2_readout, args.status, args.hud, program.genau.drive}) == 5
+    assert (args.drive, args.osr2_readout) == (program.genau.drive, program.osr2_readout_file)
+    assert program.osr2_readout_file.parent == program.channel.status_file.parent
+    assert len({args.drive, args.osr2_readout, args.status, args.hud}) == 4
 
 
 def test_the_program_carries_genau_on_files_of_its_own(tmp_path):

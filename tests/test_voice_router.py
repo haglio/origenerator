@@ -214,40 +214,13 @@ class FakeSlideshows:
         self.slide_words.append((command, said_at))
 
 
-class FakeMotion:
+class FakeRobotHand:
     def __init__(self):
-        self.speed = 40
-        self.amplitude = 50
-        self.center = 50
-        self.learned = False
-        self.geometry_steps = []
+        self.pressed = []
 
-    def adjust_speed(self, by):
-        self.speed += by
-
-    def adjust_amplitude(self, by):
-        self.amplitude += by
-
-    def adjust_center(self, by):
-        self.center += by
-
-    def cycle_shape(self, by):
-        self.geometry_steps.append(by)
-
-    def toggle_learned(self):
-        self.learned = not self.learned
-
-    def set_learned(self, on):
-        self.learned = on
-
-    def set_speed(self, value):
-        self.speed = value
-
-    def set_amplitude(self, value):
-        self.amplitude = value
-
-    def set_center(self, value):
-        self.center = value
+    def press(self, action):
+        self.pressed.append(action)
+        return True
 
 
 
@@ -336,7 +309,7 @@ def router(qtbot, monkeypatch, starting, tmp_path):
                                requests=parts.get("requests") or AnswererThatAsksNoLocalModel(),
                                setters=setters, toc=host, pane=host, enhance=host,
                                combine=host),
-            parent=parent, motion=parts.get("motion"))
+            parent=parent, robot_hand=parts.get("robot_hand"))
         built.append((parent, router))
         buttons = dict(buttons or {})
         router.bind_the_buttons(
@@ -642,19 +615,20 @@ def test_funscripts_off_turns_the_funscript_switch_off(router):
 
 
 def test_a_bar_word_moves_its_bar_the_way_its_key_does(router):
-    motion = FakeMotion()
-    voice, _host, slideshows = router(motion=motion)
+    robot_hand = FakeRobotHand()
+    voice, _host, slideshows = router(robot_hand=robot_hand)
 
     voice.on_command(AppCommand.SPEED_UP)
 
-    assert motion.speed == 45
+    assert robot_hand.pressed == ["robot_hand_speed_up"]
     assert slideshows.said == []
 
 
 @pytest.mark.parametrize("source", [DRIVEN_BY_FUNSCRIPT, None])
 def test_the_osr2s_speed_is_set_only_while_the_robot_hand_drives_it(router, source):
-    motion = FakeMotion()
-    voice, _host, slideshows = router(motion=motion, buttons={"drive": FakeButton(source=source)})
+    robot_hand = FakeRobotHand()
+    voice, _host, slideshows = router(robot_hand=robot_hand,
+                                      buttons={"drive": FakeButton(source=source)})
 
     for heard, command in (("faster", AppCommand.SPEED_UP), ("speed seventy", BarSetting("speed", 70)),
                            ("amp seventy", BarSetting("amp", 70))):
@@ -663,7 +637,7 @@ def test_the_osr2s_speed_is_set_only_while_the_robot_hand_drives_it(router, sour
 
     refused = [(said, kind) for said, kind in zip(slideshows.said, slideshows.kinds, strict=True)
                if said.startswith("ignored")]
-    assert (motion.speed, motion.amplitude) == (40, 70)
+    assert robot_hand.pressed == ["robot_hand_amp_70"]
     assert refused == [
         ("ignored while the Robot Hand isn't driving the OSR2: faster", WARNING),
         ("ignored while the Robot Hand isn't driving the OSR2: speed seventy", WARNING),
@@ -734,39 +708,39 @@ def test_mic_off_turns_the_mic_off_and_adds_nothing_to_his_words(router):
 
 
 def test_a_spoken_number_puts_a_bar_where_it_says(router):
-    motion = FakeMotion()
-    voice, _host, _slideshows = router(motion=motion)
+    robot_hand = FakeRobotHand()
+    voice, _host, _slideshows = router(robot_hand=robot_hand)
 
     voice.on_command(BarSetting("amp", 70))
 
-    assert motion.amplitude == 70
+    assert robot_hand.pressed == ["robot_hand_amp_70"]
 
 
 def test_a_router_taken_into_a_session_leaves_the_motion_to_the_session(router):
-    motion = FakeMotion()
-    voice, _host, slideshows = router(motion=motion)
+    robot_hand = FakeRobotHand()
+    voice, _host, slideshows = router(robot_hand=robot_hand)
 
     voice.become_hosted()
     voice.on_command(AppCommand.SPEED_UP)
     voice.on_command(BarSetting("amp", 70))
 
-    assert (motion.speed, motion.amplitude) == (40, 50)
+    assert robot_hand.pressed == []
     assert slideshows.said == ["the motion is the session's here"] * 2
     assert slideshows.kinds == [WARNING] * 2
 
 
 def test_a_router_handed_back_from_a_session_holds_the_motion_and_switches_again(router):
-    motion = FakeMotion()
+    robot_hand = FakeRobotHand()
     radio = FakeButton(tip="Origenerator Radio")
-    voice, _host, _slideshows = router(motion=motion, buttons={"radio": radio})
+    voice, _host, _slideshows = router(robot_hand=robot_hand, buttons={"radio": radio})
     voice.become_hosted()
 
-    voice.become_standalone(motion, radio=radio, drive=FakeButton(), funscripts=FakeButton(),
+    voice.become_standalone(robot_hand, radio=radio, drive=FakeButton(), funscripts=FakeButton(),
                             mic=FakeButton(checked=True))
     voice.on_command(AppCommand.SPEED_UP)
     voice.on_command(AppCommand.RADIO_ON)
 
-    assert motion.speed == 45
+    assert robot_hand.pressed == ["robot_hand_speed_up"]
     assert radio.set_to == [True]
 
 

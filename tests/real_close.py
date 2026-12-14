@@ -58,8 +58,7 @@ def _close_once_its_loop_runs(window) -> None:
 def open_and_close(built) -> int:
     say_where_it_hangs()
     for keep_off in (*EVERYTHING_OFF_THE_MACHINE, suite.keep_the_microphone_shut,
-                     suite.keep_off_the_device, suite.keep_the_run_at_its_own_priority,
-                     suite.stand_on_his_two_monitors, _leave_no_watcher_behind):
+                     suite.keep_off_the_device, suite.stand_on_his_two_monitors, _leave_no_watcher_behind):
         keep_off(setattr)
     build = app._build_window
 

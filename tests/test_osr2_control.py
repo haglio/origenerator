@@ -5,27 +5,8 @@ from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED, OSR2_RETRACTED
 from origenerator.gui.osr2_control import Osr2Control
 
 
-class FakeMotion:
-    active = False
-
-    def __init__(self):
-        self.held = None
-        self.calls = []
-
-    def hold(self, control):
-        self.held = control
-        self.calls.append(("hold", control))
-
-    def release(self):
-        self.held = None
-        self.calls.append("release")
-
-    def set_max_intensity(self, level):
-        self.calls.append(("max_intensity", level))
-
-
-def _control(motion=None):
-    return Osr2Control(motion if motion is not None else FakeMotion())
+def _control(*, can_drive=True, source=lambda: None):
+    return Osr2Control(can_drive=can_drive, source=source)
 
 
 def test_a_session_opens_with_the_switch_off():
@@ -33,8 +14,7 @@ def test_a_session_opens_with_the_switch_off():
 
 
 def test_each_state_is_asked_for_by_name():
-    motion = FakeMotion()
-    control = _control(motion)
+    control = _control()
 
     for state in (OSR2_DRIVING, OSR2_PARKED, OSR2_RETRACTED, OSR2_DRIVING):
         control.set_state(state)
@@ -59,23 +39,11 @@ def test_on_drives_and_off_parks():
 
 
 def test_pulling_the_device_back_holds_it_at_the_far_end_as_fun_times_stop_does():
-    motion = FakeMotion()
-    control = _control(motion)
+    control = _control()
 
     control.set_state(OSR2_RETRACTED)
 
-    assert motion.calls == [("hold", OSR2_RETRACTED)]
     assert (control.isChecked(), control.state()) == (False, OSR2_RETRACTED)
-
-
-def test_off_stills_the_motion_at_home_and_on_lets_it_go():
-    motion = FakeMotion()
-    control = _control(motion)
-
-    control.set_state(OSR2_PARKED)
-    control.set_state(OSR2_DRIVING)
-
-    assert motion.calls == [("hold", OSR2_PARKED), "release"]
 
 
 def test_parking_a_switch_nothing_had_turned_on_holds_the_device_home():
@@ -85,17 +53,6 @@ def test_parking_a_switch_nothing_had_turned_on_holds_the_device_home():
 
     assert control.engaged() is True
     assert control.state() == OSR2_PARKED
-
-
-def test_the_park_is_in_place_before_the_switch_says_so():
-    motion = FakeMotion()
-    control = _control(motion)
-    seen = []
-    control.changed.connect(lambda: seen.append(motion.held))
-
-    control.set_state(OSR2_PARKED)
-
-    assert seen == [OSR2_PARKED]
 
 
 def test_driving_to_parked_still_says_so():
@@ -134,7 +91,7 @@ def test_anything_that_changes_which_button_lights_says_so():
 
 
 def test_a_session_that_may_not_drive_cannot_be_switched_on():
-    control = Osr2Control(None)
+    control = _control(can_drive=False)
 
     control.setChecked(True)
 
@@ -157,37 +114,22 @@ def test_a_saved_state_is_put_back_and_anything_but_driving_comes_back_off():
         assert control.state() == state, saved
 
 
-class FakeScript:
-    def __init__(self, active=False):
-        self.active = active
-
-
 def test_it_says_which_driver_has_the_device():
-    motion = FakeMotion()
-    motion.active = False
-    control = Osr2Control(motion, script=FakeScript())
+    driver = [None]
+    control = _control(source=lambda: driver[0])
 
     assert control.source() is None
-
-    motion.active = True
-    assert control.source() == "robot_hand", (
-        "the answer is read back off the drivers rather than worked out a second time: which of "
-        "them drives is the view's own reconcile to decide")
-
-    control.script.active = True
-    assert control.source() == "funscript", (
-        "the funscript driver is held by the switch rather than asked of the gallery, so a "
-        "slideshow's OSR2 controls, which never see the gallery, can still say what has the "
-        "device")
+    driver[0] = "funscript"
+    assert control.source() == "funscript"
 
 
-def test_a_switch_handed_no_drivers_lets_go_and_cannot_be_turned_on():
+def test_a_switch_that_can_no_longer_drive_lets_go_and_cannot_be_turned_on():
     control = _control()
     control.set_state(OSR2_DRIVING)
     heard = []
     control.changed.connect(lambda: heard.append(control.state()))
 
-    control.drive_with(None, None)
+    control.drive_with(False)
     control.setChecked(True)
 
     assert heard == [OSR2_PARKED]
@@ -195,37 +137,24 @@ def test_a_switch_handed_no_drivers_lets_go_and_cannot_be_turned_on():
     assert control.state() == OSR2_PARKED
 
 
-def test_a_switch_handed_its_drivers_back_drives_them_again():
-    motion, script = FakeMotion(), FakeScript(active=True)
-    control = _control(motion)
-    control.drive_with(None, None)
+def test_a_switch_that_can_drive_again_drives_again():
+    control = _control()
+    control.drive_with(False)
 
-    control.drive_with(motion, script)
+    control.drive_with(True)
     control.set_state(OSR2_DRIVING)
 
     assert control.state() == OSR2_DRIVING
-    assert control.source() == "funscript"
 
 
-def test_the_max_intensity_reaches_both_drivers():
-    motion, script = FakeMotion(), FakeScript()
-    control = _control(motion)
-    control.drive_with(motion, script)
-
-    control.set_max_intensity(30)
-
-    assert (control.max_intensity, motion.calls[-1], script.max_intensity) == (30, ("max_intensity", 30), 30)
-
-
-def test_drivers_handed_over_after_the_max_intensity_was_set_are_held_to_it():
+def test_a_new_max_intensity_is_held_and_said():
     control = _control()
-    control.drive_with(None, None)
-    control.set_max_intensity(30)
-    motion, script = FakeMotion(), FakeScript()
+    heard = []
+    control.changed.connect(lambda: heard.append(control.max_intensity))
 
-    control.drive_with(motion, script)
+    control.set_max_intensity(130)
 
-    assert (motion.calls, script.max_intensity) == ([("max_intensity", 30)], 30)
+    assert heard == [100]
 
 
 def test_a_session_taking_the_device_puts_the_switch_off_and_keeps_it_there():

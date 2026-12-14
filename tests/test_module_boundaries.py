@@ -249,8 +249,6 @@ OUTSIDE_THE_WIDGETS = (
     "osr2_controls_commands",
     "fun_time_bridge",
     "item_geometry",
-    "script_on_the_funestra",
-    "osr2_motion_driver",
     "slideshow_buttons",
     "spin_arrows",
 )

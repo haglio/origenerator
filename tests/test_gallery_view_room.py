@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import pytest
-from app_support.osr2_hold import PARK
 from funestra.hud_osr2 import state_for
 from funestra.main_hud import (
+    HOLD_VERB,
     OSR2_DRIVING,
     OSR2_PARKED,
     OSR2_RETRACTED,
 )
 from funestra.modes import Osr2State
+from funestra.osr2_turns import TCODE_OFF, TCODE_ON
+from funestra.robot_hand_presses import genau_line
 from funestra.volume import VolumeHud
 from PySide6.QtCore import (
     Qt,
@@ -20,15 +22,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from origenerator import (
-    script_on_the_funestra,
-)
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.gui import (
     omnipause,
 )
 from origenerator.gui.gallery_view import GalleryView, Shared
-from origenerator.gui.osr2_controls_state import osr2_controls_state
+from origenerator.gui.osr2_controls_state import osr2_controls_hud
 from origenerator.gui.seed_dropdown import SeedDropdown
 from origenerator.voice.slideshow_commands import SlideshowCommand
 from tests import gestures
@@ -45,6 +44,7 @@ from tests.gallery_view_support import (
     _keys_are_the_gallerys,
     _on_screen,
     _open_leaf,
+    _osr2_view,
     _png_bytes,
     _press_ctrl_f,
     _press_escape,
@@ -53,11 +53,12 @@ from tests.gallery_view_support import (
     _select_first_leaf,
     _selected_folder,
     _shown_view_with_one_image,
-    _SignalMotion,
     _tab_with_prompts,
     _viewport_of,
+    _with_the_robot_hand,
 )
 from tests.lit_switches import lit_in
+from tests.osr2_seat_support import DRIVING_SCRIPT, NO_SCRIPT, SeatedSlideshow
 from tests.own_funestra_support import VIEWPORT
 from tests.real_db import database_of, keep_on_disk, keep_rows_on_disk, kept_file
 from tests.slideshow_hud_support import (
@@ -68,146 +69,58 @@ from tests.slideshow_hud_support import (
     tick_the_funestra,
 )
 from tests.test_fun_time_gallery import _session
-from tests.test_script_on_the_funestra import SCRIPT, FakePlayer
+
+PARK_VERB = HOLD_VERB[OSR2_PARKED]
 
 
-class _FakeDriver:
-    parked_by_the_pause = False
-
-    def __init__(self):
-        self.started = []
-        self.stopped = 0
-        self.active = False
-
-    def start(self, player, actions):
-        self.started.append((player, actions))
-        self.active = True
-
-    def stop(self):
-        self.stopped += 1
-        self.active = False
-
-    def hand_over(self):
-        self.stop()
-
-
-class _SlideshowInFront:
-    def osr2_drive_target(self):
-        return None
-
-    def osr2_readout(self, hand):
-        return hand
-
-
-def _in_front_of(view):
-    front = _SlideshowInFront()
-    view.osr2._slideshow_in_front = lambda: view._slideshow_in_front() or front
-    return front
-
-
-def _osr2_view(qtbot):
-    view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]), client=ComfyUIClient(folders=SUITE_FOLDERS), shared=Shared(osr2_motion=_SignalMotion()))
-    qtbot.addWidget(view)
-    driver = _FakeDriver()
-    view.osr2.driver = driver
-    view.osr2.control.script = driver
-    return view, driver, _in_front_of(view)
-
-
-def test_the_osr2_controls_control_group_is_the_apps_one_osr2_switch(qtbot):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: ("A.mp4", "player-A", "actions-A")
+def test_the_osr2_controls_control_group_is_the_apps_one_osr2_switch(qtbot, tmp_path):
+    view, front = _osr2_view(qtbot, tmp_path, status=DRIVING_SCRIPT)
 
     view.osr2.control.set_state(OSR2_DRIVING)
-    assert driver.started == [("player-A", "actions-A")]
+    assert front.told()[-1] == TCODE_ON
     assert view.osr2.control.state() == OSR2_DRIVING
 
     view.osr2.control.set_state(OSR2_PARKED)
-    assert driver.stopped == 1
+    assert front.genau_told()[-1] == PARK_VERB
     assert view.osr2.control.isChecked() is False
 
 
-def test_parking_from_the_osr2_controls_stills_the_motion_at_home_and_keeps_the_device(qtbot):
-    view, _driver, _panel = _osr2_view(qtbot)
+def test_parking_from_the_osr2_controls_stills_the_robot_hand_at_home_and_keeps_the_device(
+        qtbot, tmp_path):
+    view, front = _osr2_view(qtbot, tmp_path)
 
     view.osr2.control.set_state(OSR2_PARKED)
 
     assert view.osr2.control.engaged() is True
-    assert ("hold", OSR2_PARKED) in view.osr2.motion.calls
-    assert view.osr2.control.state() == OSR2_PARKED
+    assert front.genau_told()[-1] == PARK_VERB
 
 
-def test_a_hold_stands_the_funscript_down_and_puts_the_motion_on_the_device(qtbot):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: ("A.mp4", "player-A", "actions-A")
+def test_a_hold_stands_the_funscript_down_and_has_genau_hold_the_device(qtbot, tmp_path):
+    view, front = _osr2_view(qtbot, tmp_path, status=DRIVING_SCRIPT)
     view.osr2.control.set_state(OSR2_DRIVING)
-    assert driver.started
-    assert view.osr2.motion.active is False
+    front.forget_what_it_was_told()
 
     view.osr2.control.set_state(OSR2_PARKED)
 
-    assert driver.stopped == 1, (
+    assert front.told() == [TCODE_OFF], (
         "a script driving through a hold is the device ignoring the hold, which the OSR2 controls "
         "would then be lying about")
-    assert view.osr2.motion.active is True
-    assert ("hold", OSR2_PARKED) in view.osr2.motion.calls
+    assert front.genau_told()[-1] == PARK_VERB
 
 
-def test_driving_after_a_hold_gives_the_script_the_device_back(qtbot):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: ("A.mp4", "player-A", "actions-A")
+def test_driving_after_a_hold_gives_the_script_the_device_back(qtbot, tmp_path):
+    view, front = _osr2_view(qtbot, tmp_path, status=DRIVING_SCRIPT)
     view.osr2.control.set_state(OSR2_PARKED)
+    front.forget_what_it_was_told()
 
     view.osr2.control.set_state(OSR2_DRIVING)
 
-    assert ("release",) in view.osr2.motion.calls
-    assert driver.started[-1] == ("player-A", "actions-A")
-    assert view.osr2.motion.active is False
+    assert front.told() == [TCODE_ON]
+    assert front.genau_told() == ["PAUSE", TCODE_ON]
 
 
-def _logging(log, name, inner):
-    def logged(*args):
-        log.append(name)
-        return inner(*args)
-    return logged
-
-
-def _handoff_log(view, driver):
-    log = []
-    for name, owner, method in (("script takes", driver, "start"),
-                                ("script lets go", driver, "stop"),
-                                ("motion takes", view.osr2.motion, "start"),
-                                ("motion lets go", view.osr2.motion, "hand_over")):
-        setattr(owner, method, _logging(log, name, getattr(owner, method)))
-    return log
-
-
-def test_the_motion_lets_go_before_the_script_takes_the_device(qtbot):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: ("A.mp4", "player-A", "actions-A")
-    view.osr2.control.set_state(OSR2_PARKED)
-    log = _handoff_log(view, driver)
-
-    view.osr2.control.set_state(OSR2_DRIVING)
-
-    assert log == ["motion lets go", "script takes"], (
-        "each driver puts back what it found when it took the device, the OSR2's auto setting among it, so one that takes over before "
-        "the other has let go finds it already taken, and later puts that back")
-
-
-def test_the_script_lets_go_before_the_motion_takes_the_device(qtbot):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: ("A.mp4", "player-A", "actions-A")
-    view.osr2.control.set_state(OSR2_DRIVING)
-    log = _handoff_log(view, driver)
-
-    view.osr2.control.set_state(OSR2_PARKED)
-
-    assert log == ["script lets go", "motion takes"]
-
-
-def test_every_osr2_controls_drawing_over_the_device_hears_that_it_was_re_aimed(qtbot):
-    view, _driver, _tab = _osr2_view(qtbot)
+def test_every_osr2_controls_drawing_over_the_device_hears_that_it_was_re_aimed(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path)
     heard = []
     view.osr2.control.settled.connect(lambda: heard.append(True))
 
@@ -216,31 +129,29 @@ def test_every_osr2_controls_drawing_over_the_device_hears_that_it_was_re_aimed(
     assert heard
 
 
-def test_global_toggle_drives_the_front_video_and_untoggling_stops(qtbot):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: ("A.mp4", "player-A", "actions-A")
+def test_global_toggle_drives_the_front_video_and_untoggling_stops(qtbot, tmp_path):
+    view, front = _osr2_view(qtbot, tmp_path, status=DRIVING_SCRIPT)
 
     view.osr2.control.setChecked(True)
-    assert driver.started == [("player-A", "actions-A")]
+    assert front.told()[-1] == TCODE_ON
 
     view.osr2.control.setChecked(False)
-    assert driver.stopped == 1
+    assert front.told()[-1] == TCODE_OFF
 
 
-def test_toggle_on_with_no_video_shown_moves_instead(qtbot):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: None
+def test_toggle_on_over_an_image_has_the_robot_hand_move_instead(qtbot, tmp_path):
+    view, front = _osr2_view(qtbot, tmp_path)
 
     view.osr2.control.setChecked(True)
-    assert driver.started == []
-    assert view.osr2.motion.active
+    assert front.told()[-1] == TCODE_OFF
+    assert front.genau_told()[-2:] == [TCODE_ON, "RESUME"]
 
     view.osr2.control.setChecked(False)
-    assert view.osr2.motion.held == OSR2_PARKED
+    assert front.genau_told()[-1] == PARK_VERB
 
 
-def test_space_pauses_the_room_as_fun_time_does_and_leaves_the_osr2_switch_alone(qtbot):
-    view, _driver, _tab = _osr2_view(qtbot)
+def test_space_pauses_the_room_as_fun_time_does_and_leaves_the_osr2_switch_alone(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path)
     _on_screen(qtbot, view, 1400, 900)
     view.osr2.control.setChecked(True)
 
@@ -251,8 +162,9 @@ def test_space_pauses_the_room_as_fun_time_does_and_leaves_the_osr2_switch_alone
     assert omnipause.frozen() is True, "as in Fun Time, only Esc plays the room again"
 
 
-def test_space_after_a_click_in_the_generate_pane_pauses_rather_than_pressing_it_again(qtbot):
-    view, _driver, _panel = _osr2_view(qtbot)
+def test_space_after_a_click_in_the_generate_pane_pauses_rather_than_pressing_it_again(
+        qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path)
     section = next(iter(_tab_with_prompts(view)._param_form._sections.values()))
     _on_screen(qtbot, view, 1400, 900)
     gestures.click(section._header, section._header.rect().center())
@@ -265,33 +177,31 @@ def test_space_after_a_click_in_the_generate_pane_pauses_rather_than_pressing_it
     assert section.is_collapsed() == folded
 
 
-def test_browsing_to_a_new_video_retargets_the_running_driver(qtbot):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: ("A.mp4", "pA", "aA")
+def test_a_video_with_no_funscript_coming_on_hands_the_device_to_the_robot_hand(qtbot, tmp_path):
+    view, front = _osr2_view(qtbot, tmp_path, status=DRIVING_SCRIPT)
     view.osr2.control.setChecked(True)
-    assert driver.started[-1] == ("pA", "aA")
+    front.forget_what_it_was_told()
 
-    tab.osr2_drive_target = lambda: ("B.mp4", "pB", "aB")
+    front.shows(status=NO_SCRIPT)
     view.osr2.reconcile()
-    assert driver.started[-1] == ("pB", "aB")
+
+    assert front.told() == [TCODE_OFF]
 
 
-def test_cores_preview_leaves_the_osr2_to_the_robot_hand_whatever_video_it_shows(qtbot):
-    view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]), client=ComfyUIClient(folders=SUITE_FOLDERS), shared=Shared(osr2_motion=_SignalMotion()))
-    qtbot.addWidget(view)
-    driver = _FakeDriver()
-    view.osr2.driver = driver
+def test_cores_preview_leaves_the_osr2_to_the_slideshows_robot_hand_whatever_video_it_shows(
+        qtbot, tmp_path):
+    view, front = _osr2_view(qtbot, tmp_path)
+    front.shows(kino_shows=False, status=DRIVING_SCRIPT)
 
     view.osr2.control.setChecked(True)
 
-    assert driver.started == []
-    assert view.osr2.motion.active, (
+    assert TCODE_ON not in front.told(), (
         "only a slideshow's Funestra drives the OSR2 from a funscript, as in Fun Time, where "
         "Core drives nothing")
 
 
-def test_the_control_state_round_trips_for_persistence(qtbot):
-    view, _driver, _panel = _osr2_view(qtbot)
+def test_the_control_state_round_trips_for_persistence(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path)
     assert view.osr2.state() == OSR2_PARKED
 
     for state in (OSR2_PARKED, OSR2_DRIVING):
@@ -299,16 +209,16 @@ def test_the_control_state_round_trips_for_persistence(qtbot):
         assert view.osr2.state() == state, state
 
 
-def test_a_session_saved_under_retracted_or_control_off_reopens_parked(qtbot):
-    view, _driver, _panel = _osr2_view(qtbot)
+def test_a_session_saved_under_retracted_or_control_off_reopens_parked(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path)
 
     for saved in (OSR2_RETRACTED, "control_off"):
         view.osr2.restore_state(saved)
         assert view.osr2.state() == OSR2_PARKED, saved
 
 
-def test_a_session_saved_by_the_on_off_switch_reopens_driving_or_parked(qtbot):
-    view, _driver, _panel = _osr2_view(qtbot)
+def test_a_session_saved_by_the_on_off_switch_reopens_driving_or_parked(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path)
 
     reopened = {}
     for saved in (True, False):
@@ -361,31 +271,16 @@ def test_the_radio_switch_round_trips_for_persistence(qtbot):
     assert radio.starts == 1
 
 
-def test_the_rooms_pause_reaches_the_radio_and_the_motion(qtbot):
-    radio, motion = _FakeRadio(), _SignalMotion()
-    view = GalleryView(database_of([]), actions=FakeActions(), shared=Shared(radio=radio, osr2_motion=motion))
-    qtbot.addWidget(view)
-
-    view.set_room_paused(True)
-    assert (radio.frozen, motion.frozen) == (True, True)
-
-    view.set_room_paused(False)
-    assert (radio.frozen, motion.frozen) == (False, False)
-
-
-def test_the_rooms_pause_stops_the_slideshows_funestra_driving_the_osr2(qtbot, monkeypatch):
-    asked = []
-    monkeypatch.setattr(script_on_the_funestra, "ask_the_broker", asked.append)
-    view = GalleryView(database_of([]), actions=FakeActions(), shared=Shared(osr2_motion=_SignalMotion()))
-    qtbot.addWidget(view)
-    player = FakePlayer(pos=100)
-    _in_front_of(view).osr2_drive_target = lambda: ("A.mp4", player, SCRIPT)
+def test_the_rooms_pause_reaches_the_radio_and_holds_the_osr2_still(qtbot, tmp_path):
+    radio = _FakeRadio()
+    view, front = _osr2_view(qtbot, tmp_path, status=DRIVING_SCRIPT, radio=radio)
     view.osr2.control.setChecked(True)
 
     view.set_room_paused(True)
+    assert (radio.frozen, front.genau_told()[-3:]) == (True, ["PAUSE", TCODE_ON, PARK_VERB])
 
-    assert player.told[-1] == ("drives", False)
-    assert asked[-1] == PARK
+    view.set_room_paused(False)
+    assert (radio.frozen, front.told()[-1]) == (False, TCODE_ON)
 
 
 def test_a_double_click_plays_the_visible_folder_in_its_own_order(qtbot, monkeypatch):
@@ -454,36 +349,39 @@ def test_a_double_click_on_an_image_from_another_folder_opens_that_folder(
     slideshow.close()
 
 
-def test_stepping_a_double_clicked_slideshow_re_aims_the_osr2(qtbot):
-    view, driver, _panel = _osr2_view(qtbot)
+def test_stepping_a_double_clicked_slideshow_re_aims_the_osr2(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path / "core")
     view.osr2.control.setChecked(True)
-    slideshow = _double_click_slideshow(view, qtbot, target=("A.mp4", "pA", "aA"))
-    assert driver.started[-1] == ("pA", "aA")
+    first = SeatedSlideshow(tmp_path / "first", status=DRIVING_SCRIPT)
+    slideshow = _double_click_slideshow(view, qtbot, target=first)
+    assert first.told()[-1] == TCODE_ON
 
-    _aim_slideshow(view, slideshow, ("B.mp4", "pB", "aB"))
-    assert driver.started[-1] == ("pB", "aB")
+    second = SeatedSlideshow(tmp_path / "second", status=DRIVING_SCRIPT)
+    _aim_slideshow(view, slideshow, second)
+    assert second.told()[-1] == TCODE_ON
     slideshow.close()
 
 
-def test_a_slideshow_opened_with_the_switch_off_drives_nothing(qtbot):
-    view, driver, _panel = _osr2_view(qtbot)
-    slideshow = _double_click_slideshow(view, qtbot, target=("A.mp4", "pA", "aA"))
+def test_a_slideshow_opened_with_the_switch_off_drives_nothing(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path / "core")
+    seated = SeatedSlideshow(tmp_path / "shown", status=DRIVING_SCRIPT)
+    slideshow = _double_click_slideshow(view, qtbot, target=seated)
 
-    assert driver.started == []
+    assert TCODE_ON not in seated.told()
     slideshow.close()
 
 
 
-def test_the_video_in_front_is_the_front_tab_s_while_no_slideshow_is_up(qtbot):
-    view, _driver, _front = _osr2_view(qtbot)
+def test_the_video_in_front_is_the_front_tab_s_while_no_slideshow_is_up(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path)
     tab = view.generate_pane.current_generate_tab()
     tab.video_on_screen = lambda: "alpha-1"
 
     assert view.video_in_front() == "alpha-1"
 
 
-def test_a_slideshow_up_is_what_is_in_front_of_the_tab(qtbot):
-    view, _driver, _front = _osr2_view(qtbot)
+def test_a_slideshow_up_is_what_is_in_front_of_the_tab(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path)
     tab = view.generate_pane.current_generate_tab()
     tab.video_on_screen = lambda: "alpha-1"
     slideshow = _double_click_slideshow(view, qtbot)
@@ -496,7 +394,7 @@ def test_a_slideshow_up_is_what_is_in_front_of_the_tab(qtbot):
 
 
 def _populating_view(qtbot, monkeypatch, rows):
-    view = GalleryView(database_of(rows), actions=FakeActions(), client=ComfyUIClient(folders=SUITE_FOLDERS), shared=Shared(osr2_motion=_SignalMotion()))
+    view = GalleryView(database_of(rows), actions=FakeActions(), client=ComfyUIClient(folders=SUITE_FOLDERS), shared=_with_the_robot_hand())
     qtbot.addWidget(view)
     view.refresh()
     _open_leaf(view)
@@ -521,21 +419,16 @@ def test_double_clicking_a_generating_preview_opens_it_fullscreen(qtbot, monkeyp
     win.close()
 
 
-def test_a_funscript_coming_into_view_takes_the_device_off_the_motion(qtbot, monkeypatch):
-    view, _key = _populating_view(qtbot, monkeypatch, [_image("i1", "a cat", 50, 1)])
-    driver = _FakeDriver()
-    view.osr2.driver = driver
-    tab = _in_front_of(view)
-
+def test_a_funscript_coming_into_view_takes_the_device_off_the_robot_hand(qtbot, tmp_path):
+    view, front = _osr2_view(qtbot, tmp_path)
     view.osr2.control.setChecked(True)
-    assert view.osr2.motion.active
-    assert driver.started == []
+    front.forget_what_it_was_told()
 
-    tab.osr2_drive_target = lambda: ("A.mp4", "pA", "aA")
+    front.shows(status=DRIVING_SCRIPT)
     view.osr2.reconcile()
 
-    assert driver.started == [("pA", "aA")]
-    assert not view.osr2.motion.active
+    assert front.told() == [TCODE_ON]
+    assert front.genau_told() == ["PAUSE", TCODE_ON]
 
 
 def test_a_slideshow_standing_on_its_own_plays_the_radio_while_its_image_is_up(
@@ -600,153 +493,108 @@ def _click_the_slide(slideshow):
 
 def test_a_click_on_a_slideshow_pauses_the_device_the_sound_and_the_slides_with_it(
         qtbot, monkeypatch):
-    radio, motion = _FakeRadio(), _SignalMotion()
-    _view, slideshow = _a_slideshow_standing_on_its_own(qtbot, monkeypatch, radio=radio,
-                                                        osr2_motion=motion)
+    radio = _FakeRadio()
+    _view, slideshow = _a_slideshow_standing_on_its_own(qtbot, monkeypatch, radio=radio)
 
     _click_the_slide(slideshow)
-    assert (slideshow.shown._paused, motion.frozen, radio.frozen, omnipause.frozen()) == (
-        True, True, True, True)
+    assert (slideshow.shown._paused, radio.frozen, omnipause.frozen()) == (True, True, True)
 
     _click_the_slide(slideshow)
-    assert (slideshow.shown._paused, motion.frozen, radio.frozen, omnipause.frozen()) == (
-        False, False, False, False)
+    assert (slideshow.shown._paused, radio.frozen, omnipause.frozen()) == (False, False, False)
     slideshow.close()
 
 
 def test_stop_slideshow_on_a_paused_slideshow_leaves_the_room_paused(qtbot, monkeypatch):
-    radio, motion = _FakeRadio(), _SignalMotion()
-    view, slideshow = _a_slideshow_standing_on_its_own(qtbot, monkeypatch, radio=radio,
-                                                        osr2_motion=motion)
+    radio = _FakeRadio()
+    view, slideshow = _a_slideshow_standing_on_its_own(qtbot, monkeypatch, radio=radio)
     _click_the_slide(slideshow)
 
     view.slideshows.run_slideshow_command(SlideshowCommand.STOP, None)
 
-    assert (motion.frozen, radio.frozen, omnipause.frozen()) == (True, True, True)
+    assert (radio.frozen, omnipause.frozen()) == (True, True)
     slideshow.close()
 
 
-def test_closing_a_slideshow_leaves_the_motion_running(qtbot, monkeypatch):
-    keep_rows_on_disk(monkeypatch)
-    view, _key = _populating_view(qtbot, monkeypatch, [_image("i1", "a cat", 50, 1)])
-    view.slideshows.start()
-    view.osr2.control.setChecked(True)
-    view.slideshows.showing.close()
-    assert view.osr2.motion.active
-
-
-def test_esc_holds_a_running_motion_still(qtbot, monkeypatch):
-    view, _key = _populating_view(qtbot, monkeypatch, [_image("i1", "a cat", 50, 1)])
+def test_esc_holds_the_robot_hand_still(qtbot, tmp_path, monkeypatch):
+    view, front = _osr2_view(qtbot, tmp_path)
     # Qt's active window outlives the test that opened it.
     monkeypatch.setattr(view.keys, "other_window_owns_keys", lambda: False)
     view.osr2.control.setChecked(True)
-    assert view.osr2.motion.active
+
     assert view.keys.handle_escape(Qt.KeyboardModifier.NoModifier) is True
-    assert view.osr2.motion.frozen
+    assert front.genau_told()[-1] == PARK_VERB
 
 
-def test_the_motion_keys_work_in_core_too(qtbot, monkeypatch):
-    view, _key = _populating_view(qtbot, monkeypatch, [_image("i1", "a cat", 50, 1)])
+def test_the_robot_hand_keys_work_in_core_too(qtbot, tmp_path, monkeypatch):
+    view, front = _osr2_view(qtbot, tmp_path)
     _on_screen(qtbot, view, 1400, 900)
     monkeypatch.setattr(view.osr2, "robot_hand_drives", lambda: True)
 
     gestures.press_key(view, Qt.Key.Key_L)
 
-    assert ("speed", 5) in view.osr2.motion.calls
+    assert front.genau_told()[-1] == genau_line("robot_hand_speed_up")
 
 
 def test_the_number_pads_7_and_9_change_the_travel_as_the_row_above_the_letters_does(
-        qtbot, monkeypatch):
-    view, _key = _populating_view(qtbot, monkeypatch, [_image("i1", "a cat", 50, 1)])
+        qtbot, tmp_path):
+    view, front = _osr2_view(qtbot, tmp_path)
     _on_screen(qtbot, view, 1400, 900)
 
     gestures.press_key(view, Qt.Key.Key_9, Qt.KeyboardModifier.KeypadModifier)
 
-    assert ("amplitude", 10) in view.osr2.motion.calls
+    assert front.genau_told()[-1] == genau_line("robot_hand_amplitude_up")
 
 
-def test_watching_a_video_fullscreen_drives_nothing_with_the_toggle_off(qtbot):
-    view, driver, _panel = _osr2_view(qtbot)
-    assert not view.osr2.control.isChecked()
-
-    slideshow = _double_click_slideshow(view, qtbot, target=("F.mp4", "pF", "aF"))
-
-    assert driver.started == []
-    slideshow.close()
+def _scripted_slideshow(view, qtbot, tmp_path):
+    seated = SeatedSlideshow(tmp_path / "shown", status=DRIVING_SCRIPT)
+    return _double_click_slideshow(view, qtbot, target=seated), seated
 
 
-def test_turning_the_toggle_on_over_an_open_slideshow_drives_its_video(qtbot):
-    view, driver, _panel = _osr2_view(qtbot)
-    slideshow = _double_click_slideshow(view, qtbot, target=("F.mp4", "pF", "aF"))
+def test_turning_the_toggle_on_over_an_open_slideshow_drives_its_video(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path / "core")
+    slideshow, seated = _scripted_slideshow(view, qtbot, tmp_path)
 
     view.osr2.control.setChecked(True)
 
-    assert driver.started[-1] == ("pF", "aF")
+    assert seated.told()[-1] == TCODE_ON
     slideshow.close()
 
 
-def test_untoggling_while_a_slideshows_video_drives_stops_the_device(qtbot):
-    view, driver, _panel = _osr2_view(qtbot)
+def test_untoggling_while_a_slideshows_video_drives_stops_the_device(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path / "core")
     view.osr2.control.setChecked(True)
-    slideshow = _double_click_slideshow(view, qtbot, target=("F.mp4", "pF", "aF"))
-    assert driver.started
+    slideshow, seated = _scripted_slideshow(view, qtbot, tmp_path)
+    assert seated.told()[-1] == TCODE_ON
 
     view.osr2.control.setChecked(False)
 
-    assert driver.stopped >= 1
+    assert (seated.told()[-1], seated.genau_told()[-1]) == (TCODE_OFF, PARK_VERB)
     slideshow.close()
 
 
-def test_closing_the_slideshow_stops_driving_with_no_tab_video_behind_it(qtbot):
-    view, driver, _panel = _osr2_view(qtbot)
+def test_the_slideshows_funestra_hearing_a_funscript_hands_it_the_osr2(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path / "core")
     view.osr2.control.setChecked(True)
-    slideshow = _double_click_slideshow(view, qtbot, target=("F.mp4", "pF", "aF"))
-    assert driver.started
+    seated = SeatedSlideshow(tmp_path / "shown")
+    slideshow = _double_click_slideshow(view, qtbot, target=seated)
+    assert seated.told()[-1] == TCODE_OFF
 
-    slideshow.close()
+    seated.shows(status=DRIVING_SCRIPT)
+    slideshow.osr2_turn_heard.emit()
 
-    assert driver.stopped >= 1
-
-
-def test_a_slideshows_scripted_video_takes_the_osr2_and_closing_it_hands_it_back(qtbot):
-    view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]), client=ComfyUIClient(folders=SUITE_FOLDERS), shared=Shared(osr2_motion=_SignalMotion()))
-    qtbot.addWidget(view)
-    driver = _FakeDriver()
-    view.osr2.driver = driver
-    view.osr2.control.setChecked(True)
-
-    slideshow = _double_click_slideshow(view, qtbot, target=("F.mp4", "pF", "aF"))
-    assert driver.started[-1] == ("pF", "aF")
-    assert not view.osr2.motion.active
-
-    slideshow.close()
-    assert driver.stopped >= 1
-    assert view.osr2.motion.active
-
-
-def test_the_slideshows_funestra_taking_the_script_turn_hands_it_the_osr2(qtbot):
-    view, driver, _front = _osr2_view(qtbot)
-    view.osr2.control.setChecked(True)
-    slideshow = _double_click_slideshow(view, qtbot)
-    assert driver.started == []
-
-    slideshow.osr2_drive_target = lambda: ("F.mp4", "pF", "aF")
-    slideshow.script_turn_changed.emit()
-
-    assert driver.started[-1] == ("pF", "aF")
+    assert seated.told()[-1] == TCODE_ON
     slideshow.close()
 
 
-def _driving_the_device(qtbot):
-    view, _driver, tab = _osr2_view(qtbot)
+def _driving_the_device(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path, status=DRIVING_SCRIPT)
     _keys_are_the_gallerys(view)
-    tab.osr2_drive_target = lambda: ("A.mp4", "pA", "aA")
     view.osr2.control.setChecked(True)
     return view
 
 
-def test_esc_pauses_the_room_with_the_focus_inside_a_tab(qtbot):
-    view = _driving_the_device(qtbot)
+def test_esc_pauses_the_room_with_the_focus_inside_a_tab(qtbot, tmp_path):
+    view = _driving_the_device(qtbot, tmp_path)
     view.keys.gallery_owns_keys = lambda **_kw: False
 
     assert _press_escape(view) is True, (
@@ -792,8 +640,8 @@ def test_esc_leaves_an_open_find_its_own_key(qtbot, tmp_path, monkeypatch):
 @pytest.mark.parametrize("make_field", [QLineEdit, _a_seed_box], ids=["a line", "the Seed box"])
 @pytest.mark.parametrize("paused", [False, True], ids=["a playing room", "a paused room"])
 def test_esc_in_a_text_field_is_the_fields_own_even_with_the_osr2_moving(
-        qtbot, monkeypatch, paused, make_field):
-    view = _driving_the_device(qtbot)
+        qtbot, tmp_path, monkeypatch, paused, make_field):
+    view = _driving_the_device(qtbot, tmp_path)
     view.set_room_paused(paused)
     _typing_in_a_text_field(qtbot, monkeypatch, make_field)
 
@@ -801,14 +649,13 @@ def test_esc_in_a_text_field_is_the_fields_own_even_with_the_osr2_moving(
     assert omnipause.frozen() is paused
 
 
-def test_the_osr2_controls_tooltip_says_nothing_of_esc(qtbot):
-    view, _driver, _panel = _osr2_view(qtbot)
+def test_the_osr2_controls_tooltip_says_nothing_of_esc(qtbot, tmp_path):
+    view, _front = _osr2_view(qtbot, tmp_path)
     assert "Esc" not in view._osr2_controls.toolTip()
 
 
-def test_esc_defers_to_a_fullscreen_window(qtbot, monkeypatch):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: ("A.mp4", "pA", "aA")
+def test_esc_defers_to_a_fullscreen_window(qtbot, tmp_path, monkeypatch):
+    view, _front = _osr2_view(qtbot, tmp_path, status=DRIVING_SCRIPT)
     view.osr2.control.setChecked(True)
     fullscreen = QWidget()
     qtbot.addWidget(fullscreen)
@@ -816,12 +663,11 @@ def test_esc_defers_to_a_fullscreen_window(qtbot, monkeypatch):
 
     handled = _press_escape(view)
 
-    assert handled is False
-    assert driver.stopped == 0
+    assert (handled, omnipause.frozen()) == (False, False)
 
 
-def test_another_active_window_owns_the_keys(qtbot, monkeypatch):
-    view, _driver, _panel = _osr2_view(qtbot)
+def test_another_active_window_owns_the_keys(qtbot, tmp_path, monkeypatch):
+    view, _front = _osr2_view(qtbot, tmp_path)
     # Qt's active window outlives the test that opened it.
     monkeypatch.setattr(QApplication, "activeWindow", staticmethod(lambda: None))
     assert view.keys.other_window_owns_keys() is False
@@ -882,8 +728,8 @@ def test_esc_at_a_standalone_slideshow_has_cores_osr2_line_say_parked_until_a_se
 
 def _cores_osr2_line(view):
     situation = view._osr2_controls.situation()
-    device = osr2_controls_state(view.osr2.motion, situation)
-    return state_for(device.osr2, situation.control, paused=device.paused)
+    shown = osr2_controls_hud(situation=situation).main_hud_model
+    return state_for(shown.osr2, situation.control, paused=shown.paused)
 
 
 def _press_escape_at_the_gallery(view):
@@ -979,50 +825,35 @@ def test_esc_leaves_the_mic_listening(qtbot, tmp_path, monkeypatch):
     assert view._voice.listener.commands_on
 
 
-def test_a_reconcile_with_nothing_changed_leaves_the_driver_running(qtbot):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: ("A.mp4", "player-A", "actions-A")
+def test_a_reconcile_with_nothing_changed_tells_the_device_nothing_again(qtbot, tmp_path):
+    view, front = _osr2_view(qtbot, tmp_path, status=DRIVING_SCRIPT)
     view.osr2.control.set_state(OSR2_DRIVING)
+    front.forget_what_it_was_told()
 
     view.osr2.reconcile()
 
-    assert driver.started == [("player-A", "actions-A")]
+    assert (front.told(), front.genau_told()) == ([], [])
 
 
-def test_the_same_video_on_a_new_player_re_aims_the_driver(qtbot):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: ("A.mp4", "player-A", "actions-A")
-    view.osr2.control.set_state(OSR2_DRIVING)
-
-    tab.osr2_drive_target = lambda: ("A.mp4", "player-B", "actions-A")
-    view.osr2.reconcile()
-
-    assert driver.started[-1] == ("player-B", "actions-A")
-
-
-def test_a_listener_reconciling_on_the_settled_signal_does_not_land_back_in_the_reconcile(qtbot):
-    view, driver, tab = _osr2_view(qtbot)
-    tab.osr2_drive_target = lambda: ("A.mp4", "player-A", "actions-A")
+def test_a_listener_reconciling_on_the_settled_signal_does_not_land_back_in_the_reconcile(
+        qtbot, tmp_path):
+    view, front = _osr2_view(qtbot, tmp_path, status=DRIVING_SCRIPT)
     heard = []
     view.osr2.control.settled.connect(lambda: heard.append(view.osr2.reconcile()))
 
     view.osr2.control.set_state(OSR2_DRIVING)
 
     assert heard
-    assert driver.started == [("player-A", "actions-A")]
+    assert front.told().count(TCODE_ON) == 1
 
 
-def test_quitting_lets_go_of_the_script_the_motion_and_the_radio(qtbot):
+def test_quitting_silences_the_radio(qtbot):
     radio = _FakeRadio()
-    view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]), shared=Shared(osr2_motion=_SignalMotion(), radio=radio))
+    view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]), shared=Shared(radio=radio))
     qtbot.addWidget(view)
-    view.osr2.driver.start(FakePlayer(), SCRIPT)
-    view.osr2.motion.active = True
 
     QApplication.instance().aboutToQuit.emit()
 
-    assert not view.osr2.driver.active
-    assert not view.osr2.motion.active
     assert radio.stops == 1
 
 

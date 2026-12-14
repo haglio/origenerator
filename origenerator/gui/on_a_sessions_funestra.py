@@ -56,6 +56,9 @@ class OnASessionsFunestra:
     player = None
     plays_the_slideshow = True
 
+    def osr2_seat(self) -> None:
+        return None
+
     def __init__(self, slideshow, geometry: str, channel, messages=None, *, actions) -> None:
         self._slideshow = slideshow
         self._messages = messages if messages is not None else MessageWriter(channel.message_file)

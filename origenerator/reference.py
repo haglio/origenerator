@@ -92,7 +92,7 @@ def _osr2() -> ReferenceSection:
     return ReferenceSection("OSR2", (
         ReferenceGroup("", (
             _row("control on / off",
-                 said=_said(AppCommand.DRIVE, AppCommand.DRIVE_ON, AppCommand.DRIVE_OFF)),
+                 said=_said(AppCommand.DRIVE_ON, AppCommand.DRIVE_OFF)),
             _row("funscripts on / off — off, the Robot Hand drives the OSR2 through every video",
                  said=_said(AppCommand.FUNSCRIPTS_ON, AppCommand.FUNSCRIPTS_OFF)),
         )),

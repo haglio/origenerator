@@ -39,7 +39,6 @@ class AppCommand(Enum):
     RADIO = "radio"
     RADIO_ON = "radio_on"
     RADIO_OFF = "radio_off"
-    DRIVE = "drive"
     DRIVE_ON = "drive_on"
     DRIVE_OFF = "drive_off"
     FUNSCRIPTS_ON = "funscripts_on"
@@ -152,15 +151,13 @@ _say(AppCommand.UNDO, "undo")
 _say(AppCommand.REDO, "redo")
 _say(AppCommand.GROUP, "group", "group folders")
 
-for _words, (_toggle, _on, _off) in (
-    (("populate",), (AppCommand.POPULATE, AppCommand.POPULATE_ON, AppCommand.POPULATE_OFF)),
-    (("radio",), (AppCommand.RADIO, AppCommand.RADIO_ON, AppCommand.RADIO_OFF)),
-    (("drive", "motion"), (AppCommand.DRIVE, AppCommand.DRIVE_ON, AppCommand.DRIVE_OFF)),
+for _word, _toggle, _on, _off in (
+    ("populate", AppCommand.POPULATE, AppCommand.POPULATE_ON, AppCommand.POPULATE_OFF),
+    ("radio", AppCommand.RADIO, AppCommand.RADIO_ON, AppCommand.RADIO_OFF),
 ):
-    for _word in _words:
-        _say(_toggle, _word)
-        _say(_on, f"{_word} on")
-        _say(_off, f"{_word} off")
+    _say(_toggle, _word)
+    _say(_on, f"{_word} on")
+    _say(_off, f"{_word} off")
 _say(AppCommand.SWITCH, "switch")
 
 MOTION_MOVES: dict[AppCommand, tuple[str, int | bool | None]] = {
@@ -186,7 +183,6 @@ SWITCHES: dict[AppCommand, tuple[str, bool | None, str]] = {
     AppCommand.RADIO: (RADIO_SWITCH, None, "Origenerator Radio"),
     AppCommand.RADIO_ON: (RADIO_SWITCH, True, "Origenerator Radio"),
     AppCommand.RADIO_OFF: (RADIO_SWITCH, False, "Origenerator Radio"),
-    AppCommand.DRIVE: (DRIVE_SWITCH, None, "OSR2"),
     AppCommand.DRIVE_ON: (DRIVE_SWITCH, True, "OSR2"),
     AppCommand.DRIVE_OFF: (DRIVE_SWITCH, False, "OSR2"),
     AppCommand.FUNSCRIPTS_ON: (FUNSCRIPTS_SWITCH, True, "FunScripts"),

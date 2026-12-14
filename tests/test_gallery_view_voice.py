@@ -1141,19 +1141,16 @@ def test_a_bank_word_acts_on_the_folder_with_nothing_picked(
 def test_a_spoken_switch_flips_the_bank_switch_itself(qtbot, tmp_path):
     view = _listening(qtbot, tmp_path)
 
-    view._voice.listener.speak("drive on")
+    view._voice.listener.speak("un park")
     assert view.osr2.control.isChecked()
 
-    view._voice.listener.speak("drive")
-    assert not view.osr2.control.isChecked()
-
-    view._voice.listener.speak("drive off")
+    view._voice.listener.speak("park")
     assert not view.osr2.control.isChecked()
 
 
 def test_osr2_control_off_parks_the_device_as_the_osr2_controls_switch_does(qtbot, tmp_path):
     view = _listening(qtbot, tmp_path)
-    view._voice.listener.speak("drive on")
+    view._voice.listener.speak("un park")
 
     view._voice.listener.speak("OSR2 control off")
 

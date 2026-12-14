@@ -135,8 +135,18 @@ def test_a_switch_takes_a_flip_and_an_explicit_way():
     assert match_app_command("populate on") is AppCommand.POPULATE_ON, (
         "a speaker who knows which way they want it never has to look first")
     assert match_app_command("populate off") is AppCommand.POPULATE_OFF
-    assert match_app_command("drive off") is AppCommand.DRIVE_OFF
     assert match_app_command("radio on") is AppCommand.RADIO_ON
+
+
+@pytest.mark.parametrize("said", ["drive", "drive on", "drive off", "motion", "motion on", "motion off"])
+def test_the_osr2_switch_answers_only_the_words_fun_time_answers_too(said):
+    assert match_app_command(said) is None, (
+        "park and un park are the OSR2 switch's words in both apps, so Standalone has no others")
+
+
+def test_park_and_un_park_flip_the_osr2_switch():
+    assert match_app_command("un park") is AppCommand.DRIVE_ON
+    assert match_app_command("park") is AppCommand.DRIVE_OFF
 
 
 @pytest.mark.parametrize(("said", "command"), [

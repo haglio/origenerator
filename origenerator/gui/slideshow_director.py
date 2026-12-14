@@ -63,6 +63,7 @@ from origenerator.genau_flicks import AS_GENAU_STARTS, GenauLeft
 from origenerator.genau_flicks import restored as genau_restored
 from origenerator.genau_flicks import saved as genau_saved
 from origenerator.generation_state import GenerationSource
+from origenerator.gui import omnipause
 from origenerator.gui.action_presses import striking
 from origenerator.gui.frame_files import FrameFiles
 from origenerator.gui.funestra_asks import AsksFromTheFunestra
@@ -284,7 +285,6 @@ class SlideshowDirector:
         self._region_slideshows: dict[str, QWidget | None] = (
             dict.fromkeys(_ORIENTATIONS) if fun_time is not None else {}
         )
-        self._room_paused = False
         self._slideshow_state = SlideshowState()
         self._picked_as_the_slideshow_up_opened: tuple[str, ...] = ()
         self._filters, self._genau_left = SlideshowFilters(), AS_GENAU_STARTS
@@ -780,12 +780,12 @@ class SlideshowDirector:
 
     def pause_or_play_the_room(self) -> None:
         if self._fun_time is None:
-            self._host.set_room_paused(turn(TOGGLE, paused=self._room_paused).paused)
+            self._host.set_room_paused(turn(TOGGLE, paused=omnipause.frozen()).paused)
         elif self._session_channel is not None:
             ask_for_omnipause(self._session_channel)
 
     def set_the_room_paused(self, paused: bool) -> None:
-        if paused != self._room_paused:
+        if paused != omnipause.frozen():
             self.pause_or_play_the_room()
 
     def _ask_the_room_to_pause(self):
@@ -810,7 +810,7 @@ class SlideshowDirector:
             Seat(orientation, channel, FrameFiles(FRAMES_BEING_MADE_DIR / orientation)),
             Hosting(clip_seconds=self._clip_seconds.of(orientation)))
         self._region_slideshows[orientation] = slideshow
-        if self._room_paused:
+        if omnipause.frozen():
             slideshow.set_paused(True)
         slideshow.transport.set_has_osr2(self._has_osr2.get(orientation, False))
         return slideshow
@@ -1327,7 +1327,6 @@ class SlideshowDirector:
         return library.order_label
 
     def set_room_paused(self, paused: bool) -> None:
-        self._room_paused = paused
         for slideshow, _where in list(self._live_slideshows):
             try:
                 slideshow.set_paused(paused)

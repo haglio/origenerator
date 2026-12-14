@@ -25,8 +25,8 @@ from PySide6.QtCore import QObject, QRect, QTimer
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QWidget
 from shared_ui.foreground import bring_to_front
+from shared_ui.geometry import LANDSCAPE, PORTRAIT
 from shared_ui.message_shape import FAVORITE, INFO, WARNING
-from shared_ui.orientation import LANDSCAPE, PORTRAIT
 
 from origenerator import gallery
 from origenerator.config import FRAMES_BEING_MADE_DIR, OUTPUT_PLACES, STATE_DIR

@@ -14,8 +14,7 @@ from app_support.bell import WrittenSinceAsked
 from app_support.file_channel import read_key_values
 from funestra.file_channel import append_command
 from funestra.playlist import write_playlist
-from shared_ui.orientation import ORIENTATIONS as GEOMETRIES
-from shared_ui.orientation import orientation_of_size
+from shared_ui.geometry import GEOMETRIES, geometry_of_size
 
 from origenerator.gallery_names_file import GALLERY_NAMES_FILE
 from origenerator.media import MediaType
@@ -309,7 +308,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def region_for_size(width: int, height: int) -> str:
-    return orientation_of_size(width, height)
+    return geometry_of_size(width, height)
 
 
 def _measured_size(slide: Slide) -> tuple[int, int] | None:

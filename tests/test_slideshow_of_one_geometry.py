@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 from funestra.hud_title import LATEST_LABEL
-from shared_ui.orientation import LANDSCAPE, PORTRAIT
+from shared_ui.geometry import LANDSCAPE, PORTRAIT
 
 from origenerator.gui.gallery_view import GalleryView
 from tests.gallery_view_support import _row, database_of

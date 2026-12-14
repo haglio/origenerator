@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
-from shared_ui.orientation import LANDSCAPE, PORTRAIT
-from shared_ui.orientation import ORIENTATIONS as GEOMETRIES
+from shared_ui.geometry import GEOMETRIES, LANDSCAPE, PORTRAIT
 
 BOTH = "both"
 GEOMETRIES_AND_BOTH = (*GEOMETRIES, BOTH)

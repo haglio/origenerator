@@ -7,7 +7,7 @@ from pathlib import Path
 
 from app_support import library_layout
 from app_support.json_store import locked_update, read_json_or_empty
-from shared_ui.orientation import orientation_of_size
+from shared_ui.geometry import geometry_of_size
 
 from origenerator.media import MediaType, image_size, media_type_from_filename, video_frame_size
 
@@ -40,7 +40,7 @@ def _folder_named(shown_as: str) -> str:
 
 def geometry_of_a_saved_file(saved: Path) -> str | None:
     size = video_frame_size(saved) if media_type_from_filename(saved.name) == MediaType.VIDEO else image_size(saved)
-    return None if size is None else orientation_of_size(*size)
+    return None if size is None else geometry_of_size(*size)
 
 
 def home_of_what_a_workflow_makes(*, workflow_name: str, shown_as: str, videos_are_kept_among: str,

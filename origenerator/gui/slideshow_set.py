@@ -6,7 +6,7 @@ from dataclasses import fields, replace
 from funestra.hud_title import SHUFFLE_LABEL, looping_label
 from funestra.loop_cycle import ACTION, LOCK, OFF, SEED, next_stop, standing_at
 from funestra.satellite_hud import actions_are_filtered
-from shared_ui.orientation import LANDSCAPE, PORTRAIT
+from shared_ui.geometry import LANDSCAPE, PORTRAIT
 
 from origenerator.gui.hud_nav_map import (
     NO_NEIGHBORS,

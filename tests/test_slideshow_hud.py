@@ -47,10 +47,10 @@ def _window(items=(("scene one.png", "image"), ("scene two.png", "image")), **kw
 
 
 def _dressed(items=(("scene one.png", "image"), ("scene two.png", "image")),
-             orientation="portrait", **kw):
+             geometry="portrait", **kw):
     wear = {name: kw.pop(name) for name in ("collapse", "open_at") if name in kw}
     window = _window(items, **kw)
-    window.wear_the_hud(orientation, HudWear(**wear))
+    window.wear_the_hud(geometry, HudWear(**wear))
     return window
 
 
@@ -90,14 +90,14 @@ def test_the_title_names_the_one_kind_of_item_kept_when_images_or_videos_are_lef
 
 
 def test_a_click_on_standalones_landscape_button_leaves_the_landscape_items_out(qtbot):
-    orientations = {"id-one": "portrait", "id-two": "landscape"}
+    geometries = {"id-one": "portrait", "id-two": "landscape"}
     window = _dressed([("scene one.png", "image", "id-one"), ("scene two.png", "image", "id-two")],
-                      actions=SlideshowActions(orientation_of=orientations.get))
+                      actions=SlideshowActions(geometry_of=geometries.get))
     before = _published(window).title
 
     window.click(button_on_screen(window, "portrait_orientation_portrait"))
 
-    assert window.slideshow.hud_orientations == (True, False)
+    assert window.slideshow.hud_geometries == (True, False)
     assert _published(window).title == f"{before} · Portrait"
 
 

@@ -24,12 +24,12 @@ from origenerator.gallery.enhance import (
     recency_part,
     upscale_and_original,
 )
-from origenerator.gallery.orientations import LANDSCAPE, orientation_covers
+from origenerator.gallery.geometries import LANDSCAPE, geometry_covers
 from origenerator.gallery.output import FilesMade
 from origenerator.gallery.placement import Placement
 from origenerator.gallery.tree import ALL_KEY, KeptFolders, all_the_same, freshest_row_in
 from origenerator.generation_state import on_the_map
-from origenerator.item_orientation import filter_rows, row_orientation, split_key
+from origenerator.item_geometry import filter_rows, row_geometry, split_key
 from origenerator.job_rows import JobRows
 from origenerator.media import MediaType
 from origenerator.nav_map import NavIndex, group_keys, one_per_stretch
@@ -86,7 +86,7 @@ class LibrarySnapshot:
         self._group_keys: dict[tuple[str, bool], dict[str, Hashable]] = {}
         self._recently_worked: dict[tuple, set[tuple[str, str]]] = {}
         self._placements: dict[str | None, Placement] = {}
-        self._on_orientation: dict[tuple[str | None, str | None], list[dict]] = {}
+        self._on_geometry: dict[tuple[str | None, str | None], list[dict]] = {}
         self._in_collection: dict[tuple[str, str | None, str], list[dict]] = {}
         self._lists_asked_for: set[tuple[str, str | None, str]] = set()
 
@@ -98,27 +98,27 @@ class LibrarySnapshot:
                 self._start_frames(), before)
         return self._image_index
 
-    def tree(self, orientation: str) -> list:
-        if orientation not in self._drawn:
-            before = self._drawn_before.get(orientation)
+    def tree(self, geometry: str) -> list:
+        if geometry not in self._drawn:
+            before = self._drawn_before.get(geometry)
             drawn_with, named_with = (self.folder_meta,), self._names_version()
             if (self._unmoved and before is not None
                     and all_the_same(before[0].drawn_with, drawn_with)
                     and before[0].named_with == named_with):
-                self._drawn[orientation] = before
+                self._drawn[geometry] = before
             else:
                 kept = KeptFolders(before[0] if before else None, drawn_with=drawn_with,
                                    named_with=named_with)
-                self._drawn[orientation] = (kept, gallery.build_gallery_tree(
-                    self._on_the_orientation(self.rows, orientation), self.folder_meta,
+                self._drawn[geometry] = (kept, gallery.build_gallery_tree(
+                    self._on_the_geometry(self.rows, geometry), self.folder_meta,
                     image_index=self.image_index, name_of=self._name_of, kept=kept,
                     readings=self.readings))
-        return self._drawn[orientation][1]
+        return self._drawn[geometry][1]
 
-    def leaf_folders(self, orientations, keys) -> dict[str, list[dict]]:
+    def leaf_folders(self, geometries, keys) -> dict[str, list[dict]]:
         held: dict[str, dict[str, dict]] = {}
-        for orientation in orientations:
-            for leaf in gallery.leaf_folders(self.tree(orientation), keys):
+        for geometry in geometries:
+            for leaf in gallery.leaf_folders(self.tree(geometry), keys):
                 held.setdefault(leaf.key, {}).update(
                     (row["prompt_id"], row) for row in leaf.rows)
         return {key: list(rows.values()) for key, rows in held.items()}
@@ -136,16 +136,16 @@ class LibrarySnapshot:
             return row
         return next((held for held in self.held_rows if held["prompt_id"] == prompt_id), None)
 
-    def recently_worked(self, orientations) -> set[tuple[str, str]]:
-        orientations = tuple(orientations)
-        if orientations not in self._recently_worked:
+    def recently_worked(self, geometries) -> set[tuple[str, str]]:
+        geometries = tuple(geometries)
+        if geometries not in self._recently_worked:
             bumped = self.recency
-            self._recently_worked[orientations] = gallery.recently_worked_folders(
-                {orientation: self.tree(orientation) for orientation in orientations}, self.rows, bumped=bumped,
+            self._recently_worked[geometries] = gallery.recently_worked_folders(
+                {geometry: self.tree(geometry) for geometry in geometries}, self.rows, bumped=bumped,
                 freshest_in=self.readings.of(
                     "freshest in a leaf folder",
                     lambda leaf: freshest_row_in(leaf, bumped), depends_on=bumped))
-        return self._recently_worked[orientations]
+        return self._recently_worked[geometries]
 
     @cached_property
     def animations_made(self) -> list[dict]:
@@ -209,8 +209,8 @@ class LibrarySnapshot:
         kept = self.readings.of(reading, lambda row: bool(keep([row])), depends_on=depends_on)
         return [row for row in self.rows if kept(row)]
 
-    def _on_the_orientation(self, rows, orientation: str | None) -> list[dict]:
-        return filter_rows(rows, orientation, self.readings.of("orientation", row_orientation))
+    def _on_the_geometry(self, rows, geometry: str | None) -> list[dict]:
+        return filter_rows(rows, geometry, self.readings.of("geometry", row_geometry))
 
     def _start_frames(self) -> dict:
         frames_of = self.readings.of("start frames", lambda row: gallery.start_frame_index([row]))
@@ -220,42 +220,42 @@ class LibrarySnapshot:
                 index.setdefault(name, frame)
         return index
 
-    def on_orientation(self, orientation: str | None, listing: str | None = None) -> list[dict]:
+    def on_geometry(self, geometry: str | None, listing: str | None = None) -> list[dict]:
         picked = collection(listing).picked_fresh if listing is not None else None
         if picked is not None:
-            return picked(self, self.on_orientation(orientation))
-        if (listing, orientation) not in self._on_orientation:
-            self._on_orientation[(listing, orientation)] = self._on_the_orientation(self._listing(listing), orientation)
-        return self._on_orientation[(listing, orientation)]
+            return picked(self, self.on_geometry(geometry))
+        if (listing, geometry) not in self._on_geometry:
+            self._on_geometry[(listing, geometry)] = self._on_the_geometry(self._listing(listing), geometry)
+        return self._on_geometry[(listing, geometry)]
 
     def _listing(self, which: str | None) -> list[dict]:
         return self.rows if which is None else collection(which).rows(self)
 
-    def placement(self, orientation: str | None) -> Placement:
-        if orientation not in self._placements:
-            self._placements[orientation] = Placement(gallery.all_group(self.tree(orientation)),
+    def placement(self, geometry: str | None) -> Placement:
+        if geometry not in self._placements:
+            self._placements[geometry] = Placement(gallery.all_group(self.tree(geometry)),
                                                 self.image_index)
-        return self._placements[orientation]
+        return self._placements[geometry]
 
-    def custom_collections(self, orientation: str) -> list:
-        if orientation not in self._customs:
-            self._customs[orientation] = gallery.build_custom_collections(
-                self.tree(orientation), [record for record in self._custom_records
-                                   if orientation_covers(orientation, record["side"] or LANDSCAPE)])
-        return self._customs[orientation]
+    def custom_collections(self, geometry: str) -> list:
+        if geometry not in self._customs:
+            self._customs[geometry] = gallery.build_custom_collections(
+                self.tree(geometry), [record for record in self._custom_records
+                                   if geometry_covers(geometry, record["side"] or LANDSCAPE)])
+        return self._customs[geometry]
 
     def folder(self, key: str | None):
-        base, orientation = split_key(key)
-        placed = self.placement(orientation).folder(base)
+        base, geometry = split_key(key)
+        placed = self.placement(geometry).folder(base)
         if placed is not None:
             return placed
-        return index_folders(self.custom_collections(orientation)).get(base) if orientation else None
+        return index_folders(self.custom_collections(geometry)).get(base) if geometry else None
 
     def rows_at(self, key: str | None) -> list[dict]:
-        base, orientation = split_key(key)
+        base, geometry = split_key(key)
         in_folder = folder_collection(base)
         if in_folder is not None:
-            return self.in_collection(in_folder.which, orientation, in_folder.folder)
+            return self.in_collection(in_folder.which, geometry, in_folder.folder)
         folder = self.folder(key)
         return gallery.rows_under(folder) if folder is not None else []
 
@@ -339,23 +339,23 @@ class LibrarySnapshot:
             self._ids_at[key] = frozenset(row["prompt_id"] for row in self.rows_at(key))
         return self._ids_at[key]
 
-    def in_collection(self, which: str, orientation: str | None, folder: str) -> list[dict]:
-        self._lists_asked_for.add((which, orientation, folder))
-        return self._listed(which, orientation, folder)
+    def in_collection(self, which: str, geometry: str | None, folder: str) -> list[dict]:
+        self._lists_asked_for.add((which, geometry, folder))
+        return self._listed(which, geometry, folder)
 
-    def _listed(self, which: str, orientation: str | None, folder: str) -> list[dict]:
+    def _listed(self, which: str, geometry: str | None, folder: str) -> list[dict]:
         if collection(which).picked_fresh is not None:
-            return self._gathered(which, orientation, folder)
-        if (which, orientation, folder) not in self._in_collection:
-            self._in_collection[which, orientation, folder] = self._gathered(which, orientation, folder)
-        return self._in_collection[which, orientation, folder]
+            return self._gathered(which, geometry, folder)
+        if (which, geometry, folder) not in self._in_collection:
+            self._in_collection[which, geometry, folder] = self._gathered(which, geometry, folder)
+        return self._in_collection[which, geometry, folder]
 
-    def _gathered(self, which: str, orientation: str | None, folder: str) -> list[dict]:
-        return self.placement(orientation).held_by(folder, self.on_orientation(orientation, which))
+    def _gathered(self, which: str, geometry: str | None, folder: str) -> list[dict]:
+        return self.placement(geometry).held_by(folder, self.on_geometry(geometry, which))
 
-    def collection_counts(self, orientation: str) -> dict[str, int]:
-        placement = self.placement(orientation)
-        tallies = {counted.key: placement.tally(self._listed(counted.key, orientation, ALL_KEY))
+    def collection_counts(self, geometry: str) -> dict[str, int]:
+        placement = self.placement(geometry)
+        tallies = {counted.key: placement.tally(self._listed(counted.key, geometry, ALL_KEY))
                    for counted in all_collections() if counted.counted}
         return {FolderCollection(which, folder).key: count
                 for which, tally in tallies.items() for folder, count in tally.items()}
@@ -372,23 +372,23 @@ class LibrarySnapshot:
                 self.rows, key, self.image_config_index)
         return self._in_settings[key]
 
-    def on_the_map(self, orientation: str | None) -> list[dict]:
-        if orientation not in self._on_the_map:
-            self._on_the_map[orientation] = self._on_the_orientation(
-                [row for row in self.rows if on_the_map(row)], orientation)
-        return self._on_the_map[orientation]
+    def on_the_map(self, geometry: str | None) -> list[dict]:
+        if geometry not in self._on_the_map:
+            self._on_the_map[geometry] = self._on_the_geometry(
+                [row for row in self.rows if on_the_map(row)], geometry)
+        return self._on_the_map[geometry]
 
-    def nav_index(self, orientation: str) -> NavIndex:
-        rows = self.on_the_map(orientation)
-        index = self._nav_indexes.get(orientation)
+    def nav_index(self, geometry: str) -> NavIndex:
+        rows = self.on_the_map(geometry)
+        index = self._nav_indexes.get(geometry)
         if index is None or index.rows is not rows:
-            index = self._nav_indexes[orientation] = NavIndex(rows, self.image_index)
+            index = self._nav_indexes[geometry] = NavIndex(rows, self.image_index)
         return index
 
-    def group_keys(self, orientation: str, *, by_seed_group: bool) -> dict[str, Hashable]:
-        asked = orientation, by_seed_group
+    def group_keys(self, geometry: str, *, by_seed_group: bool) -> dict[str, Hashable]:
+        asked = geometry, by_seed_group
         if asked not in self._group_keys:
-            self._group_keys[asked] = group_keys(self.on_the_map(orientation),
+            self._group_keys[asked] = group_keys(self.on_the_map(geometry),
                                                  image_index=self.image_index,
                                                  by_seed_group=by_seed_group)
         return self._group_keys[asked]
@@ -398,12 +398,12 @@ class LibrarySnapshot:
             "settings folder", gallery.settings_folder_key, self.image_index))
 
     def make_ready_what_was_asked_of(self, before: LibrarySnapshot) -> None:
-        for which, orientation, folder in list(before._lists_asked_for):
-            self._listed(which, orientation, folder)
-        for orientation, index in list(before._nav_indexes.items()):
-            self.nav_index(orientation).make_ready_where(index)
-        for orientation, by_seed_group in list(before._group_keys):
-            self.group_keys(orientation, by_seed_group=by_seed_group)
+        for which, geometry, folder in list(before._lists_asked_for):
+            self._listed(which, geometry, folder)
+        for geometry, index in list(before._nav_indexes.items()):
+            self.nav_index(geometry).make_ready_where(index)
+        for geometry, by_seed_group in list(before._group_keys):
+            self.group_keys(geometry, by_seed_group=by_seed_group)
         if "image_config_index" in vars(before):
             _ = self.image_config_index
         self.slides_of(self._rows_of(list(before._slides)))

@@ -175,7 +175,7 @@ def test_a_finished_run_is_filed_in_the_library_before_its_thumbnail_is_drawn(tm
     assert Path(thumb).is_file()
 
 
-def test_a_finished_image_is_filed_among_the_originals_by_its_orientation(tmp_path):
+def test_a_finished_image_is_filed_among_the_originals_by_its_geometry(tmp_path):
     places = library_places(tmp_path)
     waiting = places.run("n1") / "image"
     waiting.mkdir(parents=True)

@@ -3,8 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from origenerator.fun_time_mode import (
+    GEOMETRIES,
     MODE_FLAG,
-    ORIENTATIONS,
     FunTimeSession,
     funestra_flags,
     genau_flags,
@@ -24,8 +24,8 @@ def hosted_launch(
         if flag != MODE_FLAG:
             argv += [flag, named.get(flag, _ANYTHING)]
     if funestras:
-        for orientation in ORIENTATIONS:
-            for flag in funestra_flags(orientation):
+        for geometry in GEOMETRIES:
+            for flag in funestra_flags(geometry):
                 argv += [flag, named.get(flag, _ANYTHING)]
     if headset:
         for flag in headset_flags():

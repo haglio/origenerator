@@ -15,16 +15,16 @@ def screens():
     return QGuiApplication.screens()
 
 
-def monitor_of_orientation(orientation: str):
-    return _every_orientations_first_monitor().get(orientation)
+def monitor_of_geometry(geometry: str):
+    return _first_monitor_of_each_geometry().get(geometry)
 
 
-def _every_orientations_first_monitor() -> dict:
-    by_orientation: dict = {}
+def _first_monitor_of_each_geometry() -> dict:
+    by_geometry: dict = {}
     for screen in screens():
         area = screen.geometry()
-        by_orientation.setdefault(orientation_of_size(area.width(), area.height()), screen)
-    return by_orientation
+        by_geometry.setdefault(orientation_of_size(area.width(), area.height()), screen)
+    return by_geometry
 
 
 class TwoScreens(QObject):
@@ -39,25 +39,25 @@ class TwoScreens(QObject):
     def core_on(self) -> str:
         return self._core_on
 
-    def put_core_on(self, orientation) -> None:
-        if orientation in _THE_OTHER and orientation != self._core_on:
-            self._core_on = orientation
+    def put_core_on(self, geometry) -> None:
+        if geometry in _THE_OTHER and geometry != self._core_on:
+            self._core_on = geometry
             self.switched.emit()
 
     def switch(self) -> None:
         self.put_core_on(_THE_OTHER[self._core_on])
 
-    def put_the_slideshow_on(self, orientation: str) -> None:
-        self.put_core_on(_THE_OTHER.get(orientation))
+    def put_the_slideshow_on(self, geometry: str) -> None:
+        self.put_core_on(_THE_OTHER.get(geometry))
 
     def slideshow_on(self) -> str:
         return _THE_OTHER[self._core_on]
 
     def cores_monitor(self):
-        return monitor_of_orientation(self._core_on)
+        return monitor_of_geometry(self._core_on)
 
     def slideshows_monitor(self):
-        return monitor_of_orientation(self.slideshow_on())
+        return monitor_of_geometry(self.slideshow_on())
 
     def core_would_move(self) -> str:
         here, there = self.cores_monitor(), self.slideshows_monitor()

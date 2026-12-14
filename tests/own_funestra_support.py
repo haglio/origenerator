@@ -228,7 +228,7 @@ class FakeScreen:
 
 
 class StandaloneSlideshow:
-    def __init__(self, folder: Path, items, *, orientation: str = "", start=None, shuffle=None,
+    def __init__(self, folder: Path, items, *, geometry: str = "", start=None, shuffle=None,
                  actions=None, hud=None, versions=None, clip_seconds=None, frames=None,
                  locked: bool = False, motion=None, radio=None, volume=None,
                  clock=NO_HOSTING.clock, message=None, engine=None, genau=None,
@@ -243,13 +243,13 @@ class StandaloneSlideshow:
                       else StandaloneGenau(self.program, genau))
         self.asks = AsksFromTheFunestra(self.program.asks_file, clock=clock)
         self.shown = OnItsOwnFunestra(
-            self.program, orientation, actions,
+            self.program, geometry, actions,
             OwnWiring(motion=motion, radio=radio, volume=volume, clock=clock), asks=self.asks,
             message=message, genau=self.genau)
         self.slideshow = FunestraSlideshow(
             Playing(items, start=start, shuffle=shuffle, hud=hud, actions=actions,
                     versions=versions, locked=locked),
-            Seat(orientation, self.shown.channel,
+            Seat(geometry, self.shown.channel,
                  frames if frames is not None else FrameFiles(folder / "frames")),
             Hosting(clip_seconds=clip_seconds, shown=self.shown.shown_for, clock=clock))
         self.shown.setParent(self.slideshow)

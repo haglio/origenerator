@@ -14,7 +14,7 @@ from origenerator.media import MediaType, image_size, media_type_from_filename, 
 IMAGES_KIND = "image"
 VIDEOS_KIND = "video"
 MADE_HERE = "origenerator"
-_ORIENTATION_OF_WHAT_CANNOT_BE_MEASURED = "landscape"
+_GEOMETRY_OF_WHAT_CANNOT_BE_MEASURED = "landscape"
 _NOT_ALLOWED_IN_A_FOLDER_NAME = re.compile(r'[\s<>:"/\|?*]')
 
 
@@ -38,42 +38,42 @@ def _folder_named(shown_as: str) -> str:
     return _NOT_ALLOWED_IN_A_FOLDER_NAME.sub("_", shown_as)
 
 
-def orientation_of_a_saved_file(saved: Path) -> str | None:
+def geometry_of_a_saved_file(saved: Path) -> str | None:
     size = video_frame_size(saved) if media_type_from_filename(saved.name) == MediaType.VIDEO else image_size(saved)
     return None if size is None else orientation_of_size(*size)
 
 
 def home_of_what_a_workflow_makes(*, workflow_name: str, shown_as: str, videos_are_kept_among: str,
                                   folders: WorkflowFolders,
-                                  orientation_of: Callable[[Path], str | None],
+                                  geometry_of: Callable[[Path], str | None],
                                   stage: str = library_layout.ORIGINALS,
                                   enhanced_from: Path | None = None) -> Callable[[str, Path], str]:
     return _home_among({IMAGES_KIND: library_layout.IMAGES, VIDEOS_KIND: videos_are_kept_among},
                        MADE_HERE, lambda: folders.of(workflow_name, shown_as=shown_as),
-                       orientation_of=orientation_of, stage=stage, enhanced_from=enhanced_from)
+                       geometry_of=geometry_of, stage=stage, enhanced_from=enhanced_from)
 
 
-def home_of_a_sites_images(site: str, *, orientation_of: Callable[[Path], str | None],
+def home_of_a_sites_images(site: str, *, geometry_of: Callable[[Path], str | None],
                            stage: str = library_layout.ORIGINALS,
                            enhanced_from: Path | None = None) -> Callable[[str, Path], str]:
     return _home_among({IMAGES_KIND: library_layout.IMAGES}, library_layout.EXTERNAL_SITE, lambda: site,
-                       orientation_of=orientation_of, stage=stage, enhanced_from=enhanced_from)
+                       geometry_of=geometry_of, stage=stage, enhanced_from=enhanced_from)
 
 
 def _home_among(kept_among: dict[str, str], category: str, subcategory: Callable[[], str], *,
-                orientation_of: Callable[[Path], str | None], stage: str,
+                geometry_of: Callable[[Path], str | None], stage: str,
                 enhanced_from: Path | None) -> Callable[[str, Path], str]:
     def home_of(kind: str, saved: Path) -> str:
         if kind not in kept_among:
             return kind
         return _as_a_subfolder(_enhanced_place_of(enhanced_from) or _made_by_a_model(
-            stage, kept_among[kind], orientation_of(saved), category, subcategory()))
+            stage, kept_among[kind], geometry_of(saved), category, subcategory()))
     return home_of
 
 
-def _made_by_a_model(stage: str, kept_among: str, orientation: str | None, category: str,
+def _made_by_a_model(stage: str, kept_among: str, geometry: str | None, category: str,
                      subcategory: str) -> library_layout.Place:
-    return library_layout.Place(stage, kept_among, library_layout.FLAT, orientation or _ORIENTATION_OF_WHAT_CANNOT_BE_MEASURED,
+    return library_layout.Place(stage, kept_among, library_layout.FLAT, geometry or _GEOMETRY_OF_WHAT_CANNOT_BE_MEASURED,
                                 library_layout.AI, category, subcategory)
 
 

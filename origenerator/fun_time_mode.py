@@ -14,6 +14,7 @@ from app_support.bell import WrittenSinceAsked
 from app_support.file_channel import read_key_values
 from funestra.file_channel import append_command
 from funestra.playlist import write_playlist
+from shared_ui.orientation import ORIENTATIONS as GEOMETRIES
 from shared_ui.orientation import orientation_of_size
 
 from origenerator.gallery_names_file import GALLERY_NAMES_FILE
@@ -36,11 +37,10 @@ MODE_FLAG = "--fun-time"
 
 RECT_FIELDS = ("x", "y", "width", "height")
 MAIN_RECT_PREFIX = ""
-REGION_RECT_PREFIXES = {orientation: f"{orientation}-" for orientation in ("portrait", "landscape")}
+REGION_RECT_PREFIXES = {geometry: f"{geometry}-" for geometry in ("portrait", "landscape")}
 
 SESSION_FILES = ("command-file", "paused-file", "status-file", "dashboard-cmd-file")
 
-ORIENTATIONS = ("portrait", "landscape")
 FUNESTRA_FILES = ("playlist", "cmd-file", "status-file", "hud-file")
 FUNESTRA_MESSAGE_FILE = "message-file"
 
@@ -108,16 +108,16 @@ def required_flags() -> tuple[str, ...]:
     )
 
 
-def region_flags(orientation: str) -> tuple[str, ...]:
-    return _rect_flags(REGION_RECT_PREFIXES[orientation])
+def region_flags(geometry: str) -> tuple[str, ...]:
+    return _rect_flags(REGION_RECT_PREFIXES[geometry])
 
 
-def funestra_flags(orientation: str) -> tuple[str, ...]:
-    return tuple(f"--{orientation}-{name}" for name in FUNESTRA_FILES)
+def funestra_flags(geometry: str) -> tuple[str, ...]:
+    return tuple(f"--{geometry}-{name}" for name in FUNESTRA_FILES)
 
 
-def message_flags(orientation: str) -> tuple[str, ...]:
-    return (f"--{orientation}-{FUNESTRA_MESSAGE_FILE}",)
+def message_flags(geometry: str) -> tuple[str, ...]:
+    return (f"--{geometry}-{FUNESTRA_MESSAGE_FILE}",)
 
 
 def loading_flags() -> tuple[str, ...]:
@@ -141,20 +141,20 @@ def command_lines() -> tuple[str, ...]:
         f"{TRASH_FILE}|{{file}}",
         f"{TRASH_FILE}|{{file}}|{{waits_at}}",
 
-        *(line for orientation in ORIENTATIONS for line in _lines_said_to(orientation)),
+        *(line for geometry in GEOMETRIES for line in _lines_said_to(geometry)),
     )
 
 
-def _lines_said_to(orientation: str) -> tuple[str, ...]:
+def _lines_said_to(geometry: str) -> tuple[str, ...]:
     return (
-        *(spelled_for(orientation, verb) for verb in SIDE_VERBS),
-        *(spelled_for(orientation, press) for press in PRESSES),
-        *(f"{spelled_for(orientation, press)}|{{file}}" for press in PRESSES_ABOUT_A_FILE),
-        *(f"{spelled_for(orientation, press)}|{where}" for press, where in PRESSES_ON_THE_QUEUE.items()),
-        *(f"{spelled_for(orientation, fact)}|{payload}"
+        *(spelled_for(geometry, verb) for verb in SIDE_VERBS),
+        *(spelled_for(geometry, press) for press in PRESSES),
+        *(f"{spelled_for(geometry, press)}|{{file}}" for press in PRESSES_ABOUT_A_FILE),
+        *(f"{spelled_for(geometry, press)}|{where}" for press, where in PRESSES_ON_THE_QUEUE.items()),
+        *(f"{spelled_for(geometry, fact)}|{payload}"
           for fact, payload in HUD_FACTS.items()),
-        spelled_filter(orientation, "{row}"),
-        f"{spelled_for(orientation, SAY)}:{{words}}",
+        spelled_filter(geometry, "{row}"),
+        f"{spelled_for(geometry, SAY)}:{{words}}",
     )
 
 
@@ -179,9 +179,9 @@ def declaration() -> dict:
         "hosted_rehearsal_flag": REHEARSE_FLAG,
         "spoken_phrases_module": SPOKEN_PHRASES_MODULE,
         "required_flags": list(required_flags()),
-        "region_flags": {orientation: list(region_flags(orientation)) for orientation in ORIENTATIONS},
-        "player_flags": {orientation: list(funestra_flags(orientation)) for orientation in ORIENTATIONS},
-        "message_flags": {orientation: list(message_flags(orientation)) for orientation in ORIENTATIONS},
+        "region_flags": {geometry: list(region_flags(geometry)) for geometry in GEOMETRIES},
+        "player_flags": {geometry: list(funestra_flags(geometry)) for geometry in GEOMETRIES},
+        "message_flags": {geometry: list(message_flags(geometry)) for geometry in GEOMETRIES},
         "headset_flags": list(headset_flags()),
         "loading_flags": list(loading_flags()),
         "genau_flags": list(genau_flags()),
@@ -191,9 +191,9 @@ def declaration() -> dict:
         "command_patterns": list(command_patterns()),
         "said_at_suffix": f"{SAID_AT}{{said_at_epoch_seconds}}",
         "heard_suffix": HEARD,
-        "request_lines": [spelled_for(orientation, line) for orientation in ORIENTATIONS
+        "request_lines": [spelled_for(geometry, line) for geometry in GEOMETRIES
                           for line in (REQUEST_OPEN, REQUEST_CLOSED)],
-        "lock_lines": [f"{spelled_for(orientation, LOCK_HELD)}|{{file}}" for orientation in ORIENTATIONS],
+        "lock_lines": [f"{spelled_for(geometry, LOCK_HELD)}|{{file}}" for geometry in GEOMETRIES],
         "fix_phrases": list(published_fix_phrases()),
         "status_keys": list(STATUS_KEYS),
         "gallery_names_file": f"state/{GALLERY_NAMES_FILE}",
@@ -269,8 +269,8 @@ class FunTimeSession:
     def in_a_headset(self) -> bool:
         return self.frames_file is not None and self.input_file is not None
 
-    def funestra(self, orientation: str) -> FunestraChannel | None:
-        return self.portrait_funestra if orientation == "portrait" else self.landscape_funestra
+    def funestra(self, geometry: str) -> FunestraChannel | None:
+        return self.portrait_funestra if geometry == "portrait" else self.landscape_funestra
 
 
 @dataclass(frozen=True)
@@ -298,9 +298,9 @@ def build_parser() -> argparse.ArgumentParser:
         _add_rect_arguments(parser, prefix)
     for name in (*SESSION_FILES, *HEADSET_FILES, *GENAU_FILES):
         parser.add_argument(f"--{name}", type=Path, default=None)
-    for orientation in ORIENTATIONS:
+    for geometry in GEOMETRIES:
         for name in (*FUNESTRA_FILES, FUNESTRA_MESSAGE_FILE):
-            parser.add_argument(f"--{orientation}-{name}", type=Path, default=None)
+            parser.add_argument(f"--{geometry}-{name}", type=Path, default=None)
     parser.add_argument(TASKBAR_IDENTITY_FLAG, default=None)
     parser.add_argument(LOADING_PORT_FLAG, type=int, default=None)
     parser.add_argument(CHECK_LAUNCH_FLAG, action="store_true")
@@ -346,28 +346,28 @@ def _probed_video_size(slides: list[Slide]) -> tuple[int, int] | None:
 
 def region_for_items(items) -> str:
     slides = [Slide.of(item) for item in items]
-    orientations = [region_for_size(*size) for size in map(_measured_size, slides)
+    geometries = [region_for_size(*size) for size in map(_measured_size, slides)
               if size is not None]
-    if not orientations:
+    if not geometries:
         probed = _probed_video_size(slides)
-        orientations = [region_for_size(*probed)] if probed is not None else []
-    orientation = majority_orientation(orientations)
+        geometries = [region_for_size(*probed)] if probed is not None else []
+    geometry = majority_geometry(geometries)
     logger.info(
         "Slideshow routed to %s (portrait=%d landscape=%d of %d items)",
-        orientation, orientations.count("portrait"), orientations.count("landscape"), len(slides),
+        geometry, geometries.count("portrait"), geometries.count("landscape"), len(slides),
     )
-    return orientation
+    return geometry
 
 
-def majority_orientation(orientations) -> str:
-    votes = Counter(orientations)
+def majority_geometry(geometries) -> str:
+    votes = Counter(geometries)
     return "portrait" if votes["portrait"] > votes["landscape"] else "landscape"
 
 
-def _funestra(args: argparse.Namespace, orientation: str) -> FunestraChannel | None:
+def _funestra(args: argparse.Namespace, geometry: str) -> FunestraChannel | None:
     files = [getattr(args, flag.removeprefix("--").replace("-", "_"))
-             for flag in funestra_flags(orientation)]
-    messages = getattr(args, f"{orientation}_{FUNESTRA_MESSAGE_FILE}".replace("-", "_"))
+             for flag in funestra_flags(geometry)]
+    messages = getattr(args, f"{geometry}_{FUNESTRA_MESSAGE_FILE}".replace("-", "_"))
     return FunestraChannel(*files, message_file=messages) if all(files) else None
 
 

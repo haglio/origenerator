@@ -20,7 +20,7 @@ class Playing:
 
 @dataclass(frozen=True)
 class Seat:
-    orientation: str
+    geometry: str
     channel: object
     frames: FrameFiles
 

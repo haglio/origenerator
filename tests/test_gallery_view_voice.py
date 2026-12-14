@@ -1226,11 +1226,11 @@ def test_a_motion_word_from_a_slideshow_moves_the_motion_and_adds_nothing_to_his
     view = _listening(qtbot, tmp_path)
     surface = _VoiceSurface("orig")
     view.slideshows._slideshow = surface
-    orientation_before = view.osr2.motion.state.state.shape
+    geometry_before = view.osr2.motion.state.state.shape
 
     view._voice.listener.speak("next shape")
 
-    assert (view.osr2.motion.state.state.shape != orientation_before, surface.said) == (True, None)
+    assert (view.osr2.motion.state.state.shape != geometry_before, surface.said) == (True, None)
 
 
 def test_a_sentence_holding_a_command_word_is_no_command(qtbot, tmp_path):

@@ -5,9 +5,9 @@ from pathlib import Path
 LOOPING = "wan22_flf2v_loop"
 
 
-def looping_row(prompt_id: str, *, workflow: str = LOOPING, orientation: str = "portrait",
+def looping_row(prompt_id: str, *, workflow: str = LOOPING, geometry: str = "portrait",
                 favorite: bool = False, source: str = "generated", flipped: bool = False) -> dict:
-    return {"prompt_id": prompt_id, "workflow_name": workflow, "shape": orientation,
+    return {"prompt_id": prompt_id, "workflow_name": workflow, "shape": geometry,
             "favorite": favorite, "source": source, "genau_flipped": int(flipped)}
 
 

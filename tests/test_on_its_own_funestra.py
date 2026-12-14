@@ -2646,7 +2646,7 @@ class TestMovingTheSlideshowsHud:
 
         assert moves == ["left", "right", "up", "down"], (
             "both sets of keys move the HUD, the ones a Fun Time session gives its portrait Funestra and its "
-            "landscape one, since a Standalone slideshow can be either orientation")
+            "landscape one, since a Standalone slideshow can be either geometry")
 
     @_ARROW_KEYS_OR_WASD
     def test_an_arrow_with_no_ctrl_asks_for_no_move(self, qtbot, arrows):
@@ -3179,7 +3179,7 @@ def test_the_volume_it_was_opened_at_is_no_move_of_his_to_tell_the_gallery(qtbot
 def _a_scripted_video_with_its_hud_up(qtbot, tmp_path, **how):
     video = item_place(tmp_path, "originals", "c.mp4")
     script_a_video(video, back_and_forth_actions(60.0, hz=0.9))
-    return _view(qtbot, [(str(video), "video")], orientation="portrait", motion=FakeMotion(), **how)
+    return _view(qtbot, [(str(video), "video")], geometry="portrait", motion=FakeMotion(), **how)
 
 
 def _readout_at(view, position_ms: float, hand: DriveHud) -> DriveHud:

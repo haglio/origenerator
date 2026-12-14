@@ -101,15 +101,15 @@ def _a_made_up_library(db_path: Path, folder: Path) -> None:
 
     folder.mkdir(parents=True)
     rows = []
-    for orientation, size in _MADE_UP.items():
-        image = folder / f"made-up {orientation}.png"
+    for geometry, size in _MADE_UP.items():
+        image = folder / f"made-up {geometry}.png"
         Image.new("RGB", size).save(image)
         rows.append({
-            "prompt_id": f"made-up-{orientation}", "workflow_name": "sdxl_t2i",
+            "prompt_id": f"made-up-{geometry}", "workflow_name": "sdxl_t2i",
             "workflow_version": "v1", "params_json": "{}", "workflow_json": "{}",
             "source": GenerationSource.GENERATED, "status": GenerationStatus.COMPLETED,
             "output_files": json.dumps([{"filename": image.name, "path": str(image)}]),
-            "thumbnail_path": str(image), "shape": orientation,
+            "thumbnail_path": str(image), "shape": geometry,
         })
     db_path.parent.mkdir(parents=True, exist_ok=True)
     Database(db_path).insert_rows(rows)
@@ -172,17 +172,17 @@ class _FunTimesPart:
         from origenerator.fun_time_mode import OPEN_SLIDESHOW
         from origenerator.osr2_controls_commands import spelled_for
 
-        for orientation in _MADE_UP:
-            append_command(self._session.command_file, spelled_for(orientation, OPEN_SLIDESHOW))
+        for geometry in _MADE_UP:
+            append_command(self._session.command_file, spelled_for(geometry, OPEN_SLIDESHOW))
 
-    def _handed(self, orientation: str) -> bool:
+    def _handed(self, geometry: str) -> bool:
         from funestra.playlist import read_playlist
 
         try:
-            played = read_playlist(self._session.funestra(orientation).playlist)
+            played = read_playlist(self._session.funestra(geometry).playlist)
         except OSError:
             return False
-        return any(Path(item.path).name == f"made-up {orientation}.png" for item in played)
+        return any(Path(item.path).name == f"made-up {geometry}.png" for item in played)
 
 
 if __name__ == "__main__":

@@ -29,7 +29,7 @@ def rows_for(count: int, width: int, height: int, *, aspect: float) -> int:
     return best[1]
 
 
-def orientation_of(sizes: list[QSize]) -> float:
+def aspect_of(sizes: list[QSize]) -> float:
     known = [size for size in sizes if size.isValid() and not size.isEmpty()]
     if not known:
         return SQUARE
@@ -150,7 +150,7 @@ class InlineGallery(QWidget):
         if not self._shown:
             return []
         rows = rows_for(len(self._shown), self.width(), self.height(),
-                        aspect=orientation_of([shown.size() for shown in self._shown]))
+                        aspect=aspect_of([shown.size() for shown in self._shown]))
         laid = []
         for row, columns in enumerate(row_counts(len(self._shown), rows)):
             top = round(row * self.height() / rows)

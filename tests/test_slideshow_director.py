@@ -34,7 +34,7 @@ from origenerator.gallery.collection import (
     FAVORITES_KEY,
     FolderCollection,
 )
-from origenerator.gallery.orientations import BOTH
+from origenerator.gallery.geometries import BOTH
 from origenerator.genau_flicks import GenauFilters, GenauLeft
 from origenerator.genau_flicks import saved as genau_saved
 from origenerator.generation_state import GenerationSource
@@ -51,8 +51,8 @@ from origenerator.gui.slideshow_director import (
 )
 from origenerator.gui.slideshow_wiring import Listing
 from origenerator.item_actions import ItemActions, actions_of
+from origenerator.item_geometry import geometry_key
 from origenerator.item_names import ItemNames
-from origenerator.item_orientation import orientation_key
 from origenerator.library_views import LibrarySnapshot
 from origenerator.media import MediaType
 from origenerator.one_look import entries_in
@@ -67,15 +67,15 @@ from tests.motion_doubles import FakeMotion
 from tests.own_funestra_support import FakeProgram
 from tests.places_support import places_in
 from tests.real_db import database_of, on_disk
-from tests.slideshow_hud_support import open_both_orientations, program_of
+from tests.slideshow_hud_support import open_both_geometries, program_of
 
 PORTRAIT = "portrait"
 LANDSCAPE = "landscape"
-ALL_PORTRAIT = orientation_key(gallery.ALL_KEY, PORTRAIT)
+ALL_PORTRAIT = geometry_key(gallery.ALL_KEY, PORTRAIT)
 _HELD_ON_G1 = SlideshowState(order=("g2", "g1"), current="g1", locked=True)
-ALL_LANDSCAPE = orientation_key(gallery.ALL_KEY, LANDSCAPE)
-LATEST_PORTRAIT = orientation_key(ALL_ITEMS_KEY, PORTRAIT)
-LATEST_LANDSCAPE = orientation_key(ALL_ITEMS_KEY, LANDSCAPE)
+ALL_LANDSCAPE = geometry_key(gallery.ALL_KEY, LANDSCAPE)
+LATEST_PORTRAIT = geometry_key(ALL_ITEMS_KEY, PORTRAIT)
+LATEST_LANDSCAPE = geometry_key(ALL_ITEMS_KEY, LANDSCAPE)
 TALL = {"width": 832, "height": 1216}
 WIDE = {"width": 1216, "height": 832}
 
@@ -340,8 +340,8 @@ class FakeSession:
                           else {PORTRAIT: object(), LANDSCAPE: object()})
 
 
-    def funestra(self, orientation):
-        return self.funestras.get(orientation)
+    def funestra(self, geometry):
+        return self.funestras.get(geometry)
 
 
 class FakeJobQueue:
@@ -389,8 +389,8 @@ class FakeLibrary(LibrarySnapshot):
     def rows_by_id(self):
         return {row["prompt_id"]: row for row in self.rows}
 
-    def on_the_map(self, orientation):
-        return LibrarySnapshot(self.rows).on_the_map(orientation)
+    def on_the_map(self, geometry):
+        return LibrarySnapshot(self.rows).on_the_map(geometry)
 
     def rows_at(self, key):
         self.asked += 1
@@ -467,7 +467,7 @@ class FakeHost:
 
     def listing(self):
         return Listing(location=self.location, rows=tuple(self.rows), shown=tuple(self.visible),
-                       picked=tuple(self.picked), orientation=LANDSCAPE, latest=self.latest)
+                       picked=tuple(self.picked), geometry=LANDSCAPE, latest=self.latest)
 
     def now(self):
         return self.queue
@@ -650,14 +650,14 @@ def slideshows(monkeypatch, tmp_path):
         slideshow = build_slideshow(
             playing.items, actions=playing.actions, hud=playing.hud, versions=playing.versions,
             opening=playing.opening, start=playing.start, shuffle=playing.shuffle,
-            orientation=seat.orientation, channel=seat.channel, frames=seat.frames,
+            geometry=seat.geometry, channel=seat.channel, frames=seat.frames,
             clip_seconds=hosting.clip_seconds, messages=hosting.messages)
         if hosting.shown is not None:
             slideshow.shown = hosting.shown(slideshow)
         return slideshow
 
     monkeypatch.setattr(module, "FunestraSlideshow", build_funestra_slideshow)
-    monkeypatch.setattr(module.SlideshowDirector, "_wear_the_hud", lambda self, view, orientation: None)
+    monkeypatch.setattr(module.SlideshowDirector, "_wear_the_hud", lambda self, view, geometry: None)
 
     def build(host=None, *, db=None, gallery_pane=None, fun_time=None, records=None):
         host = host or FakeHost()
@@ -782,7 +782,7 @@ def test_a_double_clicked_item_s_slideshow_finds_its_files_by_listing_their_fold
     assert [item[2] for item in made[0].items] == ["g0", "g1", "g2"]
 
 
-def test_a_double_clicked_item_s_slideshow_takes_the_orientation_its_rows_say_opening_no_file(
+def test_a_double_clicked_item_s_slideshow_takes_the_geometry_its_rows_say_opening_no_file(
         slideshows, monkeypatch):
     rows = [_of_size("g1", TALL), _of_size("g2", TALL), _of_size("g3", WIDE)]
     director, _host, made = slideshows(FakeHost(rows=rows))
@@ -791,7 +791,7 @@ def test_a_double_clicked_item_s_slideshow_takes_the_orientation_its_rows_say_op
 
     director.open_in_its_folder(("g3.png", "image"), "g3")
 
-    assert made[0].opened_with["orientation"] == PORTRAIT
+    assert made[0].opened_with["geometry"] == PORTRAIT
 
 
 def test_a_slideshow_put_back_goes_on_taking_in_what_lands_where_it_plays(slideshows):
@@ -867,21 +867,21 @@ def test_a_double_click_on_an_item_no_folder_lists_still_names_its_generation(sl
 
 def test_one_of_two_hosted_slideshows_closing_leaves_the_other_showing(slideshows):
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
-    director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
+    director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
 
     made[1].close()
 
     assert director.showing is made[0]
 
 
-def test_what_the_session_says_of_a_orientations_osr2_reaches_the_slideshow_there_whenever_it_opens(
+def test_what_the_session_says_of_a_geometries_osr2_reaches_the_slideshow_there_whenever_it_opens(
         slideshows):
     director, _host, made = slideshows(fun_time=FakeSession())
     director.tell_the_hud(PORTRAIT, "osr2", "1")
 
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
-    director.open([("b.png", "image", "g2", None)], orientation=LANDSCAPE)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
+    director.open([("b.png", "image", "g2", None)], geometry=LANDSCAPE)
     assert [slideshow.has_osr2 for slideshow in made] == [True, False]
 
     director.tell_the_hud(PORTRAIT, "osr2", "0")
@@ -894,7 +894,7 @@ def test_a_director_taken_into_a_session_closes_its_fullscreen_slideshow_for_the
     director.open([("a.png", "image", "g1", None)])
 
     director.become_hosted(FakeSession())
-    director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
+    director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
 
     assert made[0].closes == 1
     assert director.region_slideshow(PORTRAIT) is made[1]
@@ -906,14 +906,14 @@ def _of_size(prompt_id, params):
 
 
 def _a_slideshow_he_is_watching_when_the_session_takes_the_window_over(
-        slideshows, *, orientation=PORTRAIT, orientations=(TALL, TALL), monitor=PORTRAIT_MONITOR,
+        slideshows, *, geometry=PORTRAIT, geometries=(TALL, TALL), monitor=PORTRAIT_MONITOR,
         standing=_HELD_ON_G1):
     gallery_pane = FakeGalleryPane(collections={ALL_PORTRAIT: [_row("g4")],
                                        ALL_LANDSCAPE: [_row("g5")]})
-    rows = [_of_size(f"g{n}", params) for n, params in enumerate(orientations, start=1)]
+    rows = [_of_size(f"g{n}", params) for n, params in enumerate(geometries, start=1)]
     director, _host, made = slideshows(FakeHost(rows=rows), gallery_pane=gallery_pane)
     director.open([(f"{row['prompt_id']}.png", "image", row["prompt_id"], None)
-                   for row in rows], rows=rows, orientation=orientation, location="collection/a")
+                   for row in rows], rows=rows, geometry=geometry, location="collection/a")
     watched = made[0]
     seen_on = watched.shown
     seen_on.show_on(SimpleNamespace(geometry=lambda: monitor, devicePixelRatio=lambda: 1.0))
@@ -926,7 +926,7 @@ def _a_slideshow_he_is_watching_when_the_session_takes_the_window_over(
 def test_a_slideshow_up_when_a_session_takes_the_window_over_opens_on_its_side_as_it_was(slideshows):
     director, watched = _a_slideshow_he_is_watching_when_the_session_takes_the_window_over(slideshows)
 
-    open_both_orientations(director)
+    open_both_geometries(director)
 
     carried = director.region_slideshow(PORTRAIT)
     assert [slide[2] for slide in carried.items] == ["g1", "g2"]
@@ -936,8 +936,8 @@ def test_a_slideshow_up_when_a_session_takes_the_window_over_opens_on_its_side_a
 
 
 class _TakenOver(NamedTuple):
-    orientation: str
-    orientations: tuple
+    geometry: str
+    geometries: tuple
     monitor: object
     the_other: str
     its_library: list
@@ -947,104 +947,104 @@ class _TakenOver(NamedTuple):
     _TakenOver(LANDSCAPE, (WIDE, WIDE), PORTRAIT_MONITOR, PORTRAIT, ["g4"]),
     _TakenOver(PORTRAIT, (TALL, TALL), LANDSCAPE_MONITOR, LANDSCAPE, ["g5"]),
 ])
-def test_a_slideshow_taken_over_opens_on_the_funestra_of_its_orientation_whatever_monitor_it_was_on(
+def test_a_slideshow_taken_over_opens_on_the_funestra_of_its_geometry_whatever_monitor_it_was_on(
         slideshows, case):
-    orientation, orientations, monitor, the_other, its_library = case
-    carried_to = orientation
+    geometry, geometries, monitor, the_other, its_library = case
+    carried_to = geometry
     director, _watched = _a_slideshow_he_is_watching_when_the_session_takes_the_window_over(
-        slideshows, orientation=orientation, orientations=orientations, monitor=monitor)
+        slideshows, geometry=geometry, geometries=geometries, monitor=monitor)
 
-    open_both_orientations(director)
+    open_both_geometries(director)
 
     assert ([slide[2] for slide in director.region_slideshow(carried_to).items]
-            == [f"g{n}" for n in range(1, len(orientations) + 1)])
+            == [f"g{n}" for n in range(1, len(geometries) + 1)])
     assert [slide[2] for slide in director.region_slideshow(the_other).items] == its_library
 
 
-@pytest.mark.parametrize(("orientations", "monitor", "tall", "wide"), [
+@pytest.mark.parametrize(("geometries", "monitor", "tall", "wide"), [
     ((TALL, WIDE, TALL), LANDSCAPE_MONITOR, ["g1", "g3"], ["g2"]),
     ((WIDE, TALL, WIDE), PORTRAIT_MONITOR, ["g2"], ["g1", "g3"]),
 ])
-def test_a_slideshow_of_both_orientations_taken_over_plays_each_orientation_on_the_funestra_of_that_orientation(
-        slideshows, orientations, monitor, tall, wide):
+def test_a_slideshow_of_both_geometries_taken_over_plays_each_geometry_on_the_funestra_of_that_geometry(
+        slideshows, geometries, monitor, tall, wide):
     director, _watched = _a_slideshow_he_is_watching_when_the_session_takes_the_window_over(
-        slideshows, orientation=BOTH, orientations=orientations, monitor=monitor)
+        slideshows, geometry=BOTH, geometries=geometries, monitor=monitor)
 
-    open_both_orientations(director)
+    open_both_geometries(director)
 
     assert [slide[2] for slide in director.region_slideshow(PORTRAIT).items] == tall
     assert [slide[2] for slide in director.region_slideshow(LANDSCAPE).items] == wide
 
 
-def test_a_slideshow_taken_over_on_an_item_of_the_other_orientation_goes_on_from_the_next_of_its_own(
+def test_a_slideshow_taken_over_on_an_item_of_the_other_geometry_goes_on_from_the_next_of_its_own(
         slideshows):
     director, _watched = _a_slideshow_he_is_watching_when_the_session_takes_the_window_over(
-        slideshows, orientation=BOTH, orientations=(TALL, WIDE, TALL), standing=SlideshowState(
+        slideshows, geometry=BOTH, geometries=(TALL, WIDE, TALL), standing=SlideshowState(
             order=("g1", "g2", "g3"), current="g2", locked=True, version_index=1))
 
-    open_both_orientations(director)
+    open_both_geometries(director)
 
     assert director.region_slideshow(PORTRAIT).resumed == SlideshowState(
         order=("g1", "g3"), current="g3", location="collection/a")
 
 
-@pytest.mark.parametrize(("orientation", "monitor"), [(PORTRAIT, PORTRAIT_MONITOR),
+@pytest.mark.parametrize(("geometry", "monitor"), [(PORTRAIT, PORTRAIT_MONITOR),
                                                 (LANDSCAPE, LANDSCAPE_MONITOR)])
-def test_a_slideshow_on_its_own_opens_full_screen_on_the_monitor_of_its_orientation(
-        slideshows, orientation, monitor):
+def test_a_slideshow_on_its_own_opens_full_screen_on_the_monitor_of_its_geometry(
+        slideshows, geometry, monitor):
     director, _host, made = slideshows()
 
-    director.open([("a.png", "image", "g1", None)], orientation=orientation)
+    director.open([("a.png", "image", "g1", None)], geometry=geometry)
 
     (slideshow,) = made
     assert _placed(slideshow) == (_on(monitor), True)
 
 
-@pytest.mark.parametrize(("orientations", "monitor"), [((TALL, WIDE, TALL), PORTRAIT_MONITOR),
+@pytest.mark.parametrize(("geometries", "monitor"), [((TALL, WIDE, TALL), PORTRAIT_MONITOR),
                                                   ((WIDE, TALL, WIDE), LANDSCAPE_MONITOR),
                                                   ((TALL, WIDE), LANDSCAPE_MONITOR)])
-def test_a_slideshow_of_both_orientations_opens_on_the_monitor_most_of_its_items_fit(
-        slideshows, orientations, monitor):
+def test_a_slideshow_of_both_geometries_opens_on_the_monitor_most_of_its_items_fit(
+        slideshows, geometries, monitor):
     director, _host, made = slideshows()
-    rows = [_of_size(f"g{n}", params) for n, params in enumerate(orientations)]
+    rows = [_of_size(f"g{n}", params) for n, params in enumerate(geometries)]
 
     director.open([(f"{row['prompt_id']}.png", "image", row["prompt_id"], None)
-                   for row in rows], rows=rows, orientation=BOTH)
+                   for row in rows], rows=rows, geometry=BOTH)
 
     assert _placed(made[0]) == (_on(monitor), True)
 
 
-@pytest.mark.parametrize(("orientations", "monitor"), [((TALL, TALL, WIDE), LANDSCAPE_MONITOR),
+@pytest.mark.parametrize(("geometries", "monitor"), [((TALL, TALL, WIDE), LANDSCAPE_MONITOR),
                                                   ((WIDE, WIDE, TALL), PORTRAIT_MONITOR)])
-def test_a_slideshow_of_both_orientations_opened_on_an_item_goes_to_that_items_monitor(
-        slideshows, orientations, monitor):
+def test_a_slideshow_of_both_geometries_opened_on_an_item_goes_to_that_items_monitor(
+        slideshows, geometries, monitor):
     director, _host, made = slideshows()
-    rows = [_of_size(f"g{n}", params) for n, params in enumerate(orientations)]
+    rows = [_of_size(f"g{n}", params) for n, params in enumerate(geometries)]
 
     director.open([(f"{row['prompt_id']}.png", "image", row["prompt_id"], None)
-                   for row in rows], rows=rows, orientation=BOTH, start=2)
+                   for row in rows], rows=rows, geometry=BOTH, start=2)
 
     assert _placed(made[0]) == (_on(monitor), True)
 
 
-def test_a_slideshow_of_both_orientations_coming_back_to_an_item_goes_to_that_items_monitor(
+def test_a_slideshow_of_both_geometries_coming_back_to_an_item_goes_to_that_items_monitor(
         slideshows):
     director, _host, made = slideshows()
     rows = [_of_size(f"g{n}", params) for n, params in enumerate((TALL, TALL, WIDE))]
 
     director.open([(f"{row['prompt_id']}.png", "image", row["prompt_id"], None)
-                   for row in rows], rows=rows, orientation=BOTH,
+                   for row in rows], rows=rows, geometry=BOTH,
                   carrying=Carrying(resume=SlideshowState(order=("g0", "g1", "g2"), current="g2")))
 
     assert _placed(made[0]) == (_on(LANDSCAPE_MONITOR), True)
 
 
-def test_a_slideshow_of_the_other_orientation_asked_for_while_one_is_up_moves_to_its_monitor(
+def test_a_slideshow_of_the_other_geometry_asked_for_while_one_is_up_moves_to_its_monitor(
         slideshows):
     director, _host, made = slideshows()
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
 
-    director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
+    director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
 
     (slideshow,) = made
     assert _placed(slideshow) == (_on(PORTRAIT_MONITOR), True)
@@ -1052,9 +1052,9 @@ def test_a_slideshow_of_the_other_orientation_asked_for_while_one_is_up_moves_to
 
 def test_a_slideshow_asked_for_again_on_the_monitor_it_is_on_stays_put(slideshows):
     director, _host, made = slideshows()
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
 
-    director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
+    director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
 
     assert _placed(made[0]) == (_on(PORTRAIT_MONITOR), True)
     assert len(made) == 1
@@ -1064,7 +1064,7 @@ def test_a_slideshow_opening_on_the_monitor_core_is_on_sends_core_to_the_other(
         slideshows):
     director, _host, _made = slideshows()
 
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
 
     assert director.two_screens.core_on() == PORTRAIT
 
@@ -1072,10 +1072,10 @@ def test_a_slideshow_opening_on_the_monitor_core_is_on_sends_core_to_the_other(
 @pytest.mark.parametrize(("opened_on", "kept", "monitor", "cores"), [
     (LANDSCAPE, SlideshowFilters(landscape=False), PORTRAIT_MONITOR, LANDSCAPE),
     (PORTRAIT, SlideshowFilters(portrait=False), LANDSCAPE_MONITOR, PORTRAIT)])
-def test_a_slideshow_left_with_one_orientation_trades_monitors_with_core_to_reach_its_own(
+def test_a_slideshow_left_with_one_geometry_trades_monitors_with_core_to_reach_its_own(
         slideshows, opened_on, kept, monitor, cores):
     director, _host, made = slideshows()
-    director.open([("a.png", "image", "g1", None)], orientation=opened_on)
+    director.open([("a.png", "image", "g1", None)], geometry=opened_on)
 
     made[0].actions.filters_changed(kept)
 
@@ -1085,7 +1085,7 @@ def test_a_slideshow_left_with_one_orientation_trades_monitors_with_core_to_reac
 
 def test_a_switch_moves_the_slideshow_up_to_the_monitor_core_left(slideshows):
     director, _host, made = slideshows()
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
 
     director.two_screens.switch()
 
@@ -1220,10 +1220,10 @@ def test_a_switch_with_no_slideshow_up_opens_none(slideshows):
 
 def test_the_slideshow_a_session_took_over_is_put_back_on_the_first_opening_only(slideshows):
     director, _watched = _a_slideshow_he_is_watching_when_the_session_takes_the_window_over(slideshows)
-    open_both_orientations(director)
+    open_both_geometries(director)
 
     director.close_the_slideshows()
-    open_both_orientations(director)
+    open_both_geometries(director)
 
     assert [slide[2] for slide in director.region_slideshow(PORTRAIT).items] == ["g4"]
 
@@ -1233,28 +1233,28 @@ def test_a_window_handed_back_before_its_regions_opened_lets_go_of_the_slideshow
 
     director.become_standalone(motion=None)
     director.become_hosted(FakeSession())
-    open_both_orientations(director)
+    open_both_geometries(director)
 
     assert [slide[2] for slide in director.region_slideshow(PORTRAIT).items] == ["g4"]
 
 
-def test_a_director_names_the_orientation_of_a_slideshow_it_could_hand_a_session(slideshows):
+def test_a_director_names_the_geometry_of_a_slideshow_it_could_hand_a_session(slideshows):
     director, _host, made = slideshows()
     assert director.slideshow_showing_on() is None
 
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
     assert director.slideshow_showing_on() == PORTRAIT
 
     made[0].close()
     assert director.slideshow_showing_on() is None
 
 
-def test_a_director_names_both_orientations_for_a_slideshow_of_both(slideshows):
+def test_a_director_names_both_geometries_for_a_slideshow_of_both(slideshows):
     director, _host, _made = slideshows()
     rows = [_of_size(f"g{n}", params) for n, params in enumerate((TALL, WIDE))]
 
     director.open([(f"{row['prompt_id']}.png", "image", row["prompt_id"], None)
-                   for row in rows], rows=rows, orientation=BOTH)
+                   for row in rows], rows=rows, geometry=BOTH)
 
     assert director.slideshow_showing_on() == BOTH
 
@@ -1267,7 +1267,7 @@ def test_a_region_opens_armed_with_the_versions_of_the_library_it_plays(slidesho
     director.versions_of = lambda rows: {f"{row['prompt_id']}.png": ["newer", "older"]
                                          for row in rows}
 
-    open_both_orientations(director)
+    open_both_geometries(director)
 
     assert director.region_slideshow(PORTRAIT).versions == {"g4.png": ["newer", "older"]}, (
         "versions read off the Gallery pane's rows name none of the slides on screen, and every "
@@ -1280,11 +1280,11 @@ def test_a_sessions_regions_open_with_the_filters_last_had(slideshows):
     gallery_pane = FakeGalleryPane(collections={ALL_PORTRAIT: [_row("g4")],
                                        ALL_LANDSCAPE: [_row("g5")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
     made[0].actions.filters_changed(SlideshowFilters(enhanced=True))
     made[0].close()
 
-    open_both_orientations(director)
+    open_both_geometries(director)
 
     assert director.region_slideshow(PORTRAIT).taken_up == (SlideshowFilters(enhanced=True), False)
     assert director.region_slideshow(LANDSCAPE).taken_up == (
@@ -1294,12 +1294,12 @@ def test_a_sessions_regions_open_with_the_filters_last_had(slideshows):
 @pytest.mark.parametrize("fun_time", [None, "in Fun Time"])
 def test_the_next_launch_opens_with_the_filters_last_had(slideshows, fun_time):
     director, _host, made = slideshows(fun_time=fun_time and FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
     made[-1].actions.filters_changed(SlideshowFilters(favorites=True))
 
     relaunched, _host, made = slideshows(fun_time=fun_time and FakeSession())
     relaunched.restore_filters(json.loads(json.dumps(director.filters_saved())))
-    relaunched.open([("b.png", "image", "g2", None)], orientation=LANDSCAPE)
+    relaunched.open([("b.png", "image", "g2", None)], geometry=LANDSCAPE)
 
     assert made[-1].taken_up == (SlideshowFilters(favorites=True), False)
 
@@ -1310,7 +1310,7 @@ def test_a_region_says_how_long_it_took_to_fill(slideshows, caplog):
     director, _host, _made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
 
     with caplog.at_level("INFO", logger="origenerator.gui.slideshow_director"):
-        open_both_orientations(director)
+        open_both_geometries(director)
 
     opened = [record.message for record in caplog.records if "region opens" in record.message]
     assert len(opened) == 2
@@ -1338,12 +1338,12 @@ def _left_on_g5(slideshow):
 
 def test_a_region_opened_for_the_next_session_comes_back_where_the_last_one_left_it(slideshows):
     director, _host, _made = _regions_of_two_images(slideshows)
-    open_both_orientations(director)
+    open_both_geometries(director)
     _left_on_g5(director.region_slideshow(PORTRAIT))
 
     director.become_standalone(motion=None)
     director.become_hosted(FakeSession())
-    open_both_orientations(director)
+    open_both_geometries(director)
 
     back = director.region_slideshow(PORTRAIT)
     assert back.resumed == replace(_LEFT_LOOPING_ON_G5, location=ALL_PORTRAIT)
@@ -1353,13 +1353,13 @@ def test_a_region_opened_for_the_next_session_comes_back_where_the_last_one_left
 
 def test_a_region_comes_back_where_it_was_left_after_origenerator_itself_restarts(slideshows):
     first, _host, _made = _regions_of_two_images(slideshows)
-    open_both_orientations(first)
+    open_both_geometries(first)
     _left_on_g5(first.region_slideshow(PORTRAIT))
     saved = json.loads(json.dumps(first.remembered_regions()))
 
     second, _host, _made = _regions_of_two_images(slideshows)
     second.remember_regions(saved)
-    open_both_orientations(second)
+    open_both_geometries(second)
 
     back = second.region_slideshow(PORTRAIT)
     assert back.resumed == replace(_LEFT_LOOPING_ON_G5, location=ALL_PORTRAIT)
@@ -1425,7 +1425,7 @@ def test_a_region_left_on_latest_comes_back_on_latest(slideshows):
     director.remember_regions({PORTRAIT: {"state": {"current": "g4", "location": LATEST_PORTRAIT},
                                           "filters": {}}})
 
-    open_both_orientations(director)
+    open_both_geometries(director)
 
     back = director.region_slideshow(PORTRAIT)
     assert [item[2] for item in back.items] == ["g5", "g4"]
@@ -1439,7 +1439,7 @@ def test_a_region_left_on_an_item_since_deleted_still_comes_back_narrowed_as_it_
         "state": {"current": "gone", "location": ALL_PORTRAIT},
         "filters": SlideshowFilters.saved(_LEFT_NARROWED)}})
 
-    open_both_orientations(director)
+    open_both_geometries(director)
 
     back = director.region_slideshow(PORTRAIT)
     assert back.opened_with["start"] is None
@@ -1458,8 +1458,8 @@ def test_origenerator_on_its_own_keeps_what_each_region_was_left_on(slideshows):
 
 def test_a_director_handed_back_from_a_session_gives_up_its_regions_for_a_fullscreen_slideshow(slideshows):
     director, _host, made = slideshows(fun_time=FakeSession())
-    open_both_orientations(director)
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    open_both_geometries(director)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
     motion = FakeMotion()
 
     director.become_standalone(motion)
@@ -1476,9 +1476,9 @@ def test_a_landing_reaches_the_slideshow_whose_own_folder_holds_it(slideshows):
     gallery_pane = FakeGalleryPane(collections={"collection/a": [_row("g9")], "collection/b": []})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
     director.open([("a.png", "image", "g1", None)], location="collection/a",
-                  orientation=LANDSCAPE)
+                  geometry=LANDSCAPE)
     director.open([("b.png", "image", "g2", None)], location="collection/b",
-                  orientation=PORTRAIT)
+                  geometry=PORTRAIT)
 
     director.note_finished(_row("g9", favorite=True))
 
@@ -1490,7 +1490,7 @@ def test_an_arrival_from_outside_is_lined_up_on_a_slideshow_playing_latest(slide
     gallery_pane = FakeGalleryPane(collections={LATEST_LANDSCAPE: [_row("g9")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
     director.open([("a.png", "image", "g1", None)], location=LATEST_LANDSCAPE,
-                  orientation=LANDSCAPE)
+                  geometry=LANDSCAPE)
 
     director.note_arrived([_row("g9", favorite=True)])
 
@@ -1501,7 +1501,7 @@ def test_an_arrival_from_outside_leaves_a_slideshow_in_shuffle_as_it_was(slidesh
     gallery_pane = FakeGalleryPane(collections={ALL_LANDSCAPE: [_row("g9")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
     director.open([("a.png", "image", "g1", None)], location=ALL_LANDSCAPE,
-                  orientation=LANDSCAPE)
+                  geometry=LANDSCAPE)
 
     director.note_arrived([_row("g9")])
 
@@ -1549,7 +1549,7 @@ def test_a_run_turned_down_frame_after_frame_looks_at_the_slideshows_set_once(sl
     gallery_pane = FakeGalleryPane(collections={"collection/a": [_row("g1")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, db=_db_of([_row("g-run")]),
                                        fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], location="collection/a", orientation=LANDSCAPE)
+    director.open([("a.png", "image", "g1", None)], location="collection/a", geometry=LANDSCAPE)
     gallery_pane.library.asked = 0
 
     for frame in (b"one", b"two", b"three"):
@@ -1565,7 +1565,7 @@ def test_a_run_a_collection_lists_only_after_the_next_reading_joins_on_the_frame
     gallery_pane = FakeGalleryPane(collections={"collection/a": [_row("g1")]})
     db = _db_of([_row("g7")])
     director, _host, made = slideshows(gallery_pane=gallery_pane, db=db, fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], location="collection/a", orientation=LANDSCAPE)
+    director.open([("a.png", "image", "g1", None)], location="collection/a", geometry=LANDSCAPE)
 
     director.note_generating("g7", b"frame-one")
     gallery_pane.library = FakeLibrary(db, _host, {"collection/a": [_row("g1"), _row("g7")]})
@@ -1590,8 +1590,8 @@ def test_a_landed_enhancement_reaches_every_surface(slideshows, tmp_path, monkey
     (output / "better.png").write_bytes(b"pixels")
     monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
-    director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
+    director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
 
     director.note_enhanced(_row("g1", files=("better.png",)))
 
@@ -1609,7 +1609,7 @@ def test_a_landed_enhancement_hands_every_slideshow_its_new_thumbnail(
     (output / "better.png").write_bytes(b"pixels")
     monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
 
     director.note_enhanced({**_row("g1", files=("better.png",)),
                             "thumbnail_path": "thumbnails/better.jpg"})
@@ -1691,7 +1691,7 @@ def _a_landscape_region_off_its_base(slideshows):
     gallery_pane = FakeGalleryPane(collections={ALL_LANDSCAPE: [_row("g4")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
     director.open([("a.png", "image", "g1", None)], location="workflow/a",
-                  orientation=LANDSCAPE)
+                  geometry=LANDSCAPE)
     return director, made[0]
 
 
@@ -1704,11 +1704,11 @@ def test_a_region_reset_re_points_what_feeds_it(slideshows):
     assert slideshow.retuned == ([("g4.png", "image", "g4", None)])
 
 
-def test_reset_standalone_brings_back_the_whole_library_of_its_orientation_as_in_fun_time(
+def test_reset_standalone_brings_back_the_whole_library_of_its_geometry_as_in_fun_time(
         slideshows):
     gallery_pane = FakeGalleryPane(collections={ALL_PORTRAIT: [_row("g4")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane)
-    director.open([("a.png", "image", "g1", None)], location="workflow/a", orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], location="workflow/a", geometry=PORTRAIT)
 
     made[0].actions.reset(made[0])
 
@@ -1733,19 +1733,19 @@ def test_a_slideshow_asks_the_library_which_items_are_favorites(slideshows):
     gallery_pane = FakeGalleryPane(collections={ALL_LANDSCAPE: [_row("g4")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
     gallery_pane.library.is_favorite = lambda prompt_id: prompt_id == "g8"
-    director.open([("a.png", "image", "g1", None)], location="workflow/a", orientation=LANDSCAPE)
+    director.open([("a.png", "image", "g1", None)], location="workflow/a", geometry=LANDSCAPE)
 
     assert [made[0].actions.is_favorite(name) for name in ("g1", "g8")] == [False, True]
 
 
-def test_a_slideshow_asks_the_library_what_orientation_each_item_is(slideshows):
+def test_a_slideshow_asks_the_library_what_geometry_each_item_is(slideshows):
     gallery_pane = FakeGalleryPane(collections={ALL_LANDSCAPE: [_row("g4")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
     rows = {"g1": {**_row("g1"), "shape": PORTRAIT}, "g2": {**_row("g2"), "shape": LANDSCAPE}}
     gallery_pane.library.row_for = rows.get
-    director.open([("a.png", "image", "g1", None)], location="workflow/a", orientation=LANDSCAPE)
+    director.open([("a.png", "image", "g1", None)], location="workflow/a", geometry=LANDSCAPE)
 
-    assert [made[0].actions.orientation_of(name) for name in ("g1", "g2", "g9")] == [
+    assert [made[0].actions.geometry_of(name) for name in ("g1", "g2", "g9")] == [
         PORTRAIT, LANDSCAPE, None]
 
 
@@ -1753,7 +1753,7 @@ def test_a_slideshow_asks_the_library_which_items_are_enhanced(slideshows):
     gallery_pane = FakeGalleryPane(collections={ALL_LANDSCAPE: [_row("g4"), _row("g5")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
     gallery_pane.library.is_enhanced_id = lambda prompt_id: prompt_id == "g5"
-    director.open([("a.png", "image", "g1", None)], location="workflow/a", orientation=LANDSCAPE)
+    director.open([("a.png", "image", "g1", None)], location="workflow/a", geometry=LANDSCAPE)
 
     assert [made[0].actions.is_enhanced(name) for name in ("g4", "g5")] == [False, True]
 
@@ -1767,7 +1767,7 @@ def test_a_set_handed_to_a_running_slideshow_brings_its_own_versions_with_it(sli
     director.versions_of = lambda rows: {f"{row['prompt_id']}.png": ["newer", "older"]
                                          for row in rows}
     director.open([("a.png", "image", "g1", None)], location="workflow/a",
-                  orientation=LANDSCAPE)
+                  geometry=LANDSCAPE)
 
     director.reorder_slideshow(made[0], True)
     assert made[0].versions == {"g9.png": ["newer", "older"]}
@@ -1781,7 +1781,7 @@ def test_latest_points_a_region_slideshow_at_its_sides_latest_and_feeds_it_from_
     gallery_pane = FakeGalleryPane(collections={LATEST_LANDSCAPE: two_images})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
     director.open([("a.png", "image", "g1", None)], location="workflow/a",
-                  orientation=LANDSCAPE)
+                  geometry=LANDSCAPE)
 
     director.reorder_slideshow(made[0], True)
 
@@ -1796,7 +1796,7 @@ def test_shuffle_points_a_region_slideshow_back_at_its_sides_whole_library(slide
                                        LATEST_PORTRAIT: [_row("g9")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
     director.open([("a.png", "image", "g1", None)], location=LATEST_PORTRAIT,
-                  orientation=PORTRAIT)
+                  geometry=PORTRAIT)
 
     director.reorder_slideshow(made[0], False)
 
@@ -1805,10 +1805,10 @@ def test_shuffle_points_a_region_slideshow_back_at_its_sides_whole_library(slide
     assert made[0].said == ["Shuffle"]
 
 
-def test_a_slideshow_on_its_own_takes_latest_of_the_orientation_it_opened_on(slideshows):
+def test_a_slideshow_on_its_own_takes_latest_of_the_geometry_it_opened_on(slideshows):
     gallery_pane = FakeGalleryPane(collections={LATEST_PORTRAIT: [_row("g9")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane)
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
 
     director.reorder_slideshow(made[0], True)
 
@@ -1818,7 +1818,7 @@ def test_a_slideshow_on_its_own_takes_latest_of_the_orientation_it_opened_on(sli
 def test_an_order_with_nothing_to_play_says_so_and_leaves_the_slideshow_alone(slideshows):
     director, _host, made = slideshows(gallery_pane=FakeGalleryPane(collections={}), fun_time=FakeSession())
     director.open([("a.png", "image", "g1", None)], location="workflow/a",
-                  orientation=LANDSCAPE)
+                  geometry=LANDSCAPE)
 
     director.reorder_slideshow(made[0], True)
 
@@ -1832,7 +1832,7 @@ def test_an_order_with_nothing_to_play_says_so_and_leaves_the_slideshow_alone(sl
 def test_a_slideshow_asks_this_director_for_its_order_hosted_or_not(slideshows, session):
     director, _host, made = slideshows(fun_time=session)
 
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
 
     assert made[0].actions.reorder == director.reorder_slideshow
 
@@ -1841,7 +1841,7 @@ def test_a_loop_ending_on_a_folder_slideshow_hands_it_the_library_it_is_ordered_
     gallery_pane = FakeGalleryPane(collections={ALL_LANDSCAPE: [_row("g4")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
     director.open([("a.png", "image", "g1", None)], location="workflow/a",
-                  orientation=LANDSCAPE)
+                  geometry=LANDSCAPE)
 
     assert director.browse_it_all(made[0]) is True
 
@@ -1856,7 +1856,7 @@ def test_a_slideshow_playing_latest_falls_back_to_latest_rather_than_to_the_shuf
     gallery_pane = FakeGalleryPane(collections={LATEST_PORTRAIT: [_row("g9")],
                                        ALL_PORTRAIT: [_row("g4")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane)
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
     made[0].hud_order_label = LATEST_LABEL
 
     assert director.browse_it_all(made[0]) is True
@@ -1864,10 +1864,10 @@ def test_a_slideshow_playing_latest_falls_back_to_latest_rather_than_to_the_shuf
     assert made[0].reordered == ([("g9.png", "image", "g9", None)], True)
 
 
-def test_a_way_out_with_nothing_of_that_orientation_to_play_leaves_the_slideshow_alone(slideshows):
+def test_a_way_out_with_nothing_of_that_geometry_to_play_leaves_the_slideshow_alone(slideshows):
     director, _host, made = slideshows(gallery_pane=FakeGalleryPane(collections={}))
     director.open([("a.png", "image", "g1", None)], location="workflow/a",
-                  orientation=PORTRAIT)
+                  geometry=PORTRAIT)
 
     assert director.browse_it_all(made[0]) is False
 
@@ -1879,9 +1879,9 @@ def test_a_second_set_in_the_one_window_brings_its_own_sides_library_with_it(sli
     gallery_pane = FakeGalleryPane(collections={ALL_PORTRAIT: [_row("g4")],
                                        ALL_LANDSCAPE: [_row("g7")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane)
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
 
-    director.open([("b.png", "image", "g2", None)], orientation=LANDSCAPE)
+    director.open([("b.png", "image", "g2", None)], geometry=LANDSCAPE)
 
     assert director.browse_it_all(made[0]) is True
     assert made[0].reordered == ([("g7.png", "image", "g7", None)], False)
@@ -1890,7 +1890,7 @@ def test_a_second_set_in_the_one_window_brings_its_own_sides_library_with_it(sli
 def test_a_slideshow_asks_this_director_for_the_way_out_of_a_loop(slideshows):
     director, _host, made = slideshows()
 
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
 
     assert made[0].actions.browse_all == director.browse_it_all
 
@@ -1898,7 +1898,7 @@ def test_a_slideshow_asks_this_director_for_the_way_out_of_a_loop(slideshows):
 def test_a_region_slideshow_ending_comes_back_on_the_base_state(slideshows):
     gallery_pane = FakeGalleryPane(collections={ALL_PORTRAIT: [_row("g4")]})
     director, _host, _made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
-    open_both_orientations(director)
+    open_both_geometries(director)
     first = director.region_slideshow(PORTRAIT)
 
     first.close()
@@ -1912,7 +1912,7 @@ def test_a_region_slideshow_ending_comes_back_on_the_base_state(slideshows):
 def test_closing_the_slideshows_drops_the_wanting_before_it_closes_anything(slideshows):
     gallery_pane = FakeGalleryPane(collections={ALL_PORTRAIT: [_row("g4")]})
     director, _host, _made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
-    open_both_orientations(director)
+    open_both_geometries(director)
 
     director.close_the_slideshows()
     director.fill_the_wanted_regions()
@@ -1943,7 +1943,7 @@ def test_a_slideshow_for_a_side_the_session_still_plays_waits_for_the_session_to
     gallery_pane = FakeGalleryPane(collections={ALL_PORTRAIT: [_row("g4")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=_asking_session(tmp_path))
 
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
 
     assert made == []
     director.fill_the_region(PORTRAIT)
@@ -1981,18 +1981,18 @@ def test_what_is_in_flight_reaches_a_slideshow_on_a_sessions_funestra(slideshows
 def test_a_region_already_holding_a_slideshow_is_left_alone(slideshows):
     gallery_pane = FakeGalleryPane(collections={ALL_PORTRAIT: [_row("g4")]})
     director, _host, _made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
-    open_both_orientations(director)
+    open_both_geometries(director)
     standing = director.region_slideshow(PORTRAIT)
 
-    open_both_orientations(director)
+    open_both_geometries(director)
 
     assert director.region_slideshow(PORTRAIT) is standing
 
 
 def test_a_freeze_that_one_slideshow_refuses_still_reaches_the_rest(slideshows):
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
-    director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
+    director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
     made[0].pause_raises = True
     refused = []
 
@@ -2010,7 +2010,7 @@ def test_a_slideshow_opened_while_the_room_is_frozen_opens_frozen(slideshows):
     director, _host, made = slideshows(fun_time=FakeSession())
     omnipause.freeze(True)
 
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
 
     assert made[0].paused is True
 
@@ -2019,7 +2019,7 @@ def test_a_click_on_a_hosted_slideshow_asks_for_omnipause_on_the_sessions_channe
     session = FakeSession()
     session.dashboard_cmd_file = tmp_path / "dashboard_cmd.txt"
     director, _host, made = slideshows(fun_time=session)
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
     director.fill_the_region(PORTRAIT)
 
     made[0].actions.omnipause()
@@ -2075,7 +2075,7 @@ def test_a_press_that_reaches_a_slideshow_already_gone_leaves_the_room_as_it_is(
 
 def test_a_hosted_slideshow_closing_leaves_the_sessions_pause_to_the_session(slideshows):
     director, host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
     director.set_room_paused(True)
 
     made[0].close()
@@ -2154,7 +2154,7 @@ def test_a_spoken_pause_or_play_asks_a_hosting_session_for_omnipause_only_to_cha
     session = FakeSession()
     session.dashboard_cmd_file = tmp_path / "dashboard_cmd.txt"
     director, _host, _made = slideshows(fun_time=session)
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
     director.fill_the_region(PORTRAIT)
     omnipause.freeze(paused)
 
@@ -2193,25 +2193,25 @@ def test_an_answer_keeps_its_kind_at_the_center_top_of_the_slideshow(slideshows)
 
 def test_a_named_side_holding_nothing_is_an_answer_in_itself(slideshows):
     director, _host, _made = slideshows(fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
 
     assert director.surface_for(PORTRAIT) is None
     assert director.surface_for(LANDSCAPE) is not None
 
 
-def test_standalone_a_named_orientation_is_accepted_and_ignored(slideshows):
+def test_standalone_a_named_geometry_is_accepted_and_ignored(slideshows):
     director, _host, made = slideshows()
     director.open([("a.png", "image", "g1", None)])
 
-    assert [director.surface_for(orientation) for orientation in (None, PORTRAIT, LANDSCAPE)] == made * 3, (
-        "standalone there is one slideshow and no regions, so a command that opens with an orientation"
+    assert [director.surface_for(geometry) for geometry in (None, PORTRAIT, LANDSCAPE)] == made * 3, (
+        "standalone there is one slideshow and no regions, so a command that opens with a geometry"
         " goes to that slideshow")
 
 
 def test_the_spoken_favorites_turns_favorites_on_rather_than_opening_a_collection(slideshows):
     class Spoken:
         collection_key = FAVORITES_KEY
-        orientation = None
+        geometry = None
 
     director, _host, made = slideshows()
     director.open([("a.png", "image", "g1", None)])
@@ -2226,7 +2226,7 @@ def test_the_spoken_favorites_turns_favorites_on_rather_than_opening_a_collectio
 def test_a_spoken_collection_with_nothing_in_it_opens_nothing(slideshows):
     class Spoken:
         collection_key = ALL_ITEMS_KEY
-        orientation = None
+        geometry = None
 
     director, _host, made = slideshows(gallery_pane=FakeGalleryPane(collections={}))
 
@@ -2359,10 +2359,10 @@ def test_a_session_that_hands_over_its_funestras_gets_the_slideshow_on_one(slide
     channel = object()
     director, _host, made = slideshows(fun_time=FakeSession(funestras={PORTRAIT: channel}))
 
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
 
     assert made[0].opened_with["channel"] is channel
-    assert made[0].opened_with["orientation"] == PORTRAIT
+    assert made[0].opened_with["geometry"] == PORTRAIT
     assert isinstance(made[0].shown, FakeSessionsFunestra)
     assert director.region_slideshow(PORTRAIT) is made[0]
 
@@ -2370,7 +2370,7 @@ def test_a_session_that_hands_over_its_funestras_gets_the_slideshow_on_one(slide
 def test_a_side_the_session_named_no_funestra_for_opens_nothing(slideshows):
     director, _host, made = slideshows(fun_time=FakeSession(funestras={PORTRAIT: object()}))
 
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
 
     assert made == []
     assert director.region_slideshow(LANDSCAPE) is None
@@ -2552,7 +2552,7 @@ def test_the_filter_said_with_no_slideshow_up_is_not_kept_for_the_next_one(slide
     director, _host, made = slideshows()
     director.set_enhanced_filter(None, True)
 
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
 
     assert made[0].filters.enhanced is False, (
         "with no slideshow up there is nothing for the word to narrow, so it leaves the switch "
@@ -2561,8 +2561,8 @@ def test_the_filter_said_with_no_slideshow_up_is_not_kept_for_the_next_one(slide
 
 def test_every_surface_lets_go_of_a_file_a_delete_is_about_to_move(slideshows):
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
-    director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
+    director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
 
     director.release_media(["one.png"])
 
@@ -2573,8 +2573,8 @@ def test_every_surface_lets_go_of_a_file_a_delete_is_about_to_move(slideshows):
 def test_every_surface_hears_that_the_file_a_delete_moves_is_a_version_of_an_item_that_stays(
         slideshows):
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
-    director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
+    director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
 
     director.release_media(["one.png"], the_item_stays=True)
 
@@ -2589,8 +2589,8 @@ def test_every_surface_hears_which_file_and_versions_an_item_has_left_after_a_de
     (output / "better.png").write_bytes(b"pixels")
     monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
-    director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
+    director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
 
     director.note_versions_deleted(_row("g1", files=("better.png",)))
 
@@ -2606,8 +2606,8 @@ def test_every_surface_is_told_to_show_again_an_enhancement_whose_file_was_drawn
     (output / "better.png").write_bytes(b"pixels")
     monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
-    director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
+    director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
 
     director.show_again(output / "better.png")
 
@@ -2653,7 +2653,7 @@ def test_a_slides_neighbors_are_found_in_one_look_at_the_disk(slideshows, tmp_pa
         return items_of(rows)
 
     director.items_of = items_in_a_look
-    director.neighbors_of("g1", orientation="portrait")
+    director.neighbors_of("g1", geometry="portrait")
 
     assert len(looks) > 1
     assert all(look is looks[0] for look in looks), (
@@ -2671,7 +2671,7 @@ def test_the_library_of_the_slideshows_side_answers_for_the_map_around_a_generat
             _image("w1", "a red fox", seed=3, size_in_its_settings=(200, 100))]
     director, _host, _made = slideshows(_library(rows), db=_db_of(rows))
 
-    around = director.neighbors_of("g1", orientation="portrait")
+    around = director.neighbors_of("g1", geometry="portrait")
 
     assert [slide.prompt_id for slide in around.seeds] == ["g2"]
     assert [row.slide.prompt_id for row in around.column] == ["v1", "v2"]
@@ -2692,16 +2692,16 @@ def test_every_row_shows_its_items_actions_and_nothing_when_it_has_none_as_in_ki
     rows = [_fox("g1", seed=1), tweaked, _image("c2", "a red fox", seed=1, steps=20)]
     director, _host, _made = slideshows(_library(rows), db=_db_of(rows))
 
-    around = director.neighbors_of("g1", orientation="portrait")
+    around = director.neighbors_of("g1", geometry="portrait")
 
     assert (around.label, {row.slide.prompt_id: row.label for row in around.column}) == (
         "", {"c1": "alpha, first box", "c2": ""})
 
 
-def _one_reading_of(director, orientation="portrait") -> list:
+def _one_reading_of(director, geometry="portrait") -> list:
     library = director._library()
-    rows = type(library).on_the_map(library, orientation)
-    library.on_the_map = lambda _orientation: rows
+    rows = type(library).on_the_map(library, geometry)
+    library.on_the_map = lambda _geometry: rows
     return rows
 
 
@@ -2709,16 +2709,16 @@ def test_the_map_works_out_the_librarys_groups_once_for_each_reading(slideshows,
     rows = [_fox(f"g{n}", seed=n) for n in range(40)]
     director, _host, _made = slideshows(_library(rows), db=_db_of(rows))
     _one_reading_of(director)
-    director.neighbors_of("g1", orientation="portrait")
+    director.neighbors_of("g1", geometry="portrait")
     asked = []
     settings_key = gallery.settings_folder_key
     monkeypatch.setattr(gallery, "settings_folder_key",
                         lambda row, index: asked.append(row["prompt_id"]) or settings_key(row, index))
 
-    director.neighbors_of("g2", orientation="portrait")
+    director.neighbors_of("g2", geometry="portrait")
 
     assert len(asked) < len(rows) / 4, (
-        "grouping the whole library of an orientation again for every slide took 75 ms a slide on "
+        "grouping the whole library of a geometry again for every slide took 75 ms a slide on "
         "a library of 11,000 items")
 
 
@@ -2726,11 +2726,11 @@ def test_the_map_of_a_new_reading_holds_what_it_brought(slideshows):
     rows = [_fox("g1", seed=1), _fox("g2", seed=2)]
     director, host, _made = slideshows(_library(rows), db=_db_of(rows))
     _one_reading_of(director)
-    director.neighbors_of("g1", orientation="portrait")
+    director.neighbors_of("g1", geometry="portrait")
 
     host.rows.append(_image("g3", "a red fox", seed=1, steps=20))
     _one_reading_of(director)
-    around = director.neighbors_of("g1", orientation="portrait")
+    around = director.neighbors_of("g1", geometry="portrait")
 
     assert [row.slide.prompt_id for row in around.column] == ["g3"]
 
@@ -2741,8 +2741,8 @@ def test_the_map_is_drawn_against_the_gallerys_reading_of_the_library_never_a_re
     db = _db_of(rows)
     director, _host, _made = slideshows(_library(rows), db=db)
 
-    director.neighbors_of("g1", orientation="portrait")
-    director.neighbors_of("g2", orientation="portrait")
+    director.neighbors_of("g1", geometry="portrait")
+    director.neighbors_of("g2", geometry="portrait")
 
     assert db.listings == 0
 
@@ -2755,7 +2755,7 @@ def test_the_column_is_this_seeds_other_configurations_then_the_videos_of_it(sli
             _animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path)]
     director, _host, _made = slideshows(_library(rows), db=_db_of(rows))
 
-    around = director.neighbors_of("g1", orientation="portrait")
+    around = director.neighbors_of("g1", geometry="portrait")
 
     assert [(row.slide.prompt_id, row.label) for row in around.column] == [("g2", ""), ("v1", "alpha")]
 
@@ -2767,7 +2767,7 @@ def test_a_video_sits_under_its_images_seed_with_the_image_down_its_column(slide
             _animation("v3", frame="g1.png", action="beta", tmp_path=tmp_path)]
     director, _host, _made = slideshows(_library(rows), db=_db_of(rows))
 
-    around = director.neighbors_of("v1", orientation="portrait")
+    around = director.neighbors_of("v1", geometry="portrait")
 
     assert [slide.prompt_id for slide in around.seeds] == ["v2"]
     assert [row.slide.prompt_id for row in around.column] == ["g1", "v3"]
@@ -2787,7 +2787,7 @@ def test_another_sites_video_is_on_the_map_only_in_the_column_of_the_image_it_wa
             _animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path)]
     director, _host, _made = slideshows(_library(rows), db=_db_of(rows))
 
-    around = director.neighbors_of("g1", orientation="portrait")
+    around = director.neighbors_of("g1", geometry="portrait")
 
     assert [slide.prompt_id for slide in around.seeds] == ["g3"]
     assert [row.slide.prompt_id for row in around.column] == ["o1", "v1"]
@@ -2799,7 +2799,7 @@ def test_a_sites_images_in_one_folder_are_each_others_seeds_and_nothing_made_her
             _a_sites(_fox("o3", seed=3)), _fox("g1", seed=4)]
     director, _host, _made = slideshows(_library(rows), db=_db_of(rows))
 
-    around = director.neighbors_of("o1", orientation="portrait")
+    around = director.neighbors_of("o1", geometry="portrait")
 
     assert [slide.prompt_id for slide in around.seeds] == ["o2", "o3"]
 
@@ -2810,7 +2810,7 @@ def test_videos_made_from_a_sites_image_share_its_column(slideshows, tmp_path):
             _animation("v2", frame="g1.png", action="beta", tmp_path=tmp_path)]
     director, _host, _made = slideshows(_library(rows), db=_db_of(rows))
 
-    around = director.neighbors_of("v1", orientation="portrait")
+    around = director.neighbors_of("v1", geometry="portrait")
 
     assert [(row.label, row.slide.prompt_id) for row in around.column] == [
         ("Source image", "g1"), ("beta", "v2")]
@@ -2823,7 +2823,7 @@ def test_widening_the_map_takes_in_nothing_another_site_made(slideshows, tmp_pat
     director, _host, _made = slideshows(_library(rows), db=_db_of(rows))
 
     assert [slide.prompt_id
-            for slide in director.beyond_the_row_of("g1", orientation="portrait")] == ["g2"]
+            for slide in director.beyond_the_row_of("g1", geometry="portrait")] == ["g2"]
 
 
 def test_videos_made_from_one_hidden_starting_frame_list_each_other_on_the_map(slideshows, tmp_path):
@@ -2832,7 +2832,7 @@ def test_videos_made_from_one_hidden_starting_frame_list_each_other_on_the_map(s
             _animation("v2", frame="h1.png", action="beta", tmp_path=tmp_path)]
     director, _host, _made = slideshows(_library(rows), db=_db_of(rows))
 
-    around = director.neighbors_of("v1", orientation="portrait")
+    around = director.neighbors_of("v1", geometry="portrait")
 
     assert [(row.label, row.slide.prompt_id) for row in around.column] == [("beta", "v2")]
     assert [slide.prompt_id for slide in around.group] == ["v2"]
@@ -2844,7 +2844,7 @@ def test_a_hidden_starting_frame_stays_off_the_map_of_a_video_made_from_it(slide
             _animation("v2", frame="h1.png", action="beta", tmp_path=tmp_path)]
     director, _host, _made = slideshows(_library(rows), db=_db_of(rows))
 
-    around = director.neighbors_of("v1", orientation="portrait")
+    around = director.neighbors_of("v1", geometry="portrait")
 
     mapped = [*around.seeds, *(row.slide for row in around.column), *around.group]
     assert "h1" not in [slide.prompt_id for slide in mapped]
@@ -2855,7 +2855,7 @@ def test_the_library_says_what_each_generation_an_action_filter_asks_about_is_na
             _animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path)]
     director, _host, _made = slideshows(_library(rows), db=_db_of(rows))
 
-    assert director.actions_of(["g1", "v1", "nobody"], orientation="portrait") == {
+    assert director.actions_of(["g1", "v1", "nobody"], geometry="portrait") == {
         "g1": "Source image", "v1": "alpha"}
 
 
@@ -2863,12 +2863,12 @@ def test_an_image_taken_away_leaves_the_map_its_row_draws(slideshows):
     rows = [_image("g1", "a red fox", seed=1), _image("g2", "a red fox", seed=2)]
     host, db = FakeHost(rows=rows), _db_of(rows)
     director, _host, _made = slideshows(host, db=db)
-    assert [slide.prompt_id for slide in director.neighbors_of("g1", orientation="portrait").seeds] == ["g2"]
+    assert [slide.prompt_id for slide in director.neighbors_of("g1", geometry="portrait").seeds] == ["g2"]
 
     db.delete_generation("g2")
     host.rows = [row for row in host.rows if row["prompt_id"] != "g2"]
 
-    assert director.neighbors_of("g1", orientation="portrait").seeds == ()
+    assert director.neighbors_of("g1", geometry="portrait").seeds == ()
 
 
 def test_beyond_the_row_lies_the_nearest_of_the_models_other_configurations(slideshows):
@@ -2877,24 +2877,24 @@ def test_beyond_the_row_lies_the_nearest_of_the_models_other_configurations(slid
             _image("g4", "a blue car", seed=8, steps=30)]
     director, _host, _made = slideshows(FakeHost(rows=rows), db=_db_of(rows))
 
-    beyond = director.beyond_the_row_of("g1", orientation="portrait")
+    beyond = director.beyond_the_row_of("g1", geometry="portrait")
 
     assert [slide.prompt_id for slide in beyond] == ["g3", "g4"]
-    assert director.beyond_the_row_of("nobody", orientation="portrait") == ()
+    assert director.beyond_the_row_of("nobody", geometry="portrait") == ()
 
 
 def test_a_generation_the_gallery_has_no_row_for_maps_alone(slideshows):
     director, _host, _made = slideshows()
 
-    assert director.neighbors_of("nobody", orientation="portrait").seeds == ()
-    assert director.neighbors_of("", orientation="landscape").column == ()
+    assert director.neighbors_of("nobody", geometry="portrait").seeds == ()
+    assert director.neighbors_of("", geometry="landscape").column == ()
 
 
 def test_a_slideshow_is_wired_to_the_library_of_the_side_it_opened_on(slideshows):
     rows = [_image("g1", "a red fox", seed=1), _image("g2", "a red fox", seed=2)]
     director, host, made = slideshows(FakeHost(rows=rows), db=_db_of(rows))
 
-    director.open(director.items_of(rows), location="a-folder", orientation="portrait")
+    director.open(director.items_of(rows), location="a-folder", geometry="portrait")
 
     actions = made[0].actions
     assert [slide.prompt_id for slide in actions.neighbors("g1").seeds] == ["g2"]
@@ -2910,7 +2910,7 @@ def test_wrong_action_on_a_slide_takes_the_action_off_its_row_and_the_gallery_re
     rows = [{**_image("g1", "a red fox", seed=1), "image_actions": json.dumps(["alpha"])}]
     db = _db_of(rows)
     director, host, made = slideshows(FakeHost(rows=rows), db=db)
-    director.open(director.items_of(rows), location="a-folder", orientation="portrait")
+    director.open(director.items_of(rows), location="a-folder", geometry="portrait")
 
     assert made[0].actions.strike_action(Slide("g1.png", "image", "g1")) == "alpha"
 
@@ -2921,7 +2921,7 @@ def test_wrong_action_on_a_slide_takes_the_action_off_its_row_and_the_gallery_re
 def test_wrong_action_on_a_slide_with_no_action_leaves_the_gallery_as_it_is(slideshows):
     rows = [_image("g1", "a red fox", seed=1)]
     director, host, made = slideshows(FakeHost(rows=rows), db=_db_of(rows))
-    director.open(director.items_of(rows), location="a-folder", orientation="portrait")
+    director.open(director.items_of(rows), location="a-folder", geometry="portrait")
 
     assert made[0].actions.strike_action(Slide("g1.png", "image", "g1")) == ""
 
@@ -2932,7 +2932,7 @@ def test_a_lock_on_a_hosted_slideshow_puts_the_generation_it_holds_in_front_of_h
     rows = [_image("g1", "a red fox", seed=1)]
     director, host, made = slideshows(FakeHost(rows=rows), db=_db_of(rows),
                                       fun_time=FakeSession())
-    director.open(director.items_of(rows), location="a-folder", orientation="portrait")
+    director.open(director.items_of(rows), location="a-folder", geometry="portrait")
 
     made[0].actions.lock("g1")
     made[0].actions.lock("nobody")
@@ -2946,7 +2946,7 @@ def test_a_lock_on_a_standalone_slideshow_puts_what_it_holds_in_front_of_him_too
     video = _animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path)
     rows = [_image("g1", "a red fox", seed=1), video]
     director, host, made = slideshows(FakeHost(rows=rows), db=_db_of(rows))
-    director.open(director.items_of(rows), location="a-folder", orientation="portrait")
+    director.open(director.items_of(rows), location="a-folder", geometry="portrait")
 
     made[0].actions.lock("g1")
     made[0].actions.lock("v1")
@@ -2958,7 +2958,7 @@ def _a_video_locked_in_a_session(slideshows, tmp_path, row):
     session = FakeSession()
     session.dashboard_cmd_file = tmp_path / "dashboard_cmd.txt"
     director, host, made = slideshows(FakeHost(rows=[row]), db=_db_of([row]), fun_time=session)
-    director.open(director.items_of([row]), location="a-folder", orientation="portrait")
+    director.open(director.items_of([row]), location="a-folder", geometry="portrait")
     director.fill_the_region(PORTRAIT)
 
     made[0].actions.lock(row["prompt_id"])
@@ -2992,7 +2992,7 @@ def test_a_lock_held_on_a_video_in_standalone_is_counted_in_fun_times_watch_stat
     monkeypatch.setattr(slideshow_lock, "WATCH_STATS", stats)
     video = _animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path)
     director, _host, made = slideshows(FakeHost(rows=[video]), db=_db_of([video]))
-    director.open(director.items_of([video]), location="a-folder", orientation="portrait")
+    director.open(director.items_of([video]), location="a-folder", geometry="portrait")
 
     made[0].actions.lock("v1")
 
@@ -3043,7 +3043,7 @@ def test_a_lock_on_a_video_the_session_cannot_be_told_of_is_shown_in_core(
     video = _a_sites(_animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path))
     director, host, made = slideshows(FakeHost(rows=[video]), db=_db_of([video]),
                                       fun_time=FakeSession())
-    director.open(director.items_of([video]), location="a-folder", orientation="portrait")
+    director.open(director.items_of([video]), location="a-folder", geometry="portrait")
 
     made[0].actions.lock("v1")
 
@@ -3070,7 +3070,7 @@ def test_a_slideshow_of_latest_plays_one_of_each_run_of_a_folders_generations(sl
 
 
 def test_a_slideshow_of_a_folders_latest_plays_one_of_each_run_newest_first(slideshows):
-    location = orientation_key(FolderCollection(ALL_ITEMS_KEY, "workflow/a").key, PORTRAIT)
+    location = geometry_key(FolderCollection(ALL_ITEMS_KEY, "workflow/a").key, PORTRAIT)
     director, _host, made = slideshows(FakeHost(location=location, rows=_a_sitting()))
 
     director.start()
@@ -3092,7 +3092,7 @@ def test_a_seed_landing_while_latest_plays_reaches_it_as_its_runs_newest(slidesh
     gallery_pane = FakeGalleryPane(collections={LATEST_PORTRAIT: sitting})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
     director.open(director.items_of(director.rows_at(LATEST_PORTRAIT)),
-                  location=LATEST_PORTRAIT, orientation=PORTRAIT)
+                  location=LATEST_PORTRAIT, geometry=PORTRAIT)
     another_seed = _image("g6", "a red fox", seed=6)
     a_new_image = _image("g7", "a green hill", seed=7)
 
@@ -3106,9 +3106,9 @@ def test_a_seed_landing_while_latest_plays_reaches_it_as_its_runs_newest(slidesh
 
 def test_a_slideshow_of_favorites_plays_the_sides_whole_library_with_the_filter_on(slideshows):
     rows = [_image("g1", "a red fox", seed=1), _image("g2", "a blue car", seed=2)]
-    gallery_pane = FakeGalleryPane(collections={orientation_key(FAVORITES_KEY, PORTRAIT): [rows[0]],
+    gallery_pane = FakeGalleryPane(collections={geometry_key(FAVORITES_KEY, PORTRAIT): [rows[0]],
                                        ALL_PORTRAIT: rows})
-    director, _host, made = slideshows(FakeHost(location=orientation_key(FAVORITES_KEY, PORTRAIT),
+    director, _host, made = slideshows(FakeHost(location=geometry_key(FAVORITES_KEY, PORTRAIT),
                                                 rows=rows),
                                        gallery_pane=gallery_pane)
 
@@ -3128,8 +3128,8 @@ def _folder_of(rows):
 
 def test_a_slideshow_of_a_folders_favorites_plays_that_folder_with_the_filter_on(slideshows):
     rows = [_image("g1", "a red fox", seed=1), _image("g2", "a blue car", seed=2)]
-    folder = orientation_key("workflow/a", PORTRAIT)
-    favorites = orientation_key(FolderCollection(FAVORITES_KEY, "workflow/a").key, PORTRAIT)
+    folder = geometry_key("workflow/a", PORTRAIT)
+    favorites = geometry_key(FolderCollection(FAVORITES_KEY, "workflow/a").key, PORTRAIT)
     director, _host, made = slideshows(FakeHost(location=favorites, rows=[rows[0]],
                                                 groups={folder: _folder_of(rows)}))
 
@@ -3142,8 +3142,8 @@ def test_a_slideshow_of_a_folders_favorites_plays_that_folder_with_the_filter_on
 
 def test_a_slideshow_of_a_folders_enhanced_plays_that_folder_with_enhanced_only_on(slideshows):
     rows = [_image("g1", "a red fox", seed=1), _image("g2", "a blue car", seed=2)]
-    folder = orientation_key("workflow/a", PORTRAIT)
-    enhanced = orientation_key(FolderCollection(ENHANCED_KEY, "workflow/a").key, PORTRAIT)
+    folder = geometry_key("workflow/a", PORTRAIT)
+    enhanced = geometry_key(FolderCollection(ENHANCED_KEY, "workflow/a").key, PORTRAIT)
     director, _host, made = slideshows(FakeHost(location=enhanced, rows=[rows[0]],
                                                 groups={folder: _folder_of(rows)}))
 
@@ -3200,30 +3200,30 @@ def test_the_next_launch_picks_up_the_slideshow_the_last_one_left(slideshows):
 
 def test_a_satellites_clip_seconds_are_still_set_in_the_next_session(slideshows):
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
     made[-1].worn_clip_seconds.set_seconds(9)
 
     director.become_standalone(motion=None)
     director.become_hosted(FakeSession())
-    director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
+    director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
 
     assert made[-1].worn_clip_seconds.seconds == 9
 
 
-def test_standalones_slideshow_keeps_its_own_clip_seconds_for_each_orientation(slideshows):
+def test_standalones_slideshow_keeps_its_own_clip_seconds_for_each_geometry(slideshows):
     director, _host, made = slideshows()
-    director.open([("a.png", "image", "g1", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=PORTRAIT)
     made[-1].worn_clip_seconds.set_seconds(9)
 
-    director.open([("b.png", "image", "g2", None)], orientation=LANDSCAPE)
+    director.open([("b.png", "image", "g2", None)], geometry=LANDSCAPE)
     on_landscape = made[-1].worn_clip_seconds.seconds
-    director.open([("c.png", "image", "g3", None)], orientation=PORTRAIT)
+    director.open([("c.png", "image", "g3", None)], geometry=PORTRAIT)
 
     assert (on_landscape, made[-1].worn_clip_seconds.seconds) == (DEFAULT_CLIP_SECONDS, 9)
 
 
 @pytest.mark.parametrize("fun_time", [None, "in Fun Time"])
-def test_the_next_launch_has_each_orientations_clip_seconds_as_they_were_left(
+def test_the_next_launch_has_each_geometries_clip_seconds_as_they_were_left(
         slideshows, fun_time):
     director, _host, _made = slideshows(fun_time=fun_time and FakeSession())
     director._clip_seconds.of(PORTRAIT).set_seconds(9)
@@ -3235,7 +3235,7 @@ def test_the_next_launch_has_each_orientations_clip_seconds_as_they_were_left(
     assert relaunched._clip_seconds.saved() == {PORTRAIT: 9, LANDSCAPE: 5}
 
 
-def test_the_one_clip_seconds_an_older_launch_left_is_both_orientations(slideshows):
+def test_the_one_clip_seconds_an_older_launch_left_is_both_geometries(slideshows):
     director, _host, _made = slideshows()
 
     director.remember({"pace": 8})
@@ -3245,8 +3245,8 @@ def test_the_one_clip_seconds_an_older_launch_left_is_both_orientations(slidesho
 
 def test_the_next_launch_wears_the_hud_where_the_last_one_left_it(slideshows):
     director, _host, _made = slideshows()
-    director.move_the_hud("right", orientation=LANDSCAPE)
-    director.collapse_the_hud(True, orientation=LANDSCAPE)
+    director.move_the_hud("right", geometry=LANDSCAPE)
+    director.collapse_the_hud(True, geometry=LANDSCAPE)
 
     relaunched, _host, _made = slideshows()
     relaunched.remember(json.loads(json.dumps(director.remembered())))
@@ -3257,9 +3257,9 @@ def test_the_next_launch_wears_the_hud_where_the_last_one_left_it(slideshows):
 
 def test_a_hud_opened_in_a_corner_is_there_and_open_on_the_next_launch(slideshows):
     director, _host, _made = slideshows()
-    director.collapse_the_hud(True, orientation=LANDSCAPE)
+    director.collapse_the_hud(True, geometry=LANDSCAPE)
 
-    director.open_the_hud_at("lower_right", orientation=LANDSCAPE)
+    director.open_the_hud_at("lower_right", geometry=LANDSCAPE)
 
     relaunched, _host, _made = slideshows()
     relaunched.remember(json.loads(json.dumps(director.remembered())))
@@ -3268,8 +3268,8 @@ def test_a_hud_opened_in_a_corner_is_there_and_open_on_the_next_launch(slideshow
 
 def test_the_favorites_collection_holds_f_mode_down_without_turning_it_on_for_the_next(slideshows):
     rows = [_image("g1", "a red fox", seed=1), _image("g2", "a blue car", seed=2)]
-    folder = orientation_key("workflow/a", PORTRAIT)
-    favorites = orientation_key(FolderCollection(FAVORITES_KEY, "workflow/a").key, PORTRAIT)
+    folder = geometry_key("workflow/a", PORTRAIT)
+    favorites = geometry_key(FolderCollection(FAVORITES_KEY, "workflow/a").key, PORTRAIT)
     host = FakeHost(location=favorites, rows=[rows[0]], groups={folder: _folder_of(rows)})
     director, host, made = slideshows(host)
     director.start()
@@ -3319,8 +3319,8 @@ def _being_made(key, frame=b"frame"):
 
 def test_how_the_enhancements_are_going_reaches_every_slideshow_that_is_up(slideshows):
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
-    director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
+    director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
 
     director.note_enhancing({"g1": "running"})
 
@@ -3329,8 +3329,8 @@ def test_how_the_enhancements_are_going_reaches_every_slideshow_that_is_up(slide
 
 def test_what_each_slideshow_still_up_is_locked_on_is_known(slideshows):
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
-    director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
+    director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
     made[0].locked_on = "g1"
     made[1].locked_on = "g2"
     made[1].visible = False
@@ -3387,8 +3387,8 @@ def test_a_landed_enhancement_hands_every_slideshow_the_images_new_versions(
     (output / "better.png").write_bytes(b"pixels")
     monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
-    director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
+    director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
     director.versions_of = lambda rows: {"better.png": ["newer", "older"]}
 
     director.note_enhanced(_row("g1", files=("better.png",)))
@@ -3398,8 +3398,8 @@ def test_a_landed_enhancement_hands_every_slideshow_the_images_new_versions(
 
 def test_the_frames_of_the_enhancements_being_made_reach_every_slideshow_that_is_up(slideshows):
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], orientation=LANDSCAPE)
-    director.open([("b.png", "image", "g2", None)], orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], geometry=LANDSCAPE)
+    director.open([("b.png", "image", "g2", None)], geometry=PORTRAIT)
 
     director.note_enhancing({"g1": "running"}, frames={"g1": b"frame"})
 
@@ -3411,8 +3411,8 @@ def test_a_run_reaches_each_slideshow_whose_own_set_holds_it(slideshows):
                                        "collection/b": [_row("g2")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, db=_db_of([_row("g-run")]),
                                        fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], location="collection/a", orientation=LANDSCAPE)
-    director.open([("b.png", "image", "g2", None)], location="collection/b", orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], location="collection/a", geometry=LANDSCAPE)
+    director.open([("b.png", "image", "g2", None)], location="collection/b", geometry=PORTRAIT)
 
     director.note_generating("g-run", b"frame")
 
@@ -3423,8 +3423,8 @@ def test_a_run_reaches_each_slideshow_whose_own_set_holds_it(slideshows):
 def test_every_slideshow_that_is_up_hears_which_runs_are_still_being_made(slideshows):
     gallery_pane = FakeGalleryPane(collections={"collection/a": [_row("g1")], "collection/b": [_row("g2")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
-    director.open([("a.png", "image", "g1", None)], location="collection/a", orientation=LANDSCAPE)
-    director.open([("b.png", "image", "g2", None)], location="collection/b", orientation=PORTRAIT)
+    director.open([("a.png", "image", "g1", None)], location="collection/a", geometry=LANDSCAPE)
+    director.open([("b.png", "image", "g2", None)], location="collection/b", geometry=PORTRAIT)
 
     director.note_in_flight([_being_made("g-run", frame=None)])
 
@@ -3436,7 +3436,7 @@ def test_a_latest_slideshow_takes_a_new_run_after_the_gallery_pane_has_moved_on(
     director, _host, made = slideshows(gallery_pane=gallery_pane, db=_db_of([_row("g-run")]),
                                        fun_time=FakeSession())
     director.open([("a.png", "image", "g1", None)], location=LATEST_LANDSCAPE,
-                  orientation=LANDSCAPE)
+                  geometry=LANDSCAPE)
 
     director.note_generating("g-run", b"frame")
 
@@ -3444,12 +3444,12 @@ def test_a_latest_slideshow_takes_a_new_run_after_the_gallery_pane_has_moved_on(
 
 
 def test_a_slideshow_of_one_kinds_latest_takes_a_new_run_of_that_kind_alone(slideshows):
-    videos_latest = orientation_key(FolderCollection(ALL_ITEMS_KEY, "video").key, LANDSCAPE)
+    videos_latest = geometry_key(FolderCollection(ALL_ITEMS_KEY, "video").key, LANDSCAPE)
     video_run = _row("v-run", workflow_name="wan22_i2v", files=("v-run.mp4",))
     gallery_pane = FakeGalleryPane(collections={videos_latest: [_row("v1", files=("v1.mp4",))]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, db=_db_of([video_run, _row("i-run")]),
                                        fun_time=FakeSession())
-    director.open([("v1.mp4", "video", "v1", None)], location=videos_latest, orientation=LANDSCAPE)
+    director.open([("v1.mp4", "video", "v1", None)], location=videos_latest, geometry=LANDSCAPE)
 
     director.note_generating("i-run", b"frame")
     director.note_generating("v-run", b"frame")
@@ -3469,34 +3469,34 @@ def test_a_slideshow_is_told_whether_a_run_being_made_is_an_image_or_a_video(sli
     assert kind_being_made("no-such-run") is None
 
 
-def test_a_latest_slideshow_turns_down_a_run_asked_for_in_the_other_orientation(slideshows):
+def test_a_latest_slideshow_turns_down_a_run_asked_for_in_the_other_geometry(slideshows):
     run = _row("g-run")
     run["params_json"] = json.dumps({"width": 1024, "height": 768})
     gallery_pane = FakeGalleryPane(collections={LATEST_PORTRAIT: [_row("g1")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, db=_db_of([run]),
                                        fun_time=FakeSession())
     director.open([("a.png", "image", "g1", None)], location=LATEST_PORTRAIT,
-                  orientation=PORTRAIT)
+                  geometry=PORTRAIT)
 
     director.note_generating("g-run", b"frame")
 
     assert made[0].generating == []
 
 
-def test_a_latest_slideshow_on_together_takes_a_new_run_of_either_orientation(slideshows):
+def test_a_latest_slideshow_on_together_takes_a_new_run_of_either_geometry(slideshows):
     tall, wide = _row("tall-run"), _row("wide-run")
     tall["params_json"] = json.dumps({"width": 768, "height": 1024})
     wide["params_json"] = json.dumps({"width": 1024, "height": 768})
-    latest_together = orientation_key(ALL_ITEMS_KEY, BOTH)
+    latest_together = geometry_key(ALL_ITEMS_KEY, BOTH)
     gallery_pane = FakeGalleryPane(collections={latest_together: [_row("g1")]})
     director, _host, made = slideshows(gallery_pane=gallery_pane, db=_db_of([tall, wide]))
-    director.open([("a.png", "image", "g1", None)], location=latest_together, orientation=BOTH)
+    director.open([("a.png", "image", "g1", None)], location=latest_together, geometry=BOTH)
 
     director.note_generating("tall-run", b"frame")
     director.note_generating("wide-run", b"frame")
 
     assert made[0].generating == [("tall-run", b"frame"), ("wide-run", b"frame")], (
-        "an item's orientation is never compared with a side: Both is a side holding two orientations, "
+        "an item's geometry is never compared with a side: Both is a side holding two geometries, "
         "and that comparison once left every queued item off Together's Latest")
 
 
@@ -3629,7 +3629,7 @@ def test_nothing_is_made_ready_for_a_side_with_a_slideshow_up_or_no_funestra(
 
 
 def _group_of_on_the_portrait_side(director, made):
-    director.open([("a.mp4", "video", "g1", None)], location="workflow/a", orientation="portrait")
+    director.open([("a.mp4", "video", "g1", None)], location="workflow/a", geometry="portrait")
     return made[-1].actions.group_of
 
 
@@ -3706,7 +3706,7 @@ def test_another_sites_video_is_mapped_with_the_videos_its_record_groups_it_with
     director, _records = _another_sites_videos_on_file(
         slideshows, tmp_path, {"o1.mp4": FiledLoops(actions=("o2.mp4",), seeds=("o3.mp4",))})
 
-    around = director.neighbors_of("o1", orientation="portrait")
+    around = director.neighbors_of("o1", geometry="portrait")
 
     assert around.label == "alpha"
     assert [slide.prompt_id for slide in around.seeds] == ["o3"]
@@ -3718,8 +3718,8 @@ def test_the_records_of_every_video_another_site_made_are_learned_before_one_is_
         slideshows, tmp_path):
     director, records = _another_sites_videos_on_file(slideshows, tmp_path, {})
 
-    director.neighbors_of("o1", orientation="portrait")
-    director.neighbors_of("o2", orientation="portrait")
+    director.neighbors_of("o1", geometry="portrait")
+    director.neighbors_of("o2", geometry="portrait")
 
     assert records.learned == ["o1.mp4", "o2.mp4", "o3.mp4"]
 
@@ -3728,7 +3728,7 @@ def test_a_video_its_record_groups_with_none_in_the_gallery_is_mapped_alone(slid
     director, _records = _another_sites_videos_on_file(
         slideshows, tmp_path, {"o3.mp4": FiledLoops(actions=("gone from the gallery.mp4",))})
 
-    around = director.neighbors_of("o3", orientation="portrait")
+    around = director.neighbors_of("o3", geometry="portrait")
 
     assert (around.seeds, around.column, around.group) == ((), (), ())
 
@@ -3745,7 +3745,7 @@ def test_what_was_made_here_from_another_sites_video_stays_on_its_map_beside_its
     director.items_of = lambda rows: [
         (f"{row['prompt_id']}.mp4", "video", row["prompt_id"], None) for row in rows]
 
-    around = director.neighbors_of("o1", orientation="portrait")
+    around = director.neighbors_of("o1", geometry="portrait")
 
     assert [slide.prompt_id for slide in around.group] == ["v1", "o2"]
     assert [(row.label, row.slide.prompt_id) for row in around.column] == [
@@ -3761,7 +3761,7 @@ def test_a_video_with_no_action_has_its_row_in_the_column_of_another_sites_video
     director.items_of = lambda rows: [
         (f"{row['prompt_id']}.mp4", "video", row["prompt_id"], None) for row in rows]
 
-    around = director.neighbors_of("o1", orientation="portrait")
+    around = director.neighbors_of("o1", geometry="portrait")
 
     assert [(row.label, row.slide.prompt_id) for row in around.column] == [("", "o2")]
 
@@ -3771,7 +3771,7 @@ def test_an_image_another_site_made_keeps_the_map_the_gallery_gives_it(slideshow
             _animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path)]
     director, _host, _made = slideshows(_library(rows), db=_db_of(rows), records=FakeRecords())
 
-    around = director.neighbors_of("g1", orientation="portrait")
+    around = director.neighbors_of("g1", geometry="portrait")
 
     assert [slide.prompt_id for slide in around.group] == ["v1"]
 
@@ -3781,7 +3781,7 @@ def test_more_seeds_of_another_sites_video_are_the_ones_its_record_widens_to(sli
         slideshows, tmp_path, {"o1.mp4": FiledLoops(more_seeds=("o3.mp4",))})
 
     assert [slide.prompt_id
-            for slide in director.beyond_the_row_of("o1", orientation="portrait")] == ["o3"]
+            for slide in director.beyond_the_row_of("o1", geometry="portrait")] == ["o3"]
 
 
 def test_a_video_with_no_group_on_its_record_is_a_group_of_its_own(slideshows, tmp_path):
@@ -3823,7 +3823,7 @@ def test_a_regions_slideshow_leaves_out_what_a_looping_workflow_made(slideshows)
         ALL_LANDSCAPE: [_row("g5")]})
     director, _host, _made = slideshows(gallery_pane=gallery_pane, fun_time=FakeSession())
 
-    open_both_orientations(director)
+    open_both_geometries(director)
 
     assert [item[2] for item in director.region_slideshow(PORTRAIT).items] == ["g4"]
 
@@ -3836,7 +3836,7 @@ def test_the_map_around_an_image_leaves_out_what_a_looping_workflow_made_from_it
             looping]
     director, _host, _made = slideshows(_library(rows), db=_db_of(rows))
 
-    around = director.neighbors_of("g1", orientation="portrait")
+    around = director.neighbors_of("g1", geometry="portrait")
 
     assert [row.slide.prompt_id for row in around.column] == ["v1"]
     assert [slide.prompt_id for slide in around.group] == ["v1"]
@@ -3952,7 +3952,7 @@ def test_a_flip_genau_is_asked_for_is_written_on_its_item(slideshows):
 def test_genau_is_where_he_left_it_at_the_next_launch(slideshows):
     director, _host, _made = slideshows(FakeHost(rows=[_looping("v1")]))
     shown = director.open_on_tile("v1").shown
-    shown.press(f"{shown.hud_orientation}_favorites")
+    shown.press(f"{shown.hud_geometry}_favorites")
     saved = json.loads(json.dumps(director.remembered()))
     later, _host, _made = slideshows(FakeHost(rows=[_looping("v1")]))
 
@@ -3965,7 +3965,7 @@ def test_genau_is_where_he_left_it_at_the_next_launch(slideshows):
 def test_genau_is_where_he_left_it_once_its_funestra_has_closed(slideshows):
     director, _host, _made = slideshows(FakeHost(rows=[_looping("v1")]))
     slideshow = director.open_on_tile("v1")
-    slideshow.shown.press(f"{slideshow.shown.hud_orientation}_favorites")
+    slideshow.shown.press(f"{slideshow.shown.hud_geometry}_favorites")
 
     slideshow.close()
 
@@ -4037,8 +4037,8 @@ def test_genau_on_the_sessions_main_funestra_is_found_playing_the_item_of_its_fl
 
 def test_the_slideshow_playing_an_item_is_found_among_the_ones_open(slideshows):
     director, _host, made = slideshows(fun_time=FakeSession())
-    director.open([("a.mp4", "video", "g1", None)], orientation=LANDSCAPE)
-    director.open([("b.mp4", "video", "g2", None)], orientation=PORTRAIT)
+    director.open([("a.mp4", "video", "g1", None)], geometry=LANDSCAPE)
+    director.open([("b.mp4", "video", "g2", None)], geometry=PORTRAIT)
     for slideshow, plays in zip(made, ("g1", "g2"), strict=True):
         slideshow.plays = plays.__eq__
 

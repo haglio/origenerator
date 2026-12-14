@@ -22,13 +22,13 @@ def a_hosted_launch_in(folder: Path) -> list[str]:
     return [
         contract.MODE_FLAG,
         *rect(contract.MAIN_RECT_PREFIX, 0),
-        *(word for orientation, prefix in contract.REGION_RECT_PREFIXES.items()
-          for word in rect(prefix, 2560 if orientation == "portrait" else 4000)),
+        *(word for geometry, prefix in contract.REGION_RECT_PREFIXES.items()
+          for word in rect(prefix, 2560 if geometry == "portrait" else 4000)),
         contract.TASKBAR_IDENTITY_FLAG, "Invented.Session.Identity",
         *(word for name in contract.SESSION_FILES
           for word in (f"--{name}", str(folder / f"{name}.txt"))),
-        *(word for orientation in contract.ORIENTATIONS
-          for flag in (*contract.funestra_flags(orientation), *contract.message_flags(orientation))
+        *(word for geometry in contract.GEOMETRIES
+          for flag in (*contract.funestra_flags(geometry), *contract.message_flags(geometry))
           for word in (flag, str(folder / f"{flag.removeprefix('--')}.txt"))),
     ]
 
@@ -49,8 +49,8 @@ def test_a_rehearsal_that_meets_an_error_filling_a_satellite_fails_with_its_last
 
     said = capfd.readouterr().err
     assert failed != 0
-    assert any(f"TypeError: an invented fault filling the {orientation} Satellite" in said
-               for orientation in contract.ORIENTATIONS), said
+    assert any(f"TypeError: an invented fault filling the {geometry} Satellite" in said
+               for geometry in contract.GEOMETRIES), said
 
 
 def test_the_deaf_microphone_of_a_rehearsal_has_every_signal_the_real_one_has():

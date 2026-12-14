@@ -63,13 +63,13 @@ def thumbnail_of(thumbnail, side: int, gray: bool = False) -> QPixmap | None:
             else unmade_thumbnail(side, thumbnail.size))
 
 
-def _orientation_in_the_box(thumbnail) -> QSize:
-    return _orientation_of(thumbnail).scaled(THUMBNAIL_BOX, Qt.AspectRatioMode.KeepAspectRatio)
+def _geometry_in_the_box(thumbnail) -> QSize:
+    return _geometry_of(thumbnail).scaled(THUMBNAIL_BOX, Qt.AspectRatioMode.KeepAspectRatio)
 
 
-def _orientation_of(thumbnail) -> QSize:
+def _geometry_of(thumbnail) -> QSize:
     if thumbnail.thumbnail:
-        width, height = _orientation_on_disk(str(thumbnail.thumbnail))
+        width, height = _geometry_on_disk(str(thumbnail.thumbnail))
         if width > 0 and height > 0:
             return QSize(width, height)
     width, height = thumbnail.size or (1, 1)
@@ -77,7 +77,7 @@ def _orientation_of(thumbnail) -> QSize:
 
 
 @lru_cache(maxsize=1024)
-def _orientation_on_disk(path: str) -> tuple[int, int]:
+def _geometry_on_disk(path: str) -> tuple[int, int]:
     size = QImageReader(path).size()
     return size.width(), size.height()
 
@@ -115,7 +115,7 @@ class _ThumbnailRows(QStyledItemDelegate):
 
     def sizeHint(self, option, index):
         widest = super().sizeHint(option, index).grownBy(_ROW_INSET).width() + _BRACE_COLUMN
-        return QSize(widest, sum(orientation.height() + _INSET_HEIGHT for orientation in _orientations(index)))
+        return QSize(widest, sum(geometry.height() + _INSET_HEIGHT for geometry in _geometries(index)))
 
     def initStyleOption(self, option, index):
         super().initStyleOption(option, index)
@@ -129,7 +129,7 @@ class _ThumbnailRows(QStyledItemDelegate):
         filled = QStyleOptionViewItem(option)
         self.initStyleOption(filled, index)
         thumbnails = index.data(THUMBNAILS_ROLE)
-        places = _thumbnail_places(option.rect, _orientations(index), worded=bool(index.data()))
+        places = _thumbnail_places(option.rect, _geometries(index), worded=bool(index.data()))
         for thumbnail, place in zip(thumbnails, places, strict=True):
             drawn = (self._drawn(thumbnail, index.row())
                      if place.intersects(painter.viewport()) else None)
@@ -164,25 +164,25 @@ def _ground_of(option: QStyleOptionViewItem) -> QStyleOptionViewItem:
     return ground
 
 
-def _orientations(index) -> list[QSize]:
+def _geometries(index) -> list[QSize]:
     thumbnails = index.data(THUMBNAILS_ROLE)
     if index.data():
         return [THUMBNAIL_BOX] * len(thumbnails)
-    return [_orientation_in_the_box(thumbnail) for thumbnail in thumbnails]
+    return [_geometry_in_the_box(thumbnail) for thumbnail in thumbnails]
 
 
-def _thumbnail_places(rect: QRect, orientations: list[QSize], *, worded: bool) -> list[QRect]:
+def _thumbnail_places(rect: QRect, geometries: list[QSize], *, worded: bool) -> list[QRect]:
     places = []
     top = rect.top()
-    for orientation in orientations:
+    for geometry in geometries:
         cell = QRect(rect.left(), top, rect.width(),
-                     orientation.height() + _INSET_HEIGHT).marginsRemoved(_ROW_INSET)
+                     geometry.height() + _INSET_HEIGHT).marginsRemoved(_ROW_INSET)
         if worded:
             cell.setWidth(THUMBNAIL_BOX.width())
-        place = QRect(QPoint(0, 0), orientation)
+        place = QRect(QPoint(0, 0), geometry)
         place.moveCenter(cell.center())
         places.append(place)
-        top += orientation.height() + _INSET_HEIGHT
+        top += geometry.height() + _INSET_HEIGHT
     return places
 
 

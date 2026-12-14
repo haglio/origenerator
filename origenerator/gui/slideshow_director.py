@@ -35,7 +35,7 @@ from origenerator.fun_time_bridge import (
     ask_the_main_funestra_to_play,
     tell_of_a_lock,
 )
-from origenerator.fun_time_mode import majority_orientation, region_for_items
+from origenerator.fun_time_mode import majority_geometry, region_for_items
 from origenerator.funscript import funscript_of
 from origenerator.gallery import sort_order
 from origenerator.gallery.collection import ALL_COLLECTIONS, folder_collection
@@ -49,16 +49,16 @@ from origenerator.gallery.collection import (
     FAVORITES_KEY as _FAVORITES_KEY,
 )
 from origenerator.gallery.collection import collection as _collection
+from origenerator.gallery.geometries import (
+    GEOMETRIES as _GEOMETRIES,
+)
+from origenerator.gallery.geometries import (
+    geometry_covers,
+    geometry_holds,
+    the_geometry_of,
+    the_one_geometry_on,
+)
 from origenerator.gallery.non_ai import video_kino_plays
-from origenerator.gallery.orientations import (
-    ORIENTATIONS as _ORIENTATIONS,
-)
-from origenerator.gallery.orientations import (
-    orientation_covers,
-    orientation_holds,
-    the_one_orientation_on,
-    the_orientation_of,
-)
 from origenerator.genau_flicks import AS_GENAU_STARTS, GenauLeft
 from origenerator.genau_flicks import restored as genau_restored
 from origenerator.genau_flicks import saved as genau_saved
@@ -93,15 +93,15 @@ from origenerator.gui.slideshow_wiring import (
 from origenerator.gui.standalone_genau import GenauSources, StandaloneGenau
 from origenerator.gui.two_screens import TwoScreens
 from origenerator.gui.what_can_play import WhatCanPlay
-from origenerator.item_orientation import (
+from origenerator.item_geometry import (
     filter_rows,
-    orientation_key,
+    geometry_key,
     plays_in_a_slideshow,
-    row_orientation,
+    row_geometry,
     together,
     what_plays_at,
 )
-from origenerator.item_orientation import (
+from origenerator.item_geometry import (
     split_key as _split_collection_key,
 )
 from origenerator.media import MediaType
@@ -160,7 +160,7 @@ class SlideshowHost(Protocol):
 
 class _PlayedFrom(NamedTuple):
     location: object
-    orientation: str | None
+    geometry: str | None
     switch: str | None = None
     collection_location: object = None
 
@@ -175,7 +175,7 @@ class _LibraryInOrder(NamedTuple):
 @dataclass(frozen=True)
 class HeldSlideshow:
     items: tuple
-    orientation: str | None
+    geometry: str | None
     order_label: str
     state: SlideshowState
     filters: SlideshowFilters
@@ -205,32 +205,32 @@ def _item_opened_on(items, start: int | None, resume: SlideshowState | None) -> 
     return resume.current if resume is not None else None
 
 
-def _narrowed_to(held: HeldSlideshow, orientation: str, ids) -> HeldSlideshow:
-    return replace(held, orientation=orientation,
+def _narrowed_to(held: HeldSlideshow, geometry: str, ids) -> HeldSlideshow:
+    return replace(held, geometry=geometry,
                    items=tuple(slide for slide in held.items if slide.prompt_id in ids),
                    state=_place_among(ids, held.state))
 
 
-def _orientations_in(rows, items) -> list[str]:
+def _geometries_in(rows, items) -> list[str]:
     ids = {item[2] for item in items}
-    return [row_orientation(row) for row in rows if row["prompt_id"] in ids]
+    return [row_geometry(row) for row in rows if row["prompt_id"] in ids]
 
 
-def _one_orientation_of_the_set(rows, items) -> str | None:
-    return the_orientation_of(_orientations_in(rows, items))
+def _one_geometry_of_the_set(rows, items) -> str | None:
+    return the_geometry_of(_geometries_in(rows, items))
 
 
-def _orientation_of_the_set(rows, items) -> str:
-    orientations = _orientations_in(rows, items)
-    return majority_orientation(orientations) if orientations else region_for_items(items)
+def _geometry_of_the_set(rows, items) -> str:
+    geometries = _geometries_in(rows, items)
+    return majority_geometry(geometries) if geometries else region_for_items(items)
 
 
-def _orientation_it_opens_on(orientation: str, rows, items, opened_on: str | None) -> str:
+def _geometry_it_opens_on(geometry: str, rows, items, opened_on: str | None) -> str:
     if (row := next((row for row in rows if row["prompt_id"] == opened_on), None)) is not None:
-        return row_orientation(row)
-    if (orientation := the_one_orientation_on(orientation)) is not None:
-        return orientation
-    return _orientation_of_the_set(rows, items)
+        return row_geometry(row)
+    if (geometry := the_one_geometry_on(geometry)) is not None:
+        return geometry
+    return _geometry_of_the_set(rows, items)
 
 
 def _every(interval_ms: int, then, *, lasting_as_long_as) -> QTimer:
@@ -267,8 +267,8 @@ class SlideshowDirector:
         self.two_screens.core_is_up.connect(self._have_a_funestra_waiting)
         self.two_screens.core_is_up.connect(self._keep_a_slideshow_up)
         self._slideshow = None
-        self._standalone_orientation: str | None = None
-        self._standalone_window_orientation: str | None = None
+        self._standalone_geometry: str | None = None
+        self._standalone_slideshow_geometry: str | None = None
         self._standalone_showing: str | None = None
         self._huds: dict[str, HudPlace] = {}
         self._has_osr2: dict[str, bool] = {}
@@ -282,7 +282,7 @@ class SlideshowDirector:
                                            lasting_as_long_as=host)
         self._asked_for: dict[str, partial] = {}
         self._region_slideshows: dict[str, QWidget | None] = (
-            dict.fromkeys(_ORIENTATIONS) if fun_time is not None else {}
+            dict.fromkeys(_GEOMETRIES) if fun_time is not None else {}
         )
         self._slideshow_state = SlideshowState()
         self._picked_as_the_slideshow_up_opened: tuple[str, ...] = ()
@@ -307,7 +307,7 @@ class SlideshowDirector:
         self._fun_time = session
         self._genau_of_the_session = self._genau_told_through(session)
         self._motion = None
-        self._region_slideshows = dict.fromkeys(_ORIENTATIONS)
+        self._region_slideshows = dict.fromkeys(_GEOMETRIES)
         self.make_the_openings_ready()
 
     def become_standalone(self, motion) -> None:
@@ -361,13 +361,13 @@ class SlideshowDirector:
         return {slideshow.locked_on for slideshow in self.surfaces()
                 if slideshow.is_showing() and slideshow.locked_on is not None}
 
-    def surface_for(self, orientation: str | None):
-        if orientation is not None and self._fun_time is not None:
-            return self.region_slideshow(orientation)
+    def surface_for(self, geometry: str | None):
+        if geometry is not None and self._fun_time is not None:
+            return self.region_slideshow(geometry)
         return self._slideshow
 
-    def region_slideshow(self, orientation: str):
-        return _still_up(self._region_slideshows.get(orientation))
+    def region_slideshow(self, geometry: str):
+        return _still_up(self._region_slideshows.get(geometry))
 
     def _window_up(self):
         return _still_up(self._slideshow)
@@ -386,36 +386,36 @@ class SlideshowDirector:
 
     def plays_what_is_listed(self) -> bool:
         listing = self._listing()
-        played = self._where_it_would_play(listing.location, None, listing.orientation)
+        played = self._where_it_would_play(listing.location, None, listing.geometry)
         switches = {played.switch} - {None}
         return any(where == played.location and _collection_switches_on(slideshow.filters)
                    == switches and slideshow.is_showing()
                    for slideshow, where in self._live_slideshows)
 
     @staticmethod
-    def _where_it_would_play(location, orientation: str | None, listed_orientation: str | None) -> _PlayedFrom:
+    def _where_it_would_play(location, geometry: str | None, listed_geometry: str | None) -> _PlayedFrom:
         base, located_on = _split_collection_key(location)
         collection = folder_collection(base)
-        orientation = orientation or located_on
+        geometry = geometry or located_on
         switch = _collection(collection.which).slideshow_filter if collection is not None else None
         if switch is None:
-            return _PlayedFrom(location, orientation)
-        orientation = orientation or listed_orientation
-        return _PlayedFrom(orientation_key(collection.folder, orientation), orientation, switch,
-                           orientation_key(collection.key, orientation))
+            return _PlayedFrom(location, geometry)
+        geometry = geometry or listed_geometry
+        return _PlayedFrom(geometry_key(collection.folder, geometry), geometry, switch,
+                           geometry_key(collection.key, geometry))
 
-    def start(self, *, orientation: str | None = None) -> bool:
-        return self._start_on(self._listing(), orientation)
+    def start(self, *, geometry: str | None = None) -> bool:
+        return self._start_on(self._listing(), geometry)
 
-    def _all_of_the_listed_orientation(self, listing: Listing) -> Listing:
-        location = (orientation_key(_ALL_ITEMS_KEY, listing.orientation) if listing.orientation
+    def _all_of_the_listed_geometry(self, listing: Listing) -> Listing:
+        location = (geometry_key(_ALL_ITEMS_KEY, listing.geometry) if listing.geometry
                     else _ALL_ITEMS_KEY)
         return Listing(location=location, rows=tuple(self.rows_at(location)),
-                       subject=_ALL_ITEMS_LABEL, orientation=listing.orientation, latest=True)
+                       subject=_ALL_ITEMS_LABEL, geometry=listing.geometry, latest=True)
 
-    def _start_on(self, listing: Listing, orientation: str | None) -> bool:
-        location, orientation, switch, collection_location = self._where_it_would_play(
-            listing.location, orientation, listing.orientation)
+    def _start_on(self, listing: Listing, geometry: str | None) -> bool:
+        location, geometry, switch, collection_location = self._where_it_would_play(
+            listing.location, geometry, listing.geometry)
         if switch is not None:
             rows = together(self.rows_at(location), self.rows_at(collection_location))
         else:
@@ -432,7 +432,7 @@ class SlideshowDirector:
         start = _place_of(one_picked, items) if one_picked is not None else None
         picked_elsewhere = (start is not None and resume is not None
                             and resume.current != one_picked)
-        self.open(items, rows=rows, location=location, orientation=orientation, start=start,
+        self.open(items, rows=rows, location=location, geometry=geometry, start=start,
                   carrying=Carrying(
                       resume=None if picked_elsewhere else resume,
                       filters=replace(self._filters, **{switch: True}) if switch else None),
@@ -442,16 +442,16 @@ class SlideshowDirector:
                     "latest" if latest else "shuffled")
         return True
 
-    def _open_each_orientation_on_its_satellite(self, items, rows, location, filters, kwargs):
+    def _open_each_geometry_on_its_satellite(self, items, rows, location, filters, kwargs):
         opened_on = _item_opened_on(items, kwargs.pop("start", None), None)
         opened = None
-        for orientation in _ORIENTATIONS:
-            ids = {row["prompt_id"] for row in filter_rows(rows, orientation)}
+        for geometry in _GEOMETRIES:
+            ids = {row["prompt_id"] for row in filter_rows(rows, geometry)}
             its_items = [item for item in items if item[2] in ids]
             if its_items:
                 opened = self.open(
                     its_items, rows=[row for row in rows if row["prompt_id"] in ids],
-                    location=location, orientation=orientation, start=_place_of(opened_on, its_items),
+                    location=location, geometry=geometry, start=_place_of(opened_on, its_items),
                     carrying=Carrying(filters=filters), **kwargs) or opened
         return opened
 
@@ -552,17 +552,17 @@ class SlideshowDirector:
         if self._fun_time is not None:
             ask_the_main_funestra_to_play(self._session_channel, path, in_genau=True)
             return None
-        return self._show_genau(row_orientation(row), Path(path))
+        return self._show_genau(row_geometry(row), Path(path))
 
-    def _show_genau(self, orientation: str, path: Path | None = None):
+    def _show_genau(self, geometry: str, path: Path | None = None):
         up = self._window_up()
         if up is None:
             up = self._now_live(self._hand_to_the_apps_own_funestra(
-                [], orientation, Showing(self._slideshow_actions(orientation),
+                [], geometry, Showing(self._slideshow_actions(geometry),
                                    HudFacts(enhancing=self._enhance_status), {}, None),
-                window_orientation=orientation), None)
+                slideshow_geometry=geometry), None)
         else:
-            self._standalone_window_orientation = orientation
+            self._standalone_slideshow_geometry = geometry
             self._show_on_its_monitor(up)
         up.shown.show_genau(path)
         return up
@@ -582,8 +582,8 @@ class SlideshowDirector:
             return self.open([(media[0], media[1], generation, None)], start=0, shuffle=in_order,
                              rows=[row for row in [self._row_for(generation)] if row],
                              location=location, hud=hud)
-        orientation = majority_orientation(map(row_orientation, rows))
-        slideshow = self.open(items, rows=opened_on, location=location, start=0, orientation=orientation,
+        geometry = majority_geometry(map(row_geometry, rows))
+        slideshow = self.open(items, rows=opened_on, location=location, start=0, geometry=geometry,
                               shuffle=in_order, hud=hud)
 
         def fill_in(folder) -> None:
@@ -592,7 +592,7 @@ class SlideshowDirector:
             folder_items, versions = folder
             start = _place_of(generation, folder_items)
             if start is not None:
-                self.open(folder_items, rows=rows, location=location, start=start, orientation=orientation,
+                self.open(folder_items, rows=rows, location=location, start=start, geometry=geometry,
                           shuffle=in_order, hud=hud, carrying=Carrying(versions=versions))
 
         if slideshow is not None and len(rows) > 1:
@@ -611,16 +611,16 @@ class SlideshowDirector:
         if row is None:
             return None
         key = gallery.settings_folder_key(row, self._library().image_index)
-        return orientation_key(key, row_orientation(row))
+        return geometry_key(key, row_geometry(row))
 
     @looking_once
-    def open(self, items, *, rows=(), location=None, orientation=None,
+    def open(self, items, *, rows=(), location=None, geometry=None,
              carrying: Carrying = NOTHING_CARRIED, **kwargs):
         run = self._run_being_made_at(location) if not items else None
-        where = orientation or (row_orientation(run) if run is not None
-                         else _orientation_of_the_set(rows, items or carrying.folder_items or []))
-        if self._fun_time is not None and items and the_one_orientation_on(where) is None:
-            return self._open_each_orientation_on_its_satellite(
+        where = geometry or (row_geometry(run) if run is not None
+                         else _geometry_of_the_set(rows, items or carrying.folder_items or []))
+        if self._fun_time is not None and items and the_one_geometry_on(where) is None:
+            return self._open_each_geometry_on_its_satellite(
                 items, rows, location, carrying.filters, kwargs)
         channel = self._fun_time.funestra(where) if self._fun_time is not None else None
         follows_a_run = not items
@@ -629,7 +629,7 @@ class SlideshowDirector:
         if (channel is not None and where not in self._regions_wanted
                 and self._session_channel is not None):
             self._asked_for[where] = partial(
-                self.open, items, rows=rows, location=location, orientation=where,
+                self.open, items, rows=rows, location=location, geometry=where,
                 carrying=replace(carrying, versions=None), **kwargs)
             return None
         if follows_a_run:
@@ -646,11 +646,11 @@ class SlideshowDirector:
                            where)
             return None
         else:
-            orientation = _orientation_it_opens_on(where, rows, items,
+            geometry = _geometry_it_opens_on(where, rows, items,
                                        _item_opened_on(items, kwargs.get("start"), carrying.resume))
             slideshow = self._hand_to_the_apps_own_funestra(
-                items, where, showing, window_orientation=orientation, **kwargs)
-            self._standalone_showing = _one_orientation_of_the_set(rows, items) or orientation
+                items, where, showing, slideshow_geometry=geometry, **kwargs)
+            self._standalone_showing = _one_geometry_of_the_set(rows, items) or geometry
         self._now_live(slideshow, location)
         filters = carrying.filters
         if filters is None:
@@ -692,15 +692,15 @@ class SlideshowDirector:
         else:
             slideshow.lead_with_what_is_being_made()
 
-    def _slideshow_actions(self, orientation: str) -> SlideshowActions:
+    def _slideshow_actions(self, geometry: str) -> SlideshowActions:
         def at_its_base(slideshow) -> bool:
             shown_on = self._base_side(slideshow)
             where = next((where for live, where in self._live_slideshows if live is slideshow), None)
             return shown_on is None or where == self.base_location(shown_on)
 
         def of_what_it_plays(answer):
-            return lambda *asked: answer(*asked, orientation=(
-                orientation if self._fun_time is not None else self._standalone_orientation))
+            return lambda *asked: answer(*asked, geometry=(
+                geometry if self._fun_time is not None else self._standalone_geometry))
 
         return SlideshowActions(
             queue_now=self._job_queue.now,
@@ -709,13 +709,13 @@ class SlideshowDirector:
             favorite=self._host.favorite_generation,
             is_favorite=self._is_favorite,
             is_enhanced=self._is_enhanced,
-            orientation_of=self._orientation_of_item,
+            geometry_of=self._geometry_of_item,
             kind_being_made=self._kind_being_made,
-            orientations_chosen=self._play_the_orientations_chosen if self._fun_time is None else None,
+            geometries_chosen=self._play_the_geometries_chosen if self._fun_time is None else None,
             unfavorite=partial(self._host.favorite_generation, favorite=False),
             lock=partial(lock_held, LockedOn(self._row_for, self._host.show_generation,
                                              self._host.favorite_generation), self.items_of,
-                         partial(tell_of_a_lock, self._session_channel, orientation)),
+                         partial(tell_of_a_lock, self._session_channel, geometry)),
             reset=self.reset_region,
             at_base=at_its_base,
             reorder=self.reorder_slideshow,
@@ -738,7 +738,7 @@ class SlideshowDirector:
             weight_of=self._weight_of,
             group_of=of_what_it_plays(self._groups),
             slides=self.slides_for,
-            move_hud=partial(self.move_the_hud, orientation=orientation),
+            move_hud=partial(self.move_the_hud, geometry=geometry),
             filters_changed=self._note_filters,
             volume_moved=self._volume_moved if self._fun_time is None else None,
             name_of=self._names.of,
@@ -798,45 +798,45 @@ class SlideshowDirector:
         if self._window_up() is not None:
             self.pause_or_play_the_room()
 
-    def _hand_to_the_funestra(self, items, orientation: str, channel, showing: Showing, **kwargs):
-        occupant = self.region_slideshow(orientation)
+    def _hand_to_the_funestra(self, items, geometry: str, channel, showing: Showing, **kwargs):
+        occupant = self.region_slideshow(geometry)
         if occupant is not None:
             occupant.play(Playing(items, hud=showing.hud, versions=showing.versions, **kwargs))
             return occupant
         slideshow = FunestraSlideshow(
             Playing(items, actions=showing.actions, hud=showing.hud, versions=showing.versions,
                     opening=showing.opening, **kwargs),
-            Seat(orientation, channel, FrameFiles(FRAMES_BEING_MADE_DIR / orientation)),
-            Hosting(clip_seconds=self._clip_seconds.of(orientation)))
-        self._region_slideshows[orientation] = slideshow
+            Seat(geometry, channel, FrameFiles(FRAMES_BEING_MADE_DIR / geometry)),
+            Hosting(clip_seconds=self._clip_seconds.of(geometry)))
+        self._region_slideshows[geometry] = slideshow
         if omnipause.frozen():
             slideshow.set_paused(True)
-        slideshow.transport.set_has_osr2(self._has_osr2.get(orientation, False))
+        slideshow.transport.set_has_osr2(self._has_osr2.get(geometry, False))
         return slideshow
 
-    def _a_funestra_of_the_apps_own(self, items, orientation: str, showing: Showing, **kwargs):
+    def _a_funestra_of_the_apps_own(self, items, geometry: str, showing: Showing, **kwargs):
         program = self._own_funestras.take()
         asks = AsksFromTheFunestra(program.asks_file)
         self.two_screens.on_top.keep_on_top_too(program)
         shown = OnItsOwnFunestra(
-            program, orientation, showing.actions,
+            program, geometry, showing.actions,
             OwnWiring(motion=self._motion, **self._the_audio_standing_on_its_own()), asks=asks,
             genau=StandaloneGenau(program, self._genau_sources()))
         slideshow = FunestraSlideshow(
             Playing(items, actions=showing.actions, hud=showing.hud, versions=showing.versions,
                     **kwargs),
-            Seat(orientation, shown.channel, FrameFiles(FRAMES_BEING_MADE_DIR / "fullscreen")),
-            Hosting(clip_seconds=self._clip_seconds.of(self._standalone_window_orientation),
+            Seat(geometry, shown.channel, FrameFiles(FRAMES_BEING_MADE_DIR / "fullscreen")),
+            Hosting(clip_seconds=self._clip_seconds.of(self._standalone_slideshow_geometry),
                     shown=shown.shown_for))
         shown.setParent(slideshow)
         asks.setParent(shown)
         asks.start()
         return slideshow
 
-    def _hand_to_the_apps_own_funestra(self, items, orientation: str, showing: Showing, *,
-                                       window_orientation: str, **kwargs):
-        self._standalone_orientation = orientation
-        self._standalone_window_orientation = window_orientation
+    def _hand_to_the_apps_own_funestra(self, items, geometry: str, showing: Showing, *,
+                                       slideshow_geometry: str, **kwargs):
+        self._standalone_geometry = geometry
+        self._standalone_slideshow_geometry = slideshow_geometry
         up = self._window_up()
         if up is not None:
             up.play(Playing(items, actions=showing.actions, hud=showing.hud,
@@ -844,15 +844,15 @@ class SlideshowDirector:
             self._show_on_its_monitor(up)
             up.shown.show_kino()
             return up
-        slideshow = self._a_funestra_of_the_apps_own(items, orientation, showing, **kwargs)
+        slideshow = self._a_funestra_of_the_apps_own(items, geometry, showing, **kwargs)
         self._show_on_its_monitor(slideshow)
-        self._wear_the_hud(slideshow.shown, orientation)
+        self._wear_the_hud(slideshow.shown, geometry)
         return slideshow
 
     def _show_on_its_monitor(self, slideshow) -> None:
         if self._asked_for_by_him:
-            self.two_screens.put_the_slideshow_on(self._standalone_window_orientation)
-        slideshow.wear_the_clip_seconds(self._clip_seconds.of(self._standalone_window_orientation))
+            self.two_screens.put_the_slideshow_on(self._standalone_slideshow_geometry)
+        slideshow.wear_the_clip_seconds(self._clip_seconds.of(self._standalone_slideshow_geometry))
         slideshow.shown.show_on(self.two_screens.slideshows_monitor())
 
     def _have_a_funestra_waiting(self) -> None:
@@ -864,7 +864,7 @@ class SlideshowDirector:
             self._asked_for_by_him = False
             try:
                 if not self.start():
-                    self._start_on(self._all_of_the_listed_orientation(self._listing()), None)
+                    self._start_on(self._all_of_the_listed_geometry(self._listing()), None)
                 if self._genau_left.showing:
                     self._show_genau(self.two_screens.slideshow_on())
             finally:
@@ -901,7 +901,7 @@ class SlideshowDirector:
     def _keep_the_slideshow_off_cores_monitor(self) -> None:
         up = self._window_up() if self._fun_time is None else None
         if up is not None:
-            self._standalone_window_orientation = self.two_screens.slideshow_on()
+            self._standalone_slideshow_geometry = self.two_screens.slideshow_on()
             self._show_on_its_monitor(up)
 
     def items_of(self, rows) -> list:
@@ -914,12 +914,12 @@ class SlideshowDirector:
         return tuple(Slide.of(item) for item in self.items_of(plays_in_a_slideshow(rows)))
 
     @looking_once
-    def neighbors_of(self, prompt_id: str, *, orientation: str) -> NavMapNeighbors:
+    def neighbors_of(self, prompt_id: str, *, geometry: str) -> NavMapNeighbors:
         row = self._row_for(prompt_id) if prompt_id else None
         if row is None:
             return NavMapNeighbors()
-        around = self._library().nav_index(orientation).surroundings(
-            row, self._groups.loops_filed_for(row, orientation=orientation, items_of=self.items_of))
+        around = self._library().nav_index(geometry).surroundings(
+            row, self._groups.loops_filed_for(row, geometry=geometry, items_of=self.items_of))
         named = [(generation, label, True) for generation, label in around.configs]
         named += [(generation, label, False) for generation, label in around.actions]
         return NavMapNeighbors(
@@ -932,16 +932,16 @@ class SlideshowDirector:
                                    *around.group)),
         )
 
-    def beyond_the_row_of(self, prompt_id: str, *, orientation: str) -> tuple[Slide, ...]:
+    def beyond_the_row_of(self, prompt_id: str, *, geometry: str) -> tuple[Slide, ...]:
         row = self._row_for(prompt_id) if prompt_id else None
         if row is None:
             return ()
         return self._slides_of(beyond_the_row(
-            row, self._library().on_the_map(orientation), image_index=self._library().image_index,
-            filed=self._groups.loops_filed_for(row, orientation=orientation, items_of=self.items_of)))
+            row, self._library().on_the_map(geometry), image_index=self._library().image_index,
+            filed=self._groups.loops_filed_for(row, geometry=geometry, items_of=self.items_of)))
 
-    def actions_of(self, prompt_ids, *, orientation: str) -> dict[str, str]:
-        named_for = actions_lines(self._library().on_the_map(orientation),
+    def actions_of(self, prompt_ids, *, geometry: str) -> dict[str, str]:
+        named_for = actions_lines(self._library().on_the_map(geometry),
                                image_index=self._library().image_index)
         return {prompt_id: named_for[prompt_id] for prompt_id in prompt_ids
                 if prompt_id in named_for}
@@ -967,75 +967,75 @@ class SlideshowDirector:
             return rows
         return self._library().one_per_stretch(rows)
 
-    def hud_place(self, orientation: str) -> HudPlace:
-        return self._huds.get(orientation, HudPlace())
+    def hud_place(self, geometry: str) -> HudPlace:
+        return self._huds.get(geometry, HudPlace())
 
-    def tell_the_hud(self, orientation: str, action: str, argument: str) -> None:
+    def tell_the_hud(self, geometry: str, action: str, argument: str) -> None:
         if action == HAS_THE_OSR2:
-            self._has_osr2[orientation] = argument == "1"
-        self._place_the_hud(orientation, self.hud_place(orientation).told(action, argument))
+            self._has_osr2[geometry] = argument == "1"
+        self._place_the_hud(geometry, self.hud_place(geometry).told(action, argument))
 
-    def move_the_hud(self, direction: str, *, orientation: str) -> None:
-        self._place_the_hud(orientation, self.hud_place(orientation).moved(direction))
+    def move_the_hud(self, direction: str, *, geometry: str) -> None:
+        self._place_the_hud(geometry, self.hud_place(geometry).moved(direction))
 
-    def collapse_the_hud(self, minimized: bool, *, orientation: str) -> None:
-        self._place_the_hud(orientation, replace(self.hud_place(orientation), minimized=minimized))
+    def collapse_the_hud(self, minimized: bool, *, geometry: str) -> None:
+        self._place_the_hud(geometry, replace(self.hud_place(geometry), minimized=minimized))
 
-    def press_on_the_slideshow(self, verb: str, orientation: str | None,
+    def press_on_the_slideshow(self, verb: str, geometry: str | None,
                                said_at: float | None = None) -> bool:
         up = self._window_up()
         shown = getattr(up, "shown", None)
-        wearing = getattr(shown, "hud_orientation", "")
-        if not wearing or (orientation is not None and not orientation_holds(wearing, orientation)):
+        wearing = getattr(shown, "hud_geometry", "")
+        if not wearing or (geometry is not None and not geometry_holds(wearing, geometry)):
             return False
         return shown.press(verb, said_at)
 
-    def put_the_hud_in(self, corner: HudCorner, *, orientation: str) -> None:
-        self._place_the_hud(orientation, self.hud_place(orientation).put_in(corner))
+    def put_the_hud_in(self, corner: HudCorner, *, geometry: str) -> None:
+        self._place_the_hud(geometry, self.hud_place(geometry).put_in(corner))
 
-    def open_the_hud_at(self, word: str, *, orientation: str) -> None:
-        self._place_the_hud(orientation, self.hud_place(orientation).opened_at(word))
+    def open_the_hud_at(self, word: str, *, geometry: str) -> None:
+        self._place_the_hud(geometry, self.hud_place(geometry).opened_at(word))
 
-    def _place_the_hud(self, orientation: str, place: HudPlace) -> None:
-        self._huds[orientation] = place
-        self._tell_the_slideshow_wearing_it(orientation)
+    def _place_the_hud(self, geometry: str, place: HudPlace) -> None:
+        self._huds[geometry] = place
+        self._tell_the_slideshow_wearing_it(geometry)
 
-    def _tell_the_slideshow_wearing_it(self, orientation: str) -> None:
+    def _tell_the_slideshow_wearing_it(self, geometry: str) -> None:
         for surface in self.surfaces():
-            if getattr(surface.shown, "hud_orientation", "") == orientation:
-                surface.shown.set_hud_place(self.hud_place(orientation))
-        slideshow = self.region_slideshow(orientation)
+            if getattr(surface.shown, "hud_geometry", "") == geometry:
+                surface.shown.set_hud_place(self.hud_place(geometry))
+        slideshow = self.region_slideshow(geometry)
         if slideshow is not None:
-            slideshow.transport.set_has_osr2(self._has_osr2.get(orientation, False))
+            slideshow.transport.set_has_osr2(self._has_osr2.get(geometry, False))
 
-    def _wear_the_hud(self, shown, orientation: str) -> None:
-        shown.wear_the_hud(orientation, HudWear(
-            place=self.hud_place(orientation),
-            collapse=partial(self.collapse_the_hud, orientation=orientation),
-            open_at=partial(self.open_the_hud_at, orientation=orientation),
-            put_in=partial(self.put_the_hud_in, orientation=orientation)))
+    def _wear_the_hud(self, shown, geometry: str) -> None:
+        shown.wear_the_hud(geometry, HudWear(
+            place=self.hud_place(geometry),
+            collapse=partial(self.collapse_the_hud, geometry=geometry),
+            open_at=partial(self.open_the_hud_at, geometry=geometry),
+            put_in=partial(self.put_the_hud_in, geometry=geometry)))
 
     @property
     def _session_channel(self):
         return None if self._fun_time is None else self._fun_time.dashboard_cmd_file
 
     def _on_closed(self, slideshow=None):
-        orientation = self._orientation_of(slideshow) if slideshow is not None else None
+        geometry = self._geometry_of(slideshow) if slideshow is not None else None
         if slideshow is not None:
             self._slideshow_state = self._where_it_stands(slideshow)
             if self._fun_time is None:
                 self._genau_left = slideshow.shown.genau_left()
-        if orientation is not None:
-            self._regions_left[orientation] = self._left_on(slideshow)
+        if geometry is not None:
+            self._regions_left[geometry] = self._left_on(slideshow)
         self._live_slideshows = [entry for entry in self._live_slideshows
                             if entry[0] is not slideshow]
         if slideshow is None or self._slideshow is slideshow:
             self._slideshow = next((s for s, _loc in reversed(self._live_slideshows)), None)
         self._slideshows_moved()
         self._osr2.reconcile()
-        if orientation is not None:
-            self._region_slideshows[orientation] = None
-            self._refill_region(orientation)
+        if geometry is not None:
+            self._region_slideshows[geometry] = None
+            self._refill_region(geometry)
         self._have_a_funestra_waiting()
 
     def _where_it_stands(self, slideshow) -> SlideshowState:
@@ -1047,12 +1047,12 @@ class SlideshowDirector:
         return RegionLeft(self._where_it_stands(slideshow), slideshow.filters)
 
     def remembered_regions(self) -> dict:
-        live = {orientation: self._left_on(slideshow) for orientation in _ORIENTATIONS
-                if (slideshow := self.region_slideshow(orientation)) is not None}
+        live = {geometry: self._left_on(slideshow) for geometry in _GEOMETRIES
+                if (slideshow := self.region_slideshow(geometry)) is not None}
         return saved_regions({**self._regions_left, **live})
 
     def remember_regions(self, saved) -> None:
-        self._regions_left = restored_regions(saved, _ORIENTATIONS)
+        self._regions_left = restored_regions(saved, _GEOMETRIES)
 
     def _place_left(self) -> SlideshowState:
         up = _still_up(self._slideshow)
@@ -1068,7 +1068,7 @@ class SlideshowDirector:
         state = self._place_left()
         volume = self._volume_left_at
         return {"last_show": state.saved(),
-                "panels": {orientation: place.saved() for orientation, place in self._huds.items()},
+                "panels": {geometry: place.saved() for geometry, place in self._huds.items()},
                 "volume": None if volume is None else asdict(volume),
                 "genau": genau_saved(self._where_genau_stands())}
 
@@ -1103,7 +1103,7 @@ class SlideshowDirector:
         if slideshow is None:
             return None
         return HeldSlideshow(items=tuple(slideshow.whole_set()),
-                        orientation=self._base_side(slideshow), order_label=slideshow.hud_order_label,
+                        geometry=self._base_side(slideshow), order_label=slideshow.hud_order_label,
                         state=self._where_it_stands(slideshow), filters=slideshow.filters)
 
     def _held_for_the_session(self) -> dict[str, HeldSlideshow]:
@@ -1111,9 +1111,9 @@ class SlideshowDirector:
         if held is None:
             return {}
         rows = self._rows_of(held.items)
-        parts = ((orientation, {row["prompt_id"] for row in filter_rows(rows, orientation)})
-                 for orientation in _ORIENTATIONS if orientation_holds(self._standalone_showing, orientation))
-        return {orientation: _narrowed_to(held, orientation, ids) for orientation, ids in parts if ids}
+        parts = ((geometry, {row["prompt_id"] for row in filter_rows(rows, geometry)})
+                 for geometry in _GEOMETRIES if geometry_holds(self._standalone_showing, geometry))
+        return {geometry: _narrowed_to(held, geometry, ids) for geometry, ids in parts if ids}
 
     def _rows_of(self, slides) -> list[dict]:
         ids = (slide.prompt_id for slide in slides if slide.prompt_id is not None)
@@ -1122,7 +1122,7 @@ class SlideshowDirector:
 
     def put_back(self, held: HeldSlideshow):
         return self.open(list(held.items), rows=self._rows_of(held.items),
-                         location=held.state.location, orientation=held.orientation,
+                         location=held.state.location, geometry=held.geometry,
                          carrying=Carrying(resume=held.state, filters=held.filters),
                          shuffle=None if held.order_label == SHUFFLE_LABEL else in_order,
                          hud=HudFacts(order_label=held.order_label))
@@ -1142,80 +1142,80 @@ class SlideshowDirector:
         if not self._giving_them_back:
             self._show_in_core(prompt_id)
 
-    def base_location(self, orientation: str) -> str:
-        return orientation_key(gallery.ALL_KEY, orientation)
+    def base_location(self, geometry: str) -> str:
+        return geometry_key(gallery.ALL_KEY, geometry)
 
     def fill_the_wanted_regions(self) -> None:
-        for orientation in _ORIENTATIONS:
-            if orientation in self._regions_wanted:
-                self.fill_the_region(orientation)
+        for geometry in _GEOMETRIES:
+            if geometry in self._regions_wanted:
+                self.fill_the_region(geometry)
 
-    def fill_the_region(self, orientation: str) -> None:
-        self._regions_wanted.add(orientation)
-        asked = self._asked_for.pop(orientation, None)
+    def fill_the_region(self, geometry: str) -> None:
+        self._regions_wanted.add(geometry)
+        asked = self._asked_for.pop(geometry, None)
         if asked is not None:
             asked()
             return
-        if self._put_back_what_was_taken_over(orientation) or self.region_slideshow(orientation) is not None:
+        if self._put_back_what_was_taken_over(geometry) or self.region_slideshow(geometry) is not None:
             return
-        self._open_once_made(orientation, self._where_it_opens(orientation))
+        self._open_once_made(geometry, self._where_it_opens(geometry))
 
-    def _put_back_what_was_taken_over(self, orientation: str) -> bool:
-        taken = self._taken_into_the_session.pop(orientation, None)
+    def _put_back_what_was_taken_over(self, geometry: str) -> bool:
+        taken = self._taken_into_the_session.pop(geometry, None)
         if taken is None:
             return False
         if self.put_back(taken) is None:
             return False
         logger.info("The %s region takes up the slideshow that was up when the "
-                    "session took this window over: %d items", orientation, len(taken.items))
+                    "session took this window over: %d items", geometry, len(taken.items))
         return True
 
     def _rows_it_opens_on(self, location: str) -> list[dict]:
         return self.rows_at(location)
 
-    def _where_it_opens(self, orientation: str) -> str:
-        left = self._regions_left.get(orientation)
-        return left.state.location if left is not None else self.base_location(orientation)
+    def _where_it_opens(self, geometry: str) -> str:
+        left = self._regions_left.get(geometry)
+        return left.state.location if left is not None else self.base_location(geometry)
 
-    def _open_once_made(self, orientation: str, location: str) -> None:
-        self._opening_at[orientation] = (location, time.perf_counter())
-        if self._openings.of(orientation, location) is not None:
-            self._opening_made(orientation)
+    def _open_once_made(self, geometry: str, location: str) -> None:
+        self._opening_at[geometry] = (location, time.perf_counter())
+        if self._openings.of(geometry, location) is not None:
+            self._opening_made(geometry)
         else:
-            self._openings.make_ready(orientation, location)
+            self._openings.make_ready(geometry, location)
 
-    def _opening_made(self, orientation: str) -> None:
-        if (orientation not in self._opening_at or orientation not in self._regions_wanted
-                or self.region_slideshow(orientation) is not None):
+    def _opening_made(self, geometry: str) -> None:
+        if (geometry not in self._opening_at or geometry not in self._regions_wanted
+                or self.region_slideshow(geometry) is not None):
             return
-        location, began = self._opening_at[orientation]
-        opening = self._openings.of(orientation, location)
+        location, began = self._opening_at[geometry]
+        opening = self._openings.of(geometry, location)
         if opening is not None:
-            del self._opening_at[orientation]
-            self._open_the_made(orientation, opening, began)
-        elif location != self.base_location(orientation):
-            self._regions_left.pop(orientation, None)
-            self._open_once_made(orientation, self.base_location(orientation))
+            del self._opening_at[geometry]
+            self._open_the_made(geometry, opening, began)
+        elif location != self.base_location(geometry):
+            self._regions_left.pop(geometry, None)
+            self._open_once_made(geometry, self.base_location(geometry))
         else:
-            del self._opening_at[orientation]
-            logger.info("Nothing in %s orientation to open on the %s region yet", orientation, orientation)
+            del self._opening_at[geometry]
+            logger.info("Nothing in %s geometry to open on the %s region yet", geometry, geometry)
 
-    def _open_the_made(self, orientation: str, opening: RegionOpening, began: float) -> None:
-        left = self._regions_left.get(orientation)
+    def _open_the_made(self, geometry: str, opening: RegionOpening, began: float) -> None:
+        left = self._regions_left.get(geometry)
         if left is not None and left.state.location == opening.location:
-            self.open(opening.items, rows=opening.rows, location=opening.location, orientation=orientation,
+            self.open(opening.items, rows=opening.rows, location=opening.location, geometry=geometry,
                       start=_place_of(left.state.current, opening.items),
                       carrying=Carrying(resume=left.state, filters=left.filters,
                                         versions=opening.versions),
                       **self._order(_plays_newest_first(opening.location), opening.rows))
             logger.info("The %s region opens where it was left: %d items",
-                        orientation, len(opening.items))
+                        geometry, len(opening.items))
             return
-        self.open(opening.items, rows=opening.rows, location=opening.location, orientation=orientation,
+        self.open(opening.items, rows=opening.rows, location=opening.location, geometry=geometry,
                   carrying=Carrying(versions=opening.versions), opening=opening)
-        logger.info("The %s region opens on the library of its orientation: "
+        logger.info("The %s region opens on the library of its geometry: "
                     "%d items, filled in %d ms",
-                    orientation, len(opening.items), (time.perf_counter() - began) * 1000)
+                    geometry, len(opening.items), (time.perf_counter() - began) * 1000)
 
     @looking_once
     def _opening_of(self, rows: list[dict]) -> RegionOpening:
@@ -1227,11 +1227,11 @@ class SlideshowDirector:
             scripts={str(path): funscript_of(path) for path in videos},
             lead=randrange(len(items)) if items else 0)
 
-    def _with_its_lead_on_the_map(self, opening: RegionOpening, orientation: str) -> RegionOpening:
-        if opening.location != self.base_location(orientation):
+    def _with_its_lead_on_the_map(self, opening: RegionOpening, geometry: str) -> RegionOpening:
+        if opening.location != self.base_location(geometry):
             return opening
         return replace(opening, lead_neighbors=self.neighbors_of(
-            opening.items[opening.lead][2], orientation=orientation))
+            opening.items[opening.lead][2], geometry=geometry))
 
     def library_moved(self) -> None:
         self._openings.library_moved()
@@ -1239,29 +1239,29 @@ class SlideshowDirector:
         self._openings_kept_fresh.start()
 
     def make_the_openings_ready(self) -> None:
-        for orientation in _ORIENTATIONS:
-            self._make_ready_what_opens_next(orientation)
+        for geometry in _GEOMETRIES:
+            self._make_ready_what_opens_next(geometry)
 
-    def _make_ready_what_opens_next(self, orientation: str) -> None:
-        if (self._fun_time is not None and self._fun_time.funestra(orientation) is not None
-                and self.region_slideshow(orientation) is None):
-            self._openings.make_ready(orientation, self._where_it_opens(orientation))
+    def _make_ready_what_opens_next(self, geometry: str) -> None:
+        if (self._fun_time is not None and self._fun_time.funestra(geometry) is not None
+                and self.region_slideshow(geometry) is None):
+            self._openings.make_ready(geometry, self._where_it_opens(geometry))
 
-    def _refill_region(self, orientation: str) -> None:
-        if orientation not in self._regions_wanted or self.region_slideshow(orientation) is not None:
+    def _refill_region(self, geometry: str) -> None:
+        if geometry not in self._regions_wanted or self.region_slideshow(geometry) is not None:
             return
-        self._open_once_made(orientation, self.base_location(orientation))
+        self._open_once_made(geometry, self.base_location(geometry))
 
-    def _orientation_of(self, slideshow) -> str | None:
-        return next((orientation for orientation, on_that_side in self._region_slideshows.items()
+    def _geometry_of(self, slideshow) -> str | None:
+        return next((geometry for geometry, on_that_side in self._region_slideshows.items()
                      if on_that_side is slideshow), None)
 
     def reset_region(self, slideshow) -> None:
-        orientation = self._base_side(slideshow)
-        if orientation is None:
+        geometry = self._base_side(slideshow)
+        if geometry is None:
             slideshow.reset_in_place()
             return
-        key = self.base_location(orientation)
+        key = self.base_location(geometry)
         rows = self.rows_at(key)
         items = self.items_of(rows)
         if not items:
@@ -1278,8 +1278,8 @@ class SlideshowDirector:
 
     def _base_side(self, slideshow) -> str | None:
         if self._fun_time is not None:
-            return self._orientation_of(slideshow)
-        return self._standalone_orientation if slideshow is self._slideshow else None
+            return self._geometry_of(slideshow)
+        return self._standalone_geometry if slideshow is self._slideshow else None
 
     def reorder_slideshow(self, slideshow, latest: bool) -> None:
         played_as = self._play_the_library(slideshow, latest=latest, keep_slide=False)
@@ -1293,15 +1293,15 @@ class SlideshowDirector:
             slideshow, latest=slideshow.hud_order_label in IN_ORDER_LABELS,
             keep_slide=True) is not None
 
-    def _play_the_orientations_chosen(self, slideshow, filters: SlideshowFilters) -> None:
-        chosen = the_orientation_of(orientation for orientation, included in (
+    def _play_the_geometries_chosen(self, slideshow, filters: SlideshowFilters) -> None:
+        chosen = the_geometry_of(geometry for geometry, included in (
             (PORTRAIT, filters.portrait), (LANDSCAPE, filters.landscape)) if included)
         if chosen is None:
             return
-        self._standalone_orientation = chosen
+        self._standalone_geometry = chosen
         playing = slideshow.whole_set()
-        held = _one_orientation_of_the_set(self._rows_of(playing), playing)
-        if held is not None and orientation_covers(held, chosen):
+        held = _one_geometry_of_the_set(self._rows_of(playing), playing)
+        if held is not None and geometry_covers(held, chosen):
             return
         library = self._library_of(chosen, latest=slideshow.hud_order_label in IN_ORDER_LABELS)
         if slideshow.take_in(library.items, filters, order_label=library.order_label):
@@ -1309,8 +1309,8 @@ class SlideshowDirector:
             self._repoint(slideshow, library.key)
             slideshow.set_versions(self.versions_of(library.rows))
 
-    def _library_of(self, orientation: str, *, latest: bool) -> _LibraryInOrder:
-        key = orientation_key(_ALL_ITEMS_KEY, orientation) if latest else self.base_location(orientation)
+    def _library_of(self, geometry: str, *, latest: bool) -> _LibraryInOrder:
+        key = geometry_key(_ALL_ITEMS_KEY, geometry) if latest else self.base_location(geometry)
         rows = self.rows_at(key)
         if latest:
             rows = self._in_the_gallerys_order(rows)
@@ -1384,7 +1384,7 @@ class SlideshowDirector:
         return prompt_id in held or self._latest_would_take(row, location)
 
     def _latest_would_take(self, row: dict, location) -> bool:
-        base, orientation = _split_collection_key(location)
+        base, geometry = _split_collection_key(location)
         latest = folder_collection(base)
         if location:
             playing_latest = latest is not None and latest.which == _ALL_ITEMS_KEY
@@ -1392,7 +1392,7 @@ class SlideshowDirector:
             playing_latest = self._listing().latest
         return bool(playing_latest
                     and source_of(row) == GenerationSource.GENERATED
-                    and filter_rows([row], orientation)
+                    and filter_rows([row], geometry)
                     and (latest is None or latest.folder in gallery.folder_chain(
                         row, self._library().image_index)))
 
@@ -1478,8 +1478,8 @@ class SlideshowDirector:
         for surface in self.surfaces():
             surface.release_media(paths, the_item_stays=the_item_stays)
 
-    def run_slideshow_command(self, command: SlideshowCommand, orientation: str | None):
-        slideshow = self.surface_for(orientation)
+    def run_slideshow_command(self, command: SlideshowCommand, geometry: str | None):
+        slideshow = self.surface_for(geometry)
         if command is SlideshowCommand.STOP:
             if slideshow is not None and not self._leave_for_core(slideshow.hud_prompt_id):
                 slideshow.close()
@@ -1491,17 +1491,17 @@ class SlideshowDirector:
             return
         self.set_the_room_paused(False)
         if slideshow is None:
-            self.start(orientation=orientation)
+            self.start(geometry=geometry)
             return
         slideshow.note_voice_command(f"slideshow at {slideshow.clip_seconds}s")
 
     def play_collection(self, command) -> None:
         if command.collection_key == _FAVORITES_KEY:
-            self.set_favorites_filter(command.orientation, True)
+            self.set_favorites_filter(command.geometry, True)
             return
-        orientation = (command.orientation if command.orientation and self._fun_time is not None
-                else self._listing().orientation)
-        key = orientation_key(command.collection_key, orientation)
+        geometry = (command.geometry if command.geometry and self._fun_time is not None
+                else self._listing().geometry)
+        key = geometry_key(command.collection_key, geometry)
         latest = _plays_newest_first(key)
         rows = self.rows_at(key)
         if latest:
@@ -1509,18 +1509,18 @@ class SlideshowDirector:
         items = self.items_of(rows)
         if not items:
             return
-        self.open(items, rows=rows, location=key, orientation=command.orientation,
+        self.open(items, rows=rows, location=key, geometry=command.geometry,
                   **self._order(latest, rows))
 
-    def set_favorites_filter(self, orientation, on: bool) -> None:
-        slideshow = self.surface_for(orientation)
+    def set_favorites_filter(self, geometry, on: bool) -> None:
+        slideshow = self.surface_for(geometry)
         if slideshow is None:
             return
         slideshow.set_favorites_filter(on)
         slideshow.note_voice_command("Favorites on" if on else "Favorites off")
 
-    def clear_action_filter(self, orientation: str | None = None) -> None:
-        slideshow = self.surface_for(orientation)
+    def clear_action_filter(self, geometry: str | None = None) -> None:
+        slideshow = self.surface_for(geometry)
         if slideshow is not None:
             slideshow.action_presses.clear_filter()
 
@@ -1529,8 +1529,8 @@ class SlideshowDirector:
         if slideshow is not None:
             slideshow.action_presses.filter(action)
 
-    def set_enhanced_filter(self, orientation: str | None, on: bool) -> None:
-        slideshow = self.surface_for(orientation)
+    def set_enhanced_filter(self, geometry: str | None, on: bool) -> None:
+        slideshow = self.surface_for(geometry)
         if slideshow is None:
             return
         if not on:
@@ -1577,9 +1577,9 @@ class SlideshowDirector:
     def _is_enhanced(self, prompt_id: str) -> bool:
         return self._library().is_enhanced_id(prompt_id)
 
-    def _orientation_of_item(self, prompt_id: str) -> str | None:
+    def _geometry_of_item(self, prompt_id: str) -> str | None:
         row = self._library().row_for(prompt_id)
-        return None if row is None else row_orientation(row)
+        return None if row is None else row_geometry(row)
 
     def _kind_being_made(self, prompt_id: str) -> str | None:
         run = self._run_being_made(prompt_id)
@@ -1601,7 +1601,7 @@ def _plays_newest_first(location) -> bool:
 def _hud_places_saved_as(saved) -> dict[str, HudPlace]:
     if not isinstance(saved, dict):
         return {}
-    return {orientation: HudPlace.restored(place) for orientation, place in saved.items()
+    return {geometry: HudPlace.restored(place) for geometry, place in saved.items()
             if isinstance(place, dict)}
 
 

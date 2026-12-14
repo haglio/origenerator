@@ -17,7 +17,7 @@ def _an_original(library: Path, name: str = "made_00001.mp4") -> Path:
     return video
 
 
-def test_a_sent_video_is_copied_to_its_own_place_among_the_inbox_with_no_orientation_named(tmp_path):
+def test_a_sent_video_is_copied_to_its_own_place_among_the_inbox_with_no_geometry_named(tmp_path):
     video = _an_original(tmp_path)
 
     landed = EvolverInbox().hand_over(video)

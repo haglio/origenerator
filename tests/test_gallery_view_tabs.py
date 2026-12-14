@@ -20,9 +20,9 @@ from origenerator.gui.viewport import Viewport
 from tests.comfyui_folders import SUITE_FOLDERS
 from tests.gallery_view_support import (
     _SDXL,
+    _geometry,
     _image,
     _image_workflow,
-    _orientation,
     _png_bytes,
     _row,
     _video_workflow,
@@ -406,7 +406,7 @@ def _find_settings_node(view, predicate):
             if hit is not None:
                 return hit
         return None
-    half = _orientation(view._tree)
+    half = _geometry(view._tree)
     for i in range(half.topLevelItemCount()):
         hit = walk(half.topLevelItem(i))
         if hit is not None:

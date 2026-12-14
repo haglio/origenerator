@@ -5,7 +5,7 @@ import json
 from origenerator import gallery
 from origenerator.gallery import output
 from origenerator.gallery.output import item_type_of
-from origenerator.item_orientation import key_holds, plays_in_a_slideshow
+from origenerator.item_geometry import key_holds, plays_in_a_slideshow
 from origenerator.media import ItemType, icon_name
 from origenerator.workflows.non_ai import NonAiWorkflow, non_ai_workflow
 

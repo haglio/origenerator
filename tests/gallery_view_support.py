@@ -47,7 +47,7 @@ from origenerator.gui.gallery_view import _GROUP_ROLE, GalleryView, Shared
 from origenerator.gui.inflight_tile import InFlightTile
 from origenerator.gui.new_tile import NewTile
 from origenerator.item_actions import ItemActions
-from origenerator.item_orientation import UNMEASURABLE_ORIENTATION, base_of, orientation_key
+from origenerator.item_geometry import UNMEASURABLE_GEOMETRY, base_of, geometry_key
 from origenerator.media import MediaType
 from origenerator.motion_engine import Motion
 from origenerator.prompt_edit import work_out
@@ -190,18 +190,18 @@ def _i2v_video(prompt_id, lora, prompt="dance", seed=1):
                 f"wan22_i2v_{prompt_id}.mp4")
 
 
-def _orientation(tree, orientation=UNMEASURABLE_ORIENTATION):
-    return tree._trees[orientation]
+def _geometry(tree, geometry=UNMEASURABLE_GEOMETRY):
+    return tree._trees[geometry]
 
 
-def _top_level(tree, orientation=UNMEASURABLE_ORIENTATION):
-    half = _orientation(tree, orientation)
+def _top_level(tree, geometry=UNMEASURABLE_GEOMETRY):
+    half = _geometry(tree, geometry)
     return {half.topLevelItem(i).text(0): half.topLevelItem(i)
             for i in range(half.topLevelItemCount())}
 
 
-def _alls(tree, orientation=UNMEASURABLE_ORIENTATION):
-    all_row = _top_level(tree, orientation)["All"]
+def _alls(tree, geometry=UNMEASURABLE_GEOMETRY):
+    all_row = _top_level(tree, geometry)["All"]
     return {all_row.child(i).text(0): all_row.child(i) for i in range(all_row.childCount())}
 
 
@@ -209,13 +209,13 @@ def _selected_folder(view):
     return base_of(view.selected_folder_key())
 
 
-def _collection(view, key, orientation=UNMEASURABLE_ORIENTATION):
-    return view.toc.item_for(orientation_key(key, orientation))
+def _collection(view, key, geometry=UNMEASURABLE_GEOMETRY):
+    return view.toc.item_for(geometry_key(key, geometry))
 
 
-def _orientation_rows(view, orientation):
+def _geometry_rows(view, geometry):
     return [row["prompt_id"]
-            for row in view.slideshows.rows_at(orientation_key(gallery.ALL_KEY, orientation))]
+            for row in view.slideshows.rows_at(geometry_key(gallery.ALL_KEY, geometry))]
 
 
 def _key(item):
@@ -233,16 +233,16 @@ def _at(item, *path):
     return item
 
 
-def _workflow_rows(tree, media=None, orientation=UNMEASURABLE_ORIENTATION):
-    all_row = _top_level(tree, orientation).get("All")
+def _workflow_rows(tree, media=None, geometry=UNMEASURABLE_GEOMETRY):
+    all_row = _top_level(tree, geometry).get("All")
     if all_row is None:
         return {}
     kinds = [kind for kind in _subs(all_row) if media in (None, _key(kind))]
     return {row.text(0): row for kind in kinds for row in _subs(kind)}
 
 
-def _image_workflow(tree, orientation=UNMEASURABLE_ORIENTATION):
-    (row,) = _workflow_rows(tree, "image", orientation).values()
+def _image_workflow(tree, geometry=UNMEASURABLE_GEOMETRY):
+    (row,) = _workflow_rows(tree, "image", geometry).values()
     return row
 
 
@@ -486,8 +486,8 @@ def _tile_kinds_in_order(view):
     return [type(layout.itemAt(index).widget()) for index in range(layout.count())]
 
 
-def _select_first_leaf(view, orientation=UNMEASURABLE_ORIENTATION):
-    leaf = _at(_image_workflow(view._tree, orientation), 0, 0, 0)
+def _select_first_leaf(view, geometry=UNMEASURABLE_GEOMETRY):
+    leaf = _at(_image_workflow(view._tree, geometry), 0, 0, 0)
     view._tree.setCurrentItem(leaf)
     return leaf.data(0, _GROUP_ROLE).key
 
@@ -544,8 +544,8 @@ def _in_view(view, prompt_id) -> bool:
     return viewport.rect().contains(QRect(tile.mapTo(viewport, QPoint(0, 0)), tile.size()))
 
 
-def _running_reroll(view, orientation=UNMEASURABLE_ORIENTATION):
-    key = _select_first_leaf(view, orientation)
+def _running_reroll(view, geometry=UNMEASURABLE_GEOMETRY):
+    key = _select_first_leaf(view, geometry)
     _new_tile(view).add_requested.emit()
     return key, view._live_jobs[key]
 
@@ -943,10 +943,10 @@ def _below_the_last_row(tree) -> QPoint:
     return below
 
 
-def _tree_menu(view, key=None, orientation=UNMEASURABLE_ORIENTATION):
+def _tree_menu(view, key=None, geometry=UNMEASURABLE_GEOMETRY):
     _tall_on_screen(view)
     if key is None:
-        tree = view._tree._trees[orientation]
+        tree = view._tree._trees[geometry]
         at = _below_the_last_row(tree)
     else:
         row = view.toc.item_for(key)

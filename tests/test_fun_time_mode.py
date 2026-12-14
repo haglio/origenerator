@@ -205,7 +205,7 @@ def test_region_for_size_splits_on_aspect():
     assert region_for_size(512, 512) == "landscape"
 
 
-def test_region_for_items_takes_the_majority_orientation(tmp_path):
+def test_region_for_items_takes_the_majority_geometry(tmp_path):
     tall = _png(tmp_path / "tall.png", 100, 200)
     wide = _png(tmp_path / "wide.png", 200, 100)
     items = [
@@ -216,7 +216,7 @@ def test_region_for_items_takes_the_majority_orientation(tmp_path):
     assert region_for_items(items) == "portrait"
 
 
-def test_a_tie_between_the_orientations_goes_to_landscape_the_roomier_region(tmp_path):
+def test_a_tie_between_the_geometries_goes_to_landscape_the_roomier_region(tmp_path):
     tall = _png(tmp_path / "tall.png", 100, 200)
     wide = _png(tmp_path / "wide.png", 200, 100)
     items = [(str(tall), "image", "a", str(tall)), (str(wide), "image", "b", str(wide))]
@@ -267,11 +267,11 @@ def test_the_probe_only_runs_when_nothing_else_measured(tmp_path, monkeypatch):
         (str(tall), "video", "b", None),
     ]
 
-    orientation = region_for_items(items)
+    geometry = region_for_items(items)
 
     assert opened == [], (
         "a decode of HEVC costs seconds, so a video is decoded only when nothing else measures")
-    assert orientation == "landscape"
+    assert geometry == "landscape"
 
 
 def test_the_probe_stops_at_the_first_video_that_opens(tmp_path, monkeypatch):

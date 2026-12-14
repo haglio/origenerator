@@ -320,11 +320,11 @@ class SlideGroups:
             self._found[key] = work_out()
         return self._found[key]
 
-    def loops_filed_for(self, row: dict, *, orientation: str, items_of) -> FiledRows | None:
+    def loops_filed_for(self, row: dict, *, geometry: str, items_of) -> FiledRows | None:
         if source_of(row) != GenerationSource.OUTSIDE or self._record_loops_of is None:
             return None
-        played = self._kept((_PLAYED, orientation), lambda: self._played_from_another_site(
-            orientation, items_of))
+        played = self._kept((_PLAYED, geometry), lambda: self._played_from_another_site(
+            geometry, items_of))
         file = played.file_of.get(row["prompt_id"])
         if file is None:
             return None
@@ -333,8 +333,8 @@ class SlideGroups:
                   if key in played.row_at)
             for files in self._record_loops_of(file)))
 
-    def _played_from_another_site(self, orientation: str, items_of) -> _PlayedFromAnotherSite:
-        rows = {row["prompt_id"]: row for row in self._library().on_the_map(orientation)
+    def _played_from_another_site(self, geometry: str, items_of) -> _PlayedFromAnotherSite:
+        rows = {row["prompt_id"]: row for row in self._library().on_the_map(geometry)
                 if source_of(row) == GenerationSource.OUTSIDE}
         played = [(str(path), rows[prompt_id])
                   for path, media_type, prompt_id, _thumb in items_of(list(rows.values()))
@@ -344,8 +344,8 @@ class SlideGroups:
             file_of={row["prompt_id"]: path for path, row in played},
             row_at={normalize_path_key(path): row for path, row in played})
 
-    def __call__(self, slide, by_seed_group: bool, *, orientation: str) -> Hashable | None:
-        made_here = self._library().group_keys(orientation, by_seed_group=by_seed_group)
+    def __call__(self, slide, by_seed_group: bool, *, geometry: str) -> Hashable | None:
+        made_here = self._library().group_keys(geometry, by_seed_group=by_seed_group)
         if slide.prompt_id in made_here:
             return (_MADE_HERE, made_here[slide.prompt_id])
         filed = (self._record_group_of(slide.path, by_seed_group)

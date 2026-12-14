@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QObject, Signal
-from shared_ui.orientation import ORIENTATIONS
+from shared_ui.orientation import ORIENTATIONS as GEOMETRIES
 
 STEP_S = 1
 MIN_S, MAX_S = 1, 60
@@ -40,21 +40,21 @@ class ClipSeconds(QObject):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._on = {orientation: SlideshowClipSeconds(parent=self) for orientation in ORIENTATIONS}
+        self._on = {geometry: SlideshowClipSeconds(parent=self) for geometry in GEOMETRIES}
         for one in self._on.values():
             one.changed.connect(lambda _seconds: self.changed.emit())
 
-    def of(self, orientation: str) -> SlideshowClipSeconds:
-        return self._on.get(orientation, self._on["landscape"])
+    def of(self, geometry: str) -> SlideshowClipSeconds:
+        return self._on.get(geometry, self._on["landscape"])
 
     def saved(self) -> dict[str, int]:
-        return {orientation: one.seconds for orientation, one in self._on.items()}
+        return {geometry: one.seconds for geometry, one in self._on.items()}
 
     def restore(self, saved) -> None:
         if type(saved) is int:
-            saved = dict.fromkeys(ORIENTATIONS, saved)
+            saved = dict.fromkeys(GEOMETRIES, saved)
         if not isinstance(saved, dict):
             return
-        for orientation, one in self._on.items():
-            if type(seconds := saved.get(orientation)) is int:
+        for geometry, one in self._on.items():
+            if type(seconds := saved.get(geometry)) is int:
                 one.set_seconds(seconds)

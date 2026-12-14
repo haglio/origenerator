@@ -7,14 +7,14 @@ from funestra.osr2_visualizer import CONTROL_TIPS, track_command
 
 from origenerator.osr2_controls_commands import (
     ROBOT_HAND,
+    geometry_press,
+    geometry_spoken_to,
     level_asked_for,
     max_intensity_asked_for,
-    orientation_press,
-    orientation_spoken_to,
     spelled_for,
 )
 
-ORIENTATIONS = ("portrait", "landscape")
+GEOMETRIES = ("portrait", "landscape")
 
 
 @pytest.mark.parametrize("axis", [drive_layout.AMPLITUDE, drive_layout.CENTER,
@@ -53,22 +53,22 @@ def test_a_press_that_is_not_the_max_intensity_leaves_it_alone():
 
 
 def test_a_side_press_is_the_verb_it_asks_and_what_it_carries():
-    assert orientation_press("portrait", "portrait_next") == ("next", "")
-    assert orientation_press("portrait", "portrait_play_video", "C:/x/y.mp4") == (
+    assert geometry_press("portrait", "portrait_next") == ("next", "")
+    assert geometry_press("portrait", "portrait_play_video", "C:/x/y.mp4") == (
         "play_video", "C:/x/y.mp4")
 
 
 def test_the_one_verb_spelled_the_other_way_round_carries_the_row_it_names():
-    assert orientation_press("landscape", "filter_landscape_seeds") == ("filter", "seeds")
+    assert geometry_press("landscape", "filter_landscape_seeds") == ("filter", "seeds")
 
 
 def test_a_side_spells_a_verb_the_way_the_press_it_takes_apart_was_spelled():
-    assert orientation_press("portrait", spelled_for("portrait", "trash")) == ("trash", "")
+    assert geometry_press("portrait", spelled_for("portrait", "trash")) == ("trash", "")
 
 
 def test_a_verb_names_the_side_it_is_said_to_however_it_is_cased():
-    assert orientation_spoken_to("PORTRAIT_NEXT", ORIENTATIONS) == "portrait"
-    assert orientation_spoken_to("FILTER_LANDSCAPE_SEEDS", ORIENTATIONS) == "landscape"
-    assert orientation_spoken_to("landscape_lock", ORIENTATIONS) == "landscape"
-    assert orientation_spoken_to("CLOSE_SLIDESHOWS", ORIENTATIONS) is None
-    assert orientation_spoken_to("PORTRAITS_OF_NOBODY", ORIENTATIONS) is None
+    assert geometry_spoken_to("PORTRAIT_NEXT", GEOMETRIES) == "portrait"
+    assert geometry_spoken_to("FILTER_LANDSCAPE_SEEDS", GEOMETRIES) == "landscape"
+    assert geometry_spoken_to("landscape_lock", GEOMETRIES) == "landscape"
+    assert geometry_spoken_to("CLOSE_SLIDESHOWS", GEOMETRIES) is None
+    assert geometry_spoken_to("PORTRAITS_OF_NOBODY", GEOMETRIES) is None

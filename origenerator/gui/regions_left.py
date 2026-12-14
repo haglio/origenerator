@@ -22,11 +22,11 @@ class RegionLeft:
 
 
 def saved_regions(regions: dict[str, RegionLeft]) -> dict:
-    return {orientation: left.saved() for orientation, left in regions.items()}
+    return {geometry: left.saved() for geometry, left in regions.items()}
 
 
-def restored_regions(saved, orientations) -> dict[str, RegionLeft]:
+def restored_regions(saved, geometries) -> dict[str, RegionLeft]:
     if not isinstance(saved, dict):
         return {}
-    restored = ((orientation, RegionLeft.restored(saved.get(orientation))) for orientation in orientations)
-    return {orientation: left for orientation, left in restored if left is not None}
+    restored = ((geometry, RegionLeft.restored(saved.get(geometry))) for geometry in geometries)
+    return {geometry: left for geometry, left in restored if left is not None}

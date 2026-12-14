@@ -52,7 +52,7 @@ _PRESSES: dict[str, Callable[[Any], object]] = {
     "enhanced_on": lambda host: host.set_enhanced_filter(True),
     "enhanced_off": lambda host: host.set_enhanced_filter(False),
     **_inclusion_presses(media_pair(""), lambda host, kept: host.set_media(kept)),
-    **_inclusion_presses(orientation_pair(""), lambda host, kept: host.set_orientations(kept)),
+    **_inclusion_presses(orientation_pair(""), lambda host, kept: host.set_geometries(kept)),
     "seed_loop": lambda host: host.slideshow_loop("seed"),
     "action_loop": lambda host: host.slideshow_loop("action"),
     "no_loop": lambda host: host.slideshow_loop(""),

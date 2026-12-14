@@ -18,9 +18,9 @@ class SlideshowActions:
     favorite: Callable[[str], None] | None = None
     is_favorite: Callable[[str], bool] | None = None
     is_enhanced: Callable[[str], bool] | None = None
-    orientation_of: Callable[[str], str | None] | None = None
+    geometry_of: Callable[[str], str | None] | None = None
     kind_being_made: Callable[[str], str | None] | None = None
-    orientations_chosen: Callable[[object, SlideshowFilters], None] | None = None
+    geometries_chosen: Callable[[object, SlideshowFilters], None] | None = None
     unfavorite: Callable[[str], None] | None = None
     lock: Callable[[str], None] | None = None
     reset: Callable[[object], None] | None = None
@@ -92,7 +92,7 @@ class Listing:
     shown: tuple[str, ...] = ()
     picked: tuple[str, ...] = ()
     subject: str = "this folder"
-    orientation: str = ""
+    geometry: str = ""
     latest: bool = False
 
 

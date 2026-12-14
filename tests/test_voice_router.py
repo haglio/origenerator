@@ -32,7 +32,7 @@ from origenerator.voice.commands import (
     CollectionCommand,
     SlideshowControl,
     SurfaceCommand,
-    app_command_with_orientation,
+    app_command_with_geometry,
     spoken_phrases,
 )
 from origenerator.voice.dictation import CANCELED, COMPLETED
@@ -156,9 +156,9 @@ class FakeSlideshow:
 
 
 class FakeSlideshows:
-    def __init__(self, showing=None, by_orientation=None):
+    def __init__(self, showing=None, by_geometry=None):
         self.showing = showing
-        self.by_orientation = by_orientation or {}
+        self.by_geometry = by_geometry or {}
         self.said = []
         self.kinds = []
         self.heard = []
@@ -174,12 +174,12 @@ class FakeSlideshows:
     def switch_sides(self):
         self.sides_switched += 1
 
-    def press_on_the_slideshow(self, verb, orientation, said_at=None):
-        self.presses.append((verb, orientation))
+    def press_on_the_slideshow(self, verb, geometry, said_at=None):
+        self.presses.append((verb, geometry))
         return self.showing is not None
 
-    def surface_for(self, orientation):
-        return self.by_orientation.get(orientation) if orientation is not None else self.showing
+    def surface_for(self, geometry):
+        return self.by_geometry.get(geometry) if geometry is not None else self.showing
 
     def note_voice_command(self, message, *, kind=INFO):
         self.said.append(message)
@@ -191,21 +191,21 @@ class FakeSlideshows:
     def play_collection(self, command):
         self.collections_played.append(command)
 
-    def run_slideshow_command(self, command, orientation):
-        self.slideshow_commands.append((command, orientation))
+    def run_slideshow_command(self, command, geometry):
+        self.slideshow_commands.append((command, geometry))
         self.answered_as_his_command.append(not shows_beside_his_words(INFO))
 
     def set_the_room_paused(self, paused):
         self.room_asked.append(paused)
 
-    def set_enhanced_filter(self, orientation, on):
-        self.filters.append(("enhanced" if on else "enhanced off", orientation))
+    def set_enhanced_filter(self, geometry, on):
+        self.filters.append(("enhanced" if on else "enhanced off", geometry))
 
-    def set_favorites_filter(self, orientation, on):
-        self.filters.append(("favorites" if on else "favorites off", orientation))
+    def set_favorites_filter(self, geometry, on):
+        self.filters.append(("favorites" if on else "favorites off", geometry))
 
-    def clear_action_filter(self, orientation):
-        self.filters.append(("action filter off", orientation))
+    def clear_action_filter(self, geometry):
+        self.filters.append(("action filter off", geometry))
 
     def narrow_to_action(self, action):
         self.filters.append(("action", action))
@@ -220,7 +220,7 @@ class FakeMotion:
         self.amplitude = 50
         self.center = 50
         self.learned = False
-        self.orientation_steps = []
+        self.geometry_steps = []
 
     def adjust_speed(self, by):
         self.speed += by
@@ -232,7 +232,7 @@ class FakeMotion:
         self.center += by
 
     def cycle_shape(self, by):
-        self.orientation_steps.append(by)
+        self.geometry_steps.append(by)
 
     def toggle_learned(self):
         self.learned = not self.learned
@@ -262,8 +262,8 @@ class FakeHost:
         self.animated = []
         self.queued = []
 
-    def stand_in_collection(self, key, orientation):
-        self.stood_in.append((key, orientation))
+    def stand_in_collection(self, key, geometry):
+        self.stood_in.append((key, geometry))
         return key in self.collections
 
     def selected_generation(self):
@@ -401,7 +401,7 @@ def test_a_word_the_setter_tool_in_front_knows_goes_to_it_before_any_command(rou
 def test_a_word_the_setter_tool_does_not_know_is_matched_as_before(router):
     voice, _host, _slideshows = router(setters=FakeSetters())
 
-    assert voice.listener.built_with["bare_matcher"]("go to all") == app_command_with_orientation(
+    assert voice.listener.built_with["bare_matcher"]("go to all") == app_command_with_geometry(
         "go to all")
 
 
@@ -954,10 +954,10 @@ def test_an_order_about_the_image_goes_to_the_slide_filling_the_screen(router):
     assert slideshow.runs == [("g7", "enhancing…", INFO)]
 
 
-def test_an_order_naming_a_orientation_goes_to_that_regions_slideshow_over_the_one_showing(router):
+def test_an_order_naming_a_geometry_goes_to_that_regions_slideshow_over_the_one_showing(router):
     portrait, landscape = FakeSlideshow(target="g3"), FakeSlideshow(target="g9")
     voice, host, _slideshows = router(slideshows=FakeSlideshows(
-        showing=landscape, by_orientation={"portrait": portrait, "landscape": landscape}))
+        showing=landscape, by_geometry={"portrait": portrait, "landscape": landscape}))
 
     voice.on_command(SurfaceCommand(gallery.ENHANCE_COMMAND, "portrait"))
 
@@ -1022,7 +1022,7 @@ def test_an_opening_request_pauses_the_slideshow_and_says_so(router):
 def test_a_request_said_to_a_named_region_is_about_that_regions_slide(router):
     portrait, landscape = FakeSlideshow(target="g3"), FakeSlideshow(target="g9")
     voice, _host, _slideshows = router(slideshows=FakeSlideshows(
-        showing=landscape, by_orientation={"portrait": portrait, "landscape": landscape}))
+        showing=landscape, by_geometry={"portrait": portrait, "landscape": landscape}))
 
     voice.on_spoken_request(Spoken("no hat", listening=True, opened_at=4.0), "portrait")
 
@@ -1036,7 +1036,7 @@ def test_the_target_is_taken_at_the_opening_step_and_kept(router):
     voice, _host, _slideshows = router(slideshows=FakeSlideshows(showing=slideshow),
                                        rows=[_row("g1")])
     begun = []
-    voice._begin_request = lambda prompt_id, spoken, orientation=None: begun.append(prompt_id)
+    voice._begin_request = lambda prompt_id, spoken, geometry=None: begun.append(prompt_id)
     voice.on_spoken_request(Spoken("no hat", listening=True))
     slideshow.target = "g2"
 
@@ -1053,7 +1053,7 @@ def test_a_request_is_about_the_image_it_was_opened_over_and_puts_it_back(router
     voice, _host, _slideshows = router(slideshows=FakeSlideshows(showing=slideshow),
                                        rows=[_row("g1"), _row("g2")])
     begun = []
-    voice._begin_request = lambda prompt_id, spoken, orientation=None: begun.append(prompt_id)
+    voice._begin_request = lambda prompt_id, spoken, geometry=None: begun.append(prompt_id)
 
     voice.on_spoken_request(Spoken("no hat", opened_at=7.5))
 
@@ -1066,7 +1066,7 @@ def test_words_in_a_request_are_a_request_even_when_they_name_a_fix(router):
     voice, host, _slideshows = router(slideshows=FakeSlideshows(showing=slideshow),
                                       rows=[_row("g1")])
     begun = []
-    voice._begin_request = lambda prompt_id, spoken, orientation=None: begun.append(prompt_id)
+    voice._begin_request = lambda prompt_id, spoken, geometry=None: begun.append(prompt_id)
     voice.on_spoken_request(Spoken("fix hands", listening=True))
 
     voice.on_spoken_request(Spoken("fix hands", heard="Request, fix hands, submit."))
@@ -1098,7 +1098,7 @@ def test_a_canceled_request_lets_the_slideshow_go_on_and_says_so(router):
     voice, _host, _slideshows = router(slideshows=FakeSlideshows(showing=slideshow),
                                        rows=[_row("g1")])
     begun = []
-    voice._begin_request = lambda prompt_id, spoken, orientation=None: begun.append(prompt_id)
+    voice._begin_request = lambda prompt_id, spoken, geometry=None: begun.append(prompt_id)
     voice.on_spoken_request(Spoken("no hat", listening=True))
 
     voice.on_spoken_request(Spoken("", state=CANCELED))
@@ -1263,7 +1263,7 @@ def test_a_real_revision_is_queued_and_answered_where_it_was_said(router):
         term = "hat"
 
     slideshow = FakeSlideshow()
-    voice, host, _slideshows = router(slideshows=FakeSlideshows(by_orientation={"portrait": slideshow}))
+    voice, host, _slideshows = router(slideshows=FakeSlideshows(by_geometry={"portrait": slideshow}))
 
     voice._on_revised(
         (_row("g1"), object(), {}, Spoken("no hat"), "portrait", None), Revision())
@@ -1274,7 +1274,7 @@ def test_a_real_revision_is_queued_and_answered_where_it_was_said(router):
 
 def test_a_request_with_nothing_to_act_on_is_answered_as_a_warning(router):
     slideshow = FakeSlideshow()
-    voice, host, _slideshows = router(slideshows=FakeSlideshows(by_orientation={"portrait": slideshow}))
+    voice, host, _slideshows = router(slideshows=FakeSlideshows(by_geometry={"portrait": slideshow}))
 
     voice._on_revised((_row("g1"), object(), {}, Spoken("no hat"), "portrait", None), None)
 
@@ -1327,7 +1327,7 @@ def test_a_requests_own_words_from_the_session_go_to_the_dictation(router):
 
     assert voice.run_spoken_command("portrait request no hat") is True
     assert [text for text, _said_at in voice.listener.dictation_fed] == ["request no hat"], (
-        "the orientation is split off a spoken request too, so the dictation is not fed the orientation word"
+        "the geometry is split off a spoken request too, so the dictation is not fed the geometry word"
         " as if it were the request's first word")
 
 

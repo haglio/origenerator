@@ -43,17 +43,17 @@ def _in_order(slideshow) -> str:
     return label if label in IN_ORDER_LABELS else LATEST_LABEL
 
 
-def slideshow_hud_model(orientation: str, slideshow, placement: HudPlacement = USUAL_PLACEMENT, *,
+def slideshow_hud_model(geometry: str, slideshow, placement: HudPlacement = USUAL_PLACEMENT, *,
                         foot=None) -> HudModel | None:
     shown = slideshow.hud_map()
     if shown is None:
         return None
     action_filter = slideshow.hud_action_filter
-    portrait, landscape = slideshow.hud_orientations
+    portrait, landscape = slideshow.hud_geometries
     placed = place_rects(origin=(0, 0), place=(0, 0), seeds=len(shown.seeds),
                          actions=len(shown.column))
     facts = HudFacts(
-        funestra=orientation, locked=slideshow.locked, favorite=slideshow.hud_is_favorite,
+        funestra=geometry, locked=slideshow.locked, favorite=slideshow.hud_is_favorite,
         favorites=slideshow.hud_favorites_filter, enhanced=slideshow.hud_enhanced_filter,
         latest=slideshow.hud_order_label in IN_ORDER_LABELS, in_order=_in_order(slideshow),
         media=slideshow.hud_media,
@@ -63,7 +63,7 @@ def slideshow_hud_model(orientation: str, slideshow, placement: HudPlacement = U
         has_osr2=placement.drives_the_osr2 or slideshow.transport.has_osr2,
         **slideshow.transport.row_facts())
     return showing_the_loop(HudModel(
-        funestra=orientation,
+        funestra=geometry,
         osr2=Osr2State.ROBOT_HAND if placement.drives_the_osr2 else "",
         locked=facts.locked,
         kind=HudKind.SLIDESHOW,

@@ -7,13 +7,13 @@ from funestra.volume import VOLUME_CONTROL_H, volume_control_xy
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QKeyEvent
 
-from origenerator.fun_time_mode import ORIENTATIONS
+from origenerator.fun_time_mode import GEOMETRIES
 from tests.own_funestra_support import VIEWPORT
 
 
-def open_both_orientations(gallery_or_director) -> None:
-    for orientation in ORIENTATIONS:
-        gallery_or_director.fill_the_region(orientation)
+def open_both_geometries(gallery_or_director) -> None:
+    for geometry in GEOMETRIES:
+        gallery_or_director.fill_the_region(geometry)
 
 
 def shown_of(slideshow):
@@ -49,7 +49,7 @@ def hud_targets(slideshow):
 
 
 def hud_button_names(slideshow) -> list[str]:
-    return [button.command.removeprefix(f"{shown_of(slideshow).hud_orientation}_")
+    return [button.command.removeprefix(f"{shown_of(slideshow).hud_geometry}_")
             for _rect, button in hud_targets(slideshow).buttons]
 
 

@@ -14,7 +14,7 @@ from origenerator.fix_switches import FIXES_KEY, KEPT_KEY
 from origenerator.gallery.enhance_settings import ENHANCE_WORKFLOW, IMAGE_MADE_BY
 from origenerator.gallery.output import output_file_path
 from origenerator.generation_state import GenerationStatus
-from origenerator.item_orientation import orientation_its_files_say
+from origenerator.item_geometry import geometry_its_files_say
 from origenerator.library_filing import HomeOf, file_into_library
 from origenerator.media import ItemType
 from origenerator.output_places import OutputFolders, OutputPlaces
@@ -46,19 +46,19 @@ def extract_completion(workflow, history_data, folders: OutputFolders, prompt_id
 
 
 def home_of_what_it_makes(workflow, folders: OutputFolders, params: dict, *,
-                          orientation_of=library_homes.orientation_of_a_saved_file) -> HomeOf:
+                          geometry_of=library_homes.geometry_of_a_saved_file) -> HomeOf:
     places, thumb_dir = folders
     filed_under = workflow_named(params.get(IMAGE_MADE_BY)) or workflow
     among_the_enhanced = _among_the_enhanced_of_its_image(params, places) if workflow.name == ENHANCE_WORKFLOW else {}
     if filed_under.site_that_made_its_images is not None:
         return library_homes.home_of_a_sites_images(
-            filed_under.site_that_made_its_images, orientation_of=orientation_of, **among_the_enhanced)
+            filed_under.site_that_made_its_images, geometry_of=geometry_of, **among_the_enhanced)
     _one_flick, many_flicks = content.genau_flick_words()
     return library_homes.home_of_what_a_workflow_makes(
         workflow_name=filed_under.name, shown_as=filed_under.display_name,
         videos_are_kept_among=many_flicks if workflow.item_type is ItemType.FLICK else library_layout.VIDEOS,
         folders=library_homes.WorkflowFolders.kept_beside(thumb_dir),
-        orientation_of=orientation_of, **among_the_enhanced)
+        geometry_of=geometry_of, **among_the_enhanced)
 
 
 def _among_the_enhanced_of_its_image(params: dict, places: OutputPlaces) -> dict:
@@ -129,7 +129,7 @@ def mark_generation_completed(db, prompt_id, files, thumb_path, duration):
     if duration is not None:
         fields["duration_seconds"] = duration
     finished = {**(db.get_generation(prompt_id) or {}), **fields}
-    fields["shape"] = orientation_its_files_say(finished)
+    fields["shape"] = geometry_its_files_say(finished)
     db.update_generation(prompt_id, **fields)
     length = video_length_of(finished, OUTPUT_PLACES)
     if length is not None:

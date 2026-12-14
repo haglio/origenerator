@@ -1243,12 +1243,10 @@ forced this flow into existence (2026-08-12):
 
 Device or UI work is not delivered because tests pass — three rounds of "it
 doesn't work" (2026-08-12) came from exactly that gap. Probes that settle it
-from a session, no hardware in view: have an
-`origenerator.osr2.Osr2Broker` `want(True)` and `send_position` a few times, then
-stat `../fun_time/state/osr2_serial_tx.txt` (its mtime moves iff slot → broker →
-serial happened; `broker_state.txt` says whether the Broker runs); grep each state
-dir's `origenerator.log` for "OSR2 motion engaged" / "streaming" to see whether
-the app ever actually drove; lay a widget out offscreen and read its geometry
+from a session, no hardware in view: with a slideshow up, stat
+`../fun_time/state/osr2_serial_tx.txt` (its mtime moves iff the slideshow's
+Funestra program or its Genau went through slot → broker → serial;
+`broker_state.txt` says whether the Broker runs); lay a widget out offscreen and read its geometry
 — `geometry()`, `sizeHint()`, where a child lands (`mapTo(window, QPoint())`)
 once `layout().activate()` has run — never a grab of it, because a grab of
 anything showing a generation shows his images and videos, which no agent looks at
@@ -1258,14 +1256,16 @@ instance the user is running from the launch lines at the top of each state
 dir's log — the "main app" can be on pre-merge code.
 
 A script that builds the gallery outside the suite holds the real OSR2 and
-the real Origenerator Radio: `GalleryView` makes its own `Osr2MotionDriver` and
-`OrigeneratorRadio` unless it is handed them, and a restored session turns both
+the real Origenerator Radio: a slideshow's Funestra program drives the OSR2
+through the Broker's slot, and `GalleryView` makes its own
+`OrigeneratorRadio` unless it is handed one, and a restored session turns both
 back on. A walk through the folder path, run that way on a copy of the
 library, moved the device for a fifth of a second twice while the user was
 using it, through a key sent to a window that was never shown and activated.
-So such a script replaces the drivers' broker and tick thread and the
-radio's start the way `tests/conftest.py` does, and shows and activates its
-window before it sends a key. The near miss that still counts: cutting off
+So such a script sends the programs to a port nothing answers on and stops
+the radio's start the way `tests/conftest.py` does
+(`off_the_machine.keep_off_the_device`), and shows and activates its window
+before it sends a key. The near miss that still counts: cutting off
 the sound alone, since a restored session brings the OSR2 switch back with
 it.
 

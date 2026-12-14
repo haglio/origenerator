@@ -17,6 +17,13 @@ KEYS_BY_THE_NAME_A_FUNESTRA_GIVES = MappingProxyType({
 _NAME_OF = {key: name for name, key in KEYS_BY_THE_NAME_A_FUNESTRA_GIVES.items()}
 
 
+def modifiers_held(event) -> dict[str, bool]:
+    modifiers = event.modifiers()
+    return {"shifted": bool(modifiers & Qt.KeyboardModifier.ShiftModifier),
+            "ctrl": bool(modifiers & Qt.KeyboardModifier.ControlModifier),
+            "alt": bool(modifiers & Qt.KeyboardModifier.AltModifier)}
+
+
 def meaning_of(key, *, shifted: bool = False, ctrl: bool = False, alt: bool = False) -> str | None:
     name = _NAME_OF.get(key)
     held = [part for part, on in ((SHIFT, shifted), (CTRL, ctrl), (ALT, alt)) if on]

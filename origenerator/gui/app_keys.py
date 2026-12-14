@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 )
 from shared_ui.app_wide_events import on_every
 
-from origenerator.gui.key_meaning import meaning_of
+from origenerator.gui.key_meaning import meaning_of, modifiers_held
 
 _TEXT_FIELDS = (QLineEdit, QPlainTextEdit, QTextEdit, QAbstractSpinBox)
 
@@ -95,10 +95,7 @@ class AppKeys(QObject):
                 and self._presses.accept())
 
     def _hands_the_slideshow_its_key(self, event) -> bool:
-        modifiers = event.modifiers()
-        return (meaning_of(event.key(), shifted=bool(modifiers & Qt.KeyboardModifier.ShiftModifier),
-                           ctrl=bool(modifiers & Qt.KeyboardModifier.ControlModifier),
-                           alt=bool(modifiers & Qt.KeyboardModifier.AltModifier)) is not None
+        return (meaning_of(event.key(), **modifiers_held(event)) is not None
                 and self._screen.isVisible()
                 and not self.other_window_owns_keys()
                 and not typing_in_a_box()

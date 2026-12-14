@@ -41,7 +41,11 @@ from shared_ui.message_window import MessageWindow
 from origenerator.fun_time_mode import Rect
 from origenerator.genau_flicks import AS_GENAU_STARTS, GenauLeft
 from origenerator.gui.hud_queue import QueueFoot
-from origenerator.gui.key_meaning import KEYS_BY_THE_NAME_A_FUNESTRA_GIVES, meaning_of
+from origenerator.gui.key_meaning import (
+    KEYS_BY_THE_NAME_A_FUNESTRA_GIVES,
+    meaning_of,
+    modifiers_held,
+)
 from origenerator.gui.motion_hud import apply_motion
 from origenerator.gui.on_a_sessions_funestra import HudOnFile
 from origenerator.gui.request_notes import RequestNotes
@@ -471,10 +475,7 @@ class OnItsOwnFunestra(QObject):
             self._note.hide()
 
     def take_key(self, event) -> bool:
-        answered = self._key(
-            event.key(), shifted=bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier),
-            ctrl=bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier),
-            alt=bool(event.modifiers() & Qt.KeyboardModifier.AltModifier))
+        answered = self._key(event.key(), **modifiers_held(event))
         _log_the_key(QKeySequence(event.key()).toString().lower(), answered)
         return answered
 

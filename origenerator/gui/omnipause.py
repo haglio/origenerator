@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import weakref
 
+from funestra.omnipause import TOGGLE, turn
 from PySide6.QtGui import QMovie
 
 
@@ -24,7 +25,7 @@ def holds(thing) -> None:
 
 
 def pause_or_play() -> None:
-    freeze(not _TheRoom.frozen)
+    freeze(turn(TOGGLE, paused=_TheRoom.frozen).paused)
 
 
 def freeze(on: bool) -> None:

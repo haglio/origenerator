@@ -19,6 +19,7 @@ from funestra.hud_title import (
     SHORTEST_LABEL,
     SHUFFLE_LABEL,
 )
+from funestra.omnipause import TOGGLE, turn
 from funestra.volume import VolumeHud
 from PySide6.QtCore import QObject, QRect, QTimer
 from PySide6.QtGui import QGuiApplication
@@ -779,7 +780,7 @@ class SlideshowDirector:
 
     def pause_or_play_the_room(self) -> None:
         if self._fun_time is None:
-            self._host.set_room_paused(not self._room_paused)
+            self._host.set_room_paused(turn(TOGGLE, paused=self._room_paused).paused)
         elif self._session_channel is not None:
             ask_for_omnipause(self._session_channel)
 

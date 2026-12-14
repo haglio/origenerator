@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from funestra.hud_place import HudPlace
+from funestra.omnipause import ENTER, LEAVE, turn_the_room
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QApplication,
@@ -1931,13 +1932,20 @@ class GalleryView(QWidget):
                 if self.current_group() is not None else None)
 
     def set_room_paused(self, paused: bool) -> None:
-        if paused != omnipause.frozen():
-            logger.info("The room is %s", "paused" if paused else "playing")
-        self.slideshows.set_room_paused(paused)
-        self._two_screens.on_top.room_paused(paused)
+        was_paused = omnipause.frozen()
+        turned = turn_the_room(ENTER if paused else LEAVE, paused=was_paused,
+                               told=self._everything_in_the_room())
+        if turned.paused != was_paused:
+            logger.info(turned.log_line)
+
+    def _everything_in_the_room(self) -> list:
+        everything = [lambda turned: self.slideshows.set_room_paused(turned.paused),
+                      lambda turned: self._two_screens.on_top.room_paused(turned.paused)]
         if self._fun_time is None:
-            self._voice.room_paused(paused, at=time.monotonic())
-        omnipause.freeze(paused)
+            everything.append(
+                lambda turned: self._voice.room_paused(turned.paused, at=time.monotonic()))
+        everything.append(lambda turned: omnipause.freeze(turned.paused))
+        return everything
 
     def relieve(self) -> None:
         self._voice.on_command(AppCommand.STOP)

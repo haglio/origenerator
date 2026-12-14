@@ -118,3 +118,13 @@ def test_a_starting_frame_brought_in_with_a_sites_video_is_taken_from_that_video
              "output_files": json.dumps([{"filename": "site-video.jpg"}])}
 
     assert starting_frames.frame_taken_from(frame) == ("site-video", None)
+
+
+def test_a_video_no_model_made_is_given_a_starting_frame_so_combine_takes_it(tmp_path):
+    video = {**_video(tmp_path, "sample-cut", "non-ai:sample studio"), "source": GenerationSource.NON_AI}
+    db = database_in(tmp_path, [video])
+
+    _give(db, tmp_path)
+
+    rows = db.list_generations()
+    assert gallery.image_lent_by("sample-cut", db.get_generation, gallery.start_frame_index(rows)) is not None

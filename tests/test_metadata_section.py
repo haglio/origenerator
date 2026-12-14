@@ -187,6 +187,20 @@ def test_clicking_a_files_name_shows_the_file_in_explorer(block, monkeypatch, tm
                        if b.objectName() == "revealButton"]) == ([tmp_path / "out.mp4"], [])
 
 
+def test_a_deleted_items_trash_note_follows_the_link_in_gray_outside_it(block, monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "OUTPUT_PLACES", places_in(tmp_path))
+    (tmp_path / "out.mp4").write_bytes(b"x")
+    block.show_row(_row(output_files=json.dumps([{"filename": "out.mp4", "subfolder": ""}]),
+                        days_in_trash=0, deleted_by="person"))
+
+    text = _file_value(block, "out.mp4").text().replace("\u200b", "")
+
+    link_ends, note = text.index("</a>"), text.index("(deleted today by you)")
+    assert (link_ends < note, text.count("(deleted today by you)"),
+            TEXT_MUTED.name() in text[link_ends:]) == (True, 1, True), (
+        "the note is not part of the link: it stands after it, in gray")
+
+
 def test_a_file_that_is_gone_is_named_without_a_link(block, monkeypatch, tmp_path):
     monkeypatch.setattr(config, "OUTPUT_PLACES", places_in(tmp_path))
     block.show_row(_row(output_files=json.dumps(

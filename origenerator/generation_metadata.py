@@ -23,6 +23,7 @@ class MetadataItem:
     copy: str | None = None
     reveal: str | None = None
     tooltip: str = ""
+    note: str = ""
 
 
 METADATA_TITLE = "Metadata"
@@ -86,8 +87,8 @@ def file_item(file: dict, label: str = "File", *,
               held: Held | None = None, places: OutputPlaces | None = None) -> MetadataItem:
     filename = file.get("filename") or ""
     full = gallery.output_file_path(file, _places(places))
-    return MetadataItem(label, (f"({held}) " if held else "") + _output_path(file),
-                    copy=filename, reveal=str(full))
+    return MetadataItem(label, _output_path(file), copy=filename, reveal=str(full),
+                        note=f"({held})" if held else "")
 
 
 def created_item(file: dict, fallback: str = "", *,

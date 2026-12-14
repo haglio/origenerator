@@ -2379,7 +2379,8 @@ def test_a_deleted_images_version_says_how_long_it_has_been_in_the_trash(saved_p
 
     files = [text for text in _metadata_texts(tab) if "sdxl_img1.png" in text]
     assert files
-    assert all(text.startswith("(2 days in trash, deleted by you)") for text in files)
+    assert all(text.index("sdxl_img1.png") < text.index("(2 days in trash, deleted by you)")
+               for text in files)
 
 
 def test_showing_a_saved_generation_arms_the_preview_drag(saved_panel, kept, tmp_path):

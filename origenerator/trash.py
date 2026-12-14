@@ -182,12 +182,8 @@ def _spelled_alike(path) -> str:
     return os.path.normcase(os.path.abspath(path))
 
 
-def take_out_of_play(video: Path) -> tuple[Path, Path] | None:
-    try:
-        return video, _while_held(lambda: library_trash.to_the_trash(video))
-    except OSError:
-        logger.warning("Could not send %s to the library's Trash; it stays where it is", video.name, exc_info=True)
-        return None
+def take_out_of_play(video: Path) -> tuple[Path, Path]:
+    return video, _while_held(lambda: library_trash.to_the_trash(video))
 
 
 _OUT_OF_PLAY = "out_of_play"

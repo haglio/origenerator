@@ -170,8 +170,13 @@ class GalleryEdits:
                 + [video for copies in in_play for video in copies],
                 the_item_stays=the_item_stays)
         batches = list(zip(rows, self._trash.store_each(by_row), strict=True))
-        for (_row, batch), copies in zip(batches, in_play, strict=True):
-            batch.out_of_play = [taken for video in copies if (taken := take_out_of_play(video)) is not None]
+        try:
+            for (_row, batch), copies in zip(batches, in_play, strict=True):
+                batch.out_of_play.extend(take_out_of_play(video) for video in copies)
+        except OSError:
+            for _row, batch in batches:
+                batch.restore()
+            raise
         if pressed is not None and pressed.already_at is not None and batches:
             batches[0][1].out_of_play.append((pressed.video, pressed.already_at))
         return batches

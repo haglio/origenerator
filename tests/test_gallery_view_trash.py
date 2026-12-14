@@ -256,6 +256,40 @@ class _FailingActions(FakeActions):
         raise OSError("the trash folder is gone")
 
 
+class _CannotMoveTheFile(FakeActions):
+    def delete_rows(self, rows, *, pressed=None):
+        raise OSError("the file cannot move to another drive")
+
+    def trash_file(self, path, already_at=None):
+        raise OSError("the file cannot move to another drive")
+
+
+def _one_image_view(qtbot):
+    db = Database(":memory:")
+    db.insert_generation(NewGeneration(
+        prompt_id="i1", workflow_name="sdxl_t2i", workflow_version="v002",
+        params_json="{}", workflow_json="{}"))
+    db.update_generation("i1", status="completed", output_files=json.dumps(
+        [{"filename": "sdxl_t2i_i1.png", "subfolder": ""}]))
+    view = GalleryView(db, actions=_CannotMoveTheFile())
+    qtbot.addWidget(view)
+    return view
+
+
+@pytest.mark.parametrize("press", [
+    pytest.param(lambda view: view.trash_generation("i1"), id="from a slideshow"),
+    pytest.param(lambda view: view.trash_file("sdxl_t2i_i1.png"), id="from Fun Time"),
+])
+def test_a_trash_that_cannot_move_the_file_says_why(qtbot, alerts_answered_by, press):
+    view = _one_image_view(qtbot)
+    said = _warnings_shown(alerts_answered_by)
+
+    press(view)
+
+    assert said == [("Delete failed",
+                     "Could not delete the selected item(s):\n\nthe file cannot move to another drive")]
+
+
 def _warnings_shown(answered_by):
     said = []
     answered_by(lambda title, text, **_how: said.append((title, text)))

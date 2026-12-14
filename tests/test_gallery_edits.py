@@ -888,20 +888,6 @@ def test_a_file_outside_the_library_stays_where_it_is(tmp_path):
     assert elsewhere.read_bytes() == b"site video"
 
 
-def test_a_video_another_program_holds_open_stays_where_it_is_and_still_leaves_the_gallery(tmp_path, monkeypatch):
-    actions, db, video, _waits_at = _site_video_actions(tmp_path)
-
-    def held_open(*_args, **_kwargs):
-        raise PermissionError("in use")
-
-    monkeypatch.setattr(trash_mod.library_trash, "to_the_trash", held_open)
-
-    actions.delete_rows([db.get_generation("v1")])
-
-    assert video.read_bytes() == b"site video"
-    assert db.get_generation("v1") is None
-
-
 def test_a_video_sent_to_trash_by_its_file_sends_its_whole_gallery_entry_there(tmp_path):
     actions, db, video, waits_at = _site_video_actions(tmp_path)
 

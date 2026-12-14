@@ -1956,17 +1956,21 @@ class GalleryView(QWidget):
 
     def trash_generation(self, prompt_id: str):
         row = self._db.get_generation(prompt_id)
-        if row is not None and self._edits.trash(row):
+        if row is not None and self._trashed_or_said_why(lambda: self._edits.trash(row), prompt_id):
             self._re_aim_every_button()
 
     def trash_file(self, path: str, already_at: str | None = None):
-        try:
-            self._edits.trash_file(path, already_at)
+        if self._trashed_or_said_why(lambda: self._edits.trash_file(path, already_at) or True, path):
+            self.refresh_off_the_window_thread(self._re_aim_every_button)
 
-        except OSError:
-            logger.exception("Could not send %s to Trash", path)
-            return
-        self.refresh_off_the_window_thread(self._re_aim_every_button)
+    def _trashed_or_said_why(self, trashing: Callable[[], bool], what: str) -> bool:
+        try:
+            return trashing()
+        except OSError as refused:
+            logger.exception("Could not send %s to Trash", what)
+            alert.error("Delete failed", f"Could not delete the selected item(s):\n\n{refused}",
+                        a_session_can_work_on=True)
+            return False
 
     def _reroll_item_seed(self, prompt_id: str, which: str):
         if self._client is None:

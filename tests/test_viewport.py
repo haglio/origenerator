@@ -1725,7 +1725,7 @@ class _ASlideshow:
         self.playhead.heard({"position_ms": str(position_ms), "read_at": "100.0",
                              "paused": str(int(paused)), "speed": "1.0"})
 
-    def scrub_to(self, ms: int) -> None:
+    def scrub_to_ms(self, ms: int) -> None:
         self.scrubs.append(ms)
 
     def scrub_done(self) -> None:
@@ -1842,7 +1842,7 @@ class _GenauWithAFlick:
     def showing(self) -> FlickShowing:
         return FlickShowing("C:/flicks/flick one.mp4", self.frame, 8, 4.0, False)
 
-    def scrub_to(self, ms: int) -> None:
+    def scrub_to_ms(self, ms: int) -> None:
         self.scrubs.append(ms)
 
     def scrub_done(self) -> None:

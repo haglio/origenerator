@@ -41,7 +41,7 @@ class GenauOnScreen:
         self._shown = shown
         return shown
 
-    def scrub_to(self, ms: int) -> None:
+    def scrub_to_ms(self, ms: int) -> None:
         if self._shown is None:
             return
         self._scrubbed_to = ms

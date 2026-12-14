@@ -128,13 +128,13 @@ class StepWithTheSlideshows(QObject):
         self._held = True
         self._scrubbing = self._found()
 
-    def scrub_to(self, ms: int) -> None:
+    def scrub_to_ms(self, ms: int) -> None:
         if self._frames.in_step:
-            self._frames.scrub_to(ms)
+            self._frames.scrub_to_ms(ms)
         else:
             self._player.setPosition(ms)
         if self._scrubbing is not None:
-            self._scrubbing.scrub_to(ms)
+            self._scrubbing.scrub_to_ms(ms)
 
     def let_go(self) -> None:
         self._held = False

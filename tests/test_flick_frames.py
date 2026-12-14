@@ -121,7 +121,7 @@ def test_a_drag_draws_the_moment_under_the_pointer_until_it_is_let_go(qapp):
     built, genau = _Built(qapp), _Genau(frame=1)
     built.frames.follow(genau)
 
-    built.frames.scrub_to(1_500)
+    built.frames.scrub_to_ms(1_500)
     built.frames.draw_what_genau_shows()
     while_held = list(built.drawn)
     genau.shows(7)
@@ -135,6 +135,6 @@ def test_a_drag_to_the_end_draws_the_last_frame(qapp):
     built = _Built(qapp)
     built.frames.follow(_Genau())
 
-    built.frames.scrub_to(2_000)
+    built.frames.scrub_to_ms(2_000)
 
     assert built.drawn[-1] == 7

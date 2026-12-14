@@ -22,7 +22,7 @@ class FunestraPlayhead:
         if self._paused_before_the_scrub is None and said_at >= self._knows_of_the_scrub_from:
             self._said, self._said_at = said, said_at
 
-    def scrub_to(self, ms: int) -> None:
+    def scrub_to_ms(self, ms: int) -> None:
         if self._paused_before_the_scrub is None:
             self._paused_before_the_scrub = self._said.paused
         self._say(position_ms=ms, paused=True)

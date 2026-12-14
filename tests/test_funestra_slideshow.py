@@ -3392,7 +3392,7 @@ def test_a_slideshows_playhead_is_where_its_funestra_said_and_counted_on_from_th
 def test_a_scrub_of_the_video_tells_its_funestra_where_and_when_it_is_over(qtbot, tmp_path):
     slideshow = _slideshow_on_a_video(qtbot, tmp_path)
 
-    slideshow.scrub_to(1_500)
+    slideshow.scrub_to_ms(1_500)
     slideshow.scrub_done()
 
     assert _sent(slideshow) == ["SCRUB_TO 1500 a.mp4", "SCRUB_DONE"]
@@ -3403,7 +3403,7 @@ def test_a_scrub_moves_the_playhead_before_the_funestra_has_heard_of_it(qtbot, t
     slideshow = _slideshow_on_a_video(qtbot, tmp_path, Hosting(clock=lambda: now[0]),
                                       position_ms=2_000, read_at=100.0)
 
-    slideshow.scrub_to(4_000)
+    slideshow.scrub_to_ms(4_000)
     held = (slideshow.playhead.position(), slideshow.playhead.paused)
     slideshow.scrub_done()
     now[0] += 0.1
@@ -3418,7 +3418,7 @@ def test_a_while_after_a_scrub_the_playhead_is_where_the_funestra_says_again(qtb
     now = [100.0]
     slideshow = _slideshow_on_a_video(qtbot, tmp_path, Hosting(clock=lambda: now[0]),
                                       position_ms=2_000, read_at=100.0)
-    slideshow.scrub_to(4_000)
+    slideshow.scrub_to_ms(4_000)
     slideshow.scrub_done()
 
     now[0] += 1
@@ -3431,8 +3431,8 @@ def test_a_while_after_a_scrub_the_playhead_is_where_the_funestra_says_again(qtb
 def test_a_paused_video_scrubbed_stays_paused_and_a_second_let_go_changes_nothing(qtbot, tmp_path):
     slideshow = _slideshow_on_a_video(qtbot, tmp_path, paused=True)
 
-    slideshow.scrub_to(1_500)
-    slideshow.scrub_to(1_600)
+    slideshow.scrub_to_ms(1_500)
+    slideshow.scrub_to_ms(1_600)
     slideshow.scrub_done()
     slideshow.scrub_done()
 

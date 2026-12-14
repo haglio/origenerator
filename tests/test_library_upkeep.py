@@ -10,6 +10,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 
 import pytest
+from app_support import library_changes
 from PIL import Image
 
 from origenerator import config, gallery, library_upkeep
@@ -30,7 +31,7 @@ def _kept(tmp_path, db=None, places=None, inbox=None) -> KeptLibrary:
     return KeptLibrary(
         db=db or Database(tmp_path / "t.db"),
         places=places or OutputPlaces.in_one_folder(tmp_path / "output", trash=tmp_path / "trash"),
-        thumb_dir=tmp_path / "thumbs", log_dir=tmp_path / "logs", inbox=inbox)
+        thumb_dir=tmp_path / "thumbs", log_dir=tmp_path / "logs", inbox=inbox, root=tmp_path / "library")
 
 
 def _pass(run) -> UpkeepPass:
@@ -63,7 +64,8 @@ def test_the_folder_reconcile_runs_last_because_every_backfill_can_move_a_folder
 
 def test_every_pass_written_here_is_one_the_upkeep_runs():
     written = {node.name for node in ast.parse(inspect.getsource(library_upkeep)).body
-               if isinstance(node, ast.FunctionDef) and node.name.startswith("_")} - {"_scrap"}
+               if isinstance(node, ast.FunctionDef) and node.name.startswith("_")} - {
+                   "_scrap", "_every_pass", "_show_the_unmeant_changes"}
 
     assert written == set(_PASS_NAMES)
 
@@ -89,6 +91,20 @@ def test_a_pass_that_fails_is_named_in_the_log_and_never_costs_the_ones_after_it
                           passes=(_pass(fails), _pass(lambda _library: 2)))
 
     assert (changed, caplog.messages) == (2, ["It failed: no output dir"])
+
+
+def test_a_file_in_the_library_the_upkeep_changed_is_reported_when_it_is_done(tmp_path):
+    video = tmp_path / "library/items/originals/videos/2D/portrait/non_AI/full/a_studio/video one.mp4"
+    video.parent.mkdir(parents=True)
+    video.write_bytes(b"made up")
+    os.utime(video, (1_700_000_000, 1_700_000_000))
+    told = []
+
+    keep_up(_kept(tmp_path), app_open=_closed, tell_of_changes=told.append,
+            passes=(_pass(lambda _library: os.utime(video, (1_700_000_060, 1_700_000_060)) or 1),))
+
+    assert told == [library_changes.report(library_upkeep.UPKEEP_JOB, [library_changes.Change(
+        library_changes.DATED_LATER, video.relative_to(tmp_path / "library"))])]
 
 
 def test_the_upkeep_stops_at_the_pass_in_hand_when_origenerator_opens(tmp_path):

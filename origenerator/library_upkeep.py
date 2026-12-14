@@ -6,7 +6,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from app_support import library_changes
+
 from origenerator import (
+    alert,
     config,
     fixes_kept,
     former_actions,
@@ -43,6 +46,7 @@ class KeptLibrary:
     thumb_dir: Path
     log_dir: Path
     inbox: object
+    root: Path
 
 
 @dataclass(frozen=True)
@@ -54,12 +58,26 @@ class UpkeepPass:
 
 def the_library_here(db, inbox) -> KeptLibrary:
     return KeptLibrary(db=db, places=config.OUTPUT_PLACES, thumb_dir=config.THUMB_DIR,
-                       log_dir=config.COMFYUI_LOG_DIR, inbox=inbox)
+                       log_dir=config.COMFYUI_LOG_DIR, inbox=inbox, root=config.LIBRARY_ROOT)
 
 
-def keep_up(library: KeptLibrary, *, app_open: Callable[[], bool], passes=None) -> int:
+UPKEEP_JOB = "Origenerator's work on the library while closed"
+UNMEANT_CHANGES_TITLE = "Origenerator: unexpected library changes"
+
+
+def _show_the_unmeant_changes(message: str) -> None:
+    alert.error(UNMEANT_CHANGES_TITLE, message, a_session_can_work_on=True)
+
+
+def keep_up(library: KeptLibrary, *, app_open: Callable[[], bool], passes=None,
+            tell_of_changes: Callable[[str], None] = _show_the_unmeant_changes) -> int:
+    with library_changes.checked(UPKEEP_JOB, library=library.root, tell=tell_of_changes):
+        return _every_pass(library, app_open, UPKEEP if passes is None else passes)
+
+
+def _every_pass(library: KeptLibrary, app_open: Callable[[], bool], passes) -> int:
     changed = 0
-    for upkeep in UPKEEP if passes is None else passes:
+    for upkeep in passes:
         if app_open():
             logger.info("Origenerator was opened; the rest of the library's upkeep waits until it is closed")
             break

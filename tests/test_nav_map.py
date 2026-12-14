@@ -5,7 +5,9 @@ import json
 import pytest
 
 from origenerator import gallery
+from origenerator.generation_state import GenerationSource
 from origenerator.nav_map import (
+    FiledRows,
     actions_lines,
     beyond_the_row,
     config_family,
@@ -108,7 +110,7 @@ def test_an_images_column_is_the_videos_animated_from_it_each_named_for_its_acti
         ("v1", "alpha"), ("v2", "beta")]
 
 
-def test_two_videos_of_one_action_share_a_row_so_the_column_steps_between_actions():
+def test_an_images_column_has_one_video_per_action_since_a_repeat_differs_only_by_seed():
     image = _image("i1", "a fox", seed=1)
     index = gallery.build_image_config_index([image])
     first = _video("v1", "the fox runs", noise_seed=5, frame="i1.png", action="alpha")
@@ -132,6 +134,51 @@ def test_a_videos_column_is_its_source_image_then_that_images_other_actions():
 
     assert [(row["prompt_id"], label) for row, label in around.actions] == [
         ("i1", "Source image"), ("v3", "beta")]
+    assert _ids(around.seeds) == ["v2"]
+
+
+def test_videos_no_action_was_set_on_are_each_others_seeds_not_rows_of_the_column():
+    image = _image("i1", "a fox", seed=1)
+    index = gallery.build_image_config_index([image])
+    unsorted = [_video(f"v{n}", "the fox runs", noise_seed=n, frame="i1.png") for n in range(3)]
+
+    around = surroundings(unsorted[0], [image, *unsorted], image_index=index)
+
+    assert [(row["prompt_id"], label) for row, label in around.actions] == [("i1", "Source image")]
+    assert _ids(around.seeds) == ["v1", "v2"]
+
+
+def _made_by_another_site(row: dict) -> dict:
+    return {**row, "source": GenerationSource.OUTSIDE}
+
+
+def test_another_sites_video_has_its_source_image_and_that_images_other_videos_in_its_column():
+    image = _made_by_another_site(_image("i1", "a fox", seed=1))
+    index = gallery.build_image_config_index([image])
+    runs, runs_again, sleeps = (
+        _made_by_another_site(_video(f"v{n}", "the fox", noise_seed=n, frame="i1.png", action=action))
+        for n, action in enumerate(("alpha", "alpha", "beta"), start=1))
+    library = [image, runs, runs_again, sleeps]
+    its_record_names = FiledRows(actions=(runs_again, sleeps), seeds=(runs_again,))
+
+    around = surroundings(runs, library, image_index=index, filed=its_record_names)
+
+    assert [(row["prompt_id"], label) for row, label in around.actions] == [
+        ("i1", "Source image"), ("v3", "beta")]
+    assert _ids(around.seeds) == ["v2"]
+    assert _ids(surroundings(image, library, image_index=index).group) == ["v1", "v2", "v3"]
+
+
+def test_a_video_made_here_shares_its_column_with_the_video_its_starting_frame_came_from():
+    frame = {**_image("f1", "a fox", seed=1), "source": GenerationSource.STARTING_FRAME}
+    index = gallery.build_image_config_index([frame])
+    frames_own_video = _made_by_another_site(
+        _video("v1", "the fox", noise_seed=1, frame="f1.png", action="alpha"))
+    made_here = _video("v2", "the fox", noise_seed=2, frame="f1.png", action="beta")
+
+    around = surroundings(made_here, [frame, frames_own_video, made_here], image_index=index)
+
+    assert [(row["prompt_id"], label) for row, label in around.actions] == [("v1", "alpha")]
 
 
 def test_each_generation_names_its_own_row_by_the_action_it_shows():
@@ -199,7 +246,19 @@ def test_a_video_made_from_no_image_the_library_holds_keeps_its_own_folder_as_it
 
     around = surroundings(current, [current, reroll], image_index={})
 
-    assert (_ids(around.seeds), around.actions, around.label) == (["v2"], (), "alpha")
+    assert (_ids(around.seeds), around.label) == (["v2"], "alpha")
+
+
+def test_videos_made_from_one_image_the_library_no_longer_holds_still_share_a_column():
+    runs = _video("v1", "the fox runs", noise_seed=5, frame="gone.png", action="alpha")
+    sleeps = _video("v2", "the fox sleeps", noise_seed=6, frame="gone.png", action="beta")
+    elsewhere = _video("v3", "the fox runs", noise_seed=7, frame="also gone.png", action="alpha")
+    library = [runs, sleeps, elsewhere]
+
+    around = surroundings(runs, library, image_index={})
+
+    assert [(row["prompt_id"], label) for row, label in around.actions] == [("v2", "beta")]
+    assert _sharing_a_key(group_keys(library, image_index={}), "v1") == {"v1", "v2"}
 
 
 def test_an_action_loop_plays_the_image_and_every_video_of_it_twins_included():
@@ -481,3 +540,30 @@ def test_one_call_works_out_once_which_image_each_video_came_from(monkeypatch, q
     assert sorted(asked) == ["v1", "v2"], (
         "every question the map asks would walk the rows again, so one call of each of these "
         "works out once which image each video came from, for all its questions")
+
+
+def test_a_video_with_another_prompt_from_the_same_image_is_down_the_column_never_in_the_row():
+    image = _image("i1", "a fox", seed=1)
+    index = gallery.build_image_config_index([image])
+    current = _video("v1", "the fox runs", noise_seed=5, frame="i1.png", action="alpha")
+    other_prompt = _video("v2", "the fox runs fast", noise_seed=6, frame="i1.png", action="alpha")
+
+    around = surroundings(current, [image, current, other_prompt], image_index=index)
+
+    assert (_ids(around.seeds), [row["prompt_id"] for row, _label in around.actions]) == (
+        [], ["i1", "v2"])
+
+
+def test_a_video_another_sites_record_puts_in_the_row_is_never_also_down_the_column():
+    image = _made_by_another_site(_image("i1", "a fox", seed=1))
+    index = gallery.build_image_config_index([image])
+    current, recorded_seed = (
+        _made_by_another_site(_video(f"v{n}", f"the fox take {n}", noise_seed=n, frame="i1.png"))
+        for n in (1, 2))
+    its_record_names = FiledRows(actions=(recorded_seed,), seeds=(recorded_seed,))
+
+    around = surroundings(current, [image, current, recorded_seed], image_index=index,
+                          filed=its_record_names)
+
+    assert (_ids(around.seeds), [row["prompt_id"] for row, _label in around.actions]) == (
+        ["v2"], ["i1"])

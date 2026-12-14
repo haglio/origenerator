@@ -81,6 +81,10 @@ def source_image_id_in(row: dict, image_index: dict) -> str | None:
     return source_image_id_of(_start_frame_of(row), image_index)
 
 
+def start_frame_name_of(row: dict) -> str | None:
+    return frame_name(_start_frame_of(row)) or None
+
+
 def source_image_id_of(input_image: str | None, image_index: dict) -> str | None:
     entry = image_index.get(frame_name(input_image))
     return (entry.prompt_id or None) if entry is not None else None

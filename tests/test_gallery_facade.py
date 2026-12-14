@@ -54,7 +54,7 @@ PUBLISHED = {
     "settings_folder_key", "settings_signature", "source_image_id_for",
     "source_image_id_in", "source_image_id_of", "source_image_of", "images_named_among", "start_images_among",
     "enhanced_generations", "favorite_folders", "favorite_generations", "leaf_folders",
-    "start_frame_index",
+    "start_frame_index", "start_frame_name_of",
     "cycle_shaped",
     "unreviewed_experiments",
     "video_file_of", "videos_from_source_image", "was_made_from", "was_taken_from", "workflow_output_type",

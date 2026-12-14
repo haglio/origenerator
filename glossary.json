@@ -794,7 +794,7 @@
     },
     {
       "id": "nav_map",
-      "thing": "the map a slideshow's HUD draws around the item on screen: a row per action, a column per seed",
+      "thing": "the map a slideshow's HUD draws around the item on screen: the same settings with other seeds run along its top row, and its first column holds the source image and, under it, a video for each other prompt or action made from that image",
       "screen": null,
       "his_word": "nav map (2026-09-20, 2026-09-21, 2026-09-22)",
       "code_today": [

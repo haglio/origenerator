@@ -50,7 +50,7 @@ from origenerator.gui.slideshow_clip_seconds import SlideshowClipSeconds
 from origenerator.gui.slideshow_wiring import HudFacts, SlideshowActions
 from origenerator.script_on_the_funestra import DriveScripts
 from origenerator.slideshow import LIVE, Slide, SlideshowFilters, in_order
-from tests.funscript_files import script_a_video
+from tests.funscript_files import back_and_forth_actions, script_a_video
 from tests.library_items import item_place
 from tests.marked_words import words
 from tests.motion_doubles import FakeMotion
@@ -3177,8 +3177,8 @@ def test_the_volume_it_was_opened_at_is_no_move_of_his_to_tell_the_gallery(qtbot
 
 
 def _a_scripted_video_with_its_hud_up(qtbot, tmp_path, **how):
-    video = tmp_path / "c.mp4"
-    write_funscript(video.with_suffix(".funscript"), back_and_forth_actions(60.0, hz=0.9))
+    video = item_place(tmp_path, "originals", "c.mp4")
+    script_a_video(video, back_and_forth_actions(60.0, hz=0.9))
     return _view(qtbot, [(str(video), "video")], orientation="portrait", motion=FakeMotion(), **how)
 
 

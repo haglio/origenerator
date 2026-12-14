@@ -6,7 +6,7 @@ from pathlib import Path
 
 from app_support.gallery_rows import made_here
 from app_support.written_file import ReadWhenChanged
-from shared_ui.orientation import orientation_of_size
+from shared_ui.geometry import geometry_of_size
 
 from origenerator import gallery
 from origenerator.config import OUTPUT_PLACES
@@ -118,7 +118,7 @@ def _measuring(path: str) -> ReadWhenChanged[str | None]:
 
 def _geometry_in(path: Path) -> str | None:
     size = image_size(path)
-    return None if size is None else orientation_of_size(*size)
+    return None if size is None else geometry_of_size(*size)
 
 
 def _own_files(row: dict) -> Iterator[Path]:
@@ -140,7 +140,7 @@ def requested_geometry(params: dict) -> str | None:
         width, height = int(params["width"]), int(params["height"])
     except (KeyError, TypeError, ValueError):
         return None
-    return orientation_of_size(width, height)
+    return geometry_of_size(width, height)
 
 
 def filter_rows(rows, geometry: str | None, geometry_of=row_geometry) -> list[dict]:

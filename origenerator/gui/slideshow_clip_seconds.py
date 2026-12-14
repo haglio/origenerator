@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QObject, Signal
-from shared_ui.orientation import ORIENTATIONS as GEOMETRIES
+from shared_ui.geometry import GEOMETRIES
 
 STEP_S = 1
 MIN_S, MAX_S = 1, 60

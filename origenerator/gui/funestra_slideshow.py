@@ -31,8 +31,8 @@ from funestra.inclusion_pair import (
     Included,
     InclusionPair,
     answer_to_a_narrowing,
+    geometry_pair,
     media_pair,
-    orientation_pair,
 )
 from funestra.loop_cycle import ACTION, LOCK, SEED
 from funestra.on_screen_history import OnScreenHistory
@@ -765,7 +765,7 @@ class FunestraSlideshow(QObject):
         if self._actions.geometries_chosen is not None:
             self._actions.geometries_chosen(self, filters)
             self._set.library_moved()
-        return self._include(orientation_pair(""), included, filters)
+        return self._include(geometry_pair(""), included, filters)
 
     def _include(self, pair: InclusionPair, included: Included,
                  filters: SlideshowFilters) -> bool:

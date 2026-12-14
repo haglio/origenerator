@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QGuiApplication
-from shared_ui.orientation import LANDSCAPE, PORTRAIT, orientation_of_size
+from shared_ui.geometry import LANDSCAPE, PORTRAIT, geometry_of_size
 
 from origenerator.gui.on_top import OnTop
 
@@ -23,7 +23,7 @@ def _first_monitor_of_each_geometry() -> dict:
     by_geometry: dict = {}
     for screen in screens():
         area = screen.geometry()
-        by_geometry.setdefault(orientation_of_size(area.width(), area.height()), screen)
+        by_geometry.setdefault(geometry_of_size(area.width(), area.height()), screen)
     return by_geometry
 
 

@@ -12,7 +12,7 @@ from funestra.genau_buttons import FLIP_THE_FLICK, GENAU_VERBS, TRASH_FLICK
 from funestra.genau_controls import FLICK_SECONDS, PAUSE, RESUME
 from funestra.genau_status import GenauStatus, genau_status_from
 from funestra.hud_kinds import HudFacts, HudKind, main_title
-from funestra.inclusion_pair import orientation_pair
+from funestra.inclusion_pair import geometry_pair
 from funestra.main_hud import ModeHud
 from funestra.modes import MainMode
 from funestra.playlist import PlaylistItem
@@ -35,7 +35,7 @@ from origenerator.gui.osr2_controls_state import post_device_action
 GENAU_RESET = "genau_reset"
 _ORDERS = {"latest": True, "shuffle": False}
 _GEOMETRIES = {command.partition("_")[2]: included
-                 for command, included in orientation_pair("").asked.items()}
+                 for command, included in geometry_pair("").asked.items()}
 _COLLECTIONS = ("favorites", "enhanced")
 _SPEED_STEPS = ("speed_up", "speed_down")
 _SPEED = "SPEED"
@@ -121,7 +121,7 @@ class StandaloneGenau:
         elif action in _GEOMETRIES:
             included = _GEOMETRIES[action]
             self._narrow(replace(self.filters, geometries=included),
-                         says=orientation_pair("").flash(included))
+                         says=geometry_pair("").flash(included))
         elif action in _SPEED_STEPS:
             post_device_action(f"robot_hand_{action}", motion=self._sources.motion)
         else:

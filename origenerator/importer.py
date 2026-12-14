@@ -16,7 +16,7 @@ from app_support.comfy_file_refs import TEMP_TAG, split_annotation
 from app_support.gallery_rows import source_of
 from app_support.subprocess_utils import hidden_subprocess_kwargs
 from PIL import Image
-from shared_ui.orientation import orientation_of_size
+from shared_ui.geometry import geometry_of_size
 
 from origenerator.box_breaks import BOX_BREAK
 from origenerator.comfy_graph import (
@@ -625,7 +625,7 @@ def _size_from_its_own_file(fpath: Path, workflow_name: str) -> dict:
         return {}
     width, height = size
     if workflow is None:
-        return {"orientation": orientation_of_size(width, height)}
+        return {"orientation": geometry_of_size(width, height)}
     return {"width": width, "height": height}
 
 

@@ -16,8 +16,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from shared_ui.geometry import geometry_of_size
 from shared_ui.icons import qt_icon
-from shared_ui.orientation import orientation_of_size
 from shared_ui.spacing import BUTTON_ICON, GAP_MEDIUM, GAP_SMALL
 from shared_ui.tick_control import TickControl
 from shared_ui.tooltip_shape import shaped
@@ -243,7 +243,7 @@ class ParamForm(QWidget):
         if size is None:
             self._sections["Size"].set_mark(None, "")
             return
-        geometry = orientation_of_size(*size)
+        geometry = geometry_of_size(*size)
         tip = GEOMETRY_LABELS[geometry]
         if size[0] == size[1]:
             tip = f"Square, so it goes under {tip}"

@@ -72,6 +72,7 @@ from origenerator.gallery.groups import (
     folder_level,
     group_level,
     rows_under,
+    with_rows_back,
 )
 from origenerator.gallery.keys import folder_id
 from origenerator.gallery.labels import (
@@ -315,6 +316,7 @@ __all__ = [
     "videos_from_source_image",
     "was_made_from",
     "was_taken_from",
+    "with_rows_back",
     "workflow_output_type",
     "written_params",
 ]

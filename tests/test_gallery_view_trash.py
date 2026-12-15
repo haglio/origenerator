@@ -53,6 +53,7 @@ from tests.gallery_view_support import (
     _click_off,
     _collection,
     _double_click_slideshow,
+    _enhanceable_db,
     _i2v_video,
     _image,
     _image_workflow,
@@ -1450,6 +1451,57 @@ def test_a_delete_its_undo_and_its_redo_read_the_library_off_the_window_thread(
     land(held)
 
     assert (after_the_delete, after_the_undo, view.listed_prompt_ids()) == ([], ["i1"], [])
+
+
+def test_undoing_a_delete_shows_the_tile_before_the_library_is_read_again(
+        qtbot, tmp_path, monkeypatch):
+    view, _db, _file = _shown_view_with_one_image(qtbot, tmp_path)
+    view._tree.setCurrentItem(view.toc.leaf_by_id["i1"])
+    view._delete_rows(view._db.list_generations())
+    held_off_the_window_thread(view, monkeypatch)
+
+    view._undo()
+
+    assert (view.listed_prompt_ids(), view._gallery_pane.selected_prompt_ids()) == (["i1"], ["i1"])
+
+
+def _view_of_three_images(qtbot, tmp_path):
+    db = _enhanceable_db(tmp_path, count=3)
+    view = GalleryView(db, actions=GalleryEdits(db, places_in(tmp_path), Trash(tmp_path / "trash")))
+    qtbot.addWidget(view)
+    view.refresh()
+    _open_leaf(view)
+    return view, db
+
+
+def test_an_undone_delete_puts_the_tile_back_in_its_place_at_the_press(qtbot, tmp_path, monkeypatch):
+    view, db = _view_of_three_images(qtbot, tmp_path)
+    before = view.listed_prompt_ids()
+    view._delete_rows([db.get_generation("g1")])
+    after_the_delete = view.listed_prompt_ids()
+    held_off_the_window_thread(view, monkeypatch)
+
+    view._undo()
+
+    assert (before, after_the_delete, view.listed_prompt_ids()) == (
+        ["g2", "g1", "g0"], ["g2", "g0"], ["g2", "g1", "g0"])
+
+
+def test_an_undone_delete_opens_the_folder_he_had_left_at_the_press_and_draws_it_once(
+        qtbot, tmp_path, monkeypatch):
+    view, db = _view_of_three_images(qtbot, tmp_path)
+    folder = view.selected_folder_key()
+    view._delete_rows([db.get_generation("g1")])
+    view._tree.setCurrentItem(_collection(view, TRASH_KEY))
+    held_off_the_window_thread(view, monkeypatch)
+    drawn, draw = [], view._gallery_pane.show_thumbnails
+    monkeypatch.setattr(view._gallery_pane, "show_thumbnails",
+                        lambda group: (drawn.append(len(group.rows)), draw(group)))
+
+    view._undo()
+
+    assert (view.selected_folder_key(), view.listed_prompt_ids(), drawn) == (
+        folder, ["g2", "g1", "g0"], [3])
 
 
 def test_redoing_a_delete_takes_the_tile_away_before_its_files_move(qtbot, tmp_path, monkeypatch):

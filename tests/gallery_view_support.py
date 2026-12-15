@@ -151,6 +151,9 @@ class FakeActions:
     def redo_takes_away(self):
         return ()
 
+    def undo_brings_back(self):
+        return ()
+
 
 def _row(prompt_id, workflow_name, params, filename, **extra):
     row = {

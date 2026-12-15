@@ -1950,14 +1950,14 @@ class GalleryView(QWidget):
         left = {} if row is None else gallery.remove_versions(row, filenames)
         if not left:
             return
-        self._show_versions_left({**row, **left})
+        self._show_the_versions_held({**row, **left})
         self._after_painting(lambda: self._delete_versions_behind_the_tab(row, filenames))
 
     def _delete_versions_behind_the_tab(self, row: dict, filenames: list[str]) -> None:
         def as_the_library_has_it():
             updated = self._db.get_generation(row["prompt_id"])
             if updated is not None:
-                self._show_versions_left(updated)
+                self._show_the_versions_held(updated)
 
         try:
             self._edits.delete_versions(row, filenames)
@@ -1968,7 +1968,7 @@ class GalleryView(QWidget):
             return
         self.refresh_off_the_window_thread(as_the_library_has_it)
 
-    def _show_versions_left(self, row: dict) -> None:
+    def _show_the_versions_held(self, row: dict) -> None:
         self.generate_pane.refresh_displayed(row, self.library.reading.image_rows)
         self.slideshows.note_versions_deleted(row)
 
@@ -2573,11 +2573,33 @@ class GalleryView(QWidget):
     def _undo(self):
         if not self._edits.can_undo():
             return
+        returning = self._edits.undo_brings_back()
         focus = self._edits.undo()
-        self._gallery_pane.clear_selection()
+        with self._aiming_the_buttons_once_painted():
+            self._gallery_pane.clear_selection()
+            if focus:
+                self._show_what_came_back(focus, returning)
         if focus:
             self._once_drawn_unless_he_moved(lambda: self.go_to_generation(focus))
         self.refresh_off_the_window_thread(self._re_aim_every_button)
+
+    def _show_what_came_back(self, focus: str, returning: tuple[str, ...]) -> None:
+        back = self._db.get_generations([focus, *returning])
+        if focus not in back:
+            return
+        key = self.library.folder_key_of(back[focus])
+        rows = [row for row in back.values() if self.library.folder_key_of(row) == key]
+        item = self.toc.item_for(key)
+        folder = gallery.with_rows_back(
+            gallery.SettingsGroup(key, "", []) if item is None else item.data(0, _GROUP_ROLE), rows)
+        if item is None:
+            self._gallery_pane.show_thumbnails(folder)
+        else:
+            item.setData(0, _GROUP_ROLE, folder)
+            with self._navigation.off_the_record():
+                self._show_the_folder_again(item)
+        self._gallery_pane.reveal_tile(focus)
+        self._show_the_versions_held(back[focus])
 
     def _redo(self):
         if not self._edits.can_redo():

@@ -24,7 +24,6 @@ JITTER = 1
 
 MIN_SHARE_OF_THE_CUT_AT_ONE_OFFSET = 0.25
 
-_POPCOUNT = np.array([i.bit_count() for i in range(256)], dtype=np.uint8)
 
 def sample_frames(video: Path, fps: float) -> np.ndarray:
     filters = ",".join([f"fps={fps}", *_content_filters(shown_part_of(video))])
@@ -89,7 +88,7 @@ class Alignment:
 
 
 def align(cut: np.ndarray, scene: np.ndarray, *, fps: float) -> Alignment | None:
-    close = _distances(cut, scene) <= TOLERANCE
+    close = alike(cut[:, None], scene[None, :])
     if not close.any():
         return None
     cut_frame, scene_frame = np.nonzero(close)
@@ -107,9 +106,8 @@ def _peak(shift: np.ndarray) -> int:
     return int(window.argmax()) + low
 
 
-def _distances(cut: np.ndarray, scene: np.ndarray) -> np.ndarray:
-    xor = (cut[:, None] ^ scene[None, :]).view(np.uint8).reshape(len(cut), len(scene), 8)
-    return _POPCOUNT[xor].sum(axis=2, dtype=np.uint8)
+def alike(some: np.ndarray, others: np.ndarray) -> np.ndarray:
+    return np.bitwise_count(some ^ others) <= TOLERANCE
 
 
 def cut_from(

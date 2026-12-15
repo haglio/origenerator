@@ -12,6 +12,13 @@ from functools import cache
 from pathlib import Path, PurePosixPath
 
 from app_support import cut_sessions, favorites, library_layout, library_plays, video_ids
+from app_support.gallery_records import (
+    TITLE_KEY,
+    full_video_item_of,
+    params_of,
+    seconds_into_full_video,
+    version_group_of,
+)
 from app_support.mirrored_tree import filed_record
 from app_support.video_names import (
     clip_title,
@@ -21,9 +28,10 @@ from app_support.video_names import (
 )
 
 from origenerator import config, content
-from origenerator.full_videos import SECONDS_INTO_FULL_VIDEO_KEY
+from origenerator.full_videos import link_to_full_video
 from origenerator.gallery.output import item_type_of
 from origenerator.generation_state import GenerationSource, GenerationStatus, made_by_no_model
+from origenerator.item_params import first_video, keep_params, non_ai_videos_in
 from origenerator.media import ItemType, MediaType, media_type_from_filename
 from origenerator.one_at_a_time import WAIT_S
 from origenerator.output_files import library_paths_in
@@ -40,8 +48,6 @@ from origenerator.scene_versions import group_the_versions
 from origenerator.thumbnail import generate_animated_thumbnail, generate_thumbnail
 from origenerator.workflows.non_ai import (
     FOLDER_KEY,
-    TITLE_KEY,
-    VERSION_GROUP_KEY,
     VIDEO_ID_KEY,
     NonAiWorkflow,
     folder_named,
@@ -259,38 +265,27 @@ def _take_up(db, row: dict, record: dict, cut_from: str | None) -> bool:
 
 
 def _take_up_the_link(db, row: dict, record: dict, cut_from: str) -> bool:
-    if row.get("trimmed_from") not in (None, "", cut_from):
+    if full_video_item_of(row) not in (None, cut_from):
         return False
-    newly_linked = not row.get("trimmed_from")
-    if newly_linked:
-        db.set_cut_from(row["prompt_id"], cut_from)
-    params = json.loads(row["params_json"])
-    offset = (record.get("clip") or {}).get("scene_offset")
-    start_unknown = SECONDS_INTO_FULL_VIDEO_KEY not in params and isinstance(offset, (int, float))
-    if start_unknown:
-        row["params_json"] = json.dumps({**params, SECONDS_INTO_FULL_VIDEO_KEY: offset})
-        db.set_params_json(row["prompt_id"], row["params_json"])
-    return newly_linked or start_unknown
+    offset = seconds_into_full_video(row)
+    if offset is None and isinstance(recorded := (record.get("clip") or {}).get("scene_offset"), (int, float)):
+        offset = recorded
+    return link_to_full_video(db, row, cut_from, offset)
 
 
 def name_the_videos(db, places: NonAiPlaces) -> int:
-    rows = [row for row in db.list_generations()
-            if made_by_no_model(row) and library_paths_in(row["output_files"])]
-    first_video = {row["prompt_id"]: Path(min(library_paths_in(row["output_files"]))) for row in rows}
-    cuts_name = {row["prompt_id"]: clip_title(places.record_of(first_video[row["prompt_id"]])) for row in rows}
-    group_of = {row["prompt_id"]: json.loads(row["params_json"]).get(VERSION_GROUP_KEY) or "" for row in rows}
+    rows = non_ai_videos_in(db)
+    cuts_name = {row["prompt_id"]: clip_title(places.record_of(first_video(row))) for row in rows}
+    group_of = {row["prompt_id"]: version_group_of(row) or "" for row in rows}
     named_by_a_cut = {group_of[full]: cuts_name[row["prompt_id"]] for row in rows
-                       if (full := row.get("trimmed_from")) in group_of and cuts_name[row["prompt_id"]]
+                       if (full := full_video_item_of(row)) in group_of and cuts_name[row["prompt_id"]]
                        and group_of[full]}
     renamed = 0
     for row in rows:
         group = group_of[row["prompt_id"]]
         name = (cuts_name[row["prompt_id"]] or named_by_a_cut.get(group) or group
-                or first_video[row["prompt_id"]].stem)
-        params = json.loads(row["params_json"])
-        if params.get(TITLE_KEY) != name:
-            db.set_params_json(row["prompt_id"], json.dumps({**params, TITLE_KEY: name}))
-            renamed += 1
+                or first_video(row).stem)
+        renamed += keep_params(db, row, {TITLE_KEY: name})
     return renamed
 
 
@@ -298,15 +293,10 @@ FAVORITE_TAKEN_UP_KEY = "favorite_taken_up"
 
 
 def _take_up_its_id_and_favorite(db, row: dict, record: dict) -> bool:
-    params = json.loads(row["params_json"])
     given = video_ids.recorded_id(record)
-    new_favorite = favorites.is_favorite(record) and not params.get(FAVORITE_TAKEN_UP_KEY)
-    recorded = {**params, **({VIDEO_ID_KEY: given} if given is not None else {}),
-                **({FAVORITE_TAKEN_UP_KEY: True} if new_favorite else {})}
-    changed = recorded != params
-    if changed:
-        row["params_json"] = json.dumps(recorded)
-        db.set_params_json(row["prompt_id"], row["params_json"])
+    new_favorite = favorites.is_favorite(record) and not params_of(row).get(FAVORITE_TAKEN_UP_KEY)
+    changed = keep_params(db, row, {**({VIDEO_ID_KEY: given} if given is not None else {}),
+                                    **({FAVORITE_TAKEN_UP_KEY: True} if new_favorite else {})})
     if new_favorite:
         db.set_generation_favorite(row["prompt_id"], True)
     return changed

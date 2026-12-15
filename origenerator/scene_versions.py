@@ -1,17 +1,20 @@
 from __future__ import annotations
 
-import json
 from collections import defaultdict
 from collections.abc import Callable
 from itertools import combinations
 from pathlib import Path
 
+from app_support.gallery_records import (
+    VERSION_GROUP_KEY,
+    full_video_item_of,
+    params_of,
+    version_group_of,
+)
 from app_support.video_names import SEPARATORS, strip_processing_suffixes
 
 from origenerator import same_footage
-from origenerator.generation_state import made_by_no_model
-from origenerator.output_files import library_paths_in
-from origenerator.workflows.non_ai import VERSION_GROUP_KEY
+from origenerator.item_params import first_video, keep_params, non_ai_videos_in
 
 _HAND_ADDED_VERSION_WORDS = frozenset({"trimmed"})
 FOOTAGE_KEY = "footage"
@@ -31,7 +34,7 @@ def join_versions_by_footage(db, *, fingerprint: Fingerprint = same_footage.fing
     for rows in _videos_by_folder(db).values():
         families: dict[str, list[dict]] = defaultdict(list)
         for row in rows:
-            if row.get("trimmed_from") is None and (group := _group_kept_by(row)) is not None:
+            if full_video_item_of(row) is None and (group := version_group_of(row)) is not None:
                 families[group].append(row)
         lengths = {group: _running_time(rows_of_the_group) for group, rows_of_the_group in families.items()}
         pairs = [(a, b) for a, b in combinations(sorted(families), 2)
@@ -45,16 +48,15 @@ def join_versions_by_footage(db, *, fingerprint: Fingerprint = same_footage.fing
         for group, rows_of_the_group in families.items():
             if merged[group] != group:
                 for row in rows_of_the_group:
-                    _keep_params(db, row, {VERSION_GROUP_KEY: merged[group]})
+                    keep_params(db, row, {VERSION_GROUP_KEY: merged[group]})
                     joined += 1
     return joined
 
 
 def _videos_by_folder(db) -> dict[str, list[dict]]:
     in_a_folder: dict[str, list[dict]] = defaultdict(list)
-    for row in db.list_generations():
-        if made_by_no_model(row) and library_paths_in(row["output_files"]):
-            in_a_folder[row["workflow_name"]].append(row)
+    for row in non_ai_videos_in(db):
+        in_a_folder[row["workflow_name"]].append(row)
     return in_a_folder
 
 
@@ -66,9 +68,9 @@ class _Allowance:
         if self._left <= 0:
             return None
         self._left -= 1
-        measured = self._fingerprint(_first_video(row), seconds)
+        measured = self._fingerprint(first_video(row), seconds)
         if measured is not None:
-            _keep_params(self._db, row, {FOOTAGE_KEY: measured})
+            keep_params(self._db, row, {FOOTAGE_KEY: measured})
         return measured
 
 
@@ -78,40 +80,26 @@ def _running_time(rows_of_the_group: list[dict]) -> float | None:
 
 def _family_fingerprint(rows_of_the_group: list[dict], seconds: float, measure: _Allowance) -> list[str] | None:
     kept = next((footage for row in rows_of_the_group
-                 if isinstance(footage := json.loads(row["params_json"]).get(FOOTAGE_KEY), list)), None)
+                 if isinstance(footage := params_of(row).get(FOOTAGE_KEY), list)), None)
     if kept is not None:
         return kept
-    return measure(min(rows_of_the_group, key=_first_video), seconds)
-
-
-def _first_video(row: dict) -> Path:
-    return Path(min(library_paths_in(row["output_files"])))
-
-
-def _keep_params(db, row: dict, changes: dict) -> None:
-    params = {**json.loads(row["params_json"]), **changes}
-    row["params_json"] = json.dumps(params)
-    db.set_params_json(row["prompt_id"], row["params_json"])
+    return measure(min(rows_of_the_group, key=first_video), seconds)
 
 
 def _group_one_folder(db, rows: list[dict]) -> int:
-    stem_of = {row["prompt_id"]: _first_video(row).stem for row in rows}
+    stem_of = {row["prompt_id"]: first_video(row).stem for row in rows}
     families = name_families(list(stem_of.values()))
     rows_of_the_group: dict[str, list[dict]] = defaultdict(list)
     for row in rows:
         rows_of_the_group[families[stem_of[row["prompt_id"]]]].append(row)
     grouped = 0
     for family, family_rows in rows_of_the_group.items():
-        kept = next((group for row in family_rows if (group := _group_kept_by(row))), family)
+        kept = next((group for row in family_rows if (group := version_group_of(row))), family)
         for row in family_rows:
-            if _group_kept_by(row) is None:
-                _keep_params(db, row, {VERSION_GROUP_KEY: kept})
+            if version_group_of(row) is None:
+                keep_params(db, row, {VERSION_GROUP_KEY: kept})
                 grouped += 1
     return grouped
-
-
-def _group_kept_by(row: dict) -> str | None:
-    return json.loads(row["params_json"]).get(VERSION_GROUP_KEY) or None
 
 
 def name_tokens(stem: str) -> tuple[str, ...]:

@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from functools import lru_cache
 
+from app_support.gallery_rows import file_entries
+
 READINGS_KEPT = 20_000
 
 
@@ -26,9 +28,5 @@ def _lists_a_file(output_files: str | None) -> bool:
 
 
 def library_paths_in(output_files: str | None) -> set[str]:
-    try:
-        files = json.loads(output_files or "[]")
-    except (ValueError, TypeError):
-        return set()
-    return {file["library_path"] for file in files
-            if isinstance(file, dict) and file.get("library_path")} if isinstance(files, list) else set()
+    return {file["library_path"] for file in file_entries({"output_files": output_files})
+            if file.get("library_path")}

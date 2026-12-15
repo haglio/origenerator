@@ -135,3 +135,31 @@ def test_what_waits_on_a_redraw_still_runs_when_the_drawing_fails():
         library.land_the_next_read()
 
     assert after == [False]
+
+
+class _Wait:
+    def __init__(self, what):
+        self.what = what
+        self.shown_after: list[int] | None = None
+
+
+def test_a_press_that_asks_for_a_redraw_waits_until_it_is_drawn():
+    library = _Library()
+    waits = []
+
+    def waiting_for(what):
+        wait = _Wait(what)
+        wait.shown = lambda: setattr(wait, "shown_after", list(library.drawn))
+        waits.append(wait)
+        return wait
+
+    redraws = LibraryRedraws(version=lambda: library.version, read=library.read,
+                             draw=library.draw, drawn_version=lambda: library.drawn_version,
+                             off_thread=library.off_thread, waiting_for=waiting_for)
+    redraws.ask()
+    assert waits[0].what == "the gallery's redraw"
+    assert waits[0].shown_after is None
+
+    library.land_the_next_read()
+
+    assert waits[0].shown_after == [1]

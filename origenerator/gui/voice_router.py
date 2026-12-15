@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from enum import Enum
 from typing import Protocol
 
 from funestra.main_hud import OSR2_RETRACTED
@@ -13,6 +14,7 @@ from funestra.said_to_either_app import said_in
 from funestra.said_to_the_osr2 import WHILE_THE_ROBOT_HAND_IS_NOT_DRIVING
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
+from shared_ui import press_timing
 from shared_ui.message_shape import (
     ERROR,
     INFO,
@@ -132,6 +134,11 @@ def _command_in(matched):
     if isinstance(matched, SlideshowControl) and matched.command is SlideshowCommand.START:
         return AppCommand.PLAY
     return matched.command if isinstance(matched, SurfaceCommand) else matched
+
+
+def _spoken_name(matched) -> str:
+    command = _command_in(matched)
+    return command.name if isinstance(command, Enum) else type(matched).__name__
 
 
 class VoiceRouter(QObject):
@@ -279,6 +286,7 @@ class VoiceRouter(QObject):
         return True
 
     def on_command(self, matched, said_at: float | None = None) -> None:
+        press_timing.pressed(f"the spoken command {_spoken_name(matched)}")
         with answering_his_command():
             self._answer(matched, said_at)
 

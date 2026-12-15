@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from shared_ui import press_timing
+
 AfterTheDraw = Callable[[bool], None]
 
 
@@ -27,8 +29,10 @@ class _Asked:
 
 class LibraryRedraws:
     def __init__(self, *, version: Callable[[], object], read, draw,
-                 drawn_version: Callable[[], int], off_thread) -> None:
+                 drawn_version: Callable[[], int], off_thread,
+                 waiting_for=press_timing.waiting_for) -> None:
         self._version = version
+        self._waiting_for = waiting_for
         self._drawn_version = drawn_version
         self._read = read
         self._draw = draw
@@ -37,6 +41,7 @@ class LibraryRedraws:
         self._next: _Asked | None = None
 
     def ask(self, then: AfterTheDraw | None = None, *, even_unmoved: bool = True) -> None:
+        then = _shown_then(self._waiting_for("the gallery's redraw"), then)
         version = self._version()
         if self._reading is None:
             asked = _Asked(version)
@@ -69,3 +74,11 @@ class LibraryRedraws:
             for then in asked.after:
                 if then is not None:
                     then(drew)
+
+
+def _shown_then(wait, then: AfterTheDraw | None) -> AfterTheDraw:
+    def after(drew: bool) -> None:
+        wait.shown()
+        if then is not None:
+            then(drew)
+    return after

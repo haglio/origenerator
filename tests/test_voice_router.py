@@ -1425,3 +1425,14 @@ def test_a_command_passed_on_during_omnipause_is_ignored_by_its_action_setter_to
     voice.run_spoken_command("al fa", said_at=6.0)
 
     assert slideshows.said[-1] == "ignored during OmniPause: Alpha"
+
+
+def test_a_spoken_command_is_timed_by_its_name_like_a_press(router, monkeypatch):
+    pressed = []
+    monkeypatch.setattr(module.press_timing, "pressed", pressed.append)
+    voice, _host, _slideshows = router()
+
+    voice.on_command(AppCommand.PAUSE)
+    voice.on_command(GoToCollection(ALL_ITEMS_KEY))
+
+    assert pressed == ["the spoken command PAUSE", "the spoken command GoToCollection"]

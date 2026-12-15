@@ -626,6 +626,23 @@ the images one after another off the window's thread.
   it today (the options' `renamed_qualities`, per model's sizes), kept in
   its record under its old name until another is picked.
 
+- A site's video is filed by its site actions, and its tab picks them. The
+  site's video page takes up to two actions, a list to each model, kept in
+  the site's entry as `actions` beside `video_options` and
+  `video_from_image_options` (read off the site's page) with
+  `renamed_actions` for one the site has respelled. A video's record keeps
+  them in its `action`, joined by ", ", and nowhere else. Every place that
+  files or names a site's item reads its record through
+  `gallery.recorded_as_filed`: the model under the name the site gives it
+  today, and the site actions in alphabetical order as `site_action_1` and
+  `site_action_2` (`sites.SITE_ACTIONS`), which are a video's LoRA keys, so
+  the folders under a model are the combinations of site actions, "(no site
+  action)" for none (his ask, 2026-12-14). The tab's two rows, Site action 1
+  and Site action 2, follow the Model, and an action the site no longer
+  lists stays shown on an older video. Fun Time's fill script presses them
+  in the page's Actions panel and lets go of any the panel was left on; it
+  submits nothing when the panel has no action of that name.
+
 ## The gallery holds the videos no model made, where they are kept
 
 Origenerator's gallery is to hold every Haglio video and image, the ones no

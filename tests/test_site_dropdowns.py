@@ -624,3 +624,39 @@ def test_a_quality_that_says_no_size_ends_with_what_it_costs(qtbot, monkeypatch,
 
     assert _offered(form, "quality") == ["Rough", "Fine, 55 tokens"]
     assert form.get_values()["quality"] == "Big"
+
+
+def test_a_videos_site_action_rows_list_what_its_model_offers(video_form):
+    video_form.set_values({**A_GRAND_VIDEO, "site_action_1": "Bow"})
+
+    assert _offered(video_form, "site_action_1") == ["None", "Spin", "Bow"]
+    assert _offered(video_form, "site_action_2") == ["None", "Spin", "Bow"]
+    values = video_form.get_values()
+    assert (values["site_action_1"], values["site_action_2"]) == ("Bow", "")
+
+
+def test_picking_a_model_drops_a_site_action_it_does_not_offer(video_form):
+    video_form.set_values({**A_GRAND_VIDEO, "site_action_1": "Bow", "site_action_2": "Spin"})
+
+    _pick(video_form, "model", "Swift")
+
+    values = video_form.get_values()
+    assert (values["site_action_1"], values["site_action_2"]) == ("", "Spin")
+    assert _offered(video_form, "site_action_1") == ["None", "Jump", "Spin"]
+
+
+def test_a_site_action_the_site_no_longer_lists_stays_shown_on_an_older_video(video_form):
+    video_form.set_values({**A_GRAND_VIDEO, "site_action_1": "Curtsy"})
+
+    assert _offered(video_form, "site_action_1") == ["None", "Spin", "Bow", "Curtsy"]
+    assert _shown(video_form, "site_action_1") == ["Curtsy"]
+
+
+def test_a_videos_site_actions_key_its_folder_the_same_in_either_order(monkeypatch, tmp_path):
+    write_a_site_that_makes_videos(monkeypatch, tmp_path)
+    name = OutsideWorkflow("a-site", MediaType.VIDEO, VideoKind.TEXT_TO_VIDEO).name
+
+    one_way = settings_signature(name, json.dumps({**A_GRAND_VIDEO, "site_action_1": "Spin", "site_action_2": "Bow"}))
+    the_other = settings_signature(name, json.dumps({**A_GRAND_VIDEO, "site_action_1": "Bow", "site_action_2": "Spin"}))
+
+    assert one_way == the_other

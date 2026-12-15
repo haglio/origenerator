@@ -236,6 +236,7 @@ class WorkflowTemplate(ABC):
     lora_keys: tuple[str, ...] = ()
     text_reader: str | None = None
     loras_keyed_only_when_named: tuple[str, ...] = ()
+    said_with_no_lora = "(no LoRA)"
     keyed_only_when_on: tuple[str, ...] = ()
     keyed_with_its_switch: Mapping[str, tuple[str, ...]] = MappingProxyType({})
     extra_enhance_keys: tuple[str, ...] = ()
@@ -304,6 +305,12 @@ class WorkflowTemplate(ABC):
 
     def kept_apart_by(self, _params: dict) -> dict:
         return {}
+
+    def as_filed(self, params: dict) -> dict:
+        return params
+
+    def filed_by(self, recorded: str | None, _site_action: str | None) -> str | None:
+        return recorded
 
     def what_only_its_file_says(self, _row: dict) -> dict:
         return {}

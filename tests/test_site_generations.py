@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from urllib.parse import unquote
 
 import pytest
 from app_support import haglio_settings
@@ -20,6 +21,7 @@ from origenerator.gui.site_generations import (
 )
 from origenerator.media import MediaType
 from origenerator.output_places import OutputFolders
+from origenerator.search import model_lora_heading
 from origenerator.site_generation import (
     CHROME_FAILED,
     NEVER_ANSWERED,
@@ -243,6 +245,24 @@ def test_a_video_asked_of_a_site_is_asked_on_its_video_page_and_filed_as_a_video
     assert site.asked[0].startswith("https://example.com/video#ft=")
     assert heard["finished"] == [(KEY, prompt_id, prompt_id)]
     assert db.get_generation(prompt_id)["output_files"].count(".mp4") == 1
+
+
+def test_a_video_asked_for_with_site_actions_asks_the_site_for_them_and_lands_filed_by_them(
+        making, tmp_path):
+    site = FakeSite(Made("https://example.com/a.mp4"))
+    sent = write_mp4(tmp_path / "sent.mp4").read_bytes()
+    generations, db, later, _heard = making(site, lambda address: sent)
+    its_videos = workflow_named(outside_workflow("madeup", MediaType.VIDEO, VideoKind.TEXT_TO_VIDEO))
+
+    (prompt_id,) = generations.start_batch(
+        KEY, its_videos, [{**ASKED, "site_action_1": "Spin", "site_action_2": "Bow"}])
+    later.run_one()
+
+    made = db.get_generation(prompt_id)
+    asked = json.loads(unquote(site.asked[0].split("#ft=", 1)[1]))
+    assert ["Action", "Bow, Spin"] in asked["settings"]
+    assert (made["status"], made["action"]) == (GenerationStatus.COMPLETED, "Bow, Spin")
+    assert model_lora_heading(made).endswith("Bow / Spin")
 
 
 def test_a_video_a_site_did_not_make_is_called_a_video():

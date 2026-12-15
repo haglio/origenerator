@@ -534,14 +534,15 @@ def _made_from_words(prompt: str, seed: str, action: str = "Wave") -> dict:
     return {"video": {"prompt": prompt, "seed": seed, "action": action, "model": "Video Model"}}
 
 
-def test_videos_made_from_words_that_differ_only_by_seed_or_action_share_a_folder(tmp_path):
+def test_videos_made_from_words_that_differ_only_by_seed_share_a_folder_and_another_site_action_has_its_own(
+        tmp_path):
     db = _brought_in_with_records(tmp_path, {
         "c1_topaz.mp4": _made_from_words("a slow walk on the shore", "11"),
         "c2_topaz.mp4": _made_from_words("a slow walk on the shore", "12"),
         "c3_topaz.mp4": _made_from_words("a slow walk on the shore", "13", action="Bow"),
         "c4_topaz.mp4": _made_from_words("a run in the rain", "14")})
 
-    assert _leaves(db, "Videos") == [["c1_topaz.mp4", "c2_topaz.mp4", "c3_topaz.mp4"],
+    assert _leaves(db, "Videos") == [["c1_topaz.mp4", "c2_topaz.mp4"], ["c3_topaz.mp4"],
                                      ["c4_topaz.mp4"]]
 
 
@@ -860,13 +861,14 @@ def _outside_video(prompt_id: str, **params) -> dict:
     }
 
 
-def test_a_video_from_another_source_is_filed_under_the_source_its_model_and_its_style():
-    [videos] = build_gallery_tree([_outside_video("v1", model="Model One", style="Style One")])
+def test_a_video_from_another_source_is_filed_under_the_source_its_model_and_its_site_action():
+    [videos] = build_gallery_tree([
+        {**_outside_video("v1", model="Model One", style="Style One"), "action": "Bow"}])
 
     [workflow] = videos.children
     [model] = workflow.children
     [lora] = model.children
-    assert (workflow.label, model.label, lora.label) == ("a-site", "Model One", "Style One")
+    assert (workflow.label, model.label, lora.label) == ("a-site", "Model One", "Bow")
 
 
 def test_a_source_named_like_one_of_this_apps_workflows_is_still_a_folder_of_its_own():

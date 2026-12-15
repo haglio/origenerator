@@ -48,6 +48,7 @@ PUBLISHED = {
     "produced_output", "prompts_differ_from", "rebuildable_source_image",
     "rebuildable_source_image_id_in",
     "recent_generations", "recently_worked_folders", "recognized_spelling",
+    "recorded_as_filed",
     "remove_versions", "rerollable", "resolve_preview",
     "row_output_files", "rows_awaiting_enhancement", "rows_in_settings",
     "rows_under", "same_enhancement", "section_headings", "selection_group",

@@ -11,13 +11,16 @@ from origenerator.sites import (
     LANDSCAPE,
     NAMED_AS_TODAY,
     PORTRAIT,
+    SITE_ACTIONS,
     SQUARE,
     SiteOptions,
     geometry_of,
     size_of,
 )
+from origenerator.workflows.model_files import NO_LORA
 
 MODEL, STYLE, QUALITY, CREATIVITY = "model", "style", "quality", "creativity"
+NO_SITE_ACTION = ""
 WIDTH_ROW, HEIGHT_ROW = "resolution", "aspect_ratio"
 _GEOMETRY_WORDS = {PORTRAIT: "Portrait", SQUARE: "Square", LANDSCAPE: "Landscape"}
 
@@ -112,6 +115,7 @@ class SiteDropdowns:
         self._width, self._height = dropdowns[WIDTH_ROW], dropdowns[HEIGHT_ROW]
         self._duration = dropdowns.get(DURATION)
         self._creativity = dropdowns.get(CREATIVITY)
+        self._site_actions = {key: dropdowns[key] for key in SITE_ACTIONS if key in dropdowns}
         self._named_as_today, self._in_sight = True, False
         self._recorded_model, self._recorded_as_named_today, self._recorded_quality = "", True, ""
         show_row(CREATIVITY, bool(options.creativities))
@@ -185,9 +189,23 @@ class SiteDropdowns:
             _offer_holding(self._style, styles, self._style.currentData() or "")
         self._offer_qualities(model)
         self._offer_durations(model)
+        self._offer_site_actions(model)
         self._offer_sizes(self._width.currentData() or "", self._height.currentData() or "")
         self._show_geometry()
         self._ask_for_prices()
+
+    def _offer_site_actions(self, model: str) -> None:
+        offered = (NO_SITE_ACTION, *self._options.actions_under(model))
+        for key, dropdown in self._site_actions.items():
+            held = dropdown.currentData() or NO_SITE_ACTION
+            self._show_row(key, len(offered) > 1 or held != NO_SITE_ACTION)
+            _offer_holding(dropdown, offered, held, shown_as=lambda each: each or NO_LORA)
+
+    def _drop_site_actions_not_under(self, model: str) -> None:
+        offered = (NO_SITE_ACTION, *self._options.actions_under(model))
+        for dropdown in self._site_actions.values():
+            if (dropdown.currentData() or NO_SITE_ACTION) not in offered:
+                _offer(dropdown, [(each or NO_LORA, each) for each in offered], 0)
 
     def _offer_qualities(self, model: str) -> None:
         held = self._quality.currentData() or ""
@@ -264,6 +282,7 @@ class SiteDropdowns:
         if self._duration is not None and (
                 self._duration.currentText() not in self._options.durations_under(model)):
             self._duration.setCurrentIndex(-1)
+        self._drop_site_actions_not_under(model)
         allowed = self._options.sizes_under(model, self._quality.currentData() or "")
         if allowed:
             geometry = self._height.currentData() or ""

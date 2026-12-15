@@ -80,3 +80,16 @@ def test_a_sites_video_from_an_image_has_the_start_image_row_every_video_from_an
 
     assert from_an_image.input_params == (("input_image", "Start image"),)
     assert from_a_prompt.input_params == ()
+
+
+def test_a_videos_site_actions_are_read_from_its_record_one_to_a_row():
+    assert FROM_TEXT.what_only_its_file_says({"action": "Spin, Jump"}) == {
+        "site_action_1": "Jump", "site_action_2": "Spin"}
+
+
+def test_a_video_no_site_action_made_stays_in_the_folder_it_had():
+    assert not {"site_action_1", "site_action_2"} & canonical_settings(FROM_TEXT.name, RECORDED).keys()
+
+
+def test_a_site_action_the_site_has_renamed_reads_as_its_name_today():
+    assert FROM_TEXT.what_only_its_file_says({"action": "Leap"}) == {"site_action_1": "Jump"}

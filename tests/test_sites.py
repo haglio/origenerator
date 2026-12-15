@@ -196,3 +196,16 @@ def test_a_video_from_an_image_is_asked_for_on_the_page_that_starts_from_the_ima
 
 def test_an_image_whose_address_does_not_name_it_starts_no_video(from_an_image):
     assert sites.asking_for_a_video_from("a-site", "https://cdn.example.com/a.webp", FROM_AN_IMAGE) is None
+
+
+def test_a_video_is_asked_for_with_the_site_actions_picked_as_one_setting(video_options):
+    address = sites.address_asking_for(
+        "a-site", MediaType.VIDEO, {**VIDEO, "site_action_1": "Spin", "site_action_2": "Bow"})
+
+    assert ["Action", "Bow, Spin"] in _asked(address)["settings"]
+
+
+def test_a_video_with_no_site_action_picked_asks_for_none(video_options):
+    address = sites.address_asking_for("a-site", MediaType.VIDEO, {**VIDEO, "site_action_1": ""})
+
+    assert "Action" not in [label for label, _setting in _asked(address)["settings"]]

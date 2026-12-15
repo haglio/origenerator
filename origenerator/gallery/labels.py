@@ -49,7 +49,9 @@ def model_label(workflow_name: str | None, params: dict) -> str:
 
 def lora_label(workflow_name: str | None, params: dict) -> str:
     keys = workflow_lora_keys(workflow_name)
-    return _joined_file_label(keys, _named_loras(keys, params), "(no LoRA)")
+    workflow = workflow_named(workflow_name)
+    return _joined_file_label(keys, _named_loras(keys, params),
+                              workflow.said_with_no_lora if workflow else "(no LoRA)")
 
 
 _HEADLINE_CHARS = 60

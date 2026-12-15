@@ -239,8 +239,9 @@ def _term_score(term: QueryTerm, entry: _Entry) -> float:
     )
 
 
-def _made_with_text(row: dict, params: dict) -> str:
+def _made_with_text(row: dict) -> str:
     workflow = row.get("workflow_name") or ""
+    params = gallery.parse_params(gallery.recorded_as_filed(row))
     return " ".join((
         workflow,
         gallery.model_label(workflow, params),
@@ -252,8 +253,8 @@ def _prompt_text(row: dict, params: dict, key: str) -> str:
     return str(row.get(key) or params.get(key) or "")
 
 
-def _made_with_stems(row: dict, params: dict) -> set[str]:
-    return {stem for stem in _stems(_made_with_text(row, params))
+def _made_with_stems(row: dict) -> set[str]:
+    return {stem for stem in _stems(_made_with_text(row))
             if not stem.replace(".", "").isdigit()}
 
 
@@ -300,7 +301,7 @@ def _build_entry(row: dict) -> _Entry:
         row=row,
         positive=_stems(prompt),
         tags=_tags(prompt),
-        made_with=frozenset(_made_with_stems(row, params)),
+        made_with=frozenset(_made_with_stems(row)),
         seeds=frozenset(seeds),
         files=stems_made_as(row),
     )
@@ -397,7 +398,7 @@ class GallerySearch:
 
 
 def model_lora_heading(row: dict) -> str:
-    params = gallery.parse_params(row.get("params_json"))
+    params = gallery.parse_params(gallery.recorded_as_filed(row))
     workflow = row.get("workflow_name")
     return (f"{gallery.model_label(workflow, params)}"
             f"  ·  {gallery.lora_label(workflow, params)}")

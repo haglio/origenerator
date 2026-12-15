@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from app_support import haglio_settings
@@ -13,6 +14,7 @@ from origenerator.media import MediaType
 SETTING = "site_pages"
 NAMED_AS_TODAY = "site_names_as_of_today"
 DURATION = "duration"
+SITE_ACTIONS = ("site_action_1", "site_action_2")
 SQUARE = "square"
 GEOMETRIES = (PORTRAIT, SQUARE, LANDSCAPE)
 VIDEO_FROM_AN_IMAGE = "video_from_image"
@@ -112,6 +114,12 @@ class SiteOptions:
                    for sizes in named.values() for size in sizes.values()}
         return tuple(geometry for geometry in GEOMETRIES if geometry in offered)
 
+    def actions_under(self, model: str) -> tuple[str, ...]:
+        return tuple(self.told.get("actions", {}).get(model, ()))
+
+    def action_named_today(self, action: str) -> str:
+        return self.told.get("renamed_actions", {}).get(action, action)
+
     def named_today(self, model: str) -> str:
         return self.told.get("renamed_models", {}).get(model, model)
 
@@ -147,8 +155,9 @@ class SiteOptions:
 
 
 def options_for(site: str, made: MediaType, *, from_an_image: bool = False) -> SiteOptions | None:
-    told = _pages_of(site).get(options_setting(made, from_an_image=from_an_image))
-    return SiteOptions(told) if isinstance(told, dict) and makes(site, made) else None
+    pages = _pages_of(site)
+    told = pages.get(options_setting(made, from_an_image=from_an_image))
+    return SiteOptions(told) if isinstance(told, dict) and pages.get(made) else None
 
 
 def address_pricing(site: str, made: MediaType, model: str, quality: str, duration: str = "") -> str:
@@ -163,6 +172,7 @@ def address_asking_for(site: str, made: MediaType, params: dict, *,
     asked = options.as_its_form_takes(params) if options is not None else params
     block = recorded_block(asked, made)
     if made == MediaType.VIDEO:
+        block = {**block, **_naming_its_site_actions(asked)}
         record = {"video": block if options is None else {
             **block, DURATION: options.duration_asked(asked),
             "aspect_ratio": "" if from_an_image else options.geometry_offered(asked)}}
@@ -178,3 +188,27 @@ def asking_for_a_video_from(site: str, image_made_at: str, params: dict) -> tupl
         return None
     _page, _, asked = address_asking_for(site, MediaType.VIDEO, params, from_an_image=True).partition("#")
     return _pages_of(site)[VIDEO_FROM_AN_IMAGE].format(image=named.group(0)), asked
+
+
+def site_actions_said_by(recorded: str | None,
+                         named_today: Callable[[str], str] = str) -> dict[str, str]:
+    said = sorted({named_today(part.strip()) for part in (recorded or "").split(",") if part.strip()})
+    return dict(zip(SITE_ACTIONS, said, strict=False))
+
+
+def site_actions_joined(params: dict) -> str | None:
+    return ", ".join(site_actions_said_by(
+        ",".join(str(params.get(key) or "") for key in SITE_ACTIONS)).values()) or None
+
+
+def without_site_actions(params: dict) -> dict:
+    return {key: value for key, value in params.items() if key not in SITE_ACTIONS}
+
+
+def filed_by_its_site_actions(params: dict) -> dict:
+    return {**without_site_actions(params), **site_actions_said_by(site_actions_joined(params))}
+
+
+def _naming_its_site_actions(params: dict) -> dict:
+    joined = site_actions_joined(params)
+    return {"action": joined} if joined else {}

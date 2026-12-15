@@ -21,6 +21,7 @@ from funestra.genaumacher_save import LOGGED_ALREADY_WITH_NOTHING_TO_FLASH, save
 from funestra.hud_kinds import MODE_BUTTONS, minimize_funestra_button
 from funestra.hud_place import WORN, HudPlace
 from funestra.hud_placement import HudCorner
+from funestra.main_hud import kino_shows
 from funestra.messages import MessageReader
 from funestra.modes import MainMode
 from funestra.osr2_turns import ScriptedStatus, scripted_fields
@@ -232,7 +233,7 @@ class OnItsOwnFunestra(QObject):
 
     @property
     def plays_the_slideshow(self) -> bool:
-        return self._mode is MainMode.KINO
+        return kino_shows(self._mode)
 
     @property
     def player(self) -> PlayerOnItsOwnFunestra | None:
@@ -242,7 +243,7 @@ class OnItsOwnFunestra(QObject):
         program = self._program
         return Osr2Seat(command_file=program.channel.command_file, genau=program.genau,
                         readout=program.osr2_readout_file,
-                        kino_shows=self._mode is MainMode.KINO, status=self._player.status)
+                        kino_shows=kino_shows(self._mode), status=self._player.status)
 
     def show_kino(self) -> None:
         self._show(MainMode.KINO)

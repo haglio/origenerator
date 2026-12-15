@@ -4,12 +4,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from app_support import osr2_hold
 from app_support.broker_state import NO_BROKER
-from app_support.osr2_device import Osr2Mode
-from funestra.funscripts_verb import SET_FUNSCRIPTS_ON
-from funestra.his_command import tell_a_funestra, tell_the_max_intensity
-from funestra.main_hud import HOLD_VERB, OSR2_DRIVING, OSR2_PARKED
+from funestra.his_command import tell_funscripts_on, tell_the_max_intensity
+from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED, hold_verb
+from funestra.modes import device_is_on
 from funestra.osr2_turns import DeviceArbiter, ScriptedStatus
 from funestra.osr2_visualizer import DRIVEN_BY_FUNSCRIPT, DRIVEN_BY_ROBOT_HAND
 from funestra.program.genau_launch import GenauLaunch
@@ -36,7 +34,7 @@ class _TheBroker:
         self._hearing = osr2.listen_to_the_broker(news)
 
     def device_on(self) -> bool:
-        return (self._hearing.latest or NO_BROKER).mode is not Osr2Mode.OFF
+        return device_is_on((self._hearing.latest or NO_BROKER).mode)
 
 
 def _let_go_of_the_beat() -> None:
@@ -91,7 +89,7 @@ class Osr2Driving(QObject):
         seat = self._seat
         if seat is None or self.control.state() != OSR2_DRIVING or self._waits_for_the_window:
             return None
-        if seat.kino_shows and seat.status.funscript_driving:
+        if seat.status.drives(kino_shows=seat.kino_shows):
             return DRIVEN_BY_FUNSCRIPT
         return DRIVEN_BY_ROBOT_HAND
 
@@ -110,7 +108,7 @@ class Osr2Driving(QObject):
             self.control.settled.emit()
 
     def _tell_the_broker_how_to_hold(self) -> None:
-        verb = HOLD_VERB.get(self.control.state(), osr2_hold.RESUME)
+        verb = hold_verb(self.control.state())
         if verb != self._told_the_broker:
             self._ask_the_broker(verb)
             self._told_the_broker = verb
@@ -146,7 +144,7 @@ class Osr2Driving(QObject):
     def _tell_whether_funscripts_play(self, seat: Osr2Seat) -> None:
         on = self.control.funscripts_on
         if on != self._told_funscripts:
-            tell_a_funestra(seat.command_file, f"{SET_FUNSCRIPTS_ON} {int(on)}")
+            tell_funscripts_on((seat.command_file,), on=on)
             self._told_funscripts = on
 
     def the_window_is_up(self) -> None:

@@ -329,7 +329,6 @@ class LibrarySnapshot:
                    for version in versions]
         return str(entries[0].path), entries
 
-
     def ids_at(self, key: str | None) -> frozenset[str]:
         if key not in self._ids_at:
             self._ids_at[key] = frozenset(row["prompt_id"] for row in self.rows_at(key))

@@ -6,6 +6,7 @@ from datetime import datetime
 
 import pytest
 from app_support.local_time import when_words
+from app_support.threading_utils import wait_until
 from PIL import Image
 from PySide6.QtCore import QEvent, QMimeData, QPoint, QPointF, QRect, QSize, Qt
 from PySide6.QtGui import (
@@ -899,6 +900,26 @@ def test_clicking_a_version_reports_its_position(qtbot):
 
     assert picked == [2]
     assert versions.selected_positions() == [2]
+
+
+def test_an_evolved_version_lists_topaz_settings_as_labeled_rows_above_its_file(qtbot, tmp_path):
+    asked = []
+    versions = Enhancements(topaz_settings_of=lambda video: asked.append(video) or [
+        ("Upscaler", "iris-2"), ("Recover original detail", "100")])
+    qtbot.addWidget(versions)
+    evolved = tmp_path / "video one_apo8_iris2.mp4"
+    versions.show_versions(_items([
+        EnhanceVersion(1, "Evolved", {"filename": evolved.name, "path": str(evolved)},
+                       made_by_topaz=True),
+        EnhanceVersion(0, "Original", {"filename": "video one.mp4", "path": str(tmp_path / "x.mp4")}),
+    ]))
+
+    evolved_row, original_row = _rows(versions)
+    wait_until(lambda: "Upscaler" in _facts(evolved_row), pump=QApplication.processEvents)
+    assert asked == [evolved]
+    facts = _facts(evolved_row)
+    assert facts.index("Upscaler / iris-2 / Recover original detail / 100") < facts.index("File")
+    assert "Upscaler" not in _facts(original_row)
 
 
 def test_each_version_carries_its_own_file_and_created_rows(qtbot):

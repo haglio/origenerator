@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import NamedTuple
 
 import shiboken6
@@ -24,6 +25,7 @@ from shared_ui.spacing import BUTTON_RADIUS, GAP_MEDIUM, GAP_SMALL
 from origenerator.fix_switches import left_out_of_a_re_enhance
 from origenerator.gallery import describe_enhance_params, enhance_settings_fields, fix_details
 from origenerator.gallery.enhance_settings import LABELS_ON_THE_ENHANCE_PANE
+from origenerator.gallery.output import place_of_its_own
 from origenerator.generation_metadata import UNDATED, Dating, MetadataItem, created_item, file_item
 from origenerator.gui import icons, palette
 from origenerator.gui.collapsible_section import CollapsibleSection
@@ -36,6 +38,7 @@ from origenerator.gui.off_thread import run_off_thread
 from origenerator.gui.param_fields import NOT_KNOWN
 from origenerator.gui.picking import Picking
 from origenerator.gui.thumbnail_box import THUMBNAIL_BOX, fitted_in_the_box
+from origenerator.topaz_settings import settings_of
 
 ENHANCE_VERSION_MIME = "application/x-origenerator-enhance-version"
 
@@ -289,6 +292,11 @@ def _kept(looked: Look, thumbnails: _Thumbnails | None) -> _Thumbnails | None:
     return thumbnails if thumbnails is None else looked.keep(thumbnails)
 
 
+def _show_topaz_settings(row, settings: list[tuple[str, str]]) -> None:
+    if shiboken6.isValid(row):
+        row.show_topaz_settings(settings)
+
+
 def _fill_in(row, thumbnails: _Thumbnails | None) -> None:
     if shiboken6.isValid(row):
         row.take_thumbnails(thumbnails)
@@ -316,14 +324,11 @@ class _VersionRow(_Row):
             trash.clicked.connect(
                 lambda _checked=False: self.delete_pressed.emit(self._position))
         self._again: QPushButton | None = None
-        line = self._show_settings(self._params,
-                                   lambda details: self._listed_fixes(version, details))
-        if self.fix_list is not None:
-            self.fix_list.changed.connect(
-                lambda part, what, to: self.fix_changed.emit(self._position, part, what, to))
+        self._version = version
+        self._trash = trash
         files = [] if version.is_original else [file_item(version.file, held=dating.held)]
-        self._add_facts([*files, created_item(version.file, dating.created_fallback)],
-                        line, beside_copy=trash)
+        self._facts_of_its_file = [*files, created_item(version.file, dating.created_fallback)]
+        self._lay_out_facts()
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -335,6 +340,19 @@ class _VersionRow(_Row):
             f"{version.settings}\nDrag onto Enhance to reuse these settings"
             if version.params else version.label
         )
+
+    def _lay_out_facts(self, topaz_settings: list[tuple[str, str]] = ()) -> None:
+        line = self._show_settings(self._params,
+                                   lambda details: self._listed_fixes(self._version, details))
+        if self.fix_list is not None:
+            self.fix_list.changed.connect(
+                lambda part, what, to: self.fix_changed.emit(self._position, part, what, to))
+        line = self._add_facts([MetadataItem(label, value) for label, value in topaz_settings], line)
+        self._add_facts(self._facts_of_its_file, line, beside_copy=self._trash)
+
+    def show_topaz_settings(self, settings: list[tuple[str, str]]) -> None:
+        if settings:
+            self._lay_out_facts(settings)
 
     def position(self) -> int:
         return self._position
@@ -465,9 +483,10 @@ class Enhancements(QWidget):
     fix_change_requested = Signal(int, str, str, bool)
     enhance_again_requested = Signal(int)
 
-    def __init__(self, parent=None, *, read=QImage):
+    def __init__(self, parent=None, *, read=QImage, topaz_settings_of=settings_of):
         super().__init__(parent)
         self._thumbnails = _VersionThumbnails(read)
+        self._topaz_settings_of = topaz_settings_of
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(GAP_SMALL)
@@ -524,6 +543,10 @@ class Enhancements(QWidget):
                             deletable=bool(self._deleted_by([position])))
             self._thumbnails.ask(image_path, lambda thumbnails, row=row: _fill_in(row, thumbnails),
                                  owner=self)
+            if version.made_by_topaz and (video := place_of_its_own(version.file)):
+                run_off_thread(lambda video=Path(video): self._topaz_settings_of(video),
+                               lambda settings, row=row: _show_topaz_settings(row, settings),
+                               owner=self)
             row.clicked.connect(self._on_row_clicked)
             row.context_requested.connect(self._on_row_menu)
             row.delete_pressed.connect(lambda at: self.delete_requested.emit([at]))

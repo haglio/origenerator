@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from app_support.gallery_rows import source_of
 from PIL import Image
 
-from origenerator import library_homes
+from origenerator import library_homes, sites
 from origenerator.completion import mark_generation_completed
 from origenerator.gallery.output import input_image_reference, output_file_path
 from origenerator.gallery.signatures import parse_params
@@ -31,8 +31,10 @@ _MP4_SAYS_SO_AT = slice(4, 8)
 def begin(db, workflow_name: str, params: dict, *, now: datetime | None = None) -> str:
     now = now or datetime.now(UTC)
     prompt_id = str(uuid.uuid4())
-    recorded = recorded_fields(GenerationSource.OUTSIDE, workflow_name, params,
-                               (made_at(Recorded(), now), now), action=None)
+    recorded = recorded_fields(GenerationSource.OUTSIDE, workflow_name,
+                               sites.without_site_actions(params),
+                               (made_at(Recorded(), now), now),
+                               action=sites.site_actions_joined(params))
     db.insert_rows([{**recorded, "completed_at": None, "prompt_id": prompt_id,
                      "workflow_version": "outside", "workflow_json": "{}",
                      "status": GenerationStatus.RUNNING}])

@@ -116,7 +116,7 @@ def test_an_ai_video_shows_its_sites_video_fields_and_its_image_its_image_fields
 
     assert (video_fields, image_fields - video_fields) == (
         {"positive_prompt", "seed", "model", "style", "creativity", "resolution",
-         "aspect_ratio", "quality"}, {"negative_prompt"})
+         "aspect_ratio", "quality", *sites.SITE_ACTIONS}, {"negative_prompt"})
 
 
 def test_a_setting_an_ai_videos_record_lacks_shows_empty_rather_than_the_last_items(

@@ -921,6 +921,9 @@ def test_a_seed_a_workflow_declares_splits_no_folders(monkeypatch):
         def kept_apart_by(self, _params):
             return {}
 
+        def as_filed(self, params):
+            return params
+
     monkeypatch.setattr(signatures_module, "workflow_named", lambda name: Workflow())
     signatures_module._workflow_instance_keys.cache_clear()
     signatures_module._workflow_enhance_keys.cache_clear()

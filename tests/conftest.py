@@ -33,6 +33,7 @@ from origenerator import (
     graphics_card,
     trash,
 )
+from origenerator.gallery import tree as gallery_tree
 from origenerator.gui import (
     action_row,
     enhancements,
@@ -339,6 +340,11 @@ def _every_test_starts_drawn_standalone(qapp):
 
 def stand_on_his_two_monitors(setattr) -> None:
     setattr(two_screens, "screens", lambda: list(HIS_TWO_MONITORS))
+
+
+@pytest.fixture(autouse=True)
+def _every_test_files_a_sites_items_by_its_own_settings():
+    gallery_tree.filed.cache_clear()
 
 
 @pytest.fixture(autouse=True)

@@ -76,6 +76,7 @@ def canonical_settings(workflow_name: str | None, params: dict) -> dict:
     if wf is None:
         return {k: v for k, v in settings_only(params).items() if k not in ENHANCE_KEYS}
     ungrouped = _workflow_instance_keys(workflow_name) | _workflow_enhance_keys(workflow_name)
+    params = wf.as_filed(params)
     settings = {
         key: params.get(key, default)
         for key, default in wf.default_params().items()

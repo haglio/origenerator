@@ -4,6 +4,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from functools import lru_cache
 from typing import NamedTuple
 
 from app_support.gallery_rows import source_of
@@ -62,8 +63,9 @@ from origenerator.gallery.source_image import build_image_config_index
 from origenerator.generation_state import GenerationSource, in_sight
 from origenerator.label_order import label_order
 from origenerator.media import ItemType, MediaType
-from origenerator.output_files import produced_output
+from origenerator.output_files import READINGS_KEPT, produced_output
 from origenerator.row_readings import RowReadings
+from origenerator.workflows import workflow_named
 from origenerator.workflows.non_ai import FOLDER_KINDS, folder_kind, non_ai_folder
 
 
@@ -78,12 +80,22 @@ def in_alphabetical_order(folders: list) -> list:
     return sorted(folders, key=lambda folder: label_order(folder.label))
 
 
+def recorded_as_filed(row: dict) -> str | None:
+    return filed(workflow_name_of(row), row.get("params_json"), row.get("action"))
+
+
+@lru_cache(maxsize=READINGS_KEPT)
+def filed(workflow_name: str | None, recorded: str | None, site_action: str | None) -> str | None:
+    workflow = workflow_named(workflow_name)
+    return recorded if workflow is None else workflow.filed_by(recorded, site_action)
+
+
 def settings_folder_key(row: dict, image_index: dict | None = None) -> str:
     media_type = media_type_of_row(row)
     workflow_name = workflow_name_of(row)
     return settings_key(
         media_type, workflow_name,
-        folder_signature(workflow_name, row.get("params_json"), image_index,
+        folder_signature(workflow_name, recorded_as_filed(row), image_index,
                          workflow_version=row.get("workflow_version")),
     )
 
@@ -99,7 +111,7 @@ def folder_key_for(workflow_name: str, params: dict, image_index: dict | None = 
 def folder_key_at_level(row: dict, level: str, image_index: dict | None = None) -> str:
     media_type = media_type_of_row(row)
     workflow_name = workflow_name_of(row)
-    params_json = row.get("params_json")
+    params_json = recorded_as_filed(row)
     if level == "media":
         return item_type_of(row)
     if level == "workflow":
@@ -390,15 +402,15 @@ def _start_image_of(row: dict, image_index) -> object:
 
 
 def _model_place(row: dict) -> str:
-    return model_signature(workflow_name_of(row), row.get("params_json"))
+    return model_signature(workflow_name_of(row), recorded_as_filed(row))
 
 
 def _row_lora_place(row: dict) -> str:
-    return _lora_place(workflow_name_of(row), row.get("params_json"))
+    return _lora_place(workflow_name_of(row), recorded_as_filed(row))
 
 
 def _row_source_image_place(row: dict, image_index) -> str:
-    return _source_image_place(workflow_name_of(row), row.get("params_json"), image_index)
+    return _source_image_place(workflow_name_of(row), recorded_as_filed(row), image_index)
 
 
 def _leaf_label(workflow_name: str, key: str, rows: list[dict]) -> str:
@@ -435,7 +447,7 @@ def _grouped_folders(tier: _Tier, rows, level: _Level):
 
 
 def _folder_at(tier: _Tier, level: _Level, key, rows: list[dict]):
-    params = parse_params(rows[0].get("params_json"))
+    params = parse_params(recorded_as_filed(rows[0]))
     label, favorite = _overlay(level.label_for(params), key, tier.folder_meta)
     return level.cls(key, label, level.children_for(rows), favorite)
 

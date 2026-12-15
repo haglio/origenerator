@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from origenerator.sites import SITE_ACTIONS
 from origenerator.workflows.lora_rows import LORA_KEYS, keys_with_strengths
 from origenerator.workflows.pose_transfer import SECTION_KEYS
 from origenerator.workflows.wan_experts import FIRST_PASS_LORA_KEYS, SECOND_PASS_LORA_KEYS
@@ -27,7 +28,7 @@ SECTIONS: tuple[Section, ...] = (
         "checkpoint", "unet", *keys_with_strengths(LORA_KEYS), "unet_high", "unet_low", "unet_s2v",
         *keys_with_strengths(FIRST_PASS_LORA_KEYS),
         *keys_with_strengths(SECOND_PASS_LORA_KEYS),
-        "upscale_model", "model", "style",
+        "upscale_model", "model", "style", *SITE_ACTIONS,
     ), collapsed=False),
     Section(POSE_TRANSFER_TITLE, SECTION_KEYS, collapsed=True),
     Section("Calibration", (

@@ -197,3 +197,15 @@ def test_the_address_asks_the_sites_image_page_for_the_forms_settings_and_to_sub
     assert ["Seed", "77"] in asked["settings"]
     assert ["Quality", "Base"] in asked["settings"]
     assert asked["submit"] is True
+
+
+def test_a_video_begun_with_site_actions_keeps_them_as_its_site_action_and_out_of_its_settings(library):
+    db, _folders = library
+    its_videos = outside_workflow("madeup", MediaType.VIDEO, VideoKind.TEXT_TO_VIDEO)
+
+    prompt_id = site_items.begin(
+        db, its_videos, {**ASKED, "site_action_1": "Spin", "site_action_2": "Bow"}, now=WHEN_ASKED)
+
+    row = db.get_generation(prompt_id)
+    assert row["action"] == "Bow, Spin"
+    assert not {"site_action_1", "site_action_2"} & json.loads(row["params_json"]).keys()

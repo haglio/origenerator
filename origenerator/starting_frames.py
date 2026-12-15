@@ -115,7 +115,7 @@ def workflows_that_made(rows: list[dict], rows_of: Callable[[list[str]], Mapping
 
 
 def _video_it_was_taken_from(row: dict) -> str | None:
-    taken = frame_taken_from(row)
+    taken = frame_taken_from(row) if row["workflow_name"] == NO_WORKFLOW_MADE_IT else None
     return taken[0] if taken is not None else None
 
 

@@ -111,3 +111,10 @@ def test_the_workflow_that_made_a_picked_frame_is_its_videos(tmp_path):
         [frame], lambda ids: {i: db.get_generation(i) for i in ids})
 
     assert made == ["wan22_i2v"]
+
+
+def test_a_starting_frame_brought_in_with_a_sites_video_is_taken_from_that_video():
+    frame = {"source": GenerationSource.STARTING_FRAME, "workflow_name": "outside image:site",
+             "output_files": json.dumps([{"filename": "site-video.jpg"}])}
+
+    assert starting_frames.frame_taken_from(frame) == ("site-video", None)

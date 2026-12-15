@@ -361,16 +361,19 @@ class GallerySearch:
                     frozenset(folder.prompt_ids) & entries.keys())
             for folder in folders])
 
-    def _made_as(self, query: str) -> list[str]:
-        named = stem_of_either_copy(query.strip())
-        return [prompt_id for prompt_id in self._order
-                if named and named in self._entries[prompt_id].files]
+    def _made_or_named_as(self, query: str, within) -> list[str]:
+        file = stem_of_either_copy(query.strip())
+        in_scope = [prompt_id for prompt_id in self._order if within is None or prompt_id in within]
+        if not file or not any(file in self._entries[prompt_id].files for prompt_id in in_scope):
+            return []
+        name = query.strip().lower()
+        return [prompt_id for prompt_id in in_scope
+                if file in self._entries[prompt_id].files or self._entries[prompt_id].name == name]
 
     def search(self, query: str, *, within=None) -> SearchOutcome:
-        if made_as := self._made_as(query):
+        if called := self._made_or_named_as(query, within):
             return SearchOutcome(tuple(SearchResult(self._entries[prompt_id].row, _EXACT)
-                                       for prompt_id in made_as
-                                       if within is None or prompt_id in within), ())
+                                       for prompt_id in called), ())
         terms = parse_query(query, synonyms=self._synonyms)
         if not terms:
             return SearchOutcome((), ())

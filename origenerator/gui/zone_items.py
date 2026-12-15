@@ -114,7 +114,8 @@ class ZoneItems(FilesOnly):
         return length_said_of(row) if row is not None else super().length_of(held)
 
     def video_of(self, item: str) -> str | None:
-        return frame_picking.video_behind(self._db.get_generation(item) or self._row_of(item))
+        return frame_picking.video_behind(self._db.get_generation(item) or self._row_of(item),
+                                          self._db.get_generation)
 
     def pick_frame(self, video_id: str, held: str) -> str | None:
         frame = frame_picking.pick_a_frame(

@@ -866,6 +866,16 @@ def test_the_original_of_a_deleted_enhanced_video_goes_with_it_and_comes_back_wi
     assert (left, original.read_bytes(), video.read_bytes()) == (False, b"as the site made it", b"site video")
 
 
+def test_the_original_of_a_deleted_enhanced_video_goes_with_it_whatever_its_file_type(tmp_path):
+    actions, db, _video, _waits_at = _site_video_actions(tmp_path)
+    as_filed = item_place(tmp_path / "library", "originals", "video one.mp4", **A_SITES)
+    original = as_filed.rename(as_filed.with_suffix(".mkv"))
+
+    actions.delete_rows([db.get_generation("v1")])
+
+    assert not original.exists()
+
+
 def test_a_video_put_back_meanwhile_stays_where_it_was_put(tmp_path):
     actions, db, video, waits_at = _site_video_actions(tmp_path)
     actions.delete_rows([db.get_generation("v1")])

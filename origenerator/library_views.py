@@ -6,8 +6,6 @@ from functools import cached_property
 from pathlib import Path
 from typing import NamedTuple
 
-from app_support import library_layout
-
 from origenerator import combine_runs, gallery, points_of_interest, trash_collection
 from origenerator.config import LIBRARY_ROOT, OUTPUT_PLACES
 from origenerator.evolver_upscales import EvolverUpscales, original_stem
@@ -19,10 +17,7 @@ from origenerator.gallery.collection import (
 )
 from origenerator.gallery.custom import index_folders
 from origenerator.gallery.enhance import (
-    EnhanceVersion,
-    file_at,
     recency_part,
-    upscale_and_original,
 )
 from origenerator.gallery.geometries import LANDSCAPE, geometry_covers
 from origenerator.gallery.output import FilesMade
@@ -326,8 +321,6 @@ class LibrarySnapshot:
         upscale = self._upscale_at(resolved)
         versions = gallery.displayed_versions(row, upscale)
         if len(versions) <= 1:
-            versions = self._beside_its_original(resolved)
-        if len(versions) <= 1:
             return None
         framed_together = parts_framed_together()
         entries = [Version(gallery.output_file_path(version.file, OUTPUT_PLACES), media_type,
@@ -336,14 +329,6 @@ class LibrarySnapshot:
                    for version in versions]
         return str(entries[0].path), entries
 
-    @staticmethod
-    def _beside_its_original(resolved) -> list[EnhanceVersion]:
-        shown = None if resolved is None else Path(resolved[0])
-        filed = None if shown is None else library_layout.place_filed_at(shown)
-        if filed is None or filed.stage != library_layout.ENHANCED:
-            return []
-        original = library_layout.original_of(shown)
-        return upscale_and_original(file_at(shown), file_at(original)) if original.is_file() else []
 
     def ids_at(self, key: str | None) -> frozenset[str]:
         if key not in self._ids_at:

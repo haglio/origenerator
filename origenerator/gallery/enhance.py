@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
 
+from app_support import library_layout
 from app_support.comfy_file_refs import frame_name
 
 from origenerator.fix_switches import FixSwitch, switches_of
@@ -28,6 +29,7 @@ from origenerator.gallery.output import (
     frame_names_of,
     media_type_of_row,
     output_file_reference,
+    place_of_its_own,
     row_output_files,
 )
 from origenerator.gallery.signatures import parse_params
@@ -145,13 +147,24 @@ def upscale_and_original(upscale: dict, original: dict) -> list[EnhanceVersion]:
     return [EnhanceVersion(1, "Evolved", upscale), EnhanceVersion(0, "Original", original)]
 
 
+def evolved_or_original(file: dict) -> list[EnhanceVersion]:
+    shown = Path(place_of_its_own(file) or "")
+    filed = library_layout.place_filed_at(shown)
+    if filed is None or filed.stage != library_layout.ENHANCED:
+        return [EnhanceVersion(0, "Original", file)]
+    original = library_layout.original_of(shown)
+    if not original.is_file():
+        return [EnhanceVersion(1, "Evolved", file)]
+    return upscale_and_original(file, file_at(original))
+
+
 def displayed_versions(row: dict, upscale: Path | None = None) -> list[EnhanceVersion]:
     files = row_output_files(row)
     if not files:
         return []
     if media_type_of_row(row) != MediaType.IMAGE:
         if upscale is None:
-            return [EnhanceVersion(0, "Original", files[0])]
+            return evolved_or_original(files[0])
         return upscale_and_original(file_at(upscale), files[0])
     return enhancement_versions(row) or [EnhanceVersion(0, "Original", files[0])]
 

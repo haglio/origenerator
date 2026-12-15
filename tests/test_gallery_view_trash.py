@@ -1453,6 +1453,18 @@ def test_a_delete_its_undo_and_its_redo_read_the_library_off_the_window_thread(
     assert (after_the_delete, after_the_undo, view.listed_prompt_ids()) == ([], ["i1"], [])
 
 
+def test_a_trashed_tile_is_gone_before_the_pointer_lets_waiting_work_run(qtbot, tmp_path, monkeypatch):
+    view, db, _file = _shown_view_with_one_image(qtbot, tmp_path)
+    view._tree.setCurrentItem(view.toc.leaf_by_id["i1"])
+    listed, spin = [], gallery_view_module.spin_the_pointer
+    monkeypatch.setattr(gallery_view_module, "spin_the_pointer",
+                        lambda: (listed.append(view.listed_prompt_ids()), spin())[1])
+
+    view._delete_rows(db.list_generations())
+
+    assert listed == [[]]
+
+
 def test_undoing_a_delete_shows_the_tile_before_the_library_is_read_again(
         qtbot, tmp_path, monkeypatch):
     view, _db, _file = _shown_view_with_one_image(qtbot, tmp_path)

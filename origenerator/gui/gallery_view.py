@@ -2515,9 +2515,9 @@ class GalleryView(QWidget):
 
     def _edit_then_redraw(self, edit, then, *, leaving, failed: str, could_not: str,
                           logged: str):
-        stop_spinning = spin_the_pointer()
         picks = self._gallery_pane.picks()
         self._take_out_at_once(leaving)
+        stop_spinning = spin_the_pointer()
 
         def back_as_they_were():
             try:

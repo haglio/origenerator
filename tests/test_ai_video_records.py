@@ -182,17 +182,6 @@ def test_an_upscales_provenance_lands_on_the_row_of_the_video_it_upscaled(tmp_pa
     assert json.loads(db.get_generation("o1")["upscale_provenance"]) == provenance
 
 
-def test_a_favorite_keeps_the_page_it_was_made_on_and_loses_none_coming_off(tmp_path, capsys):
-    db = _the_gallery(tmp_path)
-    video = _filed(_places(tmp_path))
-    _outside(db, "o1", video)
-
-    _run(tmp_path, capsys, "favorite", "--video", str(video), "--on", "--page", "https://example.com/watch/1")
-    _run(tmp_path, capsys, "favorite", "--video", str(video), "--off")
-
-    assert db.get_generation("o1")["web_url"] == "https://example.com/watch/1"
-
-
 def test_a_favorite_of_a_non_ai_video_not_yet_in_the_gallery_brings_it_in_first(tmp_path, capsys):
     db = _the_gallery(tmp_path)
     video, its_namesake = tmp_path / "video one.mp4", tmp_path / "elsewhere" / "video one.mp4"

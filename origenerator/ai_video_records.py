@@ -32,7 +32,6 @@ def _parser() -> argparse.ArgumentParser:
     watched.add_argument("--totals", type=Path, required=True)
     favorite = verbs.add_parser("favorite")
     favorite.add_argument("--video", type=Path, required=True)
-    favorite.add_argument("--page", default="")
     on_or_off = favorite.add_mutually_exclusive_group(required=True)
     on_or_off.add_argument("--on", dest="favorite", action="store_true")
     on_or_off.add_argument("--off", dest="favorite", action="store_false")
@@ -99,8 +98,6 @@ def _written_on_their_rows(db, args) -> list[bool]:
         return prompt_id is not None
 
     if args.verb == "favorite":
-        if args.page:
-            on_its_row(args.video, "set_library_record", web_url=args.page)
         return [on_its_row(args.video, "set_generation_favorite", args.favorite)]
     if args.verb == "flipped":
         return [on_its_row(args.video, "set_library_record", genau_flipped=int(args.flipped))]

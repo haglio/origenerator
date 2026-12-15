@@ -1006,6 +1006,12 @@ class FunestraSlideshow(QObject):
         if current is not None:
             self._the_item_on_screen_left(current)
 
+    def let_go_of(self, prompt_ids: set[str]) -> None:
+        current = self._set.playlist.current()
+        if current is not None and current.prompt_id in prompt_ids:
+            self._leave_the_versions()
+            self._the_item_on_screen_left(current)
+
     def _nothing_is_left(self) -> None:
         if self._actions.reset is not None:
             self._actions.reset(self)

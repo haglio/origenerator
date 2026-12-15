@@ -218,6 +218,11 @@ def test_an_enhancement_that_ends_unfinished_leaves_its_tab_as_before_the_press(
     assert tab._viewport.is_showing_any([image])
 
 
+def _deleting_versions_in(view, db):
+    view._edits.delete_versions = lambda row, filenames: db.update_generation(
+        row["prompt_id"], **gallery.remove_versions(row, filenames)) or True
+
+
 def test_binning_a_version_reaches_a_tab_on_that_image_that_is_not_in_front(qtbot, tmp_path):
     client = _reroll_client()
     db = _enhanceable_db(tmp_path, count=1)
@@ -233,8 +238,7 @@ def test_binning_a_version_reaches_a_tab_on_that_image_that_is_not_in_front(qtbo
     view.generate_pane.pin_current_tab()
     view.generate_pane.open_config("sdxl_t2i", {"positive_prompt": "a dog"})
     assert view.generate_pane.current_generate_tab() is not first_tab
-    db.update_generation("g0", output_files=json.dumps(
-        [{"filename": "sdxl_t2i_g0.png", "subfolder": "image", "type": "output"}]))
+    _deleting_versions_in(view, db)
 
     first_tab.versions_delete_requested.emit("g0", ["image_enhance_00001_.png"])
 
@@ -250,12 +254,14 @@ def test_binning_a_version_tells_the_slideshows_what_the_image_has_left(qtbot, t
     view.enhance_items(["g0"])
     (job,) = view._jobs.all_jobs
     client.job_completed.emit(job.prompt_id, _ENHANCE_HISTORY)
+    _deleting_versions_in(view, db)
     told = []
     view.slideshows.note_versions_deleted = told.append
 
     view.generate_pane.current_generate_tab().versions_delete_requested.emit("g0", ["image_enhance_00001_.png"])
 
-    assert [row["prompt_id"] for row in told] == ["g0"]
+    assert [(row["prompt_id"], "image_enhance_00001_.png" in row["output_files"]) for row in told] == [
+        ("g0", False), ("g0", False)], "told at the press, and again once the library has it"
 
 
 class FakeChoosingFixes:
@@ -313,14 +319,23 @@ def test_making_an_enhancement_again_first_records_the_fixes_just_chosen(qtbot, 
     assert len(view._jobs.all_jobs) == 1
 
 
+def _with_two_versions(db):
+    db.update_generation("g0", output_files=json.dumps([
+        {"filename": name, "subfolder": "image", "type": "output"}
+        for name in ("sdxl_t2i_g0.png", "made_up_enhanced_g0.png")]))
+    return db
+
+
 def test_deleting_a_version_first_records_the_fixes_just_chosen(qtbot, tmp_path):
-    view = GalleryView(_enhanceable_db(tmp_path, count=1), client=_reroll_client(),
-                       actions=FakeActions())
+    view = GalleryView(_with_two_versions(_enhanceable_db(tmp_path, count=1)),
+                       client=_reroll_client(), actions=FakeActions())
     qtbot.addWidget(view)
     view.choosing_fixes = FakeChoosingFixes()
     deleted = []
+    view._edits.delete_versions = lambda row, filenames: deleted.append(
+        view.choosing_fixes.asked[:]) or True
 
-    view.edit_versions("g0", lambda row: deleted.append(view.choosing_fixes.asked[:]) or False)
+    view.delete_versions("g0", ["made_up_enhanced_g0.png"])
 
     assert deleted == [["settle"]], (
         "the record a version is deleted from would lack the fixes the screen already shows")
@@ -328,8 +343,8 @@ def test_deleting_a_version_first_records_the_fixes_just_chosen(qtbot, tmp_path)
 
 def test_deleting_a_version_reads_the_library_off_the_window_thread(
         qtbot, tmp_path, monkeypatch):
-    view = GalleryView(_enhanceable_db(tmp_path, count=1), client=_reroll_client(),
-                       actions=FakeActions())
+    view = GalleryView(_with_two_versions(_enhanceable_db(tmp_path, count=1)),
+                       client=_reroll_client(), actions=FakeActions())
     qtbot.addWidget(view)
     view.refresh()
     held = held_off_the_window_thread(view, monkeypatch)
@@ -337,10 +352,31 @@ def test_deleting_a_version_reads_the_library_off_the_window_thread(
     monkeypatch.setattr(view.generate_pane, "refresh_displayed",
                         lambda row, image_rows: shown.append(row["prompt_id"]))
 
-    view.edit_versions("g0", lambda row: True)
+    view.delete_versions("g0", ["made_up_enhanced_g0.png"])
+    assert shown == ["g0"]
     land(held)
 
-    assert shown == ["g0"]
+    assert shown == ["g0", "g0"]
+
+
+def test_a_deleted_version_leaves_the_tab_before_its_file_moves(qtbot, tmp_path, monkeypatch):
+    view = GalleryView(_with_two_versions(_enhanceable_db(tmp_path, count=1)),
+                       client=_reroll_client(), actions=FakeActions())
+    qtbot.addWidget(view)
+    view.refresh()
+    later = []
+    monkeypatch.setattr(view, "_after_painting", later.append)
+    edited, shown = [], []
+    monkeypatch.setattr(view._edits, "delete_versions",
+                        lambda row, filenames: edited.append(filenames) or True)
+    monkeypatch.setattr(view.generate_pane, "refresh_displayed", lambda row, image_rows: shown.append(
+        [f["filename"] for f in json.loads(row["output_files"])]))
+
+    view.delete_versions("g0", ["made_up_enhanced_g0.png"])
+
+    assert (edited, shown) == ([], [["sdxl_t2i_g0.png"]])
+    later.pop()()
+    assert edited == [["made_up_enhanced_g0.png"]]
 
 
 def test_closing_the_window_records_the_fixes_just_chosen(qtbot, tmp_path):

@@ -164,6 +164,11 @@ class _Pages:
         at = self._index(lambda entry: _same_tile(entry, last))
         self.draw((earlier.drawn if at is None else at + 1) - self.drawn)
 
+    def without(self, items: set[str]) -> _Pages:
+        stays = [entry.item not in items for entry in self._entries]
+        return _Pages(self.listing, [entry for entry, kept in zip(self._entries, stays, strict=True) if kept],
+                      sum(stays[:self.drawn]))
+
     def ended(self) -> _Pages:
         return _Pages(self.listing, self._entries[:self.drawn], self.drawn)
 
@@ -786,6 +791,10 @@ class GalleryPane(QObject):
             if tile is not None:
                 tile.update_item(item)
 
+    def show_a_new_run(self, prompt_id: str):
+        self.refresh_inflight(self._model.job_rows.with_fresh(self._db.get_generations([prompt_id])),
+                              self._requests)
+
     def select_run(self, prompt_id: str | None):
         self._selected_run = prompt_id
         for key, tile in self._inflight_tiles.items():
@@ -1058,6 +1067,17 @@ class GalleryPane(QObject):
 
     def listed_prompt_ids(self) -> list[str]:
         return self._selection.shown
+
+    def take_out(self, prompt_ids) -> None:
+        leaving = set(prompt_ids)
+        for prompt_id in leaving:
+            self._thumb_widgets.pop(prompt_id, None)
+            self._tile_pane.take(("item", prompt_id))
+        self._pages = self._pages.without(leaving)
+        self._selection.forget(leaving)
+        if self._scroll.widget() is self._tile_pane.widget and self._scroll.isVisible():
+            lay_out_now(self._scroll)
+            self._scroll.viewport().repaint()
 
     def _thumbnail_double_clicked(self, prompt_id: str):
         self.thumbnail_activated.emit(prompt_id)

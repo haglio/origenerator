@@ -91,8 +91,12 @@ class GalleryEdits:
         bring_in = self._environment.bring_in
         return self._entry_of(video) if bring_in is not None and video.is_file() and bring_in(video) else None
 
+    @staticmethod
+    def trash_takes_it_away(row: dict) -> bool:
+        return not unreviewed_experiments([row])
+
     def trash(self, row: dict, *, pressed: Pressed | None = None) -> bool:
-        if unreviewed_experiments([row]):
+        if not self.trash_takes_it_away(row):
             self.reject_experiment(row, pressed=pressed)
             return True
         self.delete_rows([row], pressed=pressed)
@@ -116,7 +120,8 @@ class GalleryEdits:
             return batches[0][0]["prompt_id"]
 
         self._history.push(UndoEntry(_delete_label(rows), undo,
-                              redo=lambda: self.delete_rows(rows, pressed=pressed)))
+                              redo=lambda: self.delete_rows(rows, pressed=pressed),
+                              redo_takes_away=tuple(row["prompt_id"] for row in rows)))
 
     def delete_versions(self, row: dict, filenames: list[str]) -> bool:
         prompt_id = row["prompt_id"]
@@ -276,6 +281,9 @@ class GalleryEdits:
 
     def redo_label(self) -> str | None:
         return self._history.redo_label()
+
+    def redo_takes_away(self) -> tuple[str, ...]:
+        return self._history.redo_takes_away()
 
     def redo(self) -> None:
         self._history.redo()

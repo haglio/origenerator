@@ -290,6 +290,17 @@ def test_a_trash_that_cannot_move_the_file_says_why(qtbot, alerts_answered_by, p
                      "Could not delete the selected item(s):\n\nthe file cannot move to another drive")]
 
 
+def test_a_trash_that_cannot_move_the_file_puts_the_tile_back(qtbot, alerts_answered_by):
+    view = _one_image_view(qtbot)
+    view.refresh()
+    _open_leaf(view)
+    _warnings_shown(alerts_answered_by)
+
+    view.trash_generation("i1")
+
+    assert view.listed_prompt_ids() == ["i1"]
+
+
 def _warnings_shown(answered_by):
     said = []
     answered_by(lambda title, text, **_how: said.append((title, text)))
@@ -1441,6 +1452,75 @@ def test_a_delete_its_undo_and_its_redo_read_the_library_off_the_window_thread(
     assert (after_the_delete, after_the_undo, view.listed_prompt_ids()) == ([], ["i1"], [])
 
 
+def test_redoing_a_delete_takes_the_tile_away_before_its_files_move(qtbot, tmp_path, monkeypatch):
+    view, db, file = _shown_view_with_one_image(qtbot, tmp_path)
+    view._tree.setCurrentItem(view.toc.leaf_by_id["i1"])
+    (row,) = db.list_generations()
+    view._delete_rows([row])
+    view._undo()
+    later = []
+    monkeypatch.setattr(view, "_after_painting", later.append)
+
+    view._redo()
+
+    assert (view.listed_prompt_ids(), file.exists()) == ([], True)
+    while later:
+        later.pop(0)()
+    assert (db.get_generation("i1"), file.exists()) == (None, False)
+
+
+class _ListingWatchingActions(FakeActions):
+    def __init__(self, view_of):
+        super().__init__()
+        self._view_of = view_of
+        self.listed_while_deleting = []
+
+    def delete_rows(self, rows, *, pressed=None):
+        view = self._view_of()
+        self.listed_while_deleting.append(view.listed_prompt_ids())
+        super().delete_rows(rows, pressed=pressed)
+        for row in rows:
+            view._db.delete_generation(row["prompt_id"])
+
+
+def test_a_trashed_tile_leaves_the_gallery_before_its_files_move(qtbot, monkeypatch):
+    shown = []
+    actions = _ListingWatchingActions(lambda: shown[0])
+    view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _image("i2", "a dog", 50, 2)]),
+                       actions=actions)
+    shown.append(view)
+    qtbot.addWidget(view)
+    view.refresh()
+    view._tree.setCurrentItem(view.toc.item_for(ALL_ITEMS_KEY))
+    held = held_off_the_window_thread(view, monkeypatch)
+
+    view._delete_rows([view._db.get_generation("i1")])
+
+    assert (actions.listed_while_deleting, view.listed_prompt_ids()) == ([["i2"]], ["i2"])
+    assert "i1" not in view._gallery_pane._thumb_widgets
+    land(held)
+    assert view.listed_prompt_ids() == ["i2"]
+
+
+def test_a_slideshows_trash_takes_the_tile_and_the_slide_away_before_the_files_move(
+        qtbot, monkeypatch):
+    shown = []
+    actions = _ListingWatchingActions(lambda: shown[0])
+    view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _image("i2", "a dog", 50, 2)]),
+                       actions=actions)
+    shown.append(view)
+    qtbot.addWidget(view)
+    view.refresh()
+    view._tree.setCurrentItem(view.toc.item_for(ALL_ITEMS_KEY))
+    let_go = []
+    monkeypatch.setattr(view.slideshows, "let_go_of", lambda prompt_ids: let_go.append(
+        (list(prompt_ids), list(actions.listed_while_deleting))), raising=False)
+
+    view.trash_generation("i1")
+
+    assert (let_go, actions.listed_while_deleting) == ([(["i1"], [])], [["i2"]])
+
+
 def test_sending_a_file_to_trash_reads_the_library_off_the_window_thread(
         qtbot, monkeypatch):
     actions = FakeActions()
@@ -1533,7 +1613,10 @@ def test_deleting_an_items_enhancement_versions_puts_the_delete_on_the_undo_butt
             self._label = "Delete 1 version"
             return True
 
-    view = GalleryView(database_of([_image("i1", "a cat", 50, 1)]), actions=DeletesVersions())
+    db = database_of([_image("i1", "a cat", 50, 1)])
+    db.update_generation("i1", output_files=json.dumps([
+        {"filename": name, "subfolder": "image", "type": "output"} for name in ("i1.png", "enhanced.png")]))
+    view = GalleryView(db, actions=DeletesVersions())
     qtbot.addWidget(view)
     view.refresh()
     assert not view._buttons.undo.isEnabled()

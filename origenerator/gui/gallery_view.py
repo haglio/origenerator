@@ -234,6 +234,13 @@ logger = logging.getLogger(__name__)
 _POLL_INTERVAL_MS = 1500
 _FOLDERS_A_CLICK_KEEPS_LISTED = 16
 _SATELLITE_GEOMETRIES = ("portrait", "landscape")
+_DELETE_FAILED = "Delete failed"
+_COULD_NOT_DELETE = "Could not delete the selected item(s)"
+
+
+def _say_why_it_failed(error: Exception, *, failed: str, could_not: str, logged: str) -> None:
+    logger.error(logged, exc_info=error)
+    alert.error(failed, f"{could_not}:\n\n{error}", a_session_can_work_on=True)
 
 
 def _row_under(row, folder_key: str):
@@ -1967,9 +1974,8 @@ class GalleryView(QWidget):
         try:
             return trashing()
         except OSError as refused:
-            logger.exception("Could not send %s to Trash", what)
-            alert.error("Delete failed", f"Could not delete the selected item(s):\n\n{refused}",
-                        a_session_can_work_on=True)
+            _say_why_it_failed(refused, failed=_DELETE_FAILED, could_not=_COULD_NOT_DELETE,
+                               logged=f"Could not send {what} to Trash")
             return False
 
     def _reroll_item_seed(self, prompt_id: str, which: str):
@@ -2447,9 +2453,8 @@ class GalleryView(QWidget):
         try:
             outcome = edit()
         except Exception as e:
-            logger.exception(logged)
             stop_spinning()
-            alert.error(failed, f"{could_not}:\n\n{e}", a_session_can_work_on=True)
+            _say_why_it_failed(e, failed=failed, could_not=could_not, logged=logged)
             return
         self._gallery_pane.clear_selection()
         if self.library.drawn_from is not None:
@@ -2485,7 +2490,7 @@ class GalleryView(QWidget):
             return
         self._edit_then_redraw(
             lambda: self._edits.delete_rows(rows), lambda _outcome: self._re_aim_every_button(),
-            failed="Delete failed", could_not="Could not delete the selected item(s)",
+            failed=_DELETE_FAILED, could_not=_COULD_NOT_DELETE,
             logged=f"Failed to delete {len(rows)} generation(s)")
 
     def _undo(self):

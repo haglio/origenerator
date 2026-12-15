@@ -4,9 +4,7 @@ import json
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from app_support import favorites
 from app_support.gallery_rows import made_here
-from app_support.mirrored_tree import filed_record
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 from shared_ui.spacing import MARGIN_STANDARD
@@ -22,7 +20,6 @@ from origenerator.gallery import (
 )
 from origenerator.gallery.non_ai import alternate_versions, recorded_title
 from origenerator.gallery.tree import ALL_KEY, folder_chain
-from origenerator.gallery_edits import GalleryEdits, GalleryEnvironment
 from origenerator.generation_state import GenerationSource
 from origenerator.gui.generate_tab import GenerateTab
 from origenerator.item_actions import ItemActions, actions_of
@@ -35,7 +32,6 @@ from origenerator.non_ai_videos import (
     vr_folders_in,
 )
 from origenerator.thumbnail import animated_thumbnail_path
-from origenerator.trash import Trash
 from origenerator.workflows import workflow_named
 from origenerator.workflows.non_ai import non_ai_folder, non_ai_workflow
 from tests.comfyui_folders import SUITE_FOLDERS
@@ -288,36 +284,51 @@ def test_a_moved_full_video_stays_a_favorite_and_keeps_the_clips_cut_from_it(db,
         1, rows["video one.mp4"]["prompt_id"])
 
 
-def test_a_non_ai_video_is_named_as_fun_time_names_it(db, tmp_path):
-    places = _library(tmp_path)
-    named = _keep(places, "full/sample", "video one.mp4")
-    unnamed = _keep(places, "full/sample", "video two.mp4")
-    _record(places, named, {"title": "Jane Doe - Alpha Study"})
-    scan(db, places)
+def _named(db) -> dict[str, str]:
     names = ItemNames(db)
-
     names.take(db.list_generations(), [], {})
-
-    assert {json.loads(row["output_files"])[0]["filename"]: names.of(row["prompt_id"])
-            for row in _videos(db)} == {"video one.mp4": "Jane Doe - Alpha Study",
-                                        "video two.mp4": "video two"}
-    assert unnamed.exists()
+    return {json.loads(row["output_files"])[0]["filename"]: names.of(row["prompt_id"]) for row in _videos(db)}
 
 
-def test_a_scan_takes_up_the_name_a_held_video_has_been_given_since(db, tmp_path):
+def test_a_clip_is_named_for_who_is_in_it_and_where_it_was_cut_from(db, tmp_path):
     places = _library(tmp_path)
-    video = _keep(places, "full/sample", "video one.mp4")
+    _record(places, _keep(places, "clips/sample", "first.mp4"),
+            {"clip": {"performer": "Jane Doe", "source": "Alpha Study"}})
+
     scan(db, places)
-    _record(places, video, {"title": "Jane Doe - Alpha Study"})
 
-    assert scan(db, places) == 0
-
-    [row] = _videos(db)
-    assert recorded_title(row) == "Jane Doe - Alpha Study"
-    assert json.loads(row["params_json"])["folder"] == "sample/full"
+    assert _named(db) == {"first.mp4": "Jane Doe - Alpha Study"}
 
 
-def test_a_non_ai_videos_favorite_is_the_one_fun_time_keeps_in_its_record(db, tmp_path):
+def test_every_version_of_a_full_video_takes_the_name_of_a_clip_cut_from_one_of_them(db, tmp_path):
+    places = _library(tmp_path)
+    _record(places, _keep(places, "full/sample", "video one.mp4"), {"id": "the-full-videos-id"})
+    _keep(places, "full/sample", "video one 2.mp4")
+    _record(places, _keep(places, "full/sample", "video two.mp4"), {"title": "A name another app gave it"})
+    _record(places, _keep(places, "clips/sample", "first.mp4"),
+            {"clip": {"performer": "Jane Doe", "source": "Alpha Study", "full_video_id": "the-full-videos-id"}})
+
+    scan(db, places)
+
+    assert _named(db) == {"video one.mp4": "Jane Doe - Alpha Study", "video one 2.mp4": "Jane Doe - Alpha Study",
+                          "first.mp4": "Jane Doe - Alpha Study", "video two.mp4": "video two"}
+
+
+def test_a_scan_names_a_held_video_once_a_clip_is_cut_from_it(db, tmp_path):
+    places = _library(tmp_path)
+    _record(places, _keep(places, "full/sample", "video one.mp4"), {"id": "the-full-videos-id"})
+    scan(db, places)
+    _record(places, _keep(places, "clips/sample", "first.mp4"),
+            {"clip": {"performer": "Jane Doe", "source": "Alpha Study", "full_video_id": "the-full-videos-id"}})
+
+    scan(db, places)
+
+    [full] = [row for row in _videos(db) if json.loads(row["output_files"])[0]["filename"] == "video one.mp4"]
+    assert recorded_title(full) == "Jane Doe - Alpha Study"
+    assert json.loads(full["params_json"])["folder"] == "sample/full"
+
+
+def test_a_non_ai_videos_favorite_is_taken_from_its_record_once_and_then_kept_here(db, tmp_path):
     places = _library(tmp_path)
     video = _keep(places, "full/sample", "video one.mp4")
     _record(places, video, {"favorite": True})
@@ -327,25 +338,20 @@ def test_a_non_ai_videos_favorite_is_the_one_fun_time_keeps_in_its_record(db, tm
     _record(places, video, {})
     scan(db, places)
 
-    assert (favorite_when_brought_in, _videos(db)[0]["favorite"]) == (1, 0)
+    assert (favorite_when_brought_in, _videos(db)[0]["favorite"]) == (1, 1)
 
 
-def test_making_a_non_ai_video_a_favorite_here_changes_the_favorite_fun_time_keeps(db, tmp_path):
+def test_a_favorite_taken_off_here_stays_off_whatever_the_record_says(db, tmp_path):
     places = _library(tmp_path)
     video = _keep(places, "full/sample", "video one.mp4")
+    _record(places, video, {"favorite": True})
     scan(db, places)
-    edits = GalleryEdits(db, places_in(tmp_path / "out"), Trash(tmp_path / "trash"),
-                         environment=GalleryEnvironment(video_records=places.records))
     [prompt_id] = [row["prompt_id"] for row in _videos(db)]
 
-    def kept() -> bool:
-        return favorites.is_favorite(filed_record(video, places.records))
+    db.set_generation_favorite(prompt_id, False)
+    scan(db, places)
 
-    edits.tell_fun_time_of_favorites([prompt_id], True)
-    favorite = kept()
-    edits.tell_fun_time_of_favorites([prompt_id], False)
-
-    assert (favorite, kept()) == (True, False)
+    assert _videos(db)[0]["favorite"] == 0
 
 
 def test_a_clip_is_linked_to_the_full_video_its_record_says_it_was_cut_from(db, tmp_path):
@@ -362,27 +368,74 @@ def test_a_clip_is_linked_to_the_full_video_its_record_says_it_was_cut_from(db, 
         rows["video one.mp4"]["prompt_id"], None)
 
 
-def test_the_videos_one_folders_records_group_together_are_alternate_versions(db, tmp_path):
+def test_a_link_the_gallery_has_outlives_what_the_videos_record_says_later(db, tmp_path):
     places = _library(tmp_path)
-    for name, record in (("video one.mp4", {"version": {"group": "video one"}}),
-                         ("video one remaster.mp4", {"version": {"group": "video one"}}),
-                         ("video two.mp4", {"version": {"group": "video two"}}),
-                         ("video three.mp4", {})):
-        _record(places, _keep(places, "full/sample", name), record)
-    _record(places, _keep(places, "clips/sample", "video one.mp4"),
-            {"version": {"group": "video one"}})
+    full = _keep(places, "full/sample", "video one.mp4")
+    other = _keep(places, "full/sample", "video two.mp4")
+    clip = _keep(places, "clips/video one", "first.mp4")
+    _record(places, full, {"id": "the-full-videos-id"})
+    _record(places, other, {"id": "another-full-videos-id"})
+    _record(places, clip, {"clip": {"full_video_id": "the-full-videos-id", "scene_offset": 12.5}})
+    scan(db, places)
+    _record(places, clip, {"clip": {"full_video_id": "another-full-videos-id", "scene_offset": 3.0}})
 
     scan(db, places)
 
+    rows = {json.loads(row["output_files"])[0]["filename"]: row for row in _videos(db)}
+    assert (rows["first.mp4"]["trimmed_from"],
+            json.loads(rows["first.mp4"]["params_json"]).get("seconds_into_full_video")) == (
+        rows["video one.mp4"]["prompt_id"], 12.5)
+
+
+def _alternates_in_full(db) -> dict[str, list[str]]:
     rows = _videos(db)
-    named = {json.loads(row["output_files"])[0]["library_path"]: row for row in rows}
-    full = {Path(path).name: row for path, row in named.items() if "full" in Path(path).parts}
-    assert {name: [json.loads(other["output_files"])[0]["filename"]
-                   for other in alternate_versions(row, rows)]
-            for name, row in full.items()} == {
-        "video one.mp4": ["video one remaster.mp4"],
-        "video one remaster.mp4": ["video one.mp4"],
-        "video two.mp4": [], "video three.mp4": []}
+    full = {json.loads(row["output_files"])[0]["filename"]: row for row in rows
+            if "full" in Path(json.loads(row["output_files"])[0]["library_path"]).parts}
+    return {name: sorted(json.loads(other["output_files"])[0]["filename"]
+                         for other in alternate_versions(row, rows))
+            for name, row in full.items()}
+
+
+def test_a_scan_groups_a_folders_numbered_versions_of_one_name_as_alternate_versions(db, tmp_path):
+    places = _library(tmp_path)
+    for name in ("video one.mp4", "video one 2.mp4", "video two.mp4"):
+        _keep(places, "full/sample", name)
+    _keep(places, "clips/sample", "video one.mp4")
+
+    scan(db, places)
+
+    assert _alternates_in_full(db) == {
+        "video one.mp4": ["video one 2.mp4"],
+        "video one 2.mp4": ["video one.mp4"],
+        "video two.mp4": []}
+
+
+def test_the_group_an_item_already_has_outlives_what_its_name_would_say(db, tmp_path):
+    places = _library(tmp_path)
+    for name in ("video one.mp4", "beta cut.mp4"):
+        _keep(places, "full/sample", name)
+    scan(db, places)
+    [beta] = [row for row in _videos(db) if json.loads(row["output_files"])[0]["filename"] == "beta cut.mp4"]
+    db.set_params_json(beta["prompt_id"], json.dumps({**json.loads(beta["params_json"]),
+                                                      "version_group": "video one"}))
+    _keep(places, "full/sample", "beta cut 2.mp4")
+
+    scan(db, places)
+
+    assert _alternates_in_full(db) == {
+        "video one.mp4": ["beta cut 2.mp4", "beta cut.mp4"],
+        "beta cut.mp4": ["beta cut 2.mp4", "video one.mp4"],
+        "beta cut 2.mp4": ["beta cut.mp4", "video one.mp4"]}
+
+
+def test_a_scan_takes_no_version_group_from_the_videos_records(db, tmp_path):
+    places = _library(tmp_path)
+    for name in ("video one.mp4", "video two.mp4"):
+        _record(places, _keep(places, "full/sample", name), {"version": {"group": "video one"}})
+
+    scan(db, places)
+
+    assert _alternates_in_full(db) == {"video one.mp4": [], "video two.mp4": []}
 
 
 def _leaves(db) -> list[list[str]]:

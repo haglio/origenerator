@@ -593,18 +593,30 @@ video Evolver replaces with its enhanced copy keeps its item, which then
 names that copy (`follow_enhanced_copies`, at every scan); an item an earlier
 scan made for that copy alone is folded into it.
 
-What such a video is called, whether it is a favorite and which full video a
-clip was cut from are kept in the video's record under the library's
-`metadata` folder (`config.VIDEO_RECORDS_DIR`), where Fun Time reads them, and
-the gallery follows the record (`NonAiPlaces.record_of`): every scan (`non_ai_videos.scan`, in the
-command Evolver runs) takes the records up, names the item as the Main Funestra
-names the playing video (app_support's `title_while_playing`), makes it a favorite
-or not as the record says, and links a clip to its full video. Under Links the
+Whether such a video is a favorite is the gallery's own, as an AI video's
+is, and Fun Time and Evolver read and set it here: a scan (`non_ai_videos.scan`,
+in the command Evolver runs) took each video's favorite from its record under
+the library's `metadata` folder once (`FAVORITE_TAKEN_UP_KEY`), when the
+gallery took over keeping it, and never reads it there again. Which full video a clip
+was cut from, and how many seconds into it, is the gallery's own: the upkeep
+finds it in the frames (`full_videos.find_full_videos`), decoding a few full
+videos a pass and remembering which it has looked in, and a scan takes the
+link Evolver once found from the record only for a clip the gallery has no
+link for. What it is called
+is the gallery's own (`name_the_videos`): a clip is named for who is in it and
+what it was cut from, as its record says, every version of a full video takes
+the name of a clip cut from one of them, and any other video is named for its
+group of versions. Under Links the
 clip's tab heads that tile "Full video", and the full video's tab heads each
 clip's tile with the words the shared settings give as `non_ai_clip_heading`,
-which this repo cannot carry. A favorite set here is written back to the record
-(`tell_fun_time_of_favorites`). Renaming one here is not built: he is to say
-where the name is edited, and the new name belongs in the record.
+which this repo cannot carry. Which videos are versions of one scene is
+the gallery's own and no record's (his ruling, 2026-12-14: "that should be
+something that the database Origenerator browses knows"): a scan gives each new
+video of a folder the group of the videos its name is a numbered version of
+(`scene_versions.group_the_versions`), a group an item already has is never
+worked out again, and the upkeep joins groups whose videos show the same
+footage (`join_versions_by_footage`), measuring a few videos a pass. Renaming one here is not built: he is to say
+where the name is edited.
 
 Such a video's tab has no settings to show, only a line saying so in the
 middle of the space they would fill, and its Action row has no image actions.

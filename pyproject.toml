@@ -82,8 +82,7 @@ siblings = ["app_support", "funestra", "shared_ui", "voice_core"]
 # its own copy left out. An entry nothing is reported for any more fails the gate.
 [tool.haglio.dead-code]
 # The gallery's search timings, which nothing in the tree reads any more.
-# A search result's score, which nothing reads back.
-unread-dataclass-fields = ["SearchResult.score"]
+unread-dataclass-fields = []
 # Test helpers no test calls.
 unread-test-helpers = ["end_outright", "let_go_over", "move",
                        "press", "release", "right_click", "_enhance_row",

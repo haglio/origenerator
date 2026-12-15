@@ -7,7 +7,6 @@ from typing import Any
 from app_support import (
     haglio_settings,
     library_folder_setting,
-    library_layout,
     siblings,
 )
 
@@ -93,7 +92,6 @@ LIBRARY_OVERLAY_PATH = LIBRARY_STATE_DIR.parent / "content.local.json"
 COMFYUI_DIR = LIBRARY_ROOT / "projects" / "ComfyUIApp" / "ComfyUI"
 
 
-VIDEO_RECORDS_DIR = LIBRARY_ROOT / library_layout.METADATA
 OUTPUT_PLACES = OutputPlaces(
     comfyui=Path(haglio_settings.load().get("comfyui_output_dir") or COMFYUI_DIR / "output"),
     library=LIBRARY_ROOT, trash=TRASH_DIR, numbers_given=LIBRARY_STATE_DIR / "numbers_given.json")

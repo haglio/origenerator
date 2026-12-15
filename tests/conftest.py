@@ -425,11 +425,6 @@ def _never_name_this_app_to_the_real_windows(monkeypatch, _this_tests_own_folder
 
 
 @pytest.fixture(autouse=True)
-def _never_write_in_the_real_records(monkeypatch, _this_tests_own_folder):
-    monkeypatch.setattr(gallery_view, "VIDEO_RECORDS_DIR", _this_tests_own_folder / "metadata")
-
-
-@pytest.fixture(autouse=True)
 def _never_ask_the_real_evolver_to_delete_anything(monkeypatch):
     monkeypatch.setattr(gallery_view, "delete_through_evolver", lambda _videos: None)
 

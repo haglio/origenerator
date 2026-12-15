@@ -34,7 +34,8 @@
     "video_seconds",
     "genau_flipped",
     "video_resolution",
-    "video_aspect_ratio"
+    "video_aspect_ratio",
+    "trimmed_from"
   ],
   "params_model_keys": [
     "unet_high",

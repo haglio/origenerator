@@ -12,15 +12,18 @@ from origenerator import (
     config,
     fixes_kept,
     former_actions,
+    full_videos,
     gallery,
     importer,
     item_geometry,
     log_backfill,
+    non_ai_videos,
     provenance,
     published_actions,
     records_copy,
     relocate,
     renamed_model_files,
+    scene_versions,
     starting_frames,
     trash_collection,
     video_lengths,
@@ -186,6 +189,14 @@ def _record_video_lengths(library: KeptLibrary) -> int:
     return video_lengths.record_video_lengths(library.db, library.places)
 
 
+def _join_versions_by_footage(library: KeptLibrary) -> int:
+    return scene_versions.join_versions_by_footage(library.db)
+
+
+def _find_full_videos(library: KeptLibrary) -> int:
+    return full_videos.find_full_videos(library.db, non_ai_videos.places_here())
+
+
 def _give_starting_frames(library: KeptLibrary) -> int:
     return starting_frames.give_starting_frames(
         library.db, library.places,
@@ -253,6 +264,10 @@ UPKEEP = (
                failure="Recording geometries failed: %s"),
     UpkeepPass(_record_video_lengths, "Recorded how long %d video(s) run",
                failure="Recording how long videos run failed: %s"),
+    UpkeepPass(_join_versions_by_footage, "Found %d video(s) to be versions of another scene by their footage",
+               failure="Comparing videos' footage failed: %s"),
+    UpkeepPass(_find_full_videos, "Found the full video %d video(s) were cut from",
+               failure="Looking for the full videos videos were cut from failed: %s"),
     UpkeepPass(_give_starting_frames,
                "Gave %d video(s) made from words alone their starting frame",
                failure="Giving videos their starting frames failed: %s"),

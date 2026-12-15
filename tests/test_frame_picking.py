@@ -72,3 +72,18 @@ def test_canceling_keeps_no_frame(tmp_path):
 
     assert _pick(tmp_path, db, QDialog.DialogCode.Rejected) is None
     assert len(db.list_generations()) == 1
+
+
+def test_a_frame_named_after_no_video_has_no_video_behind_it():
+    image = {"prompt_id": "image-one", "source": "starting_frame",
+             "output_files": json.dumps([{"filename": "image-one.jpg"}])}
+
+    assert frame_picking.video_behind(image, {"image-one": image}.get) is None
+
+
+def test_a_frame_named_after_its_video_has_that_video_behind_it():
+    video = {"prompt_id": "video-one", "output_files": json.dumps([{"filename": "v.mp4"}])}
+    frame = {"prompt_id": "frame-one", "source": "starting_frame",
+             "output_files": json.dumps([{"filename": "video-one frame 3.jpg"}])}
+
+    assert frame_picking.video_behind(frame, {"video-one": video}.get) == "video-one"

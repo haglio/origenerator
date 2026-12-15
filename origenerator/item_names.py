@@ -4,6 +4,7 @@ from collections import defaultdict
 from typing import NamedTuple
 
 from origenerator import gallery
+from origenerator.gallery.frames_taken import frame_taken_from
 from origenerator.gallery.item_numbers import item_name, number_items
 from origenerator.gallery.non_ai import recorded_title
 from origenerator.gallery.output import stems_made_as
@@ -95,6 +96,10 @@ def _videos_of_starting_frames(rows: list[dict], held_rows: list[dict],
         frame = row_of.get(source_image_of(video))
         if frame is not None and gallery.was_taken_from(frame, video):
             videos.setdefault(frame["prompt_id"], video["prompt_id"])
+    for row in rows:
+        taken = frame_taken_from(row)
+        if taken is not None and taken[1] is not None and taken[0] in row_of:
+            videos.setdefault(row["prompt_id"], taken[0])
     return videos
 
 

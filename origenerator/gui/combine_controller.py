@@ -82,7 +82,7 @@ class CombineController(QObject):
         self.widget = Combine(
             ZoneLookups(self._image_lent_by, browse=self._browse_image,
                         video_of=lambda item: frame_picking.video_behind(
-                            self._db.get_generation(item)),
+                            self._db.get_generation(item), self._db.get_generation),
                         pick_frame=self._pick_a_frame, **shared),
             ZoneLookups(self._video_lent_by, browse=self._browse_video,
                         length_of=self._length_of, **shared),

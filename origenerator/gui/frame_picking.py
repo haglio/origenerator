@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from PySide6.QtWidgets import QDialog
 
 from origenerator import starting_frames
@@ -26,13 +28,14 @@ def pick_a_frame(parent, db, video_id: str, name: str, *, at: int = 0, places=OU
                                             folders or starting_frames.kept_here())
 
 
-def video_behind(row: dict | None) -> str | None:
+def video_behind(row: dict | None, row_of: Callable[[str], dict | None]) -> str | None:
     if row is None:
         return None
     if media_type_of_row(row) == MediaType.VIDEO:
         return row["prompt_id"]
     taken = frame_taken_from(row)
-    return taken[0] if taken is not None else None
+    video = row_of(taken[0]) if taken is not None else None
+    return video["prompt_id"] if video is not None and media_type_of_row(video) == MediaType.VIDEO else None
 
 
 def frame_of(row: dict | None, video_id: str) -> int:

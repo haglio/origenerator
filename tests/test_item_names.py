@@ -242,3 +242,16 @@ def test_pointing_a_video_at_another_start_image_keeps_its_name(db):
 
     assert _code(pointed) != _code(video), "pointing it elsewhere moves the video to another folder"
     assert after_a_restart.of("gen-video") == first_name
+
+
+def test_a_frame_picked_from_a_video_wears_the_videos_name_and_takes_no_number_of_its_own(db):
+    video = _video_from("gen-video", 1, "gen-image.png")
+    frame = {**_image("gen-frame", 2), "source": "starting_frame", "workflow_name": "starting frame",
+             "output_files": json.dumps([{"filename": "gen-video frame 30.jpg"}])}
+    names = ItemNames(db)
+
+    names.take([frame, video], [], gallery.start_frame_index([frame, video]))
+
+    assert names.of("gen-frame") == names.of("gen-video")
+    assert names.prompt_id_of(names.of("gen-video")) == "gen-video"
+    assert "gen-frame" not in db.list_item_numbers()

@@ -194,7 +194,7 @@ class _Copies:
 
 
 def _the_app_is(monkeypatch, *, open_now):
-    monkeypatch.setattr(downtime.library_upkeep, "keep_up", lambda library, app_open: 0)
+    monkeypatch.setattr(downtime.library_upkeep, "keep_up", lambda library, app_open, tell_of_changes: 0)
     monkeypatch.setattr(downtime, "Copies", lambda path: _Copies(open_now))
 
 
@@ -206,7 +206,8 @@ def test_the_command_evolver_runs_says_what_it_did_and_whether_it_holds_the_tile
     assert downtime.main() == 0
 
     assert json.loads(capsys.readouterr().out) == {
-        "did": "nothing to do while Origenerator is open", "holds_the_graphics_card": False}
+        "did": "nothing to do while Origenerator is open", "holds_the_graphics_card": False,
+        "unexpected_library_changes": []}
 
 
 def test_the_command_evolver_runs_writes_what_qt_says_into_origenerators_log(
@@ -227,13 +228,26 @@ def test_the_command_evolver_runs_keeps_up_the_library_it_was_started_on(monkeyp
     monkeypatch.setattr(downtime, "_comfyui_busy", lambda client: True)
     kept = []
     monkeypatch.setattr(downtime.library_upkeep, "keep_up",
-                        lambda library, app_open: kept.append((library.db.path, app_open())) or 4)
+                        lambda library, app_open, tell_of_changes: kept.append((library.db.path, app_open())) or 4)
 
     assert downtime.main() == 0
 
     assert kept == [(tmp_path / "origenerator.db", False)]
     assert json.loads(capsys.readouterr().out)["did"] == (
         "tidied the library; nothing to do while ComfyUI is still working")
+
+
+def test_the_command_evolver_runs_hands_evolver_the_library_changes_it_did_not_mean(
+        monkeypatch, tmp_path, capsys):
+    _the_command_on_a_scratch_library(monkeypatch, tmp_path)
+    _the_app_is(monkeypatch, open_now=False)
+    monkeypatch.setattr(downtime, "_comfyui_busy", lambda client: True)
+    monkeypatch.setattr(downtime.library_upkeep, "keep_up",
+                        lambda library, app_open, tell_of_changes: tell_of_changes("video one.mp4 was moved"))
+
+    assert downtime.main() == 0
+
+    assert json.loads(capsys.readouterr().out)["unexpected_library_changes"] == ["video one.mp4 was moved"]
 
 
 def _answered(request, timeout):
@@ -300,7 +314,7 @@ def test_the_command_evolver_runs_leaves_a_fix_whose_images_changed_for_him_to_t
 
     assert started == []
     assert json.loads(capsys.readouterr().out) == {
-        "did": "nothing to do", "holds_the_graphics_card": False}
+        "did": "nothing to do", "holds_the_graphics_card": False, "unexpected_library_changes": []}
 
 
 def test_the_command_evolver_runs_takes_notes_on_the_collection_while_closed_and_idle(
@@ -317,4 +331,5 @@ def test_the_command_evolver_runs_takes_notes_on_the_collection_while_closed_and
 
     assert taken == [tmp_path / "origenerator.db"]
     assert json.loads(capsys.readouterr().out) == {
-        "did": "took notes on the collection", "holds_the_graphics_card": False}
+        "did": "took notes on the collection", "holds_the_graphics_card": False,
+        "unexpected_library_changes": []}

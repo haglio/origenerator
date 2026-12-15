@@ -163,6 +163,7 @@ def main() -> int:
                            job_name="Origenerator's work while closed")
     copies = Copies(config.LIBRARY_STATE_DIR)
     ui = AppState(config.UI_STATE_PATH)
+    unmeant: list[str] = []
 
     def app_open() -> bool:
         return copies.one_holds_the_library() or copies.one_is_closing()
@@ -170,13 +171,15 @@ def main() -> int:
     turn = take_a_turn(Machine(
         app_open=app_open,
         keep_up_the_library=lambda: library_upkeep.keep_up(
-            library_upkeep.the_library_here(db, EvolverInbox()), app_open=app_open),
+            library_upkeep.the_library_here(db, EvolverInbox()), app_open=app_open,
+            tell_of_changes=unmeant.append),
         training_running=lambda: bool(running_trainings()),
         comfyui_busy=lambda: _comfyui_busy(client), batches_due=work_left,
         queue_batches=lambda: hand_comfyui_the_work_left(db, client, ui),
         notes_due=lambda: collection_notes.are_due(db, config.COLLECTION_NOTES_PATH),
         take_notes=lambda: collection_notes.take_a_sitting(db, client, config.COLLECTION_NOTES_PATH)))
-    print(json.dumps({"did": turn.did, "holds_the_graphics_card": turn.holds_the_graphics_card}))
+    print(json.dumps({"did": turn.did, "holds_the_graphics_card": turn.holds_the_graphics_card,
+                      "unexpected_library_changes": unmeant}))
     return 0
 
 

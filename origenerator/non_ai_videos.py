@@ -254,19 +254,23 @@ class _VideosCutFrom:
 
 
 def _take_up(db, row: dict, record: dict, cut_from: str | None) -> bool:
-    linked = (cut_from is not None and not row.get("trimmed_from")
-              and _take_up_the_link(db, row, record, cut_from))
+    linked = cut_from is not None and _take_up_the_link(db, row, record, cut_from)
     return _take_up_its_id_and_favorite(db, row, record) or linked
 
 
 def _take_up_the_link(db, row: dict, record: dict, cut_from: str) -> bool:
-    db.set_cut_from(row["prompt_id"], cut_from)
+    if row.get("trimmed_from") not in (None, "", cut_from):
+        return False
+    newly_linked = not row.get("trimmed_from")
+    if newly_linked:
+        db.set_cut_from(row["prompt_id"], cut_from)
+    params = json.loads(row["params_json"])
     offset = (record.get("clip") or {}).get("scene_offset")
-    if isinstance(offset, (int, float)):
-        row["params_json"] = json.dumps({**json.loads(row["params_json"]),
-                                         SECONDS_INTO_FULL_VIDEO_KEY: offset})
+    start_unknown = SECONDS_INTO_FULL_VIDEO_KEY not in params and isinstance(offset, (int, float))
+    if start_unknown:
+        row["params_json"] = json.dumps({**params, SECONDS_INTO_FULL_VIDEO_KEY: offset})
         db.set_params_json(row["prompt_id"], row["params_json"])
-    return True
+    return newly_linked or start_unknown
 
 
 def name_the_videos(db, places: NonAiPlaces) -> int:
@@ -305,9 +309,6 @@ def _take_up_its_id_and_favorite(db, row: dict, record: dict) -> bool:
         db.set_params_json(row["prompt_id"], row["params_json"])
     if new_favorite:
         db.set_generation_favorite(row["prompt_id"], True)
-    page = favorites.page_of(record)
-    if page and not row["web_url"]:
-        db.set_library_record(row["prompt_id"], web_url=page)
     return changed
 
 

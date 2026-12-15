@@ -381,28 +381,6 @@ def test_a_favorite_still_written_to_the_record_after_the_first_scan_is_taken_to
     assert _videos(db)[0]["favorite"] == 1
 
 
-def test_the_page_a_favorite_was_made_on_is_taken_from_its_record(db, tmp_path):
-    places = _library(tmp_path)
-    _record(places, _keep(places, "full/sample", "video one.mp4"),
-            {"favorite": True, "web_url": "https://example.com/watch/1"})
-
-    scan(db, places)
-
-    assert _videos(db)[0]["web_url"] == "https://example.com/watch/1"
-
-
-def test_a_page_the_gallery_has_outlives_the_one_in_the_record(db, tmp_path):
-    places = _library(tmp_path)
-    video = _keep(places, "full/sample", "video one.mp4")
-    scan(db, places)
-    db.set_library_record(_videos(db)[0]["prompt_id"], web_url="https://example.com/watch/2")
-    _record(places, video, {"favorite": True, "web_url": "https://example.com/watch/1"})
-
-    scan(db, places)
-
-    assert _videos(db)[0]["web_url"] == "https://example.com/watch/2"
-
-
 def test_a_clip_is_linked_to_the_full_video_its_record_says_it_was_cut_from(db, tmp_path):
     places = _library(tmp_path)
     full = _keep(places, "full/sample", "video one.mp4")
@@ -434,6 +412,21 @@ def test_a_link_the_gallery_has_outlives_what_the_videos_record_says_later(db, t
     assert (rows["first.mp4"]["trimmed_from"],
             json.loads(rows["first.mp4"]["params_json"]).get("seconds_into_full_video")) == (
         rows["video one.mp4"]["prompt_id"], 12.5)
+
+
+def test_a_clip_linked_before_the_gallery_kept_where_cuts_start_is_given_its_start(db, tmp_path):
+    places = _library(tmp_path)
+    full = _keep(places, "full/sample", "video one.mp4")
+    clip = _keep(places, "clips/video one", "first.mp4")
+    _record(places, full, {"id": "the-full-videos-id"})
+    _record(places, clip, {"clip": {"full_video_id": "the-full-videos-id"}})
+    scan(db, places)
+    _record(places, clip, {"clip": {"full_video_id": "the-full-videos-id", "scene_offset": 12.5}})
+
+    scan(db, places)
+
+    rows = {json.loads(row["output_files"])[0]["filename"]: row for row in _videos(db)}
+    assert json.loads(rows["first.mp4"]["params_json"]).get("seconds_into_full_video") == 12.5
 
 
 def _alternates_in_full(db) -> dict[str, list[str]]:

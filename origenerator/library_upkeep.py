@@ -9,7 +9,6 @@ from pathlib import Path
 from app_support import library_changes
 
 from origenerator import (
-    alert,
     config,
     fixes_kept,
     former_actions,
@@ -62,15 +61,8 @@ def the_library_here(db, inbox) -> KeptLibrary:
 
 
 UPKEEP_JOB = "Origenerator's work on the library while closed"
-UNMEANT_CHANGES_TITLE = "Origenerator: unexpected library changes"
-
-
-def _show_the_unmeant_changes(message: str) -> None:
-    alert.error(UNMEANT_CHANGES_TITLE, message, a_session_can_work_on=True)
-
-
-def keep_up(library: KeptLibrary, *, app_open: Callable[[], bool], passes=None,
-            tell_of_changes: Callable[[str], None] = _show_the_unmeant_changes) -> int:
+def keep_up(library: KeptLibrary, *, app_open: Callable[[], bool], tell_of_changes: Callable[[str], None],
+            passes=None) -> int:
     with library_changes.checked(UPKEEP_JOB, library=library.root, tell=tell_of_changes):
         return _every_pass(library, app_open, UPKEEP if passes is None else passes)
 

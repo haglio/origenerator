@@ -46,6 +46,10 @@ def _closed() -> bool:
     return False
 
 
+def _unheard(_message: str) -> None:
+    pass
+
+
 _PASS_NAMES = [upkeep.run.__name__ for upkeep in UPKEEP]
 
 
@@ -65,7 +69,7 @@ def test_the_folder_reconcile_runs_last_because_every_backfill_can_move_a_folder
 def test_every_pass_written_here_is_one_the_upkeep_runs():
     written = {node.name for node in ast.parse(inspect.getsource(library_upkeep)).body
                if isinstance(node, ast.FunctionDef) and node.name.startswith("_")} - {
-                   "_scrap", "_every_pass", "_show_the_unmeant_changes"}
+                   "_scrap", "_every_pass"}
 
     assert written == set(_PASS_NAMES)
 
@@ -77,7 +81,7 @@ def test_every_pass_says_what_it_changed_and_what_went_wrong():
 
 def test_the_whole_upkeep_runs_over_an_empty_library_without_a_warning(tmp_path, caplog):
     with caplog.at_level(logging.WARNING):
-        keep_up(_kept(tmp_path), app_open=_closed)
+        keep_up(_kept(tmp_path), app_open=_closed, tell_of_changes=_unheard)
 
     assert [record.getMessage() for record in caplog.records] == []
 
@@ -87,7 +91,7 @@ def test_a_pass_that_fails_is_named_in_the_log_and_never_costs_the_ones_after_it
         raise OSError("no output dir")
 
     with caplog.at_level(logging.WARNING):
-        changed = keep_up(_kept(tmp_path), app_open=_closed,
+        changed = keep_up(_kept(tmp_path), app_open=_closed, tell_of_changes=_unheard,
                           passes=(_pass(fails), _pass(lambda _library: 2)))
 
     assert (changed, caplog.messages) == (2, ["It failed: no output dir"])
@@ -110,7 +114,7 @@ def test_a_file_in_the_library_the_upkeep_changed_is_reported_when_it_is_done(tm
 def test_the_upkeep_stops_at_the_pass_in_hand_when_origenerator_opens(tmp_path):
     ran = []
 
-    changed = keep_up(_kept(tmp_path), app_open=lambda: bool(ran), passes=(
+    changed = keep_up(_kept(tmp_path), app_open=lambda: bool(ran), tell_of_changes=_unheard, passes=(
         _pass(lambda _library: ran.append("first") or 1),
         _pass(lambda _library: ran.append("second") or 1)))
 
@@ -136,7 +140,7 @@ def test_a_favorite_whose_folder_key_drifted_is_healed(tmp_path):
     legacy = gallery.legacy_settings_folder_key(row)
     db.set_folder_favorite(legacy, True)
 
-    keep_up(_kept(tmp_path, db), app_open=_closed)
+    keep_up(_kept(tmp_path, db), app_open=_closed, tell_of_changes=_unheard)
 
     meta = db.folder_meta_map()
     assert meta.get(gallery.settings_folder_key(row), {}).get("favorite") is True
@@ -162,7 +166,7 @@ def test_generation_times_are_recovered_from_comfyuis_logs(tmp_path):
         "[2026-06-29 12:20:53.244] Prompt executed in 15.26 seconds\n",
         encoding="utf-8")
 
-    keep_up(library, app_open=_closed)
+    keep_up(library, app_open=_closed, tell_of_changes=_unheard)
 
     assert db.get_generation("p1")["duration_seconds"] == 15.26, (
         "so estimates have history to draw on before any new run is timed live")
@@ -181,7 +185,7 @@ def test_a_trashed_item_is_kept_however_long_it_has_been_held(tmp_path):
     db = Database(tmp_path / "t.db")
     _trashed_years_ago(db, "p1")
 
-    keep_up(_kept(tmp_path, db), app_open=_closed)
+    keep_up(_kept(tmp_path, db), app_open=_closed, tell_of_changes=_unheard)
 
     assert [record["prompt_id"] for record in db.list_trashed()] == ["p1"]
 

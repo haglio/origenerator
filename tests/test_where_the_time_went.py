@@ -234,3 +234,14 @@ def test_a_stretch_shares_its_seconds_among_the_functions_and_lines_each_look_fo
 
     assert inside == Counter({"gallery_view._build_ui": 0.8, "core.__init__": 0.8})
     assert innermost == Counter({"gallery_view._build_ui line 1": 0.8})
+
+
+def test_looks_that_did_not_find_the_thread_among_those_python_lists_are_counted():
+    looks = LooksAtAThread(_WATCHED, stacks=dict)
+
+    looks.look()
+    looks.look()
+
+    assert looks.said_in_one_line() == (
+        "2 looks at the thread, and how many found it inside each function: ; and 2 of "
+        "those looks did not find the thread, since Python lists only the newest 100 threads")

@@ -354,6 +354,55 @@ def test_a_favorite_taken_off_here_stays_off_whatever_the_record_says(db, tmp_pa
     assert _videos(db)[0]["favorite"] == 0
 
 
+def test_a_favorite_made_here_before_its_record_was_ever_read_is_kept(db, tmp_path):
+    places = _library(tmp_path)
+    video = _keep(places, "full/sample", "video one.mp4")
+    scan(db, places)
+    prompt_id = _videos(db)[0]["prompt_id"]
+    db.set_generation_favorite(prompt_id, True)
+    db.set_params_json(prompt_id, json.dumps(
+        {key: value for key, value in json.loads(_videos(db)[0]["params_json"]).items()
+         if key != "favorite_taken_up"}))
+    _record(places, video, {"tags": []})
+
+    scan(db, places)
+
+    assert _videos(db)[0]["favorite"] == 1
+
+
+def test_a_favorite_still_written_to_the_record_after_the_first_scan_is_taken_too(db, tmp_path):
+    places = _library(tmp_path)
+    video = _keep(places, "full/sample", "video one.mp4")
+    scan(db, places)
+    _record(places, video, {"favorite": True})
+
+    scan(db, places)
+
+    assert _videos(db)[0]["favorite"] == 1
+
+
+def test_the_page_a_favorite_was_made_on_is_taken_from_its_record(db, tmp_path):
+    places = _library(tmp_path)
+    _record(places, _keep(places, "full/sample", "video one.mp4"),
+            {"favorite": True, "web_url": "https://example.com/watch/1"})
+
+    scan(db, places)
+
+    assert _videos(db)[0]["web_url"] == "https://example.com/watch/1"
+
+
+def test_a_page_the_gallery_has_outlives_the_one_in_the_record(db, tmp_path):
+    places = _library(tmp_path)
+    video = _keep(places, "full/sample", "video one.mp4")
+    scan(db, places)
+    db.set_library_record(_videos(db)[0]["prompt_id"], web_url="https://example.com/watch/2")
+    _record(places, video, {"favorite": True, "web_url": "https://example.com/watch/1"})
+
+    scan(db, places)
+
+    assert _videos(db)[0]["web_url"] == "https://example.com/watch/2"
+
+
 def test_a_clip_is_linked_to_the_full_video_its_record_says_it_was_cut_from(db, tmp_path):
     places = _library(tmp_path)
     full = _keep(places, "full/sample", "video one.mp4")

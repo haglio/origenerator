@@ -47,13 +47,15 @@ class _Phone:
         self.written.append(self.db.path)
 
 
-def _run(tmp_path, capsys, *argv, logged_to=None, phone=None) -> dict:
+def _run(tmp_path, capsys, *argv, logged_to=None, phone=None,
+         scan_non_ai=lambda _db: None) -> dict:
     logged_to = [] if logged_to is None else logged_to
     assert ai_video_records.main(list(argv), db_path=tmp_path / "origenerator.db",
                                  places=lambda: _places(tmp_path),
                                  grab=lambda _path: Image.new("RGB", (64, 96)),
                                  log_to=lambda *where: logged_to.append(where),
-                                 phone_records=(phone or _Phone()).of) == 0
+                                 phone_records=(phone or _Phone()).of,
+                                 scan_non_ai=scan_non_ai) == 0
     return json.loads(capsys.readouterr().out.strip().splitlines()[-1])
 
 
@@ -178,6 +180,30 @@ def test_an_upscales_provenance_lands_on_the_row_of_the_video_it_upscaled(tmp_pa
 
     assert said == {"done": 1, "no_row": 0}
     assert json.loads(db.get_generation("o1")["upscale_provenance"]) == provenance
+
+
+def test_a_favorite_keeps_the_page_it_was_made_on_and_loses_none_coming_off(tmp_path, capsys):
+    db = _the_gallery(tmp_path)
+    video = _filed(_places(tmp_path))
+    _outside(db, "o1", video)
+
+    _run(tmp_path, capsys, "favorite", "--video", str(video), "--on", "--page", "https://example.com/watch/1")
+    _run(tmp_path, capsys, "favorite", "--video", str(video), "--off")
+
+    assert db.get_generation("o1")["web_url"] == "https://example.com/watch/1"
+
+
+def test_a_favorite_of_a_non_ai_video_not_yet_in_the_gallery_brings_it_in_first(tmp_path, capsys):
+    db = _the_gallery(tmp_path)
+    video, its_namesake = tmp_path / "video one.mp4", tmp_path / "elsewhere" / "video one.mp4"
+    video.write_bytes(b"video")
+    _outside(db, "n0", its_namesake)
+
+    said = _run(tmp_path, capsys, "favorite", "--video", str(video), "--on",
+                scan_non_ai=lambda gallery: _outside(gallery, "n1", video))
+
+    assert (said, db.get_generation("n1")["favorite"], db.get_generation("n0")["favorite"]) == (
+        {"done": 1, "no_row": 0}, 1, 0)
 
 
 def test_a_favorite_for_a_video_with_no_row_is_counted_as_having_none(tmp_path, capsys):

@@ -296,15 +296,18 @@ FAVORITE_TAKEN_UP_KEY = "favorite_taken_up"
 def _take_up_its_id_and_favorite(db, row: dict, record: dict) -> bool:
     params = json.loads(row["params_json"])
     given = video_ids.recorded_id(record)
-    taking_up_the_favorite = not params.get(FAVORITE_TAKEN_UP_KEY)
+    new_favorite = favorites.is_favorite(record) and not params.get(FAVORITE_TAKEN_UP_KEY)
     recorded = {**params, **({VIDEO_ID_KEY: given} if given is not None else {}),
-                FAVORITE_TAKEN_UP_KEY: True}
+                **({FAVORITE_TAKEN_UP_KEY: True} if new_favorite else {})}
     changed = recorded != params
     if changed:
-        db.set_params_json(row["prompt_id"], json.dumps(recorded))
         row["params_json"] = json.dumps(recorded)
-    if taking_up_the_favorite and bool(row["favorite"]) != favorites.is_favorite(record):
-        db.set_generation_favorite(row["prompt_id"], favorites.is_favorite(record))
+        db.set_params_json(row["prompt_id"], row["params_json"])
+    if new_favorite:
+        db.set_generation_favorite(row["prompt_id"], True)
+    page = favorites.page_of(record)
+    if page and not row["web_url"]:
+        db.set_library_record(row["prompt_id"], web_url=page)
     return changed
 
 

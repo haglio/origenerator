@@ -133,6 +133,10 @@ def _backfill_import_params(library: KeptLibrary) -> int:
     return importer.backfill_import_params(library.db, library.places)
 
 
+def _say_geometry_in_every_import(library: KeptLibrary) -> int:
+    return importer.say_geometry_in_every_import(library.db)
+
+
 def _backfill_imported_video_seeds(library: KeptLibrary) -> int:
     return importer.backfill_imported_video_seeds(library.db)
 
@@ -221,6 +225,8 @@ UPKEEP = (
     UpkeepPass(_backfill_workflow_labels,
                "Refiled %d imports under the workflow that could have made them",
                failure="Workflow backfill failed: %s"),
+    UpkeepPass(_say_geometry_in_every_import, "Renamed the recorded geometry of %d import(s)",
+               failure="Renaming imports' recorded geometry failed: %s"),
     UpkeepPass(_backfill_import_params, "Read settings off the graph of %d imports",
                failure="Reading settings off imports failed: %s"),
     UpkeepPass(_backfill_imported_video_seeds, "Put back the seed of %d video imports",

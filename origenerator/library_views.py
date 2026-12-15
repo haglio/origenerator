@@ -28,7 +28,6 @@ from origenerator.gallery.geometries import LANDSCAPE, geometry_covers
 from origenerator.gallery.output import FilesMade
 from origenerator.gallery.placement import Placement
 from origenerator.gallery.tree import ALL_KEY, KeptFolders, all_the_same, freshest_row_in
-from origenerator.generation_config import reproducible
 from origenerator.generation_state import on_the_map
 from origenerator.item_geometry import filter_rows, row_geometry, split_key
 from origenerator.job_rows import JobRows
@@ -127,15 +126,14 @@ class LibrarySnapshot:
     def drawn(self) -> dict[str, tuple[KeptFolders, list]]:
         return {**(self._drawn_before if self._unmoved else {}), **self._drawn}
 
-    def runs_made_again_by(self, workflow_name: str) -> list[dict]:
-        return self._runs_made_again.get(workflow_name, [])
+    def rows_made_by(self, workflow_name: str) -> list[dict]:
+        return self._rows_by_workflow.get(workflow_name, [])
 
     @cached_property
-    def _runs_made_again(self) -> dict[str, list[dict]]:
+    def _rows_by_workflow(self) -> dict[str, list[dict]]:
         by_workflow: dict[str, list[dict]] = {}
         for row in self.rows:
-            if reproducible(row):
-                by_workflow.setdefault(row.get("workflow_name", ""), []).append(row)
+            by_workflow.setdefault(row.get("workflow_name", ""), []).append(row)
         return by_workflow
 
     @cached_property

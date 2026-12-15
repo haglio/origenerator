@@ -931,7 +931,7 @@ class GalleryView(QWidget):
 
     def would_reproduce_a_completed_run(self, workflow, params: dict) -> bool:
         return would_reproduce_a_completed_run(
-            self.library.now().runs_made_again_by(workflow.name), workflow, params)
+            self.library.now().rows_made_by(workflow.name), workflow, params)
 
     def _on_generate_requested(self, workflow_name: str, batch: list[dict]):
         launching = self.generate_pane.current_generate_tab()
@@ -1001,7 +1001,7 @@ class GalleryView(QWidget):
             return None
         batch = [{**wf.default_params(), **params} for params in batch]
         if asked is not None:
-            made = what_a_request_makes(self.library.now().runs_made_again_by(wf.name), wf, batch[0],
+            made = what_a_request_makes(self.library.now().rows_made_by(wf.name), wf, batch[0],
                                         self._db.get_generation(asked["source_prompt_id"]))
             if made is None:
                 return None

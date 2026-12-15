@@ -183,6 +183,25 @@ def test_a_file_name_finds_an_item_brought_in_from_the_library():
     assert _hits(_index(rows), "an example clip") == ["brought in"]
 
 
+def test_a_file_name_only_a_deleted_item_has_still_finds_the_item_named_for_it():
+    rows = [_made_as("deleted", "Example-Name-sample-clip.mp4"), _made_as("kept", "clip_00043_.mp4")]
+    names = {"deleted": "Example-Name-sample-clip", "kept": "Example-Name-sample-clip"}
+    index = search.GallerySearch()
+    index.update(rows, item_name=names.get)
+
+    assert _hits(index, "Example-Name-sample-clip", within={"kept"}) == ["kept"]
+
+
+def test_an_item_is_found_by_its_whole_name_though_another_items_file_wears_it():
+    rows = [_made_as("the file", "Example Name.mp4"), _made_as("the name", "clip_00043_.mp4"),
+            _made_as("other", "clip_00044_.mp4")]
+    names = {"the name": "Example Name", "other": "Example Name 2"}
+    index = search.GallerySearch()
+    index.update(rows, item_name=lambda prompt_id: names.get(prompt_id, ""))
+
+    assert _hits(index, "Example Name") == ["the file", "the name"]
+
+
 def test_the_first_few_characters_of_a_file_name_find_the_item_it_was_made_as():
     rows = [_made_as("made", "A1B2C3D4-0000-4000-8000-000000000001_topaz.mp4"),
             _made_as("other", "e5f6a7b8-0000-4000-8000-000000000002.mp4")]

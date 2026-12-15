@@ -149,7 +149,8 @@ class _Drop(FieldKind):
                 self._items.preview,
                 named=self._items.named, name_of=self._items.name_of,
                 browse=lambda: self._browse(pd.key), leads_to=self._items.item_of,
-                length_of=self._items.length_of))
+                length_of=self._items.length_of, video_of=self._items.video_of,
+                pick_frame=self._items.pick_frame))
         self.write(pd, zone, pd.default)
         return zone
 

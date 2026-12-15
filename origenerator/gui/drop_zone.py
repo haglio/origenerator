@@ -100,7 +100,7 @@ class DropZones(QWidget):
         self._put_out()
         landing = self._landing(event.mimeData())
         for zone, held in landing.items():
-            zone.set_item(held)
+            zone.set_item(held, dropped=dragged_generation(event.mimeData()))
         if landing:
             event.acceptProposedAction()
         else:
@@ -116,6 +116,8 @@ class ZoneLookups:
     browse: Callable[[], None] | None = None
     leads_to: Callable[[str], str | None] = lambda held: held
     length_of: Callable[[str], str] = lambda held: ""
+    video_of: Callable[[str], str | None] = lambda item: None
+    pick_frame: Callable[[str, str], str | None] | None = None
 
 
 class DropZone(DropZones):
@@ -139,6 +141,9 @@ class DropZone(DropZones):
         self._browse = lookups.browse
         self._leads_to = lookups.leads_to
         self._length_of = lookups.length_of
+        self._video_of = lookups.video_of
+        self._pick_frame = lookups.pick_frame
+        self._video: str | None = None
         self._kind = kind
         self._grayscale = grayscale
         self._current_id: str | None = None
@@ -169,6 +174,8 @@ class DropZone(DropZones):
         self._length = VideoLength("", self._item_type_icon)
         self._remove = CornerButtonFace(self, lambda armed: icons.corner_remove_icon(armed=armed))
         self._remove.clicked.connect(self._remove_what_is_held)
+        self._pick = CornerButtonFace(self, lambda armed: icons.corner_pick_frame_icon(armed=armed))
+        self._pick.clicked.connect(self._pick_another_frame)
         self._label.installEventFilter(self)
         self._render()
         under_way.started.connect(self._light_for)
@@ -195,8 +202,9 @@ class DropZone(DropZones):
         self._item_type_icon.wear(kind)
         self.reread_name()
 
-    def set_item(self, prompt_id: str):
+    def set_item(self, prompt_id: str, *, dropped: str | None = None):
         self._current_id = prompt_id
+        self._video = self._video_of(dropped or prompt_id)
         self._render()
         self.changed.emit()
 
@@ -204,12 +212,23 @@ class DropZone(DropZones):
         if self._current_id is None:
             return
         self._current_id = None
+        self._video = None
         self._render()
         self.changed.emit()
 
     def _remove_what_is_held(self) -> None:
         self.clear()
         self.removed.emit()
+
+    def _pick_another_frame(self) -> None:
+        if self._video is None or self._current_id is None or self._pick_frame is None:
+            return
+        picked = self._pick_frame(self._video, self._current_id)
+        if picked is not None:
+            self.set_item(picked, dropped=self._video)
+
+    def _offers_frames(self) -> bool:
+        return self._video is not None and self._pick_frame is not None
 
     def _stop_movie(self):
         if self._movie is not None:
@@ -258,13 +277,17 @@ class DropZone(DropZones):
         go_to = f"Click to go to this {item_words(self._kind)[0]}"
         self.setToolTip(named or (go_to if self._leads_somewhere() else ""))
         self._remove.setToolTip(f"Remove this {item_words(self._kind)[0]}")
+        self._pick.setToolTip(f"Pick a frame of {self._name_of(self._video)}"
+                              if self._video is not None else "")
         self._show_the_pointer()
 
     def _answers_the_pointer(self) -> bool:
         return self._pointer_over and self.isEnabled()
 
     def _show_the_pointer(self) -> None:
-        self._remove.setVisible(self._answers_the_pointer() and self._current_id is not None)
+        holding = self._answers_the_pointer() and self._current_id is not None
+        self._remove.setVisible(holding)
+        self._pick.setVisible(holding and self._offers_frames())
         browsing = self._offers_to_browse()
         set_style_property(self._label, BROWSING, browsing)
         if self._current_id is None:
@@ -284,19 +307,22 @@ class DropZone(DropZones):
 
     def eventFilter(self, watched, event):
         if watched is self._label and event.type() == QEvent.Type.Resize:
-            self._place_the_remove_button()
+            self._place_the_corner_buttons()
         return super().eventFilter(watched, event)
 
-    def _place_the_remove_button(self) -> None:
+    def _place_the_corner_buttons(self) -> None:
         area = self._label.geometry()
         inset = corner_inset()
         self._remove.move(area.bottomLeft() + QPoint(inset, -inset - self._remove.height() + 1))
-        self._remove.raise_()
+        self._pick.move(area.topRight() + QPoint(-inset - self._pick.width() + 1, inset))
+        for button in (self._remove, self._pick):
+            button.raise_()
 
     def draw_at_the_huds_scale_again(self) -> None:
-        size_a_corner_button(self._remove)
-        self._remove.redraw()
-        self._place_the_remove_button()
+        for button in (self._remove, self._pick):
+            size_a_corner_button(button)
+            button.redraw()
+        self._place_the_corner_buttons()
 
     def changeEvent(self, event):
         if event.type() == QEvent.Type.EnabledChange:
@@ -347,7 +373,9 @@ class DropZone(DropZones):
         name = QApplication.clipboard().text().strip()
         pasted = self._pasted(name)
         if pasted is not None:
-            menu.addAction(paste_label(name)).triggered.connect(lambda: self.set_item(pasted))
+            dropped = self._named(name)
+            menu.addAction(paste_label(name)).triggered.connect(
+                lambda: self.set_item(pasted, dropped=dropped))
         return menu
 
     def _pasted(self, name: str) -> str | None:

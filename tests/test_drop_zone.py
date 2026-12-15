@@ -16,7 +16,7 @@ from PySide6.QtGui import (
     QMovie,
     QTextDocument,
 )
-from PySide6.QtWidgets import QApplication, QMenu, QPushButton, QToolTip
+from PySide6.QtWidgets import QApplication, QMenu, QToolTip
 from shared_ui.colors import TEXT_PRIMARY, hovered
 from shared_ui.icons import icon_pixmap
 from shared_ui.spacing import GAP_SMALL
@@ -31,7 +31,6 @@ from origenerator.gui.drop_zone import DropZone, DropZones, ZoneLookups
 from origenerator.gui.generation_drag import generation_mime
 from origenerator.gui.item_type_icon import ItemTypeIcon, VideoLength
 from origenerator.gui.stylesheet import build_stylesheet
-from origenerator.gui.tile_rules import CORNER_FACE
 from tests.drop_style_seen import worn
 
 _NO_LOOKUPS = ZoneLookups(lent_by=lambda pid: pid, preview=lambda pid: (None, None))
@@ -516,7 +515,7 @@ def test_a_zone_emptied_under_the_pointer_offers_to_browse_at_once(qtbot):
 
 
 def _remove(zone):
-    return zone.findChild(QPushButton, CORNER_FACE)
+    return zone._remove
 
 
 def test_a_zone_holding_an_item_shows_its_remove_button_only_while_the_pointer_is_over_it(qtbot):
@@ -674,3 +673,81 @@ def test_a_side_with_no_name_is_explained_right_under_its_image(qtbot):
             for words in ("AB12CD34 001", "How to make one.")]
 
     assert tops[0] == tops[1]
+
+
+def _picking(qtbot, picked=None):
+    asked = []
+
+    def pick_frame(video, held):
+        asked.append((video, held))
+        return picked
+
+    frames_of = {"vid1": "vid1", "frame of vid1": "vid1"}
+    zone = _zone(qtbot, lookups=replace(_NO_LOOKUPS, lent_by=lambda pid: f"frame of {pid}"
+                                        if pid.startswith("vid") else pid,
+                                        video_of=frames_of.get, pick_frame=pick_frame))
+    zone.asked = asked
+    return zone
+
+
+def test_a_zone_holding_a_frame_of_a_video_offers_to_pick_another_while_the_pointer_is_over_it(
+        qtbot):
+    zone = _picking(qtbot)
+    _drop(zone, "vid1")
+
+    _pointer_over(zone)
+    over = zone._pick.isHidden()
+    _pointer_off(zone)
+
+    assert (zone.current_id(), over, zone._pick.isHidden()) == ("frame of vid1", False, True)
+
+
+def test_a_zone_holding_an_image_from_no_video_offers_no_frame_to_pick(qtbot):
+    zone = _picking(qtbot)
+    _drop(zone, "img1")
+
+    _pointer_over(zone)
+
+    assert zone._pick.isHidden()
+
+
+def test_the_frame_picked_takes_the_place_of_the_frame_held(qtbot):
+    zone = _picking(qtbot, picked="frame 40 of vid1")
+    _drop(zone, "vid1")
+    _pointer_over(zone)
+
+    qtbot.mouseClick(zone._pick, Qt.MouseButton.LeftButton)
+
+    assert zone.asked == [("vid1", "frame of vid1")]
+    assert zone.current_id() == "frame 40 of vid1"
+    assert not zone._pick.isHidden()
+
+
+def test_picking_no_frame_leaves_the_frame_held(qtbot):
+    zone = _picking(qtbot, picked=None)
+    _drop(zone, "vid1")
+    _pointer_over(zone)
+
+    qtbot.mouseClick(zone._pick, Qt.MouseButton.LeftButton)
+
+    assert zone.current_id() == "frame of vid1"
+
+
+def test_a_frame_held_when_the_form_is_filled_in_still_offers_its_videos_frames(qtbot):
+    zone = _picking(qtbot)
+    zone.set_item("frame of vid1")
+
+    _pointer_over(zone)
+
+    assert not zone._pick.isHidden()
+
+
+def test_the_pick_button_sits_in_the_upper_right_corner_of_the_image_as_a_tiles_star_does(qtbot):
+    zone = _picking(qtbot)
+    _drop(zone, "vid1")
+    zone.resize(240, 240)
+    zone.show()
+    zone.layout().activate()
+    image, pick = zone._label.geometry(), zone._pick.geometry()
+
+    assert (image.right() - pick.right(), pick.top() - image.top()) == (corner_inset(), corner_inset())

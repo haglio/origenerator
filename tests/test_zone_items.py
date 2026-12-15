@@ -137,3 +137,33 @@ def test_with_no_gallery_a_zone_holds_files_alone(tmp_path):
     assert items.preview(image) == (image, None)
     assert items.name_of(image) == "made-red.png"
     assert items.preview("nowhere.png") == (None, None)
+
+
+def test_a_video_is_the_video_behind_itself_and_an_image_from_no_video_has_none(library):
+    items, _names, _output_dir, _thumb = library
+
+    assert items.video_of("gen-run") == "gen-run"
+    assert items.video_of("image/pic_00001_.png [output]") is None
+
+
+def test_a_frame_picked_from_a_video_is_held_by_its_file_reference(library, monkeypatch):
+    items, names, _output_dir, _thumb = library
+    asked = []
+
+    def pick_a_frame(_parent, _db, video, name, *, at, places):
+        asked.append((video, name, at))
+        return {"prompt_id": "frame", "output_files": json.dumps(
+            [{"filename": "gen-run frame 9.jpg", "path": "C:/frames/gen-run frame 9.jpg"}])}
+
+    monkeypatch.setattr("origenerator.gui.frame_picking.pick_a_frame", pick_a_frame)
+
+    held = items.pick_frame("gen-run", "image/pic_00001_.png [output]")
+
+    assert asked == [("gen-run", names.of("gen-run"), 0)]
+    assert "gen-run frame 9.jpg" in (held or "")
+
+
+def test_files_alone_offer_no_frames(tmp_path):
+    files = FilesOnly(places=places_in(tmp_path), input_dir=tmp_path)
+
+    assert (files.video_of("video/run.mp4"), files.pick_frame("vid", "held")) == (None, None)

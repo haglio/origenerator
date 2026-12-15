@@ -22,6 +22,7 @@ from origenerator.gallery import (
     was_made_from,
     was_taken_from,
 )
+from origenerator.gallery.frames_taken import frame_taken_from
 from origenerator.gallery.non_ai import alternate_versions, started_from_no_image
 from origenerator.gallery.output import frame_names_of
 from origenerator.gui.change_tip import change_tip
@@ -53,8 +54,10 @@ def _cut_into(row: dict) -> str:
 LINKS = "Links"
 ANIMATED_FROM = "Animated from"
 ANIMATED_FROM_STARTING_FRAME_OF = "Animated from starting frame of"
+ANIMATED_FROM_A_FRAME_OF = "Animated from a frame of"
 ANIMATED_INTO = "Animated into"
 STARTING_FRAME_ANIMATED_INTO = "Starting frame animated into"
+A_FRAME_ANIMATED_INTO = "A frame animated into"
 TRIMMED_FROM = "Trimmed from"
 TRIMMED_INTO = "Trimmed into"
 FULL_VIDEO = "Full video"
@@ -182,6 +185,8 @@ class RelatedMedia(QWidget):
             animated_from + self._settings_from(row)
             + [(into, video) for video in
                self._animated_videos(row, start_image_of, in_the_library_and_held)]
+            + [(A_FRAME_ANIMATED_INTO, video) for frame in self._frames_picked_from(row, [*image_rows, *held])
+               for video in self._animated_from(frame, start_image_of, in_the_library_and_held)]
             + self._made_with_settings_of(row, videos),
             self._name_of, self._trashed())
         alternates = alternate_versions(row, videos) if prompt_id else []
@@ -255,6 +260,9 @@ class RelatedMedia(QWidget):
         frame = self._source_of(row, start_image_of)
         if frame is None:
             return [], []
+        picked_from = self._video_picked_from(frame, videos)
+        if picked_from is not None:
+            return [], [(ANIMATED_FROM_A_FRAME_OF, picked_from)]
         taken_from = next((video for video in videos if was_taken_from(frame, video)
                            and start_image_of(video) == frame), None)
         if taken_from is not None:
@@ -309,6 +317,25 @@ class RelatedMedia(QWidget):
             image = start_image_of(row)
             if image is None or not was_taken_from(image, row):
                 return []
+        return self._animated_from(image, start_image_of, among)
+
+    @staticmethod
+    def _frames_picked_from(row: dict, images: list[dict]) -> list[dict]:
+        if media_type_of_row(row) != MediaType.VIDEO:
+            return []
+        return [image for image in images
+                if (taken := frame_taken_from(image)) is not None
+                and taken[0] == row.get("prompt_id") and taken[1] is not None]
+
+    @staticmethod
+    def _video_picked_from(frame: dict, videos: list[dict]) -> dict | None:
+        taken = frame_taken_from(frame)
+        if taken is None or taken[1] is None:
+            return None
+        return next((video for video in videos if video.get("prompt_id") == taken[0]), None)
+
+    def _animated_from(self, image: dict, start_image_of, among: tuple[list[dict], ...]
+                       ) -> list[dict]:
         could_name_it = [video for videos in among
                          for video in videos_from_source_image(image, videos)
                          if produced_output(video)]

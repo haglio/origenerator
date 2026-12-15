@@ -29,6 +29,7 @@ from origenerator.default_animation_settings import (
 from origenerator.deferred import defer
 from origenerator.export_lane import GENAU as GENAU_LANE
 from origenerator.gallery.combine import cycle_names
+from origenerator.gui import frame_picking
 from origenerator.gui.combination import Combination
 from origenerator.gui.combine import Combine, CombineParts, ZoneLookups
 from origenerator.gui.file_pick import FILE_FILTERS, pick_a_file, where_to_start
@@ -79,7 +80,10 @@ class CombineController(QObject):
         shared = {"preview": self._zone_preview, "named": self._names.prompt_id_of,
                   "name_of": self._name_of, "leads_to": self._item_held}
         self.widget = Combine(
-            ZoneLookups(self._image_lent_by, browse=self._browse_image, **shared),
+            ZoneLookups(self._image_lent_by, browse=self._browse_image,
+                        video_of=lambda item: frame_picking.video_behind(
+                            self._db.get_generation(item)),
+                        pick_frame=self._pick_a_frame, **shared),
             ZoneLookups(self._video_lent_by, browse=self._browse_video,
                         length_of=self._length_of, **shared),
             self._video_history)
@@ -157,6 +161,12 @@ class CombineController(QObject):
         lent = gallery.image_lent_by(prompt_id, self._db.get_generation,
                                      self._library.reading.image_index)
         return lent["prompt_id"] if lent is not None else None
+
+    def _pick_a_frame(self, video_id: str, held: str) -> str | None:
+        frame = frame_picking.pick_a_frame(
+            self.widget.window(), self._db, video_id, self._names.of(video_id),
+            at=frame_picking.frame_of(self._db.get_generation(held), video_id))
+        return frame["prompt_id"] if frame is not None else None
 
     def _accepts_video(self, prompt_id: str) -> bool:
         return self._fits_the_lane(prompt_id, self.widget.selected_intent())

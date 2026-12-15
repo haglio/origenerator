@@ -112,9 +112,9 @@ def test_typed_words_never_run_under_the_working_circle(qtbot):
 
 def test_the_circle_turns_while_a_search_is_going(qtbot):
     field = _searching(qtbot)
-    started_at = field._turned
+    started_at = field._circle.currentValue()
 
-    qtbot.waitUntil(lambda: field._turned != started_at)
+    qtbot.waitUntil(lambda: field._circle.currentValue() != started_at)
 
 
 def test_the_circle_goes_with_the_search_and_gives_the_words_their_room_back(qtbot):

@@ -29,6 +29,7 @@ from origenerator.gui import (
 )
 from origenerator.gui.gallery_view import GalleryView, Shared
 from origenerator.gui.osr2_controls_state import osr2_controls_state
+from origenerator.gui.seed_dropdown import SeedDropdown
 from origenerator.voice.slideshow_commands import SlideshowCommand
 from tests import gestures
 from tests.comfyui_folders import SUITE_FOLDERS
@@ -766,8 +767,12 @@ def test_a_click_on_a_tabs_viewport_pauses_the_room_and_a_second_plays_it_again(
     assert (paused_by_the_first, omnipause.frozen()) == (True, False)
 
 
-def _typing_in_a_text_field(qtbot, monkeypatch):
-    field = QLineEdit()
+def _a_seed_box() -> SeedDropdown:
+    return SeedDropdown(list, lambda _prompt_id: None)
+
+
+def _typing_in_a_text_field(qtbot, monkeypatch, make_field):
+    field = make_field()
     qtbot.addWidget(field)
     # Offscreen, Qt's focusWidget answers None however the focus was set.
     monkeypatch.setattr(QApplication, "focusWidget", staticmethod(lambda: field))
@@ -784,12 +789,13 @@ def test_esc_leaves_an_open_find_its_own_key(qtbot, tmp_path, monkeypatch):
     assert not omnipause.frozen()
 
 
+@pytest.mark.parametrize("make_field", [QLineEdit, _a_seed_box], ids=["a line", "the Seed box"])
 @pytest.mark.parametrize("paused", [False, True], ids=["a playing room", "a paused room"])
 def test_esc_in_a_text_field_is_the_fields_own_even_with_the_osr2_moving(
-        qtbot, monkeypatch, paused):
+        qtbot, monkeypatch, paused, make_field):
     view = _driving_the_device(qtbot)
     view.set_room_paused(paused)
-    _typing_in_a_text_field(qtbot, monkeypatch)
+    _typing_in_a_text_field(qtbot, monkeypatch, make_field)
 
     assert _press_escape(view) is False
     assert omnipause.frozen() is paused

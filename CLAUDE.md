@@ -630,7 +630,10 @@ the images one after another off the window's thread.
   site's video page takes up to two actions, a list to each model, kept in
   the site's entry as `actions` beside `video_options` and
   `video_from_image_options` (read off the site's page) with
-  `renamed_actions` for one the site has respelled. A video's record keeps
+  `renamed_actions` for one the site has respelled, or for an id the site's
+  page code gave an action (Evolver wrote those ids down as it read each
+  video's page), named there as the action the site shows, "" for an id
+  that was no action at all. A video's record keeps
   them in its `action`, joined by ", ", and nowhere else. Every place that
   files or names a site's item reads its record through
   `gallery.recorded_as_filed`: the model under the name the site gives it

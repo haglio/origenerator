@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from app_support import haglio_settings
 from app_support.gallery_records import IMAGE, VIDEO, recorded_block
 from app_support.site_pages import page_address
-from shared_ui.orientation import LANDSCAPE, PORTRAIT
+from shared_ui.geometry import LANDSCAPE, PORTRAIT
 
 from origenerator.media import MediaType
 
@@ -192,8 +192,8 @@ def asking_for_a_video_from(site: str, image_made_at: str, params: dict) -> tupl
 
 def site_actions_said_by(recorded: str | None,
                          named_today: Callable[[str], str] = str) -> dict[str, str]:
-    said = sorted({named_today(part.strip()) for part in (recorded or "").split(",") if part.strip()})
-    return dict(zip(SITE_ACTIONS, said, strict=False))
+    said = {named_today(part.strip()) for part in (recorded or "").split(",") if part.strip()}
+    return dict(zip(SITE_ACTIONS, sorted(said - {""}), strict=False))
 
 
 def site_actions_joined(params: dict) -> str | None:

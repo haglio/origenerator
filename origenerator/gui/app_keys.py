@@ -5,23 +5,11 @@ from dataclasses import dataclass
 
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QKeyEvent, QKeySequence, QShortcut
-from PySide6.QtWidgets import (
-    QAbstractSpinBox,
-    QApplication,
-    QLineEdit,
-    QPlainTextEdit,
-    QTextEdit,
-    QWidget,
-)
+from PySide6.QtWidgets import QApplication, QWidget
 from shared_ui.app_wide_events import on_every
+from shared_ui.text_boxes import typing_in_a_box
 
 from origenerator.gui.key_meaning import meaning_of, modifiers_held
-
-_TEXT_FIELDS = (QLineEdit, QPlainTextEdit, QTextEdit, QAbstractSpinBox)
-
-
-def typing_in_a_box() -> bool:
-    return isinstance(QApplication.focusWidget(), _TEXT_FIELDS)
 
 
 def esc_pauses_or_plays(window: QWidget, pause_or_play: Callable[[], None]) -> None:

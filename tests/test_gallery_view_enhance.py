@@ -21,12 +21,14 @@ from origenerator.gallery.collection import (
     FAVORITES_KEY,
     TRASH_KEY,
 )
+from origenerator.gallery_edits import GalleryEdits
 from origenerator.gui import corner_buttons
 from origenerator.gui import gallery_view as gallery_view_module
 from origenerator.gui import generate_tab as generate_tab_module
 from origenerator.gui.enhance_controller import NOTHING_LEFT_TO_ENHANCE
 from origenerator.gui.enhancements import _AddRow, _PendingRow, _VersionRow
 from origenerator.gui.gallery_view import GalleryView
+from origenerator.trash import Trash
 from tests.gallery_view_support import (
     _ENHANCE_HISTORY,
     _SDXL,
@@ -262,6 +264,32 @@ def test_binning_a_version_tells_the_slideshows_what_the_image_has_left(qtbot, t
 
     assert [(row["prompt_id"], "image_enhance_00001_.png" in row["output_files"]) for row in told] == [
         ("g0", False), ("g0", False)], "told at the press, and again once the library has it"
+
+
+def test_an_undone_delete_of_a_version_puts_it_back_in_the_tab_at_the_press(
+        qtbot, tmp_path, monkeypatch):
+    client = _reroll_client()
+    db = _enhanceable_db(tmp_path, count=1)
+    view = GalleryView(db, client=client, actions=GalleryEdits(
+        db, places_in(tmp_path), Trash(tmp_path / "trash")))
+    qtbot.addWidget(view)
+    view.refresh()
+    view._on_thumbnail_clicked("g0")
+    tab = view.generate_pane.current_generate_tab()
+    view.enhance_items(["g0"])
+    (job,) = view._jobs.all_jobs
+    client.job_completed.emit(job.prompt_id, _ENHANCE_HISTORY)
+
+    def versions_listed():
+        return len(tab._enhancements._host.findChildren(_VersionRow))
+
+    listed = [versions_listed()]
+    tab.versions_delete_requested.emit("g0", ["image_enhance_00001_.png"])
+    listed.append(versions_listed())
+    held_off_the_window_thread(view, monkeypatch)
+    view._undo()
+
+    assert [*listed, versions_listed()] == [2, 1, 2]
 
 
 class FakeChoosingFixes:

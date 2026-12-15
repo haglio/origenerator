@@ -10,7 +10,7 @@ class UndoEntry:
     undo: Callable[[], str | None]
     commit: Callable[[], None] | None = None
     redo: Callable[[], None] | None = None
-    redo_takes_away: tuple[str, ...] = ()
+    takes_away: tuple[str, ...] = ()
 
 
 class UndoStack:
@@ -38,6 +38,9 @@ class UndoStack:
     def undo_label(self) -> str | None:
         return self._entries[-1].label if self._entries else None
 
+    def undo_brings_back(self) -> tuple[str, ...]:
+        return self._entries[-1].takes_away if self._entries else ()
+
     def undo(self) -> str | None:
         if not self._entries:
             return None
@@ -54,7 +57,7 @@ class UndoStack:
         return self._redoable[-1].label if self._redoable else None
 
     def redo_takes_away(self) -> tuple[str, ...]:
-        return self._redoable[-1].redo_takes_away if self._redoable else ()
+        return self._redoable[-1].takes_away if self._redoable else ()
 
     def redo(self) -> None:
         if not self._redoable:

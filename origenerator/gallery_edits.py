@@ -121,7 +121,7 @@ class GalleryEdits:
 
         self._history.push(UndoEntry(_delete_label(rows), undo,
                               redo=lambda: self.delete_rows(rows, pressed=pressed),
-                              redo_takes_away=tuple(row["prompt_id"] for row in rows)))
+                              takes_away=tuple(row["prompt_id"] for row in rows)))
 
     def delete_versions(self, row: dict, filenames: list[str]) -> bool:
         prompt_id = row["prompt_id"]
@@ -272,6 +272,9 @@ class GalleryEdits:
 
     def undo_label(self) -> str | None:
         return self._history.undo_label()
+
+    def undo_brings_back(self) -> tuple[str, ...]:
+        return self._history.undo_brings_back()
 
     def undo(self) -> str | None:
         return self._history.undo()

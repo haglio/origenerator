@@ -32,7 +32,7 @@ VIDEO_OPTIONS = {
                         "Big": {"9:16": "360x640", "16:9": "640x360"}}},
     "durations": {"Swift": ["5 seconds"], "Grand": ["5 seconds", "10 seconds"]},
     "actions": {"Swift": ["Jump", "Spin"], "Grand": ["Spin", "Bow"]},
-    "renamed_actions": {"Leap": "Jump"},
+    "renamed_actions": {"Leap": "Jump", "Plain": ""},
 }
 
 VIDEO_FROM_AN_IMAGE_PAGE = "https://example.com/video?from={image}"
@@ -44,7 +44,7 @@ VIDEO_FROM_AN_IMAGE_OPTIONS = {
     "renamed_qualities": {"swift": {"Big": "Fine"}},
     "durations": {"Swift": ["5 seconds", "10 seconds"], "Grand": ["5 seconds", "10 seconds"]},
     "actions": {"Swift": ["Jump", "Spin"], "Grand": ["Spin", "Bow"]},
-    "renamed_actions": {"Leap": "Jump"},
+    "renamed_actions": {"Leap": "Jump", "Plain": ""},
 }
 
 

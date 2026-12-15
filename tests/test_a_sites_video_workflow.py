@@ -93,3 +93,8 @@ def test_a_video_no_site_action_made_stays_in_the_folder_it_had():
 
 def test_a_site_action_the_site_has_renamed_reads_as_its_name_today():
     assert FROM_TEXT.what_only_its_file_says({"action": "Leap"}) == {"site_action_1": "Jump"}
+
+
+def test_an_id_the_site_gave_a_video_made_with_no_action_reads_as_no_site_action():
+    assert FROM_TEXT.what_only_its_file_says({"action": "Plain"}) == {}
+    assert FROM_TEXT.what_only_its_file_says({"action": "Plain, Spin"}) == {"site_action_1": "Spin"}

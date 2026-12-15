@@ -48,14 +48,7 @@ class RobotHandOnGenau:
         hearing = self._hearing
         if hearing is None:
             return
-        settings = self.settings
-        drive = hearing.drive.latest()
-        if drive is not None:
-            settings = RobotHandSettings.heard(drive, learned=settings.learned, off=settings.off)
-        status = hearing.status.latest()
-        if status is not None:
-            settings = replace(settings, learned=status.learned_active, off=status.robot_hand_off)
-        self.settings = settings
+        self.settings = self.settings.having_heard(hearing.drive.latest(), hearing.status.latest())
 
     def drawn(self) -> DriveHud | None:
         self.hear()

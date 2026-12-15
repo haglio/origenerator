@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 import shiboken6
+from app_support import library_trash
 from app_support import win32 as windows_api
 from app_support.testing import StandInWindows
 from funestra.testing import the_beat_reaches_no_one
@@ -32,6 +33,7 @@ from origenerator import (
     graphics_card,
     osr2_motion_driver,
     running_ahead,
+    trash,
 )
 from origenerator.gui import (
     action_row,
@@ -468,6 +470,22 @@ def refuse_past_the_fallback(name):
 def _no_alert_nobody_can_answer(monkeypatch):
     for owner, name in ((shared_alert, "show_alert"), (windows_api, "show_error_popup")):
         monkeypatch.setattr(owner, name, refuse_past_the_fallback(f"{owner.__name__}.{name}"))
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _only_files_of_this_run_go_to_the_trash(tmp_path_factory):
+    folders = (tmp_path_factory.getbasetemp(), config.LIBRARY_ROOT.parent)
+
+    def only_of_this_run(move):
+        def moving(path, *to):
+            if not any(Path(path).is_relative_to(folder) for folder in folders):
+                pytest.fail(f"{path} is outside this run's own folders, so no test may move it.")
+            return move(path, *to)
+        return moving
+    with pytest.MonkeyPatch.context() as patch:
+        for owner, name in ((trash, "_move"), (library_trash, "to_the_trash")):
+            patch.setattr(owner, name, only_of_this_run(getattr(owner, name)))
+        yield
 
 
 @pytest.fixture(autouse=True)

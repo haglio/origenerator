@@ -16,6 +16,11 @@ def _file(path, data=b"x"):
     return path
 
 
+def test_a_test_cannot_send_a_file_from_outside_the_run_to_the_trash(tmp_path):
+    with pytest.raises(pytest.fail.Exception, match="outside this run's own folders"):
+        Trash(tmp_path / "trash").store(["C:/a made-up library/a.png"])
+
+
 def test_store_moves_files_off_their_original_paths(tmp_path):
     src = _file(tmp_path / "out" / "a.png")
     trash = Trash(tmp_path / "trash")

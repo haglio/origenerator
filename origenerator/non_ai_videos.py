@@ -238,26 +238,16 @@ class _VideosCutFrom:
         self._sessions = sessions
         videos = [(row["prompt_id"], Path(path)) for row in rows if item_type_of(row) is ItemType.VIDEO
                   for path in library_paths_in(row["output_files"])]
-        self._at = {str(path): prompt_id for prompt_id, path in videos}
-        in_sight = set(self._at.values())
-        self._video_of = {given: prompt_id for given, prompt_id in item_of.items() if prompt_id in in_sight}
-        self._named = defaultdict(set)
-        for prompt_id, path in videos:
-            self._named[origin_stem(path.stem)].add(prompt_id)
+        given_of = {prompt_id: given for given, prompt_id in item_of.items()}
+        self._videos = cut_sessions.VideosCutFrom.among(
+            (prompt_id, path, given_of.get(prompt_id)) for prompt_id, path in videos)
 
     def item_of(self, row: dict, video: Path, record: dict) -> str | None:
         recorded = self._item_of.get(full_video_id_of(record))
         if recorded is not None or item_type_of(row) is not ItemType.FLICK:
             return recorded
-        return self._cut_by_genaumacher(cut_sessions.video_cut_into(video, self._sessions))
-
-    def _cut_by_genaumacher(self, reference: dict[str, str]) -> str | None:
-        given = self._video_of.get(reference.get(video_ids.REFERENCE_ID_KEY))
-        path = reference.get(video_ids.REFERENCE_PATH_KEY)
-        if given is not None or path is None:
-            return given
-        named = self._named.get(origin_stem(Path(path).stem), set())
-        return self._at.get(path) or (next(iter(named)) if len(named) == 1 else None)
+        cut_from, _found = self._videos.named_by(cut_sessions.video_cut_into(video, self._sessions))
+        return cut_from
 
 
 def _take_up(db, row: dict, video: Path, record: dict, cut_from: str | None) -> bool:

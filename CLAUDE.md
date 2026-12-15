@@ -595,9 +595,12 @@ scan made for that copy alone is folded into it.
 
 Whether such a video is a favorite is the gallery's own, as an AI video's
 is, and Fun Time and Evolver read and set it here: a scan (`non_ai_videos.scan`,
-in the command Evolver runs) took each video's favorite from its record under
-the library's `metadata` folder once (`FAVORITE_TAKEN_UP_KEY`), when the
-gallery took over keeping it, and never reads it there again. Which full video a clip
+in the command Evolver runs) takes a favorite its record under the library's
+`metadata` folder still holds from before the gallery took over keeping it,
+once for each video (`FAVORITE_TAKEN_UP_KEY`), with the page it was made on
+where the gallery has none, and never takes one off because of a record. The
+command that sets one (`ai_video_records favorite`, with `--page`) scans first
+when the video is not in the gallery yet. Which full video a clip
 was cut from, and how many seconds into it, is the gallery's own: the upkeep
 finds it in the frames (`full_videos.find_full_videos`), decoding a few full
 videos a pass and remembering which it has looked in, and a scan takes the

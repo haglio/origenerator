@@ -8,11 +8,12 @@ from pathlib import Path
 
 from app_support.gallery_rows import VideoRows
 from app_support.json_store import read_json
+from app_support.kino_folder import is_ai_video
 from app_support.logging_utils import configure_logging, install_exception_logging
 from app_support.watch_weights import add_counts
 from funestra.first_frames import first_frame_of
 
-from origenerator import config
+from origenerator import config, non_ai_videos
 from origenerator.db import Database
 from origenerator.db_generations import watch_columns_of
 from origenerator.outside_videos import Places, places_here, take_record
@@ -31,6 +32,7 @@ def _parser() -> argparse.ArgumentParser:
     watched.add_argument("--totals", type=Path, required=True)
     favorite = verbs.add_parser("favorite")
     favorite.add_argument("--video", type=Path, required=True)
+    favorite.add_argument("--page", default="")
     on_or_off = favorite.add_mutually_exclusive_group(required=True)
     on_or_off.add_argument("--on", dest="favorite", action="store_true")
     on_or_off.add_argument("--off", dest="favorite", action="store_false")
@@ -52,10 +54,15 @@ def this_librarys_phone_records(db) -> PhoneRecords:
     return PhoneRecords.of_this_library(db, preview=False)
 
 
+def scan_the_non_ai_videos(db) -> int:
+    return non_ai_videos.scan_in_turn(db, non_ai_videos.places_here())
+
+
 def main(argv: list[str] | None = None, *, db_path: Path | None = None,
          places: Callable[[], Places | None] = places_here, grab=first_frame_of,
          log_to: Callable[[str, Path], object] = configure_logging,
-         phone_records: Callable[[Database], object] = this_librarys_phone_records) -> int:
+         phone_records: Callable[[Database], object] = this_librarys_phone_records,
+         scan_non_ai: Callable[[Database], object] = scan_the_non_ai_videos) -> int:
     args = _parser().parse_args(argv)
     log_to("", config.STATE_DIR / "origenerator.log")
     install_exception_logging(logger)
@@ -68,12 +75,18 @@ def main(argv: list[str] | None = None, *, db_path: Path | None = None,
         rows = db.list_generations()
         found, changed = _watch_totals_written(db, rows, VideoRows(rows), read_json(args.totals))
     else:
+        if args.verb == "favorite" and _is_new_here(db, args.video):
+            scan_non_ai(db)
         found = _written_on_their_rows(db, args)
     if not args.leave_the_phones_file:
         phone_records(db).write()
     said = {"done": sum(found), "no_row": len(found) - sum(found)}
     print(json.dumps(said if args.verb != "watched" else {**said, "changed": changed}))
     return 0
+
+
+def _is_new_here(db, video: Path) -> bool:
+    return not is_ai_video(video) and video.is_file() and str(video) not in db.library_paths()
 
 
 def _written_on_their_rows(db, args) -> list[bool]:
@@ -86,6 +99,8 @@ def _written_on_their_rows(db, args) -> list[bool]:
         return prompt_id is not None
 
     if args.verb == "favorite":
+        if args.page:
+            on_its_row(args.video, "set_library_record", web_url=args.page)
         return [on_its_row(args.video, "set_generation_favorite", args.favorite)]
     if args.verb == "flipped":
         return [on_its_row(args.video, "set_library_record", genau_flipped=int(args.flipped))]

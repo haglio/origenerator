@@ -173,6 +173,9 @@ class _VoiceSurface:
     def note_enhancing(self, statuses, frames=None):
         self.enhancing = statuses
 
+    def osr2_seat(self):
+        return None
+
     def note_voice_command(self, message, *, kind=INFO):
         self.said = message
 

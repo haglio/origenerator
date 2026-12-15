@@ -29,14 +29,13 @@ from origenerator.genau_flicks import (
     GenauLeft,
     flicks_of,
 )
+from origenerator.geometry_presses import GEOMETRY_PRESSES
 from origenerator.gui.genau_on_screen import GenauOnScreen
 from origenerator.gui.osr2_controls_state import post_device_action
 
 GENAU_RESET = "genau_reset"
 _RESETS = (GENAU_RESET, "reset")
 _ORDERS = {"latest": True, "shuffle": False}
-_GEOMETRIES = {command.partition("_")[2]: included
-                 for command, included in geometry_pair("").asked.items()}
 _COLLECTIONS = ("favorites", "enhanced")
 _SPEED_STEPS = ("speed_up", "speed_down")
 _SPEED = "SPEED"
@@ -119,8 +118,8 @@ class StandaloneGenau:
             self._tell(action.upper())
         elif action in _COLLECTIONS:
             self._narrow(replace(self.filters, **{action: not getattr(self.filters, action)}))
-        elif action in _GEOMETRIES:
-            included = _GEOMETRIES[action]
+        elif action in GEOMETRY_PRESSES:
+            included = GEOMETRY_PRESSES[action]
             self._narrow(replace(self.filters, geometries=included),
                          says=geometry_pair("").flash(included))
         elif action in _SPEED_STEPS:

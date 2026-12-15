@@ -612,8 +612,11 @@ def _extract_metadata(fpath: Path, graph: dict, kind: MediaType | None = None) -
     return result
 
 
+RECORDED_GEOMETRY_KEYS = frozenset({"geometry", "orientation"})
+
+
 def _states_its_size(params: dict) -> bool:
-    return "width" in params or "orientation" in params
+    return "width" in params or not RECORDED_GEOMETRY_KEYS.isdisjoint(params)
 
 
 def _size_from_its_own_file(fpath: Path, workflow_name: str) -> dict:
@@ -625,7 +628,7 @@ def _size_from_its_own_file(fpath: Path, workflow_name: str) -> dict:
         return {}
     width, height = size
     if workflow is None:
-        return {"orientation": geometry_of_size(width, height)}
+        return {"geometry": geometry_of_size(width, height)}
     return {"width": width, "height": height}
 
 

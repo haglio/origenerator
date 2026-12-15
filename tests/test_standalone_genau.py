@@ -201,7 +201,7 @@ def test_a_second_press_on_favorites_lets_every_flick_back(tmp_path):
 def test_a_geometry_left_out_takes_its_flicks_off_the_list_and_says_so(tmp_path):
     genau = Genau(tmp_path, [looping_row("tall"), looping_row("wide", geometry="landscape")])
 
-    genau.genau.press("orientation_landscape")
+    genau.genau.press("geometry_landscape")
 
     assert genau.listed() == ["wide"]
     assert genau.program.sent[-1] == f"{RELOAD_FLICKS} Landscape only"

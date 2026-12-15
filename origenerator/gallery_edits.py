@@ -379,7 +379,8 @@ class CustomCollectionActions:
 def _filed_by_another(row: dict) -> list[Path]:
     filed = [video for video in map(Path, library_paths_in(row.get("output_files")))
              if library_layout.place_filed_at(video) is not None]
-    return [*filed, *(library_layout.original_of(video) for video in filed if _is_an_enhanced_version(video))]
+    return [*filed, *(original for video in filed if _is_an_enhanced_version(video)
+              if (original := library_layout.original_on_disk(video)) is not None)]
 
 
 def _is_an_enhanced_version(video: Path) -> bool:

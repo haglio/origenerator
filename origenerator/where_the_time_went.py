@@ -19,6 +19,7 @@ PACKAGE_DIR = str(Path(__file__).resolve().parent)
 LOOK_EVERY_S = 0.1
 MOST_NAMED = 25
 INNERMOST_NAMED = 6
+THREADS_PYTHON_LISTS = 100
 _THREAD_HEADING = re.compile(r"^(?:current thread|thread) 0x([0-9a-f]+)", re.IGNORECASE)
 _STOOD_AT = re.compile(r'^  File "(.*)", line (\d+) in (.*)$')
 
@@ -87,6 +88,7 @@ class LooksAtAThread:
         self._stood_in: Counter = Counter()
         self._innermost: Counter = Counter()
         self._looks = 0
+        self._missed = 0
         self._done = threading.Event()
         self._looking = threading.Thread(target=self._keep_looking, daemon=True,
                                          name="where-the-time-went")
@@ -100,7 +102,10 @@ class LooksAtAThread:
         self._looking.join()
 
     def look(self) -> None:
-        stack = self._stacks().get(self._thread_id, ())
+        stack = self._stacks().get(self._thread_id)
+        if stack is None:
+            self._missed += 1
+            stack = ()
         self._stood_in.update(functions_stood_in(stack))
         innermost = innermost_stood_at(stack)
         if innermost is not None:
@@ -115,10 +120,13 @@ class LooksAtAThread:
 
     def said_in_one_line(self, most: int = MOST_NAMED) -> str:
         line = said_in_one_line(self._looks, self._stood_in, most)
-        if not self._innermost:
-            return line
-        return (f"{line}; and at which line of its own code it stood innermost: "
-                f"{most_often_first(self._innermost, INNERMOST_NAMED)}")
+        if self._innermost:
+            line += (f"; and at which line of its own code it stood innermost: "
+                     f"{most_often_first(self._innermost, INNERMOST_NAMED)}")
+        if self._missed:
+            line += (f"; and {self._missed} of those looks did not find the thread, since "
+                     f"Python lists only the newest {THREADS_PYTHON_LISTS} threads")
+        return line
 
     def _keep_looking(self) -> None:
         while not self._done.wait(self._every_s):

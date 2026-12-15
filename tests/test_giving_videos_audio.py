@@ -8,7 +8,7 @@ from app_support.video_probe import NoAnswer
 
 from origenerator import comfyui_api, gallery, giving_videos_audio, library_filing
 from origenerator.db import Database, NewGeneration
-from origenerator.giving_videos_audio import AskedOfComfyUI, CouldNotMake, Places, Tools
+from origenerator.giving_videos_audio import AskedOfComfyUI, Cleared, CouldNotMake, Places, Tools
 from origenerator.video_audio import DidNotRun, Look, Shown, Wording
 from origenerator.workflows.audio_for_video import AUDIO_FOR_VIDEO
 from tests.library_items import file_an_item, library_places
@@ -39,14 +39,14 @@ def _video(db, tmp_path, prompt_id, *, holds=SILENT, sent=False, prompt="A red k
 
 
 class _Made:
-    def __init__(self, tmp_path, *, fails=False):
+    def __init__(self, tmp_path, *, raises: Exception | None = None):
         self.asked: list[dict] = []
-        self._runs, self._fails = tmp_path / "runs", fails
+        self._runs, self._raises = tmp_path / "runs", raises
 
     def __call__(self, params: dict) -> Path:
         self.asked.append(params)
-        if self._fails:
-            raise CouldNotMake("no audio")
+        if self._raises:
+            raise self._raises
         audio = self._runs / str(len(self.asked)) / "audio_00001_.flac"
         audio.parent.mkdir(parents=True)
         audio.write_bytes(f"audio {len(self.asked)}".encode())
@@ -232,14 +232,29 @@ def test_a_video_whose_audio_could_not_be_made_is_left_as_it_was_and_tried_once_
     video = _video(db, tmp_path, "a video")
     places = _places(tmp_path)
 
-    first = _give(db, places, _Made(tmp_path, fails=True))
+    first = _give(db, places, _Made(tmp_path, raises=CouldNotMake("no audio")))
     recorded_first = _recorded(db, "a video")
-    _give(db, places, _Made(tmp_path, fails=True))
+    _give(db, places, _Made(tmp_path, raises=CouldNotMake("no audio")))
 
     assert first == {giving_videos_audio.COULD_NOT: 1}
     assert (recorded_first, _recorded(db, "a video")) == ("failed once", "failed")
     assert video.read_bytes() == SILENT
     assert not places.frames_shown("a video").exists()
+
+
+def test_a_video_whose_run_he_cleared_from_the_job_queue_stays_owed_however_often_he_clears_it(tmp_path):
+    db = Database(tmp_path / "t.db")
+    video = _video(db, tmp_path, "a video")
+    places = _places(tmp_path)
+
+    cleared = [_give(db, places, _Made(tmp_path, raises=Cleared("he cleared the run")))
+               for _each_of_three_runs in range(3)]
+    given = _give(db, places, _Made(tmp_path))
+
+    assert cleared == [{giving_videos_audio.CLEARED: 1}] * 3
+    assert given == {giving_videos_audio.GIVEN: 1}
+    assert _recorded(db, "a video") == "made"
+    assert video.read_bytes().startswith(WITH_AUDIO)
 
 
 def _counting(shown: list[Path]):
@@ -319,10 +334,12 @@ def test_a_video_whose_file_is_not_found_stays_owed(tmp_path):
 
 
 _NO_ANSWER = ConnectionRefusedError("ComfyUI gives no answer")
+_INTERRUPTED = {"status_str": "error", "completed": False,
+                "messages": [["execution_start", {}], ["execution_interrupted", {}]]}
 
 
 class _ComfyUI:
-    def __init__(self, runs: Path, says: list[str | None], *, saves=True, gives_no_answer_for=0,
+    def __init__(self, runs: Path, says: list[str | dict | None], *, saves=True, gives_no_answer_for=0,
                  forgets_its_first_run=False,
                  no_answer: Exception = _NO_ANSWER):
         self.calls: list[tuple] = []
@@ -343,7 +360,9 @@ class _ComfyUI:
 
     def fetch_history(self, run):
         said = self._says.pop(0)
-        return {} if said is None else {"status": {"status_str": said}}
+        if said is None:
+            return {}
+        return {"status": said if isinstance(said, dict) else {"status_str": said}}
 
     def fetch_queue(self):
         submitted = [run for did, run in self.calls if did == "submit"]
@@ -391,6 +410,17 @@ def test_a_run_comfyui_ends_with_an_error_could_not_be_made_and_leaves_nothing(t
         _asked(tmp_path, comfyui, machine)(AUDIO_FOR_VIDEO.default_params())
 
     assert list((tmp_path / "runs").iterdir()) == []
+    assert machine.released == 1
+
+
+def test_a_run_interrupted_while_comfyui_made_it_was_cleared_and_leaves_nothing(tmp_path):
+    comfyui, machine = _ComfyUI(tmp_path / "runs", [_INTERRUPTED]), _Machine()
+
+    with pytest.raises(Cleared):
+        _asked(tmp_path, comfyui, machine)(AUDIO_FOR_VIDEO.default_params())
+
+    assert list((tmp_path / "runs").iterdir()) == []
+    assert [call[0] for call in comfyui.calls] == ["submit", "forget"]
     assert machine.released == 1
 
 

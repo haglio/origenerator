@@ -4,15 +4,15 @@ from dataclasses import dataclass
 
 from funestra.hud_kinds import HudFacts, HudKind
 from funestra.hud_title import IN_ORDER_LABELS, LATEST_LABEL
-from funestra.inclusion_pair import geometry_pair, media_pair
+from funestra.inclusion_pair import media_pair
 from funestra.modes import Osr2State
 from funestra.satellite_hud import HudCell, HudModel, place_rects, showing_the_loop
 
+from origenerator.geometry_presses import GEOMETRY_PRESSES
 from origenerator.gui.slideshow_set import thumb_of
 
 THE_SLIDESHOWS_OWN = frozenset({
-    *(verb.removeprefix("_") for pair in (media_pair(""), geometry_pair(""))
-      for verb in pair.asked),
+    *(verb.removeprefix("_") for verb in media_pair("").asked), *GEOMETRY_PRESSES,
     "favorites", "enhanced", "reset", "shuffle", "latest", "no_loop", "seed_loop",
     "action_loop", "loop", "more_seeds", "play_video", "lock_video", "filter",
     "no_filter", "nav_left", "nav_right", "nav_up", "nav_down", "cycle_seed",

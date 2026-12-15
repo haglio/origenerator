@@ -10,6 +10,7 @@ from funestra.hud_corners import CORNER_PLUS_OVERLAY_ID
 from funestra.hud_overlay import HUD_OVERLAY_ID
 from funestra.hud_place import HudPlace
 from funestra.hud_placement import HudCorner
+from funestra.inclusion_pair import geometry_pair
 from funestra.loop_cycle import SEED
 from funestra.satellite_hud import MARGIN, parse_hud
 from funestra.satellite_hud_paint import HudRenderer
@@ -95,7 +96,7 @@ def test_a_click_on_standalones_landscape_button_leaves_the_landscape_items_out(
                       actions=SlideshowActions(geometry_of=geometries.get))
     before = _published(window).title
 
-    window.click(button_on_screen(window, "portrait_orientation_portrait"))
+    window.click(button_on_screen(window, geometry_pair("portrait").commands[(True, False)]))
 
     assert window.slideshow.hud_geometries == (True, False)
     assert _published(window).title == f"{before} · Portrait"

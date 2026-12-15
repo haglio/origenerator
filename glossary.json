@@ -1137,7 +1137,6 @@
         "\"orientation\"",
         "Qt.Orientation",
         "orientation: Qt.Orientation",
-        "the_orientation_shown_in",
         "super().__init__(orientation)",
         "orientation == Qt.Orientation.Horizontal",
         "setOrientation",

@@ -311,7 +311,7 @@ def test_backfill_splits_the_imports_of_no_known_workflow_by_their_geometry(tmp_
     assert backfill_import_params(db, places_in(output_dir)) == 2
 
     shapes = {row["prompt_id"]: json.loads(row["params_json"]) for row in db.list_generations()}
-    assert shapes == {"tall": {"orientation": "portrait"}, "wide": {"orientation": "landscape"}}
+    assert shapes == {"tall": {"geometry": "portrait"}, "wide": {"geometry": "landscape"}}
     assert backfill_import_params(db, places_in(output_dir)) == 0
 
 
@@ -333,6 +333,18 @@ def test_backfill_never_opens_again_a_file_whose_geometry_it_already_recorded(tm
     monkeypatch.setattr(imp, "_media_size", opened_again)
 
     assert backfill_import_params(db, places_in(output_dir)) == 0
+
+
+def test_backfill_leaves_a_geometry_recorded_under_the_old_word_as_it_is(tmp_path, monkeypatch):
+    db = Database(tmp_path / "test.db")
+    db.insert_generation(NewGeneration(prompt_id="tall", workflow_name="unknown",
+                                       workflow_version="imported", workflow_json="{}", source="imported",
+                                       params_json=json.dumps({"orientation": "portrait"})))
+    db.update_generation("tall", output_files=json.dumps(
+        [{"filename": "tall.png", "subfolder": "image", "type": "output"}]))
+    monkeypatch.setattr(imp, "_media_size", lambda _path: (480, 832))
+
+    assert backfill_import_params(db, places_in(tmp_path / "output")) == 0
 
 
 def test_backfill_fills_the_start_frame_an_imports_graph_loaded(tmp_path):
@@ -612,7 +624,7 @@ def test_an_import_of_no_known_workflow_records_its_geometry_so_its_folder_has_o
     meta = _metadata_read_from(path)
 
     assert meta["workflow_name"] == "unknown"
-    assert meta["params"] == {"orientation": "portrait"}
+    assert meta["params"] == {"geometry": "portrait"}
 
 
 def test_a_video_import_of_no_workflow_that_makes_videos_takes_its_geometry_from_its_frames(
@@ -632,7 +644,7 @@ def test_a_video_import_of_no_workflow_that_makes_videos_takes_its_geometry_from
     meta = _metadata_read_from(tmp_path / "sdxl_t2i_00001.mp4")
 
     assert meta["workflow_name"] == "unknown"
-    assert meta["params"] == {"orientation": "portrait"}
+    assert meta["params"] == {"geometry": "portrait"}
 
 def test_import_skips_already_imported(tmp_path):
     output_dir = tmp_path / "output" / "image"

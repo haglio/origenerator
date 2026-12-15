@@ -1484,7 +1484,7 @@ def test_turning_landscape_off_plays_the_portrait_items_alone_and_says_so(qtbot,
     slideshow = _slideshow(qtbot, tmp_path, _IMAGES_AND_A_VIDEO, say=_into(said),
                            actions=SlideshowActions(geometry_of=geometries.get))
 
-    assert answer(slideshow, "orientation_portrait")
+    assert answer(slideshow, "geometry_portrait")
 
     assert slideshow.hud_geometries == (True, False)
     assert [str(item.path) for item in read_playlist(slideshow.channel.playlist)] == [

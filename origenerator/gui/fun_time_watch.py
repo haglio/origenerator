@@ -105,7 +105,7 @@ class FunTimeWatch(QObject):
             if _what_stands_in(mark) != wanted:
                 publish_whole(mark, wanted)
             return
-        if handoff.the_orientation_shown_in(place, by=self._me) is None:
+        if handoff.the_geometry_shown_in(place, by=self._me) is None:
             return
         with contextlib.suppress(PermissionError):
             retried_while_held(lambda: mark.unlink(missing_ok=True))

@@ -32,7 +32,7 @@ def opened_on(qtbot, monkeypatch, request):
 
 
 def _press_the_pair(slideshow, included: str) -> bool:
-    return slideshow.shown.press(f"{slideshow.shown.hud_geometry}_orientation_{included}")
+    return slideshow.shown.press(f"{slideshow.shown.hud_geometry}_geometry_{included}")
 
 
 def _geometries_played(slideshow) -> set[str]:

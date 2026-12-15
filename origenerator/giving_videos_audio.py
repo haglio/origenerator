@@ -31,11 +31,17 @@ KEEPS_ITS_OWN = "already has audio and no folder was named to keep it in"
 NOT_FOUND = "file not found"
 WRONG_LENGTH = "shorter or longer than audio is made for"
 COULD_NOT = "could not be given audio"
+CLEARED = "cleared from the Job Queue, so it is still owed audio"
 _FRAMES_SHOWN = "origenerator/audio"
 _UNREADABLE = (DidNotRun, NoAnswer)
+_INTERRUPTED = "execution_interrupted"
 
 
 class CouldNotMake(RuntimeError):
+    pass
+
+
+class Cleared(RuntimeError):
     pass
 
 
@@ -122,6 +128,8 @@ def _give_one(db, row: dict, places: Places, make, wording, tools: Tools, copies
         logger.warning("No audio was given to %s: %s", prompt_id, type(error).__name__)
         db.fill_in(audio_for_videos.COLUMN, {prompt_id: audio_for_videos.after_a_failure(row)})
         return COULD_NOT
+    except Cleared:
+        return CLEARED
     finally:
         frames.unlink(missing_ok=True)
     db.fill_in(audio_for_videos.COLUMN, {prompt_id: audio_for_videos.MADE})
@@ -192,11 +200,14 @@ class AskedOfComfyUI:
         while True:
             self._sleep(self._look_every_s)
             still_known = run in self._api.fetch_queue()
-            said = (self._api.fetch_history(run).get("status") or {}).get("status_str")
+            status = self._api.fetch_history(run).get("status") or {}
+            said = status.get("status_str")
             if said == "success":
                 return
             if said == "error":
                 shutil.rmtree(self._run_folder(run), ignore_errors=True)
+                if _was_interrupted(status):
+                    raise Cleared("the run was interrupted while ComfyUI made it")
                 raise CouldNotMake("ComfyUI ended the run with an error")
             if not still_known:
                 shutil.rmtree(self._run_folder(run), ignore_errors=True)
@@ -207,3 +218,7 @@ class AskedOfComfyUI:
         if not made:
             raise CouldNotMake("ComfyUI saved no audio")
         return made[0]
+
+
+def _was_interrupted(status: dict) -> bool:
+    return any(message and message[0] == _INTERRUPTED for message in status.get("messages") or ())

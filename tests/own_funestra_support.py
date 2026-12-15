@@ -159,7 +159,8 @@ class FakeProgram:
             return
         self.funestra = Funestra(self.engine, FunestraSetup(
             channels=Channels(hud=self.channel.hud_file, dashboard_cmd=self.asks_file,
-                              notice=self.funestras_messages_file),
+                              notice=self.funestras_messages_file,
+                              drive=self.genau.drive, osr2_readout=self.osr2_readout_file),
             playlist=self.items, audible=True, clock=self._clock,
             users=kino_and_genau(self.genau, notice=self.funestras_messages_file,
                                  seams=GENAU_ON_A_FAKE_ENGINE)))

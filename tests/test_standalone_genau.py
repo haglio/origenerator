@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -8,7 +9,8 @@ from funestra.flick_list import RELOAD_FLICKS, flips_file_for
 from funestra.funestra_verbs import NEXT, PREV, SHOW
 from funestra.hud_kinds import HudKind, main_title
 from funestra.main_hud import ModeHud
-from funestra.modes import MainMode
+from funestra.modes import MainMode, Osr2State
+from funestra.osr2_visualizer import read_drive
 from funestra.playlist import read_playlist
 
 from origenerator.genau_flicks import AS_GENAU_STARTS, GenauFilters, GenauLeft
@@ -91,6 +93,17 @@ def test_listed_before_it_shows_genau_has_its_flicks_to_drive_the_osr2_from(tmp_
     genau.genau.list_the_flicks()
 
     assert genau.listed() == ["new", "old"]
+
+
+def test_listed_before_the_slideshow_has_its_list_genaus_motion_still_reaches_the_osr2_readout(tmp_path):
+    genau = Genau(tmp_path, [looping_row("new")])
+    genau.program.channel.hud_file.write_text(
+        json.dumps({"funestra": "portrait", "osr2": Osr2State.ROBOT_HAND}), encoding="utf-8")
+
+    genau.genau.list_the_flicks()
+    genau.tick()
+
+    assert read_drive(genau.program.osr2_readout_file) is not None
 
 
 def test_shown_it_lists_every_looping_video_newest_first_and_tells_genau_to_read_them(tmp_path):

@@ -184,7 +184,8 @@ class LibraryReadings:
                                   populating=self._populating)
         if moved:
             names.naming = self._item_names.work_out(
-                library.rows, library.held_rows, library.image_index, library.readings)
+                library.rows, library.held_rows, library.image_index, library.readings,
+                all_lists=library.recent_rows)
             self._item_names.record(names.naming)
         for geometry in geometries:
             library.collection_counts(geometry)

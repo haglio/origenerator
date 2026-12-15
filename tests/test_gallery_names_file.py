@@ -21,6 +21,15 @@ def test_the_names_are_written_where_fun_time_reads_them(tmp_path):
     assert json.loads(path.read_text(encoding="utf-8")) == _NAMES
 
 
+def test_the_names_keep_the_order_all_lists_the_items_in_newest_first(tmp_path):
+    path = tmp_path / "gallery_names.json"
+    newest_first = {"zeta_loop_00002_": "B0000000 000", "alpha_loop_00001_": "A0000000 000"}
+
+    NamesFile(path).publish(newest_first)
+
+    assert list(json.loads(path.read_text(encoding="utf-8"))) == list(newest_first)
+
+
 def test_names_already_in_the_file_when_the_app_opens_are_not_written_again(tmp_path):
     path = tmp_path / "gallery_names.json"
     NamesFile(path).publish(_NAMES)

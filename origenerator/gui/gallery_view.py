@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from shared_ui import press_timing
 from shared_ui.find_bar import FindBar
 from shared_ui.message_shape import ERROR, INFO
 from shared_ui.tick_control import TickControl
@@ -982,6 +983,7 @@ class GalleryView(QWidget):
     def _show_the_run_before_its_folder(self, key: str) -> None:
         self._gallery_pane.show_thumbnails(gallery.SettingsGroup(key, "", []))
         self._enter_reroll_selection(key)
+        press_timing.result_drawn()
 
     def _stand_on_the_run_in_its_new_folder(self, key: str) -> None:
         if self.toc.item_for(key) is None:
@@ -990,6 +992,7 @@ class GalleryView(QWidget):
 
     def _stand_on_the_run_or_once_drawn(self, key: str) -> None:
         if self._stand_on_the_run_in(key):
+            press_timing.result_drawn()
             self.refresh_off_the_window_thread()
         else:
             self._stand_on_the_run_once_drawn(key)
@@ -1941,6 +1944,7 @@ class GalleryView(QWidget):
         ))
         if not isinstance(self.current_group(), gallery.SettingsGroup):
             self._gallery_pane.show_a_new_run(job.prompt_id)
+            press_timing.result_drawn()
         self.refresh_off_the_window_thread()
         return "Request submitted", INFO
 
@@ -1951,6 +1955,7 @@ class GalleryView(QWidget):
         if not left:
             return
         self._show_the_versions_held({**row, **left})
+        press_timing.result_drawn()
         self._after_painting(lambda: self._delete_versions_behind_the_tab(row, filenames))
 
     def _delete_versions_behind_the_tab(self, row: dict, filenames: list[str]) -> None:
@@ -2025,6 +2030,8 @@ class GalleryView(QWidget):
     def _take_out_at_once(self, prompt_ids) -> None:
         self._gallery_pane.take_out(prompt_ids)
         self.slideshows.let_go_of(prompt_ids)
+        if prompt_ids:
+            press_timing.result_drawn(painted=True)
 
     def trash_file(self, path: str, already_at: str | None = None):
         if self._trashed_or_said_why(lambda: self._edits.trash_file(path, already_at) or True, path):
@@ -2600,6 +2607,7 @@ class GalleryView(QWidget):
                 self._show_the_folder_again(item)
         self._gallery_pane.reveal_tile(focus)
         self._show_the_versions_held(back[focus])
+        press_timing.result_drawn()
 
     def _redo(self):
         if not self._edits.can_redo():

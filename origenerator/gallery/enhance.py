@@ -58,6 +58,7 @@ class EnhanceVersion:
     file: dict
     params: dict = field(default_factory=dict)
     seed: int | None = None
+    made_by_topaz: bool = False
 
     @property
     def settings(self) -> str:
@@ -144,7 +145,8 @@ def file_at(path: Path) -> dict:
 
 
 def upscale_and_original(upscale: dict, original: dict) -> list[EnhanceVersion]:
-    return [EnhanceVersion(1, "Evolved", upscale), EnhanceVersion(0, "Original", original)]
+    return [EnhanceVersion(1, "Evolved", upscale, made_by_topaz=True),
+            EnhanceVersion(0, "Original", original)]
 
 
 def evolved_or_original(file: dict) -> list[EnhanceVersion]:
@@ -152,9 +154,9 @@ def evolved_or_original(file: dict) -> list[EnhanceVersion]:
     filed = library_layout.place_filed_at(shown)
     if filed is None or filed.stage != library_layout.ENHANCED:
         return [EnhanceVersion(0, "Original", file)]
-    original = library_layout.original_of(shown)
-    if not original.is_file():
-        return [EnhanceVersion(1, "Evolved", file)]
+    original = library_layout.original_on_disk(shown)
+    if original is None:
+        return [EnhanceVersion(1, "Evolved", file, made_by_topaz=True)]
     return upscale_and_original(file, file_at(original))
 
 

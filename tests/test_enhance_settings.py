@@ -351,6 +351,23 @@ def test_a_video_playing_its_evolved_copy_lists_that_copy_over_its_original_amon
     assert (its_original.label, its_original.file["path"]) == ("Original", str(original))
 
 
+def test_a_video_playing_its_evolved_copy_lists_its_original_whatever_its_file_type(tmp_path):
+    enhanced = _filed(tmp_path, "enhanced", "video one_apo8_iris2.mp4")
+    original = _filed(tmp_path, "originals", "video one.mkv")
+
+    _evolved, its_original = displayed_versions(_non_ai_video_playing(enhanced))
+
+    assert its_original.file["path"] == str(original)
+
+
+def test_an_evolved_copy_is_marked_as_made_by_topaz_and_its_original_is_not(tmp_path):
+    enhanced = _filed(tmp_path, "enhanced", "video one_apo8_iris2.mp4")
+    _filed(tmp_path, "originals", "video one.mp4")
+
+    assert [version.made_by_topaz for version in displayed_versions(_non_ai_video_playing(enhanced))] == [
+        True, False]
+
+
 def test_a_video_playing_its_evolved_copy_lists_only_that_copy_while_its_original_is_away(tmp_path):
     enhanced = _filed(tmp_path, "enhanced", "video one_apo8_iris2.mp4")
 

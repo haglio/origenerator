@@ -117,14 +117,36 @@ def test_a_full_video_not_naming_the_performer_is_never_decoded(tmp_path):
     db, records = Database(tmp_path / "test.db"), _Records()
     _item(db, tmp_path, "full", "Ada-Roe_540-k2m4n6p8.mp4")
     cut = _cut(db, tmp_path, records, "Nora Quill - Brink.mp4")
+
+    assert _decoded_looking_for_full_videos(db, records) == []
+    assert _links(db) == {cut: (None, None)}
+
+
+def test_a_performer_spelled_with_other_doubled_letters_is_the_same_performer(tmp_path):
+    db, records = Database(tmp_path / "test.db"), _Records()
+    _item(db, tmp_path, "full", "Norra-Quil_540-k2m4n6p8.mp4")
+    _cut(db, tmp_path, records, "Nora Quill - Brink.mp4", performer="Nora Quill")
+
+    assert _decoded_looking_for_full_videos(db, records) == ["Norra-Quil_540-k2m4n6p8.mp4", "Nora Quill - Brink.mp4"]
+
+
+def test_a_cut_whose_record_names_no_performer_is_looked_for_in_no_full_video(tmp_path):
+    db, records = Database(tmp_path / "test.db"), _Records()
+    _item(db, tmp_path, "full", "Nora-Quill_540-k2m4n6p8.mp4")
+    _cut(db, tmp_path, records, "Nora Quill - Brink.mp4", performer="")
+
+    assert _decoded_looking_for_full_videos(db, records) == []
+
+
+def _decoded_looking_for_full_videos(db, records) -> list[str]:
     decoded = []
 
     def sampler(video: Path, _fps: float) -> np.ndarray:
         decoded.append(video.name)
         return _frames(40, seed=4)
 
-    assert find_full_videos(db, records, fps=8.0, sampler=sampler) == 0
-    assert (decoded, _links(db)) == ([], {cut: (None, None)})
+    find_full_videos(db, records, fps=8.0, sampler=sampler)
+    return decoded
 
 
 def test_a_cut_found_in_two_full_videos_is_linked_to_the_one_it_matches_best(tmp_path):

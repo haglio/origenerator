@@ -1592,13 +1592,11 @@ def test_clicking_a_queue_row_opens_that_jobs_folder(qtbot):
     view.refresh()
     folder = gallery.settings_folder_key(
         db.get_generation("gen1"), gallery.build_image_config_index(view.library.reading.image_rows))
-    view._select_reroll = MagicMock()
 
     view.job_queue.items()[0].reveal()
 
     assert _selected_folder(view) == folder, (
         "a queue row is a place in the gallery, not a settings form")
-    view._select_reroll.assert_called_once_with(folder)
 
 
 def test_clicking_an_enhancements_row_in_the_queue_goes_to_its_image(qtbot, tmp_path):

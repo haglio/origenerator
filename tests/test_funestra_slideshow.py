@@ -1512,7 +1512,16 @@ def test_a_slideshow_opened_on_a_slide_lands_the_funestra_on_it(qtbot, tmp_path)
 _DELETING = {
     "in_core": lambda slideshow: slideshow.release_media(["one.png"]),
     "with_its_trash": lambda slideshow: slideshow.slideshow_cull(),
+    "by_its_item_at_the_press": lambda slideshow: slideshow.let_go_of({"id-1"}),
 }
+
+
+def test_letting_go_of_an_item_it_is_not_showing_sends_the_funestra_nothing(qtbot, tmp_path):
+    slideshow = _slideshow_with_the_funestra_on(qtbot, tmp_path, video="one.png")
+
+    slideshow.let_go_of({"id-2"})
+
+    assert _sent(slideshow) == []
 
 
 @pytest.mark.parametrize("deleting", list(_DELETING.values()), ids=list(_DELETING))

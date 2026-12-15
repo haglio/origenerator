@@ -782,8 +782,7 @@ class GalleryView(QWidget):
         tab.displayed_changed.connect(self.enhance.reconcile)
         tab.displayed_changed.connect(lambda tab=tab: self._reconcile_generating_in(tab))
         tab.enhance_requested.connect(lambda pid: self.enhance.enhance_items([pid]))
-        tab.versions_delete_requested.connect(lambda prompt_id, filenames: self.edit_versions(
-            prompt_id, lambda row: self._edits.delete_versions(row, filenames)))
+        tab.versions_delete_requested.connect(self.delete_versions)
         tab.fix_change_requested.connect(self.choosing_fixes.change)
         tab.enhance_again_requested.connect(
             self.choosing_fixes.settled_before(self.enhance.enhance_again))
@@ -932,7 +931,7 @@ class GalleryView(QWidget):
 
     def would_reproduce_a_completed_run(self, workflow, params: dict) -> bool:
         return would_reproduce_a_completed_run(
-            self._db.list_generations(), workflow, params)
+            self.library.now().runs_made_again_by(workflow.name), workflow, params)
 
     def _on_generate_requested(self, workflow_name: str, batch: list[dict]):
         launching = self.generate_pane.current_generate_tab()
@@ -947,6 +946,22 @@ class GalleryView(QWidget):
 
     def _generate_from(self, launching, workflow_name: str, batch: list[dict],
                        asked: dict | None, *, the_tab_follows: bool = True) -> list[str]:
+        with self._aiming_the_buttons_once_painted():
+            return self._generate_and_show(launching, workflow_name, batch, asked,
+                                           the_tab_follows=the_tab_follows)
+
+    @contextmanager
+    def _aiming_the_buttons_once_painted(self) -> Iterator[None]:
+        with self._button_aims.filling(
+                then=lambda aim: self._after_painting(lambda: self._aim_from_the_polls_look(aim))):
+            yield
+
+    def _aim_from_the_polls_look(self, aim: Callable[[], object]) -> None:
+        with self._answering_from_the_polls_look():
+            aim()
+
+    def _generate_and_show(self, launching, workflow_name: str, batch: list[dict],
+                           asked: dict | None, *, the_tab_follows: bool) -> list[str]:
         launch = self._launch(workflow_name, batch, launching, asked)
         if launch is None:
             return []
@@ -957,8 +972,27 @@ class GalleryView(QWidget):
         if launching is not None:
             for prompt_id in launched:
                 launching.note_launched(prompt_id, made_of=batch[0])
-        self._stand_on_the_run_once_drawn(key)
+        if self.toc.item_for(key) is None and self.library.drawn_from is not None:
+            self._show_the_run_before_its_folder(key)
+            self._after_painting(lambda: self._stand_on_the_run_in_its_new_folder(key))
+        else:
+            self._stand_on_the_run_or_once_drawn(key)
         return launched
+
+    def _show_the_run_before_its_folder(self, key: str) -> None:
+        self._gallery_pane.show_thumbnails(gallery.SettingsGroup(key, "", []))
+        self._enter_reroll_selection(key)
+
+    def _stand_on_the_run_in_its_new_folder(self, key: str) -> None:
+        if self.toc.item_for(key) is None:
+            self._draw_the_toc(self.library.as_it_stands())
+        self._stand_on_the_run_or_once_drawn(key)
+
+    def _stand_on_the_run_or_once_drawn(self, key: str) -> None:
+        if self._stand_on_the_run_in(key):
+            self.refresh_off_the_window_thread()
+        else:
+            self._stand_on_the_run_once_drawn(key)
 
     def _launch(self, workflow_name: str, batch: list[dict], launching,
                 asked: dict | None) -> tuple[str, list[str]] | None:
@@ -967,7 +1001,7 @@ class GalleryView(QWidget):
             return None
         batch = [{**wf.default_params(), **params} for params in batch]
         if asked is not None:
-            made = what_a_request_makes(self._db.list_generations(), wf, batch[0],
+            made = what_a_request_makes(self.library.now().runs_made_again_by(wf.name), wf, batch[0],
                                         self._db.get_generation(asked["source_prompt_id"]))
             if made is None:
                 return None
@@ -1013,8 +1047,10 @@ class GalleryView(QWidget):
         if item is None:
             return False
         with self._navigation.off_the_record():
-            self._tree.setCurrentItem(item)
-        self._select_reroll(key)
+            self._show_the_folder_again(item)
+        if key in self._live_jobs:
+            self._enter_reroll_selection(key)
+            self._after_painting(lambda: self._show_the_run_in_its_tab(key))
         self._navigation.record()
         return True
 
@@ -1903,21 +1939,38 @@ class GalleryView(QWidget):
             new_positive=revised["positive_prompt"], new_negative=revised["negative_prompt"],
             turns=(revision.turn(spoken.text),),
         ))
+        if not isinstance(self.current_group(), gallery.SettingsGroup):
+            self._gallery_pane.show_a_new_run(job.prompt_id)
         self.refresh_off_the_window_thread()
         return "Request submitted", INFO
 
-    def edit_versions(self, prompt_id: str, edit):
+    def delete_versions(self, prompt_id: str, filenames: list[str]):
         self.choosing_fixes.settle()
         row = self._db.get_generation(prompt_id)
-        if row is None or not edit(row):
+        left = {} if row is None else gallery.remove_versions(row, filenames)
+        if not left:
             return
-        self.refresh_off_the_window_thread(lambda: self._show_versions_left(prompt_id))
+        self._show_versions_left({**row, **left})
+        self._after_painting(lambda: self._delete_versions_behind_the_tab(row, filenames))
 
-    def _show_versions_left(self, prompt_id: str) -> None:
-        updated = self._db.get_generation(prompt_id)
-        if updated is not None:
-            self.generate_pane.refresh_displayed(updated, self.library.reading.image_rows)
-            self.slideshows.note_versions_deleted(updated)
+    def _delete_versions_behind_the_tab(self, row: dict, filenames: list[str]) -> None:
+        def as_the_library_has_it():
+            updated = self._db.get_generation(row["prompt_id"])
+            if updated is not None:
+                self._show_versions_left(updated)
+
+        try:
+            self._edits.delete_versions(row, filenames)
+        except Exception as e:
+            self.refresh_off_the_window_thread(as_the_library_has_it)
+            _say_why_it_failed(e, failed=_DELETE_FAILED, could_not="Could not delete the version(s)",
+                               logged=f"Failed to delete {len(filenames)} version(s)")
+            return
+        self.refresh_off_the_window_thread(as_the_library_has_it)
+
+    def _show_versions_left(self, row: dict) -> None:
+        self.generate_pane.refresh_displayed(row, self.library.reading.image_rows)
+        self.slideshows.note_versions_deleted(row)
 
 
     def slideshow_location(self):
@@ -1963,8 +2016,15 @@ class GalleryView(QWidget):
 
     def trash_generation(self, prompt_id: str):
         row = self._db.get_generation(prompt_id)
-        if row is not None and self._trashed_or_said_why(lambda: self._edits.trash(row), prompt_id):
+        if row is None:
+            return
+        self._take_out_at_once([prompt_id] if self._edits.trash_takes_it_away(row) else [])
+        if self._trashed_or_said_why(lambda: self._edits.trash(row), prompt_id):
             self._re_aim_every_button()
+
+    def _take_out_at_once(self, prompt_ids) -> None:
+        self._gallery_pane.take_out(prompt_ids)
+        self.slideshows.let_go_of(prompt_ids)
 
     def trash_file(self, path: str, already_at: str | None = None):
         if self._trashed_or_said_why(lambda: self._edits.trash_file(path, already_at) or True, path):
@@ -1974,6 +2034,7 @@ class GalleryView(QWidget):
         try:
             return trashing()
         except OSError as refused:
+            self.refresh_off_the_window_thread()
             _say_why_it_failed(refused, failed=_DELETE_FAILED, could_not=_COULD_NOT_DELETE,
                                logged=f"Could not send {what} to Trash")
             return False
@@ -2040,10 +2101,14 @@ class GalleryView(QWidget):
                 "Nothing to reveal for %s: no folder row", key))
 
     def _select_reroll(self, key: str):
+        if key in self._live_jobs:
+            self._enter_reroll_selection(key)
+            self._show_the_run_in_its_tab(key)
+
+    def _show_the_run_in_its_tab(self, key: str):
         job = self._live_jobs.get(key)
         if job is None:
             return
-        self._enter_reroll_selection(key)
         tabs = self.generate_pane
         row = self._db.get_generation(job.prompt_id)
         tab = tabs.tab_watching(key) or tabs.tab_that_launched(job.origin)
@@ -2445,27 +2510,39 @@ class GalleryView(QWidget):
                                                         self._edits.restore_deleted,
                                                         self.library.reading.image_index),
             lambda restored: restored and self.go_to_generation(restored),
-            failed="Restore failed", could_not="Could not restore the selected item(s)",
+            leaving=prompt_ids, failed="Restore failed", could_not="Could not restore the selected item(s)",
             logged=f"Failed to restore {len(prompt_ids)} deleted item(s)")
 
-    def _edit_then_redraw(self, edit, then, *, failed: str, could_not: str, logged: str):
+    def _edit_then_redraw(self, edit, then, *, leaving, failed: str, could_not: str,
+                          logged: str):
         stop_spinning = spin_the_pointer()
-        try:
-            outcome = edit()
-        except Exception as e:
-            stop_spinning()
-            _say_why_it_failed(e, failed=failed, could_not=could_not, logged=logged)
-            return
-        self._gallery_pane.clear_selection()
-        if self.library.drawn_from is not None:
-            self._draw_the_toc(self.library.as_it_stands())
+        picks = self._gallery_pane.picks()
+        self._take_out_at_once(leaving)
 
-        def redrawn():
+        def back_as_they_were():
+            try:
+                self._gallery_pane.pick_again(picks)
+            finally:
+                stop_spinning()
+
+        def redrawn(outcome):
             try:
                 then(outcome)
             finally:
                 stop_spinning()
-        self.refresh_off_the_window_thread(redrawn)
+
+        def edit_behind_the_tiles():
+            try:
+                outcome = edit()
+            except Exception as e:
+                self.refresh_off_the_window_thread(back_as_they_were)
+                _say_why_it_failed(e, failed=failed, could_not=could_not, logged=logged)
+                return
+            self._gallery_pane.clear_selection()
+            if self.library.drawn_from is not None:
+                self._draw_the_toc(self.library.as_it_stands())
+            self.refresh_off_the_window_thread(lambda: redrawn(outcome))
+        self._after_painting(edit_behind_the_tiles)
 
     def purge_from_trash(self, prompt_ids):
         if not prompt_ids:
@@ -2477,7 +2554,7 @@ class GalleryView(QWidget):
             return
         self._edit_then_redraw(
             lambda: self._edits.purge_deleted(prompt_ids), lambda _outcome: None,
-            failed="Delete failed", could_not="Could not permanently delete the selected item(s)",
+            leaving=prompt_ids, failed=_DELETE_FAILED, could_not="Could not permanently delete the selected item(s)",
             logged=f"Failed to permanently delete {count} item(s)")
 
     def _release_held_media(self, paths, *, the_item_stays: bool = False):
@@ -2490,7 +2567,7 @@ class GalleryView(QWidget):
             return
         self._edit_then_redraw(
             lambda: self._edits.delete_rows(rows), lambda _outcome: self._re_aim_every_button(),
-            failed=_DELETE_FAILED, could_not=_COULD_NOT_DELETE,
+            leaving=[row["prompt_id"] for row in rows], failed=_DELETE_FAILED, could_not=_COULD_NOT_DELETE,
             logged=f"Failed to delete {len(rows)} generation(s)")
 
     def _undo(self):
@@ -2505,9 +2582,10 @@ class GalleryView(QWidget):
     def _redo(self):
         if not self._edits.can_redo():
             return
-        self._edits.redo()
-        self._gallery_pane.clear_selection()
-        self.refresh_off_the_window_thread(self._re_aim_every_button)
+        self._edit_then_redraw(
+            self._edits.redo, lambda _outcome: self._re_aim_every_button(),
+            leaving=list(self._edits.redo_takes_away()), failed="Redo failed",
+            could_not="Could not redo", logged="Failed to redo")
 
     def _confirm(self, text: str) -> bool:
         return asked_to_delete(self, text)

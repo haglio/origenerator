@@ -122,6 +122,7 @@ class FakeActions:
 
 
     trash = GalleryEdits.trash
+    trash_takes_it_away = staticmethod(GalleryEdits.trash_takes_it_away)
 
     def reject_experiment(self, row, *, pressed=None):
         self.rejected.append(row)
@@ -146,6 +147,9 @@ class FakeActions:
 
     def redo_label(self):
         return self._redo_label
+
+    def redo_takes_away(self):
+        return ()
 
 
 def _row(prompt_id, workflow_name, params, filename, **extra):

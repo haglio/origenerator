@@ -43,6 +43,14 @@ class TilePane:
         self._put[key] = _Put(look, tile)
         return tile
 
+    def take(self, key: Hashable) -> None:
+        put = self._put.pop(key, None)
+        if put is None or not shiboken6.isValid(put.tile):
+            return
+        self._flow.removeWidget(put.tile)
+        put.tile.setParent(None)
+        put.tile.deleteLater()
+
     def put_own(self, tile: QWidget) -> None:
         self._flow.addWidget(tile)
 

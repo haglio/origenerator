@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import threading
 from collections import Counter
+from types import SimpleNamespace
 from unittest.mock import ANY, MagicMock
 
 import pytest
@@ -20,6 +21,7 @@ from origenerator import (
 )
 from origenerator.db import Database, NewGeneration
 from origenerator.db_requests import NewRequest, Turn
+from origenerator.gallery.collection import ALL_ITEMS_KEY
 from origenerator.gallery.geometries import PORTRAIT
 from origenerator.generation_state import GenerationSource
 from origenerator.gui import (
@@ -34,7 +36,7 @@ from origenerator.gui.new_tile import NewTile
 from origenerator.gui.progress_bar import ProgressBar
 from origenerator.item_geometry import base_of
 from origenerator.one_look import once_a_look
-from origenerator.prompt_edit import work_out
+from origenerator.prompt_edit import ADD, REWRITTEN, PromptRevision, work_out
 from origenerator.workflows import model_files
 from tests.gallery_view_support import (
     _REROLL_HISTORY,
@@ -998,6 +1000,97 @@ def test_generate_reads_the_library_off_the_window_thread_then_stands_on_the_run
 
     assert folder in view._live_jobs
     assert _selected_folder(view) == folder
+
+
+@pytest.mark.parametrize("prompt", ["a cat", "a totally new prompt"],
+                         ids=["into a folder the TOC has", "into a new folder"])
+def test_generate_shows_the_new_tile_before_the_library_is_read(
+        qtbot, tmp_path, monkeypatch, prompt):
+    view = GalleryView(_seeded_db(tmp_path, seed=7), client=_reroll_client())
+    qtbot.addWidget(view)
+    view.refresh()
+    held = held_off_the_window_thread(view, monkeypatch)
+
+    folder = _generate_in_current_tab(view, positive_prompt=prompt, seed=9)
+
+    launched = view._live_jobs[folder].prompt_id
+    assert (_selected_folder(view), launched in view._gallery_pane._inflight_tiles) == (folder, True)
+    land(held)
+    assert _selected_folder(view) == folder
+
+
+def test_generate_into_a_folder_the_toc_has_lists_no_generations_at_the_press(
+        qtbot, tmp_path, monkeypatch):
+    view = GalleryView(_seeded_db(tmp_path, seed=7), client=_reroll_client())
+    qtbot.addWidget(view)
+    view.refresh()
+    held_off_the_window_thread(view, monkeypatch)
+    listings = []
+    listing = view._db.list_generations
+    monkeypatch.setattr(view._db, "list_generations", lambda: listings.append(1) or listing())
+
+    _generate_in_current_tab(view, positive_prompt="a cat", seed=9)
+
+    assert listings == []
+
+
+def test_generate_into_a_new_folder_shows_its_tile_before_the_toc_is_drawn(
+        qtbot, tmp_path, monkeypatch):
+    view = GalleryView(_seeded_db(tmp_path, seed=7), client=_reroll_client())
+    qtbot.addWidget(view)
+    view.refresh()
+    held_off_the_window_thread(view, monkeypatch)
+    after_painting = []
+    monkeypatch.setattr(view, "_after_painting", after_painting.append)
+    listings = []
+    listing = view._db.list_generations
+    monkeypatch.setattr(view._db, "list_generations", lambda: listings.append(1) or listing())
+
+    folder = _generate_in_current_tab(view, positive_prompt="a totally new prompt", seed=9)
+
+    launched = view._live_jobs[folder].prompt_id
+    assert (launched in view._gallery_pane._inflight_tiles, listings) == (True, [])
+    for work in after_painting:
+        work()
+    assert _selected_folder(view) == folder
+
+
+@pytest.mark.parametrize("prompt", ["a cat", "a totally new prompt"],
+                         ids=["into a folder the TOC has", "into a new folder"])
+def test_generate_aims_the_buttons_after_the_tile_is_painted(
+        qtbot, tmp_path, monkeypatch, prompt):
+    view = GalleryView(_seeded_db(tmp_path, seed=7), client=_reroll_client())
+    qtbot.addWidget(view)
+    view.refresh()
+    held_off_the_window_thread(view, monkeypatch)
+    after_painting = []
+    monkeypatch.setattr(view, "_after_painting", after_painting.append)
+    aimed = []
+    monkeypatch.setattr(view._buttons, "apply", aimed.append)
+
+    _generate_in_current_tab(view, positive_prompt=prompt, seed=9)
+    assert aimed == []
+    while after_painting:
+        after_painting.pop(0)()
+
+    assert aimed
+
+
+def test_a_spoken_request_shows_its_tile_in_all_before_the_library_is_read(
+        qtbot, tmp_path, monkeypatch):
+    view = GalleryView(_seeded_db(tmp_path, seed=7), client=_reroll_client())
+    qtbot.addWidget(view)
+    view.refresh()
+    view._tree.setCurrentItem(view.toc.item_for(ALL_ITEMS_KEY))
+    held_off_the_window_thread(view, monkeypatch)
+    row = view._db.get_generation("orig")
+    params = dict(_SDXL.default_params(), seed=7, positive_prompt="a cat")
+    revision = PromptRevision("a cat", "", "a cat in a hat", "", "hat", ADD, REWRITTEN)
+
+    view.queue_request(row, _SDXL, params, SimpleNamespace(heard="", text="a hat"), revision)
+
+    (request,) = [job.prompt_id for job in view._live_jobs.values()]
+    assert request in view._gallery_pane._inflight_tiles
 
 
 def test_a_folder_clicked_while_a_generate_is_read_keeps_him_there(

@@ -1477,6 +1477,11 @@ class SlideshowDirector:
         for surface in self.surfaces():
             surface.release_media(paths, the_item_stays=the_item_stays)
 
+    def let_go_of(self, prompt_ids) -> None:
+        leaving = set(prompt_ids)
+        for surface in self.surfaces():
+            surface.let_go_of(leaving)
+
     def run_slideshow_command(self, command: SlideshowCommand, geometry: str | None):
         slideshow = self.surface_for(geometry)
         if command is SlideshowCommand.STOP:

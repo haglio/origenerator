@@ -19,6 +19,12 @@ class Picking:
     def note_shown(self, *entries: Hashable) -> None:
         self._shown.extend(entries)
 
+    def forget(self, entries: set[Hashable]) -> None:
+        self._shown = [entry for entry in self._shown if entry not in entries]
+        self._picked -= entries
+        if self._anchor in entries:
+            self._anchor = None
+
     def forget_what_was_shown(self) -> None:
         self._shown = []
 

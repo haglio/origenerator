@@ -9,10 +9,11 @@ from collections import Counter
 from collections.abc import Callable
 from ctypes import wintypes
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import NamedTuple
 
 from PySide6.QtCore import QObject, QTimer
+from shared_ui.late_lines import A_MINUTE_S, LATE_AFTER_S, LateMinute, clock_time
 from shared_ui.press_timing import time_the_presses
 
 from origenerator.graphics_card_work import graphics_card_work_between, read_graphics_card_work
@@ -31,14 +32,12 @@ STALLED_AFTER_S = 10.0
 CLOSED_WITHIN_S = 10.0
 HANDED_OVER_WITHIN_S = 30.0
 BEAT_MS = 1000
-LATE_AFTER_S = 0.1
 ASKED_AGAIN_AFTER_S = 0.05
 STALL_LINES_A_MINUTE = 4
 FUNCTIONS_NAMED_IN_A_STALL = 12
 DURATIONS_NAMED_IN_A_MINUTE = 60
 FUNCTIONS_NAMED_IN_A_MINUTE = 25
 LINES_NAMED_IN_A_MINUTE = 10
-A_MINUTE_S = 60.0
 PRESS_NAMED_WITHIN_S = 30.0
 
 
@@ -198,17 +197,19 @@ def _programs_said(held: Held, graphics_card: Held, who: str) -> str:
     return said
 
 
+def _a_minute_of_stalls() -> LateMinute:
+    return LateMinute("Window stalls", STALL_LINES_A_MINUTE)
+
+
 @dataclass
 class _Minute:
     began: float
-    stalls: list[float] = field(default_factory=list)
+    stalls: LateMinute = field(default_factory=_a_minute_of_stalls)
     unwritten: _Unwritten = field(default_factory=_Unwritten)
 
     def sum_up(self, now: float) -> None:
-        if self.stalls:
-            logger.info("Window stalls over %.0f s: %d, %.2f s in all, worst %.2f s, "
-                        "%d not written one by one%s", now - self.began, len(self.stalls),
-                        sum(self.stalls), max(self.stalls), len(self.unwritten.lasted),
+        if self.stalls.any():
+            logger.info("%s%s", self.stalls.summed_up(over_s=now - self.began),
                         self.unwritten.said() if self.unwritten.lasted else "")
 
 
@@ -286,18 +287,16 @@ class StallRecord:
             logger.warning("Window stalls: the window it asks went away, so no more are written")
 
     def _note_the_stall(self, lasted: float, spent: ProcessorTime) -> None:
-        self._minute.stalls.append(lasted)
         programs = self._programs_now()
         held = held_between(self._stall.programs_when_seen, programs, self._program_names)
         graphics_card = graphics_card_work_between(self._stall.graphics_card_when_seen,
                                                    self._graphics_card_now(), programs,
                                                    self._program_names)
-        if len(self._minute.stalls) > STALL_LINES_A_MINUTE:
+        if not self._minute.stalls.written_by_itself(lasted):
             self._minute.unwritten.add(lasted, spent, self._stall.looks, held, graphics_card)
             return
-        began = datetime.fromtimestamp(self._stall.began_on_the_wall, UTC).astimezone()
         logger.info("Window stall: %.2f s without answering, from %s; %s; %s%s%s", lasted,
-                    began.strftime("%H:%M:%S.%f")[:-3], spent.said(),
+                    clock_time(self._stall.began_on_the_wall), spent.said(),
                     self._stall.looks.said_in_one_line(most=FUNCTIONS_NAMED_IN_A_STALL),
                     _programs_said(held, graphics_card, "it was"),
                     self._the_press_before(self._stall.began_on_the_wall))
@@ -322,7 +321,6 @@ def watch_the_window(app, crash_log, timing: Timing = USUAL_TIMING) -> FreezeWat
                          last_press_before=presses.record.last_press_before)
     watch = FreezeWatch(crash_log, timing=timing, stalls=stalls, parent=app)
     stalls.start()
-    logger.info("Window stalls: each over %.1f s is written, %d a minute at most, and a minute "
-                "that had one ends in a line summing them up", LATE_AFTER_S, STALL_LINES_A_MINUTE)
+    logger.info(_a_minute_of_stalls().announced())
     app.lastWindowClosed.connect(watch.end_the_process_if_the_close_sticks)
     return watch

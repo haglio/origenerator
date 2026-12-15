@@ -10,13 +10,13 @@ from pathlib import Path
 
 from app_support.threading_utils import wait_until
 from PySide6.QtWidgets import QApplication
+from shared_ui.late_lines import LATE_AFTER_S
 
 from origenerator import single_instance
 from origenerator.freeze_watch import (
     CLOSED_WITHIN_S,
     DURATIONS_NAMED_IN_A_MINUTE,
     HANDED_OVER_WITHIN_S,
-    LATE_AFTER_S,
     STALL_LINES_A_MINUTE,
     AnsweringWindow,
     FreezeWatch,

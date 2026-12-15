@@ -31,3 +31,15 @@ def test_a_fill_with_no_change_in_it_tells_nothing():
         pass
 
     assert done == []
+
+
+def test_a_fill_can_leave_its_one_telling_for_later():
+    done, later = [], []
+    once = OneChangePerFill(lambda: done.append("done"))
+
+    with once.filling(then=later.append):
+        once.changed()
+    assert (done, len(later)) == ([], 1)
+    later[0]()
+
+    assert done == ["done"]

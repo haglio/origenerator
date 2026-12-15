@@ -1030,7 +1030,7 @@ class GenerateTab(DropZones):
         return ZoneItems(
             self._db, self._names, self._library,
             ZoneFolders(places=OUTPUT_PLACES, input_dir=COMFYUI_INPUT_DIR, thumb_dir=THUMB_DIR),
-            moving_preview=self._animated_preview)
+            moving_preview=self._animated_preview, parent=self.window)
 
     def _record_drawn_seed(self, key: str, seed: int) -> None:
         width, height = self._param_form.output_size() or (None, None)

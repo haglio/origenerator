@@ -202,6 +202,32 @@ def test_two_videos_animated_from_one_starting_frame_are_not_listed_on_each_othe
     assert _animated(related) == []
 
 
+def _picked_frame():
+    return {**_image_row("frame2", "vid1 frame 30.jpg"), "workflow_name": "starting frame",
+            "source": GenerationSource.STARTING_FRAME}
+
+
+def test_a_video_animated_from_a_picked_frame_of_another_video_points_at_that_video(
+        make_related):
+    made_here = _video_row("vid2", input_image="vid1 frame 30.jpg")
+    related = make_related(_video_row("vid1"), made_here)
+
+    related.show_row(made_here, [_picked_frame(), _image_row()])
+
+    tile = source_tile(related)
+    assert (tile._prompt_id, tile.heading, tile._item_type_icon.item_type) == (
+        "vid1", "Animated from a frame of", "video")
+
+
+def test_a_video_lists_what_a_frame_picked_from_it_was_animated_into(make_related):
+    video = _video_row("vid1")
+    related = make_related(video, _video_row("vid2", input_image="vid1 frame 30.jpg"))
+
+    related.show_row(video, [_picked_frame(), _image_row()])
+
+    assert ("A frame animated into", "vid2") in _links(related._animations)
+
+
 def test_an_image_s_links_drop_the_starting_frame_heading_a_video_shown_before_it_wore(
         make_related):
     video, image = _taken_out_of(), _image_row()

@@ -2686,6 +2686,12 @@ class _Lends:
     def length_of(self, held):
         return "1:05" if held.startswith("video/") else ""
 
+    def video_of(self, item):
+        return None
+
+    def pick_frame(self, video_id, held):
+        return None
+
 
 def _let_go(zone, prompt_id):
     mime = generation_mime(prompt_id)

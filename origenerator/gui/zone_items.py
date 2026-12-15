@@ -10,6 +10,7 @@ from app_support.comfy_file_refs import reference_basename, unannotated
 
 from origenerator import gallery
 from origenerator.file_refs import reference_path
+from origenerator.gui import frame_picking
 from origenerator.library_views import LibraryViews
 from origenerator.media import ItemType, MediaType, media_type_from_filename, video_header
 from origenerator.output_places import OutputPlaces
@@ -28,6 +29,12 @@ class FilesOnly:
         return None
 
     def item_of(self, held: str) -> str | None:
+        return None
+
+    def video_of(self, item: str) -> str | None:
+        return None
+
+    def pick_frame(self, video_id: str, held: str) -> str | None:
         return None
 
     def named(self, name: str) -> str | None:
@@ -62,8 +69,10 @@ class ZoneFolders:
 
 class ZoneItems(FilesOnly):
     def __init__(self, db, names, library: LibraryViews, folders: ZoneFolders, *,
-                 moving_preview: Callable[[dict], str | None]):
+                 moving_preview: Callable[[dict], str | None],
+                 parent: Callable[[], object] = lambda: None):
         super().__init__(places=folders.places, input_dir=folders.input_dir)
+        self._parent = parent
         self._db = db
         self._names = names
         self._library = library
@@ -103,6 +112,15 @@ class ZoneItems(FilesOnly):
     def length_of(self, held: str) -> str:
         row = self._row_of(held)
         return length_said_of(row) if row is not None else super().length_of(held)
+
+    def video_of(self, item: str) -> str | None:
+        return frame_picking.video_behind(self._db.get_generation(item) or self._row_of(item))
+
+    def pick_frame(self, video_id: str, held: str) -> str | None:
+        frame = frame_picking.pick_a_frame(
+            self._parent(), self._db, video_id, self._names.of(video_id),
+            at=frame_picking.frame_of(self._row_of(held), video_id), places=self._places)
+        return gallery.input_image_reference(frame) if frame is not None else None
 
     def _row_of(self, held: str) -> dict | None:
         library = self._library.now()

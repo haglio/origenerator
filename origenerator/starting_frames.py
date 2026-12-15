@@ -12,7 +12,11 @@ from funestra.first_frames import first_frame_of
 from PIL import Image
 
 from origenerator import config
-from origenerator.gallery.enhance import original_files_of
+from origenerator.gallery.frames_taken import (
+    NO_WORKFLOW_MADE_IT,
+    frame_taken_from,
+    picked_frame_name,
+)
 from origenerator.gallery.output import frame_names_of, output_file_path, parse_file_list
 from origenerator.gallery.source_image import keeps_its_own_starting_frame, starting_frame_name
 from origenerator.generation_state import GenerationSource, GenerationStatus
@@ -21,7 +25,6 @@ from origenerator.thumbnail import generate_thumbnail
 
 FRAME_PIXELS = 2_000_000
 
-NO_WORKFLOW_MADE_IT = "starting frame"
 
 _TAKEN_FROM_THE_VIDEO = ("workflow_version", "params_json", "positive_prompt", "negative_prompt",
                          "seed", "created_at", "completed_at")
@@ -60,12 +63,33 @@ def kept_here() -> FrameFolders:
 
 def starting_frame_row(video: dict, places, folders: FrameFolders, *,
                        grab: Callable[[Path], Image.Image | None] = first_frame_of) -> dict | None:
-    files = parse_file_list(video.get("output_files"))
-    frame = grab(output_file_path(files[0], places))
+    frame = grab(output_file_path(parse_file_list(video.get("output_files"))[0], places))
     if frame is None:
         return None
-    _, filed = filed_frame(frame, str(uuid.uuid4()), starting_frame_name(video["prompt_id"]),
-                           folders)
+    return _frame_row(video, frame, starting_frame_name(video["prompt_id"]), folders)
+
+
+def keep_a_frame(db, video_id: str, index: int,
+                 frame_at: Callable[[int], Image.Image | None], folders: FrameFolders) -> dict | None:
+    name = picked_frame_name(video_id, index)
+    kept = next((row for row in db.list_generations()
+                 if source_of(row) == GenerationSource.STARTING_FRAME
+                 and name in frame_names_of(row.get("output_files"))), None)
+    if kept is not None:
+        return kept
+    video = db.get_generation(video_id)
+    if video is None:
+        return None
+    frame = frame_at(index)
+    if frame is None:
+        return None
+    row = _frame_row(video, frame, name, folders)
+    db.insert_rows([row])
+    return row
+
+
+def _frame_row(video: dict, frame: Image.Image, file_name: str, folders: FrameFolders) -> dict:
+    _, filed = filed_frame(frame, str(uuid.uuid4()), file_name, folders)
     return {**{key: video.get(key) for key in _TAKEN_FROM_THE_VIDEO},
             "source": GenerationSource.STARTING_FRAME, "workflow_name": NO_WORKFLOW_MADE_IT,
             **filed}
@@ -91,10 +115,8 @@ def workflows_that_made(rows: list[dict], rows_of: Callable[[list[str]], Mapping
 
 
 def _video_it_was_taken_from(row: dict) -> str | None:
-    if row["workflow_name"] != NO_WORKFLOW_MADE_IT:
-        return None
-    files = original_files_of(row) or parse_file_list(row["output_files"])
-    return Path(files[0]["filename"]).stem
+    taken = frame_taken_from(row)
+    return taken[0] if taken is not None else None
 
 
 def _owes_one(video: dict) -> bool:

@@ -1611,3 +1611,27 @@ def test_the_video_zone_says_a_video_s_length_and_a_flick_s_frames_as_their_tile
     said = [controller.widget.video_length_of(held) for held in ("clip", "loop", "gone")]
 
     assert said == ["0:05", "197 frames", ""]
+
+
+def _picked_frame(prompt_id="frame", video="clip", index=12):
+    return {**_image(prompt_id, files=(f"{video} frame {index}.jpg",), source="starting_frame"),
+            "workflow_name": "starting frame"}
+
+
+def test_the_image_box_offers_the_frames_of_a_video_dropped_on_it(qtbot, stored, monkeypatch):
+    controller = _on_the_real_panel(qtbot, stored([_image("img"), _video("clip"),
+                                                   _picked_frame()]))
+    asked = []
+
+    def pick_a_frame(_parent, _db, video, _name, *, at):
+        asked.append((video, at))
+        return {"prompt_id": "frame 30"}
+
+    monkeypatch.setattr("origenerator.gui.frame_picking.pick_a_frame", pick_a_frame)
+    zone = controller.widget.image_zone
+    zone.set_item("frame")
+
+    zone._pick_another_frame()
+
+    assert asked == [("clip", 12)]
+    assert zone.current_id() == "frame 30"

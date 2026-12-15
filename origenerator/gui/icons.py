@@ -237,6 +237,11 @@ def corner_remove_icon(*, armed: bool) -> QIcon:
     return _corner_icon("cross", RED, armed, arm_color=hovered(RED))
 
 
+@cache
+def corner_pick_frame_icon(*, armed: bool) -> QIcon:
+    return _corner_icon("reticle", _CORNER_REST, armed)
+
+
 def corner_restore_icon(*, can_restore: bool, armed: bool) -> QIcon:
     if can_restore:
         return _corner_icon("undo_arrow", _CORNER_REST, armed)

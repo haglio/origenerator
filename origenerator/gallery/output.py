@@ -7,6 +7,7 @@ from functools import cache, lru_cache
 from pathlib import Path
 
 from app_support.comfy_file_refs import frame_name
+from app_support.gallery_rows import place_of_its_own
 from app_support.video_names import stem_as_made, stem_of_either_copy
 
 from origenerator.content import item_words
@@ -115,11 +116,6 @@ def output_file_path(file: dict, places: OutputPlaces) -> Path:
 
 def key_of_its_own_place(file: dict) -> str | None:
     return next((key for key in ("path", "library_path") if file.get(key)), None)
-
-
-def place_of_its_own(file: dict) -> str | None:
-    key = key_of_its_own_place(file)
-    return file[key] if key else None
 
 
 def stems_made_as(row: dict) -> frozenset[str]:

@@ -12,8 +12,6 @@ from origenerator.workflows.outside import MadeElsewhereWorkflow, outside_source
 
 _PREFIX = "non-ai:"
 FOLDER_KEY = "folder"
-TITLE_KEY = "title"
-VERSION_GROUP_KEY = "version_group"
 VIDEO_ID_KEY = "video_id"
 OTHER = "other"
 

@@ -1,11 +1,10 @@
 from __future__ import annotations
 
+from app_support.gallery_records import library_file_of, title_of, version_group_of
+
 from origenerator.gallery.signatures import parse_params
-from origenerator.output_files import library_paths_in
 from origenerator.workflows.non_ai import (
     FOLDER_KEY,
-    TITLE_KEY,
-    VERSION_GROUP_KEY,
     non_ai_folder,
     shown_inside,
 )
@@ -22,7 +21,8 @@ def started_from_no_image(row: dict) -> bool:
 def video_kino_plays(row: dict) -> str | None:
     if not started_from_no_image(row):
         return None
-    return next(iter(sorted(library_paths_in(row.get("output_files")))), None)
+    kept = library_file_of(row)
+    return str(kept) if kept else None
 
 
 def alternate_versions(row: dict, videos) -> list[dict]:
@@ -37,10 +37,10 @@ def alternate_versions(row: dict, videos) -> list[dict]:
 def _version_group(row: dict) -> str | None:
     if non_ai_folder(row.get("workflow_name")) is None:
         return None
-    return parse_params(row.get("params_json")).get(VERSION_GROUP_KEY) or None
+    return version_group_of(row)
 
 
 def recorded_title(row: dict) -> str | None:
     if non_ai_folder(row.get("workflow_name")) is None:
         return None
-    return parse_params(row.get("params_json")).get(TITLE_KEY) or None
+    return title_of(row)

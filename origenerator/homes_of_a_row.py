@@ -4,6 +4,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from app_support import library_layout
+from app_support.gallery_rows import place_of_its_own
 
 from origenerator.completion import home_of_what_it_makes
 from origenerator.gallery.enhance import original_files_of
@@ -11,7 +12,6 @@ from origenerator.gallery.output import (
     key_of_its_own_place,
     output_file_path,
     parse_file_list,
-    place_of_its_own,
 )
 from origenerator.library_homes import geometry_of_a_saved_file
 from origenerator.output_places import OutputFolders, OutputPlaces

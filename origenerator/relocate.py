@@ -6,8 +6,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 from app_support import library_layout
+from app_support.gallery_rows import place_of_its_own
 
-from origenerator.gallery.output import parse_file_list, place_of_its_own
+from origenerator.gallery.output import parse_file_list
 from origenerator.output_places import OutputPlaces
 
 logger = logging.getLogger(__name__)

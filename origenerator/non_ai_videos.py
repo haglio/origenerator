@@ -12,16 +12,16 @@ from functools import cache
 from pathlib import Path, PurePosixPath
 
 from app_support import cut_sessions, favorites, library_layout, library_plays, video_ids
-from app_support.mirrored_tree import filed_record, record_path
+from app_support.mirrored_tree import filed_record
 from app_support.video_names import (
+    clip_title,
     could_be_finished,
     full_video_id_of,
     origin_stem,
-    title_while_playing,
-    version_group_of,
 )
 
 from origenerator import config, content
+from origenerator.full_videos import SECONDS_INTO_FULL_VIDEO_KEY
 from origenerator.gallery.output import item_type_of
 from origenerator.generation_state import GenerationSource, GenerationStatus, made_by_no_model
 from origenerator.media import ItemType, MediaType, media_type_from_filename
@@ -36,6 +36,7 @@ from origenerator.outside_videos import (
 )
 from origenerator.published_actions import publish
 from origenerator.record_fold import fold_record_into
+from origenerator.scene_versions import group_the_versions
 from origenerator.thumbnail import generate_animated_thumbnail, generate_thumbnail
 from origenerator.workflows.non_ai import (
     FOLDER_KEY,
@@ -107,6 +108,8 @@ def scan(db, places: NonAiPlaces, *, videos_per_write: int = VIDEOS_PER_WRITE) -
     folded = _fold_moved_videos_into_their_items(db)
     if folded:
         _take_up_the_records(db, places)
+    group_the_versions(db)
+    name_the_videos(db, places)
     return brought_in - folded
 
 
@@ -227,8 +230,8 @@ def _take_up_the_records(db, places: NonAiPlaces) -> int:
                 for video in library_paths_in(row["output_files"])]
     item_of = {given: row["prompt_id"] for row, _video, record in recorded
                if (given := video_ids.recorded_id(record)) is not None}
-    cut_from = _VideosCutFrom(rows, item_of, places.cut_sessions)
-    return sum(_take_up(db, row, video, record, cut_from.item_of(row, video, record))
+    videos_cut_from = _VideosCutFrom(rows, item_of, places.cut_sessions)
+    return sum(_take_up(db, row, record, videos_cut_from.item_of(row, video, record))
                for row, video, record in recorded)
 
 
@@ -250,34 +253,59 @@ class _VideosCutFrom:
         return cut_from
 
 
-def _take_up(db, row: dict, video: Path, record: dict, cut_from: str | None) -> bool:
-    relinked = row.get("trimmed_from") != cut_from
-    if relinked:
-        db.set_cut_from(row["prompt_id"], cut_from)
-    return _take_up_its_name_and_favorite(db, row, video, record) or relinked
+def _take_up(db, row: dict, record: dict, cut_from: str | None) -> bool:
+    linked = (cut_from is not None and not row.get("trimmed_from")
+              and _take_up_the_link(db, row, record, cut_from))
+    return _take_up_its_id_and_favorite(db, row, record) or linked
 
 
-def _take_up_its_name_and_favorite(db, row: dict, video: Path, record: dict) -> bool:
+def _take_up_the_link(db, row: dict, record: dict, cut_from: str) -> bool:
+    db.set_cut_from(row["prompt_id"], cut_from)
+    offset = (record.get("clip") or {}).get("scene_offset")
+    if isinstance(offset, (int, float)):
+        row["params_json"] = json.dumps({**json.loads(row["params_json"]),
+                                         SECONDS_INTO_FULL_VIDEO_KEY: offset})
+        db.set_params_json(row["prompt_id"], row["params_json"])
+    return True
+
+
+def name_the_videos(db, places: NonAiPlaces) -> int:
+    rows = [row for row in db.list_generations()
+            if made_by_no_model(row) and library_paths_in(row["output_files"])]
+    first_video = {row["prompt_id"]: Path(min(library_paths_in(row["output_files"]))) for row in rows}
+    cuts_name = {row["prompt_id"]: clip_title(places.record_of(first_video[row["prompt_id"]])) for row in rows}
+    group_of = {row["prompt_id"]: json.loads(row["params_json"]).get(VERSION_GROUP_KEY) or "" for row in rows}
+    named_by_a_cut = {group_of[full]: cuts_name[row["prompt_id"]] for row in rows
+                       if (full := row.get("trimmed_from")) in group_of and cuts_name[row["prompt_id"]]
+                       and group_of[full]}
+    renamed = 0
+    for row in rows:
+        group = group_of[row["prompt_id"]]
+        name = (cuts_name[row["prompt_id"]] or named_by_a_cut.get(group) or group
+                or first_video[row["prompt_id"]].stem)
+        params = json.loads(row["params_json"])
+        if params.get(TITLE_KEY) != name:
+            db.set_params_json(row["prompt_id"], json.dumps({**params, TITLE_KEY: name}))
+            renamed += 1
+    return renamed
+
+
+FAVORITE_TAKEN_UP_KEY = "favorite_taken_up"
+
+
+def _take_up_its_id_and_favorite(db, row: dict, record: dict) -> bool:
     params = json.loads(row["params_json"])
     given = video_ids.recorded_id(record)
-    recorded = {**params, TITLE_KEY: title_while_playing(record, video),
-                VERSION_GROUP_KEY: version_group_of(record),
-                **({VIDEO_ID_KEY: given} if given is not None else {})}
-    renamed = recorded != params
-    if renamed:
+    taking_up_the_favorite = not params.get(FAVORITE_TAKEN_UP_KEY)
+    recorded = {**params, **({VIDEO_ID_KEY: given} if given is not None else {}),
+                FAVORITE_TAKEN_UP_KEY: True}
+    changed = recorded != params
+    if changed:
         db.set_params_json(row["prompt_id"], json.dumps(recorded))
-    favorite = favorites.is_favorite(record)
-    favorite_changed = bool(row["favorite"]) != favorite
-    if favorite_changed:
-        db.set_generation_favorite(row["prompt_id"], favorite)
-    return renamed or favorite_changed
-
-
-def tell_fun_time_of_favorites(rows, favorite: bool, records: Path) -> None:
-    for row in rows:
-        if made_by_no_model(row):
-            for video in library_paths_in(row["output_files"]):
-                favorites.mark(record_path(Path(video), records), favorite)
+        row["params_json"] = json.dumps(recorded)
+    if taking_up_the_favorite and bool(row["favorite"]) != favorites.is_favorite(record):
+        db.set_generation_favorite(row["prompt_id"], favorites.is_favorite(record))
+    return changed
 
 
 def finished_videos_under(folder: Path) -> list[Path]:

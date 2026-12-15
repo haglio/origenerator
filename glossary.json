@@ -219,6 +219,7 @@
         "(\"text_encoders\", \"clip\")",
         "clip_tokenizer",
         "non_ai_clip_heading",
+        "clip_title",
         "\"Clip\""
       ]
     },
@@ -693,6 +694,7 @@
       ],
       "keep": [
         ".strip(",
+        "strip_processing_suffixes",
         "rstrip",
         "lstrip"
       ]

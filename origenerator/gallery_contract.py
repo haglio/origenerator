@@ -44,6 +44,7 @@ OPTIONAL_COLUMNS = (
     "genau_flipped",
     "video_resolution",
     "video_aspect_ratio",
+    "trimmed_from",
 )
 
 PARAMS_MODEL_KEYS = ("unet_high", "unet", "checkpoint", "unet_low")

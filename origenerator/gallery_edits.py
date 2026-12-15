@@ -7,7 +7,7 @@ from pathlib import Path
 
 from app_support import library_layout
 
-from origenerator import non_ai_videos, trash_collection
+from origenerator import trash_collection
 from origenerator.deleter import Deleter
 from origenerator.evolver_upscales import EvolverUpscales
 from origenerator.gallery import (
@@ -40,7 +40,6 @@ class GalleryEnvironment:
     thumb_dir: Path | None = None
     bring_in: Callable[[Path], bool] | None = None
     delete_for_good: Callable[[list[Path]], None] | None = None
-    video_records: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -67,12 +66,6 @@ class GalleryEdits:
     @property
     def thumb_dir(self) -> Path | None:
         return self._environment.thumb_dir
-
-    def tell_fun_time_of_favorites(self, prompt_ids, favorite: bool) -> None:
-        if self._environment.video_records is not None:
-            non_ai_videos.tell_fun_time_of_favorites(
-                filter(None, map(self._db.get_generation, prompt_ids)), favorite,
-                self._environment.video_records)
 
     def trash_file(self, path, already_at=None) -> None:
         pressed = Pressed(Path(path), Path(already_at) if already_at else None)

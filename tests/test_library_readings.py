@@ -47,6 +47,41 @@ def test_taking_a_read_lists_its_rows_and_publishes_their_names_once(tmp_path):
     assert len(published) == 1
 
 
+def test_the_names_are_published_in_the_order_all_lists_their_items(tmp_path):
+    made_last = {**_image("made_last"), "completed_at": "2026-02-02 10:00:00"}
+    made_first = {**_image("made_first"), "completed_at": "2026-01-01 10:00:00"}
+    readings, _db, published = _readings(tmp_path, made_last, made_first)
+
+    readings.take(*readings.read(), _GEOMETRIES)
+
+    assert list(published[-1]) == ["made_last", "made_first"]
+
+
+def test_a_file_two_items_were_made_as_is_published_once_at_the_newer_place_by_the_first_ones_name(
+        tmp_path):
+    made_once = {**_image("made_once"), "completed_at": "2026-01-01 10:00:00"}
+    between = {**_image("between"), "completed_at": "2026-01-15 10:00:00"}
+    made_again = {**made_once, "prompt_id": "made_again", "completed_at": "2026-02-02 10:00:00"}
+    readings, _db, published = _readings(tmp_path, made_once, between, made_again)
+
+    readings.take(*readings.read(), _GEOMETRIES)
+
+    name_of = readings.drawn_from.name_of
+    assert list(published[-1].items()) == [
+        ("made_once", name_of("made_once")), ("between", name_of("between"))]
+    assert name_of("made_once") != name_of("made_again")
+
+
+def test_an_item_all_does_not_list_is_published_after_those_it_does(tmp_path):
+    listed = {**_image("listed"), "completed_at": "2026-01-01 10:00:00"}
+    trial = {**_image("trial"), "source": "experiment", "completed_at": "2026-02-02 10:00:00"}
+    readings, _db, published = _readings(tmp_path, listed, trial)
+
+    readings.take(*readings.read(), _GEOMETRIES)
+
+    assert list(published[-1]) == ["listed", "trial"]
+
+
 def test_a_read_taken_before_the_gallery_redrew_is_no_news(tmp_path):
     readings, db, _published = _readings(tmp_path, _image("a"))
     stale = read_whole(db)

@@ -45,7 +45,7 @@ class ItemNames:
         self.adopt(naming)
 
     def work_out(self, rows: list[dict], held_rows: list[dict], image_index: dict,
-                 readings: RowReadings | None = None) -> Naming:
+                 readings: RowReadings | None = None, *, all_lists: list[dict] = ()) -> Naming:
         readings = readings or RowReadings()
         source_image_of = readings.looking_up("source image", gallery.source_image_id_in,
                                               image_index)
@@ -67,9 +67,7 @@ class ItemNames:
         names.update({frame: names[video] for frame, video in video_of_frame.items()
                       if video in names})
         named_before = self._names
-        by_file = {stem: name for row in rows if (name := names.get(row["prompt_id"]))
-                   for stem in stems_made_as(row)}
-        return Naming(names, wearing, by_file, changed,
+        return Naming(names, wearing, _names_by_file(rows, names, all_lists), changed,
                       self.version if names == named_before else self.version + 1)
 
     def record(self, naming: Naming) -> None:
@@ -86,6 +84,15 @@ class ItemNames:
 
     def prompt_id_of(self, name: str) -> str | None:
         return self._wearing.get(name)
+
+
+def _names_by_file(rows: list[dict], names: dict[str, str], all_lists: list[dict]) -> dict[str, str]:
+    stems_of = {row["prompt_id"]: stems_made_as(row) for row in rows}
+    by_file = {stem: name for prompt_id, stems in stems_of.items() if (name := names.get(prompt_id))
+               for stem in stems}
+    in_the_order_all_lists = dict.fromkeys([*(row["prompt_id"] for row in all_lists), *stems_of])
+    return {stem: by_file[stem] for prompt_id in in_the_order_all_lists
+            for stem in stems_of.get(prompt_id, ()) if stem in by_file}
 
 
 def _videos_of_starting_frames(rows: list[dict], held_rows: list[dict],

@@ -21,7 +21,7 @@ class NamesFile:
         self._looked = False
 
     def publish(self, names_by_file: dict[str, str]) -> None:
-        text = json.dumps(names_by_file, sort_keys=True)
+        text = json.dumps(names_by_file)
         if not self._looked:
             self._written = self._published()
             self._looked = True

@@ -10,6 +10,7 @@ from PIL import Image, ImageStat
 from shared_ui.palette import BG_BUTTON
 
 from origenerator.media import MediaType, media_type_from_filename, video_header
+from origenerator.video_frames import VideoFrames
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +122,6 @@ def animated_thumbnail_path(thumb_dir: Path, name: str) -> Path:
 
 
 _LOOKS_IN_A_STRETCH = 4
-_FRAMES_READ_RATHER_THAN_SOUGHT = 200
 _BLACK_AT_MOST = 10
 
 
@@ -176,25 +176,12 @@ def _looks_along(frame_at, start: int, stretch: int, total: int) -> list[Image.I
 
 def _sample_video_frames(path: Path, count: int, size: int) -> list[Image.Image]:
     import cv2  # noqa: PLC0415 (heavy; only a video needs it)
-    cap = cv2.VideoCapture(str(path))
-    standing_at = 0
+    with VideoFrames(path) as frames:
+        def frame_at(index: int) -> Image.Image | None:
+            frame = frames.raw_frame_at(index)
+            return _shrunk(cv2, frame, size) if frame is not None else None
 
-    def frame_at(index: int) -> Image.Image | None:
-        nonlocal standing_at
-        if index - standing_at > _FRAMES_READ_RATHER_THAN_SOUGHT:
-            cap.set(cv2.CAP_PROP_POS_FRAMES, index)
-            standing_at = index
-        for _ in range(index - standing_at):
-            cap.grab()
-        read, frame = cap.read()
-        standing_at = index + 1
-        return _shrunk(cv2, frame, size) if read else None
-
-    try:
-        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-        return frames_showing_something(frame_at, total, count) if total > 0 else []
-    finally:
-        cap.release()
+        return frames_showing_something(frame_at, frames.count, count) if frames.count else []
 
 
 def _shrunk(cv2, frame, size: int) -> Image.Image:

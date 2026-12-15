@@ -329,6 +329,34 @@ def test_a_video_evolver_upscaled_lists_the_upscale_over_the_video_itself(tmp_pa
     assert evolved.params == {}
 
 
+def _non_ai_video_playing(enhanced):
+    return {"prompt_id": "video", "workflow_name": "non-ai:a collection clips",
+            "output_files": json.dumps([{"filename": enhanced.name, "library_path": str(enhanced)}])}
+
+
+def _filed(tmp_path, stage, name):
+    video = tmp_path / "items" / stage / "videos/2D/landscape/non_AI/clips/a_collection" / name
+    video.parent.mkdir(parents=True, exist_ok=True)
+    video.write_bytes(b"video")
+    return video
+
+
+def test_a_video_playing_its_evolved_copy_lists_that_copy_over_its_original_among_the_originals(tmp_path):
+    enhanced = _filed(tmp_path, "enhanced", "video one_apo8_iris2.mp4")
+    original = _filed(tmp_path, "originals", "video one.mp4")
+
+    evolved, its_original = displayed_versions(_non_ai_video_playing(enhanced))
+
+    assert (evolved.label, evolved.file["library_path"]) == ("Evolved", str(enhanced))
+    assert (its_original.label, its_original.file["path"]) == ("Original", str(original))
+
+
+def test_a_video_playing_its_evolved_copy_lists_only_that_copy_while_its_original_is_away(tmp_path):
+    enhanced = _filed(tmp_path, "enhanced", "video one_apo8_iris2.mp4")
+
+    assert [version.label for version in displayed_versions(_non_ai_video_playing(enhanced))] == ["Evolved"]
+
+
 def _folded(tmp_path, count=1):
     db = Database(tmp_path / "t.db")
     _seed_source(db)

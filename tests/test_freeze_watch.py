@@ -191,7 +191,8 @@ def _close_a_window_whose_teardown_takes(seconds, *, closed_within_s, crash_log)
         from PySide6.QtCore import QTimer
         from PySide6.QtWidgets import QApplication, QWidget
         from origenerator.freeze_watch import Timing, watch_the_window
-        app = QApplication([])
+        from shared_ui.gui_thread_collection import the_application
+        app = the_application(QApplication, [])
         window = QWidget()
         window.show()
         def the_teardown():
@@ -223,7 +224,8 @@ def test_a_hand_over_longer_than_the_closes_deadline_runs_to_its_end(tmp_path):
         from PySide6.QtCore import QTimer
         from PySide6.QtWidgets import QApplication, QWidget
         from origenerator.freeze_watch import Timing, watch_the_window
-        app = QApplication([])
+        from shared_ui.gui_thread_collection import the_application
+        app = the_application(QApplication, [])
         window = QWidget()
         window.show()
         watch = watch_the_window(app, open({str(crash_log)!r}, "a", encoding="utf-8"),
@@ -604,7 +606,8 @@ def test_a_slot_holding_the_window_leaves_a_line_saying_how_long_and_where_it_wa
         from PySide6.QtCore import QTimer
         from PySide6.QtWidgets import QApplication
         from origenerator.freeze_watch import watch_the_window
-        app = QApplication([])
+        from shared_ui.gui_thread_collection import the_application
+        app = the_application(QApplication, [])
         watch_the_window(app, open({str(crash_log)!r}, "a", encoding="utf-8"))
         def the_slot_that_stalls():
             time.sleep(1.5)
@@ -622,3 +625,36 @@ def test_a_slot_holding_the_window_leaves_a_line_saying_how_long_and_where_it_wa
     assert stall, ran.stdout + ran.stderr
     assert float(stall[1]) >= 1.4
     assert float(stall[2]) < 0.5, "a slot that sleeps leaves its thread off the processor"
+
+
+def _stalls_after_presses(window, presses):
+    return StallRecord(window, _WINDOW_THREAD, read=_half_the_time_on_a_processor(window),
+                       clock=lambda: window.now, wall=lambda: _A_WALL_CLOCK + window.now,
+                       stacks=lambda: {_WINDOW_THREAD: _REFRESHING_THE_GALLERY},
+                       pause=window.wait, programs=dict, graphics_card=dict,
+                       last_press_before=lambda moment: max(
+                           (press for press in presses if press[1] <= moment),
+                           key=lambda press: press[1], default=None))
+
+
+def test_a_stall_names_the_press_that_came_just_before_it(caplog):
+    window = _Window()
+    stalls = _stalls_after_presses(window, [("QPushButton in GenerateTab", _A_WALL_CLOCK - 0.4)])
+    stalls.watch_once()
+
+    with caplog.at_level(logging.INFO, logger="origenerator.freeze_watch"):
+        _busy_for(window, stalls, 0.34)
+
+    assert _said(caplog)[0].endswith(
+        "; the last press before it was QPushButton in GenerateTab, 0.45 s before it began")
+
+
+def test_a_stall_long_after_the_last_press_names_none(caplog):
+    window = _Window()
+    stalls = _stalls_after_presses(window, [("QPushButton in GenerateTab", _A_WALL_CLOCK - 300)])
+    stalls.watch_once()
+
+    with caplog.at_level(logging.INFO, logger="origenerator.freeze_watch"):
+        _busy_for(window, stalls, 0.34)
+
+    assert "press" not in _said(caplog)[0]

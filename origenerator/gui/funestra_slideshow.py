@@ -40,6 +40,7 @@ from funestra.osr2_visualizer import DriveHud
 from funestra.playlist import PlaylistItem
 from funestra.status import STATUS_INTERVAL_S, parse_status
 from PySide6.QtCore import QObject, QTimer, Signal
+from shared_ui import press_timing
 from shared_ui.message_shape import (
     HEARD_MARK,
     INFO,
@@ -504,6 +505,7 @@ class FunestraSlideshow(QObject):
                 self._gesture_owed_on = None
             return
         self._gesture_owed_on = None
+        press_timing.pressed("a lock in a slideshow's Funestra")
         self.favorite()
         self._enhance_current()
         prompt_id = self._set.current_prompt_id()

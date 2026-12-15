@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from typing import NamedTuple
 
 from PySide6.QtCore import QObject, QTimer
+from shared_ui.press_timing import time_the_presses
 
 from origenerator.graphics_card_work import graphics_card_work_between, read_graphics_card_work
 from origenerator.where_the_time_went import (
@@ -38,6 +39,7 @@ DURATIONS_NAMED_IN_A_MINUTE = 60
 FUNCTIONS_NAMED_IN_A_MINUTE = 25
 LINES_NAMED_IN_A_MINUTE = 10
 A_MINUTE_S = 60.0
+PRESS_NAMED_WITHIN_S = 30.0
 
 
 class Timing(NamedTuple):
@@ -215,8 +217,11 @@ class StallRecord:
                  read: Callable[[], ProcessorTime], clock=time.monotonic, wall=time.time,
                  stacks=every_threads_stack, pause=None,
                  programs: Callable[[], dict] = read_programs,
-                 graphics_card: Callable[[], dict] = read_graphics_card_work) -> None:
+                 graphics_card: Callable[[], dict] = read_graphics_card_work,
+                 last_press_before: Callable[[float], tuple[str, float] | None] = (
+                     lambda _moment: None)) -> None:
         self._window = window
+        self._last_press_before = last_press_before
         self._window_thread = window_thread
         self._read = read
         self._clock = clock
@@ -291,10 +296,19 @@ class StallRecord:
             self._minute.unwritten.add(lasted, spent, self._stall.looks, held, graphics_card)
             return
         began = datetime.fromtimestamp(self._stall.began_on_the_wall, UTC).astimezone()
-        logger.info("Window stall: %.2f s without answering, from %s; %s; %s%s", lasted,
+        logger.info("Window stall: %.2f s without answering, from %s; %s; %s%s%s", lasted,
                     began.strftime("%H:%M:%S.%f")[:-3], spent.said(),
                     self._stall.looks.said_in_one_line(most=FUNCTIONS_NAMED_IN_A_STALL),
-                    _programs_said(held, graphics_card, "it was"))
+                    _programs_said(held, graphics_card, "it was"),
+                    self._the_press_before(self._stall.began_on_the_wall))
+
+    def _the_press_before(self, began_on_the_wall: float) -> str:
+        press = self._last_press_before(began_on_the_wall)
+        if press is None or began_on_the_wall - press[1] > PRESS_NAMED_WITHIN_S:
+            return ""
+        name, pressed_on_the_wall = press
+        return (f"; the last press before it was {name}, "
+                f"{began_on_the_wall - pressed_on_the_wall:.2f} s before it began")
 
 
 def _now() -> str:
@@ -302,8 +316,10 @@ def _now() -> str:
 
 
 def watch_the_window(app, crash_log, timing: Timing = USUAL_TIMING) -> FreezeWatch:
+    presses = time_the_presses(app)
     stalls = StallRecord(AnsweringWindow(), threading.get_ident(),
-                         read=ThreadClock(threading.get_native_id()).read)
+                         read=ThreadClock(threading.get_native_id()).read,
+                         last_press_before=presses.record.last_press_before)
     watch = FreezeWatch(crash_log, timing=timing, stalls=stalls, parent=app)
     stalls.start()
     logger.info("Window stalls: each over %.1f s is written, %d a minute at most, and a minute "

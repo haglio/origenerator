@@ -3434,3 +3434,15 @@ def test_a_paused_video_scrubbed_stays_paused_and_a_second_let_go_changes_nothin
     slideshow.scrub_done()
 
     assert (slideshow.playhead.position(), slideshow.playhead.paused) == (1_600, True)
+
+
+def test_a_lock_heard_from_the_funestra_is_timed_like_a_press(qtbot, tmp_path, monkeypatch):
+    pressed = []
+    monkeypatch.setattr(funestra_slideshow.press_timing, "pressed", pressed.append)
+    slideshow = _slideshow(qtbot, tmp_path, actions=_recording_the_lock_into([]))
+
+    slideshow.slideshow_toggle_lock()
+    _says(slideshow, video="one.png", locked=True)
+    slideshow.tick()
+
+    assert pressed == ["a lock in a slideshow's Funestra"]

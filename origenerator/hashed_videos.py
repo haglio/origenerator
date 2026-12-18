@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import hashlib
+import io
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+from app_support.file_channel import publish_whole
+from app_support.file_stamp import stamp_of
 
 from origenerator.frame_hashes import SAMPLE_FPS, frame_hashes, sample_piece
 
@@ -49,22 +52,16 @@ class HashedVideos:
     def _kept(self, video: Path) -> tuple[np.ndarray, bool]:
         try:
             with np.load(self._kept_at(video)) as kept:
-                if kept["video_file"].tolist() == _file_as_it_is(video):
+                if kept["video_file"].tolist() == stamp_of(video):
                     return kept["hashes"], bool(kept["whole"])
         except (OSError, KeyError, ValueError):
             pass
         return np.zeros(0, dtype=">u8"), False
 
     def _keep(self, video: Path, hashes: np.ndarray, whole: bool) -> None:
-        self.folder.mkdir(parents=True, exist_ok=True)
-        partial = self._kept_at(video).with_suffix(".partial.npz")
-        np.savez(partial, hashes=hashes, whole=whole, video=str(video), video_file=np.array(_file_as_it_is(video)))
-        partial.replace(self._kept_at(video))
-
-
-def _file_as_it_is(video: Path) -> list[int]:
-    try:
-        found = video.stat()
-    except OSError:
-        return [-1, -1]
-    return [found.st_size, found.st_mtime_ns]
+        stamp = stamp_of(video)
+        if stamp is None:
+            return
+        kept = io.BytesIO()
+        np.savez(kept, hashes=hashes, whole=whole, video=str(video), video_file=np.array(stamp))
+        publish_whole(self._kept_at(video), kept.getvalue())

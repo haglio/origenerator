@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
+from app_support.file_stamp import stamp_of
 from PIL import Image
 
 from origenerator import fix_switches, fixes_kept
@@ -124,7 +125,7 @@ class FixesBeingChosen:
         if self._last_recorded is None:
             return None
         recorded, as_written, drawn = self._last_recorded
-        return drawn if recorded == path and _as_on_disk(path) == as_written else None
+        return drawn if recorded == path and stamp_of(path) == as_written else None
 
     def _write(self, key, enhancement: _Enhancement) -> None:
         enhancement.is_being_written = True
@@ -162,7 +163,7 @@ class FixesBeingChosen:
         self._db.update_generation(enhancement.prompt_id, output_files=json.dumps(files))
         fixes_kept.forget_what_was_written(enhancement.kept, enhancement.path)
         if enhancement.drawn is not None:
-            self._last_recorded = (enhancement.path, _as_on_disk(enhancement.path),
+            self._last_recorded = (enhancement.path, stamp_of(enhancement.path),
                                    enhancement.drawn)
             self._redraw_the_thumbnail(row, enhancement)
         return True
@@ -178,14 +179,6 @@ class FixesBeingChosen:
             logger.exception("Could not redraw the thumbnail for %s", enhancement.prompt_id)
             return
         self._db.update_generation(enhancement.prompt_id, thumbnail_path=str(thumbnail))
-
-
-def _as_on_disk(path: Path) -> tuple:
-    try:
-        on_disk = path.stat()
-    except OSError:
-        return ()
-    return on_disk.st_size, on_disk.st_mtime_ns
 
 
 def _off(file: dict) -> list[str]:

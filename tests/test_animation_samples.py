@@ -46,8 +46,9 @@ def _video(prompt_id, *, made_from, action="alpha", workflow="wan22_i2v",
 
 @pytest.fixture
 def samples():
-    def build(rows):
-        return animation_samples.samples_by_path(rows, content=_PATHS)
+    def build(rows, enhanced=()):
+        return animation_samples.samples_by_path(
+            rows, content=_PATHS, is_enhanced=lambda row: row["prompt_id"] in enhanced)
 
     return build
 
@@ -61,15 +62,16 @@ def test_a_kept_clip_stands_as_the_example_for_its_action_and_its_images_state(s
     assert [row["prompt_id"] for row in found[(VIDEO, "alpha", "state one")]] == ["clip"]
 
 
-@pytest.mark.parametrize("mark", [
-    {"favorite": 1},
-    {"genau_exported_at": "2026-01-02 00:00:00"},
-    {"evolver_exported_at": "2026-01-02 00:00:00"},
-])
-def test_every_way_of_keeping_a_clip_counts(samples, mark):
-    rows = [_image("pic", "state one"), _video("clip", made_from="pic", **mark)]
+def test_a_favorite_clip_counts_as_kept(samples):
+    rows = [_image("pic", "state one"), _video("clip", made_from="pic", favorite=1)]
 
     assert samples(rows)
+
+
+def test_an_enhanced_clip_counts_as_kept(samples):
+    rows = [_image("pic", "state one"), _video("clip", made_from="pic")]
+
+    assert samples(rows, enhanced={"clip"})
 
 
 def test_a_clip_nobody_kept_is_no_example(samples):

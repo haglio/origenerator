@@ -8,7 +8,7 @@ from origenerator.db import Database, NewGeneration
 from tools import give_videos_audio
 
 
-def _video(db, prompt_id, *, seconds=5.0, audio=None, sent=False, prompt="A red kite flies."):
+def _video(db, prompt_id, *, seconds=5.0, audio=None, prompt="A red kite flies."):
     db.insert_generation(NewGeneration(
         prompt_id=prompt_id, workflow_name="wan22_i2v", workflow_version="v",
         positive_prompt=prompt, params_json="{}", workflow_json="{}"))
@@ -17,14 +17,12 @@ def _video(db, prompt_id, *, seconds=5.0, audio=None, sent=False, prompt="A red 
     db.fill_in("video_seconds", {prompt_id: seconds})
     if audio is not None:
         db.fill_in("audio", {prompt_id: audio})
-    if sent:
-        db.mark_evolver_exported(prompt_id)
 
 
 def _a_library(tmp_path):
     db_path = tmp_path / "t.db"
     db = Database(db_path)
-    _video(db, "sent", sent=True)
+    _video(db, "enhanced")
     _video(db, "kept here")
     _video(db, "tried once", audio="failed once")
     _video(db, "given audio", audio="made")
@@ -39,10 +37,11 @@ def test_without_apply_it_counts_the_videos_owed_audio_and_changes_nothing(tmp_p
     db_path = _a_library(tmp_path)
     before = db_path.read_bytes()
 
-    assert give_videos_audio.main([], db_path=db_path, give=None) == 0
+    assert give_videos_audio.main([], db_path=db_path, give=None,
+                                  is_enhanced=lambda row: row["prompt_id"] == "enhanced") == 0
 
     assert capsys.readouterr().out.splitlines() == [
-        "3 video(s) are owed audio, 1 of them made here and sent to Kino",
+        "3 video(s) are owed audio, 1 of them enhanced",
         "1 video(s) have been given audio and 1 could not be given any",
         "2 video(s) are shorter than 3 s or longer than 15 s and are given none",
         "1 video(s) have no prompt and are given none",

@@ -35,26 +35,29 @@ def _finished(db, prompt_id: str, workflow_name: str, file: str, **params) -> di
     return db.get_generation(prompt_id)
 
 
-def a_flick_sent_to_genau(db, flick: str = "flick", *, image: str = "img",
+def a_flick(db, flick: str = "flick", *, image: str = "img",
                            image_actions=("alpha",), flick_actions=("alpha",)) -> None:
     start = _finished(db, image, "sdxl_t2i", f"image/jane_doe_{image}.png")
     db.set_actions(image, MediaType.IMAGE, ItemActions(tuple(image_actions), ()))
     _finished(db, flick, "wan22_flf2v_loop", f"video/jane_doe_{flick}.mp4",
               input_image=input_image_reference(start))
     db.set_actions(flick, MediaType.VIDEO, ItemActions(tuple(flick_actions), ()))
-    db.mark_genau_exported(flick)
+
+
+def is_enhanced(row: dict) -> bool:
+    return row["prompt_id"].startswith("flick")
 
 
 def _made(db) -> list[dict]:
     return [row for row in db.list_generations() if row.get("status") == "pending"]
 
 
-def test_a_flick_sent_to_genau_gets_a_fifteen_second_video_of_its_action_with_the_box_ticked(
+def test_an_enhanced_flick_gets_a_fifteen_second_video_of_its_action_with_the_box_ticked(
         library):
     db, jobs = library
-    a_flick_sent_to_genau(db)
+    a_flick(db)
 
-    assert flick_finales.queue_finales(jobs, db, db.list_generations()) == 1
+    assert flick_finales.queue_finales(jobs, db, db.list_generations(), is_enhanced) == 1
 
     (finale,) = _made(db)
     params = json.loads(finale["params_json"])
@@ -65,12 +68,27 @@ def test_a_flick_sent_to_genau_gets_a_fifteen_second_video_of_its_action_with_th
 
 
 def _queued(db, jobs) -> int:
-    return flick_finales.queue_finales(jobs, db, db.list_generations())
+    return flick_finales.queue_finales(jobs, db, db.list_generations(), is_enhanced)
+
+
+def test_a_flick_nobody_enhanced_gets_nothing(library):
+    db, jobs = library
+    a_flick(db, "plain")
+
+    assert _queued(db, jobs) == 0
+
+
+def test_an_enhanced_video_that_is_no_flick_gets_nothing(library):
+    db, jobs = library
+    a_flick(db)
+    db.set_workflow_name("flick", "wan22_i2v")
+
+    assert _queued(db, jobs) == 0
 
 
 def test_a_flick_whose_video_failed_gets_another(library):
     db, jobs = library
-    a_flick_sent_to_genau(db)
+    a_flick(db)
     _queued(db, jobs)
     (failed,) = _made(db)
     db.update_generation(failed["prompt_id"], status="error")
@@ -83,7 +101,7 @@ def test_a_flick_whose_video_failed_gets_another(library):
 
 def test_a_flick_whose_video_was_deleted_is_left_without_one(library):
     db, jobs = library
-    a_flick_sent_to_genau(db)
+    a_flick(db)
     _queued(db, jobs)
     (deleted,) = _made(db)
     db.delete_generation(deleted["prompt_id"])
@@ -94,21 +112,21 @@ def test_a_flick_whose_video_was_deleted_is_left_without_one(library):
 
 def test_a_flick_with_no_action_gets_nothing(library):
     db, jobs = library
-    a_flick_sent_to_genau(db, flick_actions=())
+    a_flick(db, flick_actions=())
 
     assert _queued(db, jobs) == 0
 
 
 def test_a_flick_whose_image_combine_would_not_animate_as_its_action_gets_nothing(library):
     db, jobs = library
-    a_flick_sent_to_genau(db, image_actions=("gamma",))
+    a_flick(db, image_actions=("gamma",))
 
     assert _queued(db, jobs) == 0
 
 
 def test_nothing_is_made_while_the_overlay_names_no_video_checkbox_for_it(library, monkeypatch):
     db, jobs = library
-    a_flick_sent_to_genau(db)
+    a_flick(db)
     monkeypatch.setattr(flick_finales, "finale_checkbox", lambda: "a box nobody drew")
 
     assert _queued(db, jobs) == 0
@@ -116,8 +134,8 @@ def test_nothing_is_made_while_the_overlay_names_no_video_checkbox_for_it(librar
 
 def test_opening_drops_each_video_still_being_made_and_the_next_closing_queues_it_again(library):
     db, jobs = library
-    a_flick_sent_to_genau(db)
-    a_flick_sent_to_genau(db, "flick two", image="img two")
+    a_flick(db)
+    a_flick(db, "flick two", image="img two")
     _queued(db, jobs)
     (waiting, stuck) = _made(db)
     comfyui = FakeComfy(refuses={stuck["prompt_id"]})

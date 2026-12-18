@@ -23,15 +23,13 @@ def _places(tmp_path, *, old_audio=None) -> Places:
                   temp=tmp_path / "temp", work=tmp_path / "work", old_audio=old_audio)
 
 
-def _video(db, tmp_path, prompt_id, *, holds=SILENT, sent=False, prompt="A red kite flies.") -> Path:
+def _video(db, tmp_path, prompt_id, *, holds=SILENT, prompt="A red kite flies.") -> Path:
     db.insert_generation(NewGeneration(
         prompt_id=prompt_id, workflow_name="wan22_i2v", workflow_version="v", positive_prompt=prompt,
         params_json="{}", workflow_json="{}"))
     files = [{"filename": f"{prompt_id}_00001_.mp4", "subfolder": "", "type": "output"}]
     db.update_generation(prompt_id, status="completed", output_files=json.dumps(files))
     db.fill_in("video_seconds", {prompt_id: 5.0})
-    if sent:
-        db.mark_evolver_exported(prompt_id)
     path = gallery.output_file_path(files[0], _places(tmp_path).output)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(holds)
@@ -83,7 +81,7 @@ def _tools(**changed) -> Tools:
 def _give(db, places, made, **kwargs):
     return giving_videos_audio.give_audio(
         db, places, made, **{"wording": WORDING, "tools": _tools(), "say": lambda _line: None,
-                             **kwargs})
+                             "is_enhanced": lambda _row: False, **kwargs})
 
 
 def _recorded(db, prompt_id):
@@ -119,13 +117,13 @@ def test_what_the_work_left_behind_is_cleared_away(tmp_path):
     assert list((tmp_path / "runs").iterdir()) == []
 
 
-def test_videos_sent_to_kino_are_given_audio_first(tmp_path):
+def test_enhanced_videos_are_given_audio_first(tmp_path):
     db = Database(tmp_path / "t.db")
     _video(db, tmp_path, "kept here", prompt="A boat drifts.")
-    _video(db, tmp_path, "sent", sent=True, prompt="A red kite flies.")
+    _video(db, tmp_path, "enhanced", prompt="A red kite flies.")
     made = _Made(tmp_path)
 
-    _give(db, _places(tmp_path), made)
+    _give(db, _places(tmp_path), made, is_enhanced=lambda row: row["prompt_id"] == "enhanced")
 
     assert ["kite" in asked["positive_prompt"] for asked in made.asked] == [True, False]
 
@@ -200,7 +198,7 @@ def test_old_audio_already_kept_is_never_written_over(tmp_path):
 def test_an_identical_copy_elsewhere_in_the_library_takes_the_finished_file_and_a_different_one_its_own_audio(
         tmp_path):
     db = Database(tmp_path / "t.db")
-    video = _video(db, tmp_path, "a video", sent=True)
+    video = _video(db, tmp_path, "a video")
     identical, enhanced, in_trash = (
         file_an_item(tmp_path / "library", stage, name, holding=holds)
         for stage, name, holds in (("inbox", video.name, SILENT),

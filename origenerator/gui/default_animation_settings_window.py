@@ -36,10 +36,9 @@ IMAGE = "animation.image"
 SAMPLE = "animation.sample"
 BLANK = "animation.blank"
 
-NO_SAMPLE = ("No video made this way has been favorited "
-              "or sent to Genau or Evolver.")
+NO_SAMPLE = "No video made this way has been favorited or enhanced."
 FROM_THE_ACTIONS_OWN = (
-    "No video made this way has been favorited or sent to Genau or Evolver. "
+    "No video made this way has been favorited or enhanced. "
     "The prompts below are this action's own settings, to start from.")
 ALL_DONE = "Every animation has been through."
 MAKING_THE_THUMBNAIL = "(making this video's thumbnail…)"

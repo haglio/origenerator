@@ -6,6 +6,7 @@ from PySide6.QtCore import QSignalBlocker, Signal
 from PySide6.QtWidgets import QButtonGroup, QComboBox, QHBoxLayout, QLabel, QRadioButton, QWidget
 from shared_ui.spacing import BUTTON_GROUP_GAP
 
+from origenerator.gui.param_fields import refill
 from origenerator.sites import (
     DURATION,
     LANDSCAPE,
@@ -29,11 +30,13 @@ def _offer(dropdown: QComboBox, shown_and_kept: list[tuple[str, str]], chosen: i
     offered = [(dropdown.itemText(row), dropdown.itemData(row)) for row in range(dropdown.count())]
     if offered == shown_and_kept and dropdown.currentIndex() == chosen:
         return
-    with QSignalBlocker(dropdown):
-        dropdown.clear()
+
+    def offer_them_again() -> None:
         for shown, kept in shown_and_kept:
             dropdown.addItem(shown, kept)
         dropdown.setCurrentIndex(chosen)
+
+    refill(dropdown, offer_them_again)
 
 
 def _offer_holding(dropdown: QComboBox, allowed: tuple[str, ...], held: str, *,

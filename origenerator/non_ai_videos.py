@@ -27,7 +27,7 @@ from app_support.video_names import (
     origin_stem,
 )
 
-from origenerator import config, content
+from origenerator import config, content, display_names
 from origenerator.full_videos import link_to_full_video
 from origenerator.gallery.output import item_type_of
 from origenerator.generation_state import GenerationSource, GenerationStatus, made_by_no_model
@@ -283,8 +283,9 @@ def name_the_videos(db, places: NonAiPlaces) -> int:
     renamed = 0
     for row in rows:
         group = group_of[row["prompt_id"]]
-        name = (cuts_name[row["prompt_id"]] or named_by_a_cut.get(group) or group
-                or first_video(row).stem)
+        name = display_names.with_its_folders_ending(
+            cuts_name[row["prompt_id"]] or named_by_a_cut.get(group) or group or first_video(row).stem,
+            row["workflow_name"])
         renamed += keep_params(db, row, {TITLE_KEY: name})
     return renamed
 

@@ -980,7 +980,8 @@ class GalleryView(QWidget):
 
     def _show_the_run_before_its_folder(self, key: str) -> None:
         self._gallery_pane.show_thumbnails(gallery.SettingsGroup(key, "", []))
-        self._enter_reroll_selection(key)
+        if key in self._live_jobs:
+            self._enter_reroll_selection(key)
         press_timing.result_drawn()
 
     def _stand_on_the_run_in_its_new_folder(self, key: str) -> None:

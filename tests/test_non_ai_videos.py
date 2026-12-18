@@ -300,6 +300,23 @@ def test_a_clip_is_named_for_who_is_in_it_and_where_it_was_cut_from(db, tmp_path
     assert _named(db) == {"first.mp4": "Jane Doe - Alpha Study"}
 
 
+def test_the_overlay_can_end_the_name_of_every_clip_from_one_source_with_a_word_of_its_own(
+        db, tmp_path, monkeypatch):
+    monkeypatch.setattr(display_names, "load_content", lambda: {"clip_name_endings": {
+        non_ai_workflow("sample clips"): "kept part"}})
+    places = _library(tmp_path)
+    _record(places, _keep(places, "full/sample", "video one.mp4"), {"id": "the-full-videos-id"})
+    _record(places, _keep(places, "clips/sample", "first.mp4"),
+            {"clip": {"performer": "Jane Doe", "source": "Alpha Study", "full_video_id": "the-full-videos-id"}})
+    _record(places, _keep(places, "clips/other", "second.mp4"),
+            {"clip": {"performer": "Mary Roe", "source": "Beta Study"}})
+
+    scan(db, places)
+
+    assert _named(db) == {"video one.mp4": "Jane Doe - Alpha Study", "first.mp4": "Jane Doe - Alpha Study (kept part)",
+                          "second.mp4": "Mary Roe - Beta Study"}
+
+
 def test_every_version_of_a_full_video_takes_the_name_of_a_clip_cut_from_one_of_them(db, tmp_path):
     places = _library(tmp_path)
     _record(places, _keep(places, "full/sample", "video one.mp4"), {"id": "the-full-videos-id"})

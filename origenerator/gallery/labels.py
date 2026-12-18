@@ -18,7 +18,7 @@ from origenerator.gallery.signatures import (
 )
 from origenerator.media import ItemType, MediaType
 from origenerator.model_titles import model_title
-from origenerator.workflows import RETIRED_WORKFLOW_NAMES, WORKFLOW_REGISTRY, workflow_named
+from origenerator.workflows import RETIRED_WORKFLOW_NAMES, workflow_named
 
 
 def item_type_label(item_type: ItemType) -> str:
@@ -106,7 +106,7 @@ def job_kind_said(job_kind: str) -> str:
 def job_kind_label(workflow_name: str | None) -> JobKind | str:
     if workflow_name == ENHANCE_WORKFLOW:
         return JobKind.ENHANCE
-    workflow = WORKFLOW_REGISTRY.get(workflow_name or "")
+    workflow = workflow_named(workflow_name)
     return _JOB_MAKING[workflow.item_type] if workflow is not None else ""
 
 

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from funestra import drive_layout
-from funestra.robot_hand import within_full_intensity
 
 
 def max_intensity_asked_for(action: str) -> int | None:
@@ -9,10 +8,6 @@ def max_intensity_asked_for(action: str) -> int | None:
     if value != action and value.isdigit():
         return int(value)
     return None
-
-
-def max_intensity_said(level: int) -> str:
-    return f"Max intensity {within_full_intensity(level)}%"
 
 
 FILTER = "filter"

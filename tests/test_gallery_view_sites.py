@@ -14,12 +14,14 @@ from origenerator.gui.gallery_view import GalleryView
 from origenerator.gui.site_generations import SiteGenerations
 from origenerator.media import MediaType
 from origenerator.site_generation import Made
+from origenerator.workflows import workflow_named
 from origenerator.workflows.outside import outside_workflow
-from tests.gallery_view_support import _reroll_client
+from tests.gallery_view_support import _reroll_client, _selected_folder
 from tests.test_site_generations import FakeSite, Later
 from tests.test_site_items import _webp
 
 ITS_IMAGES = outside_workflow("madeup", MediaType.IMAGE)
+ITS_WORKFLOW = workflow_named(ITS_IMAGES)
 ASKED = {"positive_prompt": "a red apple", "model": "Made Up", "seed": 5}
 
 
@@ -78,3 +80,16 @@ def test_a_second_image_can_be_asked_of_the_site_while_the_first_is_being_made(g
     later.run_one()
     assert {row["status"] for row in _its_rows(db)} == {GenerationStatus.COMPLETED}
 
+
+
+def test_generate_on_a_site_stands_on_the_new_folder_with_the_tile_being_made(gallery):
+    view, db, _site, _later = gallery
+    view.refresh()
+
+    view._on_generate_requested(ITS_IMAGES, [ASKED])
+
+    (row,) = _its_rows(db)
+    folder = view.library.folder_key_for(ITS_IMAGES, {**ITS_WORKFLOW.default_params(), **ASKED})
+    assert view.toc.item_for(folder) is not None
+    assert _selected_folder(view) == folder
+    assert list(view._gallery_pane._inflight_tiles) == [row["prompt_id"]]

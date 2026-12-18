@@ -340,10 +340,18 @@ def offer_only(pd: ParamDef, dropdown: QComboBox, options: list) -> None:
     shown = shown_with_what_is_held(options, held)
     if [dropdown.itemData(row) for row in range(dropdown.count())] == shown:
         return
-    with QSignalBlocker(dropdown):
-        dropdown.clear()
+
+    def offer_them_again() -> None:
         _offer_choices(pd, dropdown, options)
         choose_option(dropdown, str(held))
+
+    refill(dropdown, offer_them_again)
+
+
+def refill(dropdown: QComboBox, offer_them_again: Callable[[], None]) -> None:
+    with QSignalBlocker(dropdown):
+        dropdown.clear()
+        offer_them_again()
 
 
 def _offer_choices(pd: ParamDef, dropdown: QComboBox, options: list) -> None:

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from app_support import haglio_settings
 from app_support.gallery_records import IMAGE, VIDEO, recorded_block
 from app_support.site_pages import page_address
-from shared_ui.geometry import LANDSCAPE, PORTRAIT
+from shared_ui.geometry import LANDSCAPE, PORTRAIT, geometry_of_size
 
 from origenerator.media import MediaType
 
@@ -35,7 +35,7 @@ def geometry_of(resolution: str) -> str | None:
     size = size_of(resolution)
     if size is None:
         return None
-    return SQUARE if size[0] == size[1] else LANDSCAPE if size[0] > size[1] else PORTRAIT
+    return SQUARE if size[0] == size[1] else geometry_of_size(*size)
 
 
 def _pages_of(site: str) -> dict:

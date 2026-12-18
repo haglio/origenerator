@@ -266,3 +266,35 @@ def test_a_cut_is_looked_for_in_a_full_video_the_last_pass_ran_out_of_time_decod
     find_full_videos(db, records, _videos(tmp_path, sampler))
 
     assert _links(db) == {cut: (full, 75.0)}
+
+
+def test_a_full_video_that_could_not_be_decoded_is_looked_in_again_at_the_next_pass(tmp_path):
+    db, records = Database(tmp_path / "test.db"), _Records()
+    full = _item(db, tmp_path, "full", "Nora-Quill_540-izb4ykfa.mp4")
+    inside = _cut(db, tmp_path, records, "Nora Quill - Nights of Nonsense 8.mp4")
+    full_frames = _frames(400, seed=1)
+    frames = {"Nora-Quill_540-izb4ykfa.mp4": full_frames[:0],
+              "Nora Quill - Nights of Nonsense 8.mp4": full_frames[80:120]}
+    find_full_videos(db, records, _videos(tmp_path, _sampler(frames)))
+    frames["Nora-Quill_540-izb4ykfa.mp4"] = full_frames
+
+    find_full_videos(db, records, _videos(tmp_path, _sampler(frames)))
+
+    assert _links(db) == {inside: (full, 10.0)}
+
+
+def test_a_cut_compared_before_a_failed_decode_was_told_apart_is_compared_again(tmp_path):
+    db, records = Database(tmp_path / "test.db"), _Records()
+    full = _item(db, tmp_path, "full", "Nora-Quill_540-izb4ykfa.mp4")
+    inside = _cut(db, tmp_path, records, "Nora Quill - Nights of Nonsense 8.mp4")
+    [row] = [row for row in db.list_generations() if row["prompt_id"] == inside]
+    db.set_params_json(inside, json.dumps({**json.loads(row["params_json"]), "full_videos_looked_in": [full]}))
+    full_frames = _frames(400, seed=1)
+
+    find_full_videos(db, records, _videos(tmp_path, _sampler({
+        "Nora-Quill_540-izb4ykfa.mp4": full_frames,
+        "Nora Quill - Nights of Nonsense 8.mp4": full_frames[80:120]})))
+
+    assert _links(db) == {inside: (full, 10.0)}
+    assert "full_videos_looked_in" not in json.loads(
+        next(row for row in db.list_generations() if row["prompt_id"] == inside)["params_json"])

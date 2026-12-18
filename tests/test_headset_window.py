@@ -11,13 +11,14 @@ from app_support.frame_channel import LOOK_AGAIN_AFTER_S
 from app_support.threading_utils import wait_until
 from funestra.file_channel import append_command, consume_command_file
 from funestra.off_the_loop import AtOnce
-from PySide6.QtCore import QEvent, QObject, QPoint, Qt
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtCore import QEvent, QMimeData, QObject, QPoint, Qt
+from PySide6.QtGui import QColor, QDrag, QImage, QPixmap
 from PySide6.QtQuickWidgets import QQuickWidget
 from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QLabel, QMenu, QWidget
 
 from origenerator.gui import headset_window
 from origenerator.gui.drag_thumbnail import DragOut
+from origenerator.gui.drop_target import DropTarget
 from origenerator.gui.headset_window import (
     CAP_PX,
     HEARTBEAT_S,
@@ -26,6 +27,7 @@ from origenerator.gui.headset_window import (
     within_the_cap,
 )
 from tests.drawn_on_the_graphics_card import drawn_on_the_graphics_card
+from tests.heard_drags import HeardDrags
 from tests.hosted_launch import a_headset_session_publishing_into
 
 
@@ -164,6 +166,37 @@ def _presses_on(label: QLabel) -> list[str]:
     return pressed
 
 
+def _a_drag_off_the_real_mouse(_drag, _action):
+    raise AssertionError("a drag that follows the real mouse waits forever for a hand in a headset")
+
+
+def _a_window_to_drag_across(qtbot) -> tuple[QWidget, list[str]]:
+    window = QWidget()
+    qtbot.addWidget(window)
+    window.resize(960, 480)
+    source = QLabel("from", window)
+    source.setGeometry(20, 20, 100, 100)
+    gesture = DragOut()
+    source.mousePressEvent = gesture.note_press
+    source.mouseMoveEvent = lambda event: (
+        gesture.should_start(event) and gesture.start(_carried(), QPixmap()))
+    zone = QLabel("to", window)
+    zone.setGeometry(600, 20, 200, 200)
+    dropped: list[str] = []
+    DropTarget(zone, lambda mime, _source: (bytes(mime.data(_CARRIED)).decode(),)
+               if mime.hasFormat(_CARRIED) else None, dropped.append)
+    return window, dropped
+
+
+_CARRIED = "application/x-made-up-carried"
+
+
+def _carried() -> QMimeData:
+    mime = QMimeData()
+    mime.setData(_CARRIED, b"carried")
+    return mime
+
+
 class TestTheRoomsPressesReachTheWindow:
     def _window(self, qtbot) -> QWidget:
         window = QWidget()
@@ -239,23 +272,70 @@ class TestTheRoomsPressesReachTheWindow:
 
         assert pressed == ["100,100"], "the press did not arrive where it was aimed"
 
-    def test_a_hand_that_shakes_on_the_trigger_starts_no_drag(self, tmp_path, qtbot):
-        # A Qt drag runs off the real mouse, which nobody holds in a headset, so the app would wait on it forever.
+    def test_a_hand_that_shakes_on_the_trigger_still_clicks(self, tmp_path, qtbot):
         window = self._window(qtbot)
+        window.resize(960, 480)
         label = window.findChild(QLabel, "target")
         gesture = DragOut()
         dragged: list[bool] = []
+        released: list[str] = []
         label.mousePressEvent = gesture.note_press
         label.mouseMoveEvent = lambda event: dragged.append(gesture.should_start(event))
+        label.mouseReleaseEvent = lambda event: released.append("click")
         headset = HeadsetWindow(window, a_headset_session_publishing_into(tmp_path))
         try:
             headset._heard("press 25 35")
-            headset._heard("drag 75 45")
+            headset._heard("drag 33 37")
             headset._heard("release")
         finally:
             headset.close()
 
         assert dragged == [False], "a shake of the laser started a drag"
+        assert released == ["click"]
+
+    def test_a_drag_follows_the_controller_to_where_it_is_let_go(
+            self, tmp_path, qtbot, monkeypatch):
+        monkeypatch.setattr(QDrag, "exec", _a_drag_off_the_real_mouse)
+        window, dropped = _a_window_to_drag_across(qtbot)
+        headset = HeadsetWindow(window, a_headset_session_publishing_into(tmp_path))
+        try:
+            headset._heard("press 50 50")
+            headset._heard("drag 300 50")
+            headset._heard("drag 700 50")
+            headset._heard("release")
+        finally:
+            headset.close()
+
+        assert dropped == ["carried"], "the drag was not let go where the controller pointed"
+
+    def test_a_drag_let_go_where_nothing_takes_it_lands_nowhere_and_ends(
+            self, tmp_path, qtbot, monkeypatch):
+        monkeypatch.setattr(QDrag, "exec", _a_drag_off_the_real_mouse)
+        window, dropped = _a_window_to_drag_across(qtbot)
+        heard = HeardDrags()
+        headset = HeadsetWindow(window, a_headset_session_publishing_into(tmp_path))
+        try:
+            headset._heard("press 50 50")
+            headset._heard("drag 700 50")
+            headset._heard("drag 300 400")
+            headset._heard("release")
+        finally:
+            headset.close()
+
+        assert (dropped, heard.ended) == ([], 1)
+
+    def test_a_drag_held_when_the_headset_lets_go_of_the_window_ends(
+            self, tmp_path, qtbot, monkeypatch):
+        monkeypatch.setattr(QDrag, "exec", _a_drag_off_the_real_mouse)
+        window, dropped = _a_window_to_drag_across(qtbot)
+        heard = HeardDrags()
+        headset = HeadsetWindow(window, a_headset_session_publishing_into(tmp_path))
+        headset._heard("press 50 50")
+        headset._heard("drag 700 50")
+
+        headset.close()
+
+        assert (dropped, heard.ended) == ([], 1)
 
     def test_the_rest_of_the_app_drags_as_it_did_before(self, tmp_path, qtbot):
         before = QApplication.startDragDistance()

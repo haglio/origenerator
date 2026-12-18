@@ -54,8 +54,7 @@ class EnhanceSettingsDrag(QObject):
         mime = version_mime(params)
         drag = QDrag(self._widget)
         drag.setMimeData(mime)
-        carry(drag, mime, self._widget, Qt.DropAction.CopyAction)
-        self._let_go()
+        carry(drag, mime, self._widget, Qt.DropAction.CopyAction, afterwards=self._let_go)
 
 
 class SettingsDropOnTheButton(QObject):

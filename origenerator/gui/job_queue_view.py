@@ -370,11 +370,12 @@ class QueueRow(OpensAFolder, QWidget):
         mime = QMimeData()
         mime.setData(QUEUE_ROW_MIME, self.key.encode())
         self.set_dragging(True)
-        try:
-            self._drag_out.start(mime, self.grab(), action=Qt.DropAction.MoveAction)
-        finally:
-            if shiboken6.isValid(self):
-                self.set_dragging(False)
+        self._drag_out.start(mime, self.grab(), action=Qt.DropAction.MoveAction,
+                             afterwards=self._put_down)
+
+    def _put_down(self):
+        if shiboken6.isValid(self):
+            self.set_dragging(False)
 
 
 class _Rules(QWidget):

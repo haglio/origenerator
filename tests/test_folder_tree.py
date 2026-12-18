@@ -16,6 +16,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QContextMenuEvent,
+    QDrag,
     QDragEnterEvent,
     QDragLeaveEvent,
     QDragMoveEvent,
@@ -49,11 +50,13 @@ from origenerator.gui.folder_tree import (
     _action_rects,
 )
 from origenerator.gui.generation_drag import generation_mime
+from origenerator.gui.headset_window import HeadsetWindow
 from origenerator.gui.stylesheet import build_stylesheet
 from origenerator.gui.thin_divider import THIN_DIVIDER_COLOR
 from origenerator.item_geometry import geometry_key
 from tests.drop_style_seen import worn
 from tests.heard_drags import HeardDrags
+from tests.hosted_launch import a_headset_session_publishing_into
 
 _ROLE = Qt.ItemDataRole.UserRole
 
@@ -1305,3 +1308,30 @@ def test_shift_clicking_a_frozen_folder_picks_every_row_from_the_last_pick_to_it
 
     expected = {id(rows[f"a/i/{n}"]) for n in range(2, 30)} | {id(rows["b"])}
     assert {id(row) for row in tree.selectedItems()} == expected
+
+
+def test_a_folder_dragged_in_the_headset_lands_on_the_row_it_is_let_go_over(
+        qtbot, tmp_path, monkeypatch):
+    monkeypatch.setattr(QDrag, "exec", _a_drag_off_the_real_mouse)
+    tree, collection, a, _b = _collecting_tree(qtbot)
+    tree.setCurrentItem(a)
+    dropped = []
+    tree.dropped.connect(lambda key, keys, _items: dropped.append((key, keys)))
+    headset = HeadsetWindow(tree, a_headset_session_publishing_into(tmp_path))
+    try:
+        for line in (f"press {_in_the_tree(tree, a)}", f"drag {_in_the_tree(tree, a, down=12)}",
+                     f"drag {_in_the_tree(tree, collection)}", "release"):
+            headset._heard(line)
+    finally:
+        headset.close()
+
+    assert dropped == [(FAVORITES_KEY, [geometry_key("k/a", LANDSCAPE)])]
+
+
+def _a_drag_off_the_real_mouse(_drag, _action):
+    raise AssertionError("a drag that follows the real mouse waits forever for a hand in a headset")
+
+
+def _in_the_tree(tree, row, *, down=0) -> str:
+    at = tree.viewport().mapTo(tree, _label_pos(tree, row)) + QPoint(0, down)
+    return f"{at.x()} {at.y()}"

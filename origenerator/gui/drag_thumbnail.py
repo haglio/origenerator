@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from PySide6.QtCore import QObject, QPoint, Qt
 from PySide6.QtGui import QDrag, QPixmap
 from PySide6.QtWidgets import QApplication
@@ -56,8 +58,9 @@ class DragOut(QObject):
         return True
 
     def start(self, mime, pixmap: QPixmap, *,
-              action: Qt.DropAction = Qt.DropAction.CopyAction) -> None:
+              action: Qt.DropAction = Qt.DropAction.CopyAction,
+              afterwards: Callable[[], None] | None = None) -> None:
         drag = QDrag(self)
         drag.setMimeData(mime)
         set_drag_thumbnail(drag, pixmap)
-        carry(drag, mime, self, action)
+        carry(drag, mime, self, action, afterwards=afterwards)

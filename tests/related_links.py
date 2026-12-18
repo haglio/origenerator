@@ -5,12 +5,11 @@ from origenerator.gui.related_media import (
     ANIMATED_FROM_A_FRAME_OF,
     ANIMATED_FROM_STARTING_FRAME_OF,
     STRUCTURE_IMAGE_HEADING,
-    TRIMMED_FROM,
 )
 from origenerator.gui.source_tile import SourceTile
 
 _MADE_FROM = (ANIMATED_FROM, ANIMATED_FROM_STARTING_FRAME_OF, ANIMATED_FROM_A_FRAME_OF,
-              TRIMMED_FROM)
+              "Trimmed from video", "Trimmed from flick")
 _USING_SETTINGS_OF = ("Animated using video settings of", "Animated using flick settings of")
 _SETTINGS_USED_FOR = ("Video settings used for animation of",
                       "Flick settings used for animation of")

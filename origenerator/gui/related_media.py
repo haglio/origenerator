@@ -47,10 +47,6 @@ def _change_tip(record: dict, before: dict | None, after: dict | None) -> str:
                           "old_positive", "old_negative", "new_positive", "new_negative")))
 
 
-def _cut_into(row: dict) -> str:
-    return non_ai_clip_heading() if started_from_no_image(row) else TRIMMED_INTO
-
-
 LINKS = "Links"
 ANIMATED_FROM = "Animated from"
 ANIMATED_FROM_STARTING_FRAME_OF = "Animated from starting frame of"
@@ -58,8 +54,6 @@ ANIMATED_FROM_A_FRAME_OF = "Animated from a frame of"
 ANIMATED_INTO = "Animated into"
 STARTING_FRAME_ANIMATED_INTO = "Starting frame animated into"
 A_FRAME_ANIMATED_INTO = "A frame animated into"
-TRIMMED_FROM = "Trimmed from"
-TRIMMED_INTO = "Trimmed into"
 FULL_VIDEO = "Full video"
 ALTERNATE_VERSION_OF = "Alternate version of"
 STRUCTURE_IMAGE_HEADING = "Structure image"
@@ -73,6 +67,16 @@ def structure_image_named_by(row: dict) -> str | None:
 
 _BY_STRUCTURE_IMAGE: KeptForTheSameRows[list[dict], dict[str, list[dict]]] = (
     KeptForTheSameRows(lists_kept=4))
+
+
+def trimmed_from(source: dict) -> str:
+    return (FULL_VIDEO if started_from_no_image(source)
+            else f"Trimmed from {item_words(item_type_of(source))[0]}")
+
+
+def trimmed_into(source: dict, cut: dict) -> str:
+    return (non_ai_clip_heading() if started_from_no_image(source)
+            else f"Trimmed into {item_words(item_type_of(cut))[0]}")
 
 
 def animated_using_settings_of(lender: dict) -> str:
@@ -178,7 +182,7 @@ class RelatedMedia(QWidget):
         videos = [video for video in chain(*in_the_library_and_held) if produced_output(video)]
         prompt_id = row.get("prompt_id")
         self.show_requests_and_batch_modified(prompt_id)
-        trimmed_from, animated_from = self._made_from(row, start_image_of, videos)
+        cut_from, animated_from = self._made_from(row, start_image_of, videos)
         into = (STARTING_FRAME_ANIMATED_INTO if media_type_of_row(row) == MediaType.VIDEO
                 else ANIMATED_INTO)
         self._animations.show_links(
@@ -192,7 +196,7 @@ class RelatedMedia(QWidget):
         alternates = alternate_versions(row, videos) if prompt_id else []
         cut_from_here = {prompt_id, *(version["prompt_id"] for version in alternates)} - {None}
         self._trims.show_links(
-            trimmed_from + [(_cut_into(row), video) for video in videos
+            cut_from + [(trimmed_into(row, video), video) for video in videos
                             if video.get("trimmed_from") in cut_from_here],
             self._name_of, self._trashed())
         self._versions.show_links([(ALTERNATE_VERSION_OF, version) for version in alternates],
@@ -254,8 +258,7 @@ class RelatedMedia(QWidget):
     def _made_from(self, row: dict, start_image_of, videos: list[dict]):
         trimmed = self._trimmed_from(row)
         if trimmed is not None:
-            heading = FULL_VIDEO if started_from_no_image(row) else TRIMMED_FROM
-            return [(heading, version)
+            return [(trimmed_from(version), version)
                     for version in (trimmed, *alternate_versions(trimmed, videos))], []
         frame = self._source_of(row, start_image_of)
         if frame is None:

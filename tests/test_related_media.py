@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication, QToolTip
 from shared_ui.spacing import GAP_DIALOG
 from shared_ui.testing import appending_to, hover
 
+from origenerator.content import genau_flick_words
 from origenerator.generation_state import GenerationSource
 from origenerator.gui import related_media
 from origenerator.gui.looping_preview import what_plays_in
@@ -770,7 +771,7 @@ def test_a_click_on_an_animation_names_the_video_that_was_clicked(make_related):
     assert named == ["vid1"]
 
 
-def test_a_cut_points_back_at_the_clip_it_was_cut_out_of(make_related):
+def test_a_cut_points_back_at_the_video_it_was_cut_out_of_under_trimmed_from_video(make_related):
     video = _video_row()
     related = make_related(video)
 
@@ -778,7 +779,7 @@ def test_a_cut_points_back_at_the_clip_it_was_cut_out_of(make_related):
 
     assert not source_tile(related).isHidden()
     assert source_tile(related)._prompt_id == "vid1"
-    assert source_tile(related).heading == "Trimmed from"
+    assert source_tile(related).heading == "Trimmed from video"
     assert source_tile(related)._item_type_icon.item_type == "video"
 
 
@@ -788,7 +789,25 @@ def test_a_clip_points_at_each_cut_out_of_it_under_trims(make_related):
     related.show_row(_video_row(), [_image_row()])
 
     section = related._trims
-    assert _links(section) == [("Trimmed into", "cut1"), ("Trimmed into", "cut2")]
+    assert _links(section) == [("Trimmed into video", "cut1"), ("Trimmed into video", "cut2")]
+
+
+def test_a_video_names_a_flick_cut_out_of_it_by_the_word_a_flick_goes_by(make_related):
+    flick = {**_trim_row("flick1"), "workflow_name": "wan22_flf2v_loop"}
+    related = make_related(flick)
+
+    related.show_row(_video_row(), [_image_row()])
+
+    assert _links(related._trims) == [(f"Trimmed into {genau_flick_words()[0]}", "flick1")]
+
+
+def test_a_flick_names_the_video_it_was_cut_out_of_as_a_video(make_related):
+    related = make_related(_video_row())
+
+    related.show_row({**_trim_row("flick1"), "workflow_name": "wan22_flf2v_loop"},
+                     [_image_row()])
+
+    assert _links(related._trims) == [("Trimmed from video", "vid1")]
 
 
 def _non_ai_row(prompt_id, cut_from=None, version_group="", folder="sample full"):
@@ -806,6 +825,15 @@ def test_a_non_ai_clip_points_back_at_its_full_video_under_full_video(make_relat
     related.show_row(_non_ai_row("cut1", cut_from="full1"), [])
 
     assert _links(related._trims) == [("Full video", "full1")]
+
+
+def test_a_non_ai_clip_cut_out_of_a_video_a_model_made_points_back_under_trimmed_from_video(
+        make_related):
+    related = make_related(_video_row())
+
+    related.show_row(_non_ai_row("cut1", cut_from="vid1"), [])
+
+    assert _links(related._trims) == [("Trimmed from video", "vid1")]
 
 
 def test_a_non_ai_video_points_at_each_other_version_of_it_under_alternate_version_of(
@@ -897,7 +925,7 @@ def test_a_cut_whose_video_is_in_the_trash_still_points_back_at_the_video(make_r
     related.show_row(_trim_row(), [_image_row()])
 
     assert source_tile(related)._prompt_id == "vid1"
-    assert source_tile(related).heading == "Trimmed from"
+    assert source_tile(related).heading == "Trimmed from video"
 
 
 def test_a_video_whose_start_image_is_in_the_trash_still_points_back_at_it(make_related):

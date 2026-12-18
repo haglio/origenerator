@@ -29,8 +29,6 @@ LIFECYCLE_COLUMNS = frozenset({
     "progress_json", "shape",
 })
 
-SENT_COLUMNS = ("evolver_exported_at", "genau_exported_at")
-
 TRASH_WHEN_FINISHED = "trash"
 ENHANCE_WHEN_FINISHED = "enhance"
 _FORGET_THE_TRASH = "UPDATE generations SET trash_requested_at = NULL WHERE prompt_id = ?"
@@ -70,14 +68,6 @@ class NewGeneration:
     provenance: str | None = None
     shielded: bool = False
     created_at: str | None = None
-
-
-def was_sent(row: dict) -> bool:
-    return any(map(row.get, SENT_COLUMNS))
-
-
-def was_kept(row: dict) -> bool:
-    return bool(row.get("favorite")) or was_sent(row)
 
 
 def _read_whole(prompt: str | None) -> str | None:

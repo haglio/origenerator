@@ -911,9 +911,9 @@ is the two hooks that call the guard, below.
   that was so have none. No `--apply` is a dry run that prints the count.
 - `tools/give_videos_audio.py` — gives audio to the videos a model made before
   audio was part of making one (`giving_videos_audio.give_audio`), one at a
-  time, those made here and sent to Kino first, as the section on audio below
+  time, enhanced ones first, as the section on audio below
   says. No `--apply` is a dry run that reads a copy of the database and prints
-  how many are owed audio, how many of those were sent to Kino, how many have
+  how many are owed audio, how many of those are enhanced, how many have
   been given theirs and how many are left out for their length. `--archive`
   names the folder a video's old audio is kept in before the video gets new
   audio; without it a video that has audio keeps it. `--at-most` stops after
@@ -1021,8 +1021,9 @@ rulings, 2026-12-06). Genau's flicks are not videos and get none.
 `audio_for_videos.owed` says which videos and in what order: a completed
 video from any source but `non_ai`, out of Trash, 3 to 15 seconds long, with
 a prompt (his ruling: audio made without one did not fit the video), whose
-`audio` column says nothing yet; made here and sent to Kino first, then the
-rest, favorites first within each, and a video that failed once last.
+`audio` column says nothing yet; enhanced ones first (the gallery's one
+answer to whether an item is enhanced, `LibrarySnapshot.is_enhanced`), then
+the rest, favorites first within each, and a video that failed once last.
 
 - The audio is MiniMax H3's, shown the video's own frames and asked for the
   audio alone (`workflows/audio_for_video.py`, which no form or dropdown
@@ -1071,7 +1072,8 @@ Evolver's last run moves the OSR2 not at all until GoblinScript's arrives.
 
 ## Each Genau flick gets a finale, made while the app is closed
 
-The user asked for a 15-second video for every flick sent down the Genau lane:
+The user asked for a 15-second video for every flick sent down the Genau lane,
+and since sending was taken out, every enhanced flick:
 the flick's own action with the video checkbox the overlay's
 `genau_finale_checkbox` names ticked, animated from the flick's start image
 (2026-11-12). "Finale" is the code's word and never his: to him it is that

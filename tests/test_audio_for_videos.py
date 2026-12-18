@@ -17,7 +17,7 @@ def _output(tmp_path) -> OutputPlaces:
 
 
 def _video(db, tmp_path, prompt_id, *, seconds=5.0, source=GenerationSource.GENERATED,
-           workflow="wan22_i2v", favorite=False, sent=False, prompt="A red kite flies.",
+           workflow="wan22_i2v", favorite=False, prompt="A red kite flies.",
            on_disk=True, kept_as=".mp4") -> Path:
     db.insert_generation(NewGeneration(
         prompt_id=prompt_id, workflow_name=workflow, workflow_version="v", positive_prompt=prompt,
@@ -28,8 +28,6 @@ def _video(db, tmp_path, prompt_id, *, seconds=5.0, source=GenerationSource.GENE
         db.fill_in("video_seconds", {prompt_id: seconds})
     if favorite:
         db.set_generation_favorite(prompt_id, True)
-    if sent:
-        db.mark_evolver_exported(prompt_id)
     path = gallery.output_file_path(files[0], _output(tmp_path))
     if on_disk:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -37,22 +35,24 @@ def _video(db, tmp_path, prompt_id, *, seconds=5.0, source=GenerationSource.GENE
     return path
 
 
-def _owed(db) -> list[str]:
-    return [row["prompt_id"] for row in audio_for_videos.owed(db.list_generations())]
+def _owed(db, enhanced=()) -> list[str]:
+    return [row["prompt_id"] for row in audio_for_videos.owed(
+        db.list_generations(), lambda row: row["prompt_id"] in enhanced)]
 
 
-def test_videos_made_here_and_sent_to_kino_come_first_and_favorites_lead_each_group(tmp_path):
+def test_enhanced_videos_come_first_and_favorites_lead_each_group(tmp_path):
     db = Database(tmp_path / "t.db")
     _video(db, tmp_path, "from a site", source=GenerationSource.OUTSIDE, workflow="outside:example_site:i2v")
     _video(db, tmp_path, "from a site, favorite", source=GenerationSource.OUTSIDE,
            workflow="outside:example_site:i2v", favorite=True)
     _video(db, tmp_path, "made here")
-    _video(db, tmp_path, "sent")
-    db.mark_evolver_exported("sent")
-    _video(db, tmp_path, "sent, favorite", favorite=True, sent=True)
+    _video(db, tmp_path, "enhanced from a site", source=GenerationSource.OUTSIDE,
+           workflow="outside:example_site:i2v")
+    _video(db, tmp_path, "enhanced, favorite", favorite=True)
 
-    assert _owed(db) == ["sent, favorite", "sent", "from a site, favorite", "made here",
-                         "from a site"]
+    assert _owed(db, enhanced={"enhanced from a site", "enhanced, favorite"}) == [
+        "enhanced, favorite", "enhanced from a site", "from a site, favorite", "made here",
+        "from a site"]
 
 
 @pytest.mark.parametrize("left_out", [
@@ -84,7 +84,7 @@ def test_a_video_that_failed_once_waits_behind_every_video_never_tried(tmp_path)
     db = Database(tmp_path / "t.db")
     _video(db, tmp_path, "never tried", source=GenerationSource.OUTSIDE,
            workflow="outside:example_site:i2v")
-    _video(db, tmp_path, "failed once", favorite=True, sent=True)
+    _video(db, tmp_path, "failed once", favorite=True)
     db.fill_in("audio", {"failed once": "failed once"})
 
-    assert _owed(db) == ["never tried", "failed once"]
+    assert _owed(db, enhanced={"failed once"}) == ["never tried", "failed once"]

@@ -295,6 +295,12 @@ def keep_the_microphone_shut(setattr) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _never_open_his_signed_in_chrome_for_sites(monkeypatch, tmp_path):
+    from app_support import site_chrome
+    monkeypatch.setattr(site_chrome, "the_computers_haglio_folder", lambda: tmp_path / "haglio")
+
+
+@pytest.fixture(autouse=True)
 def _no_real_mic(monkeypatch):
     keep_the_microphone_shut(monkeypatch.setattr)
 

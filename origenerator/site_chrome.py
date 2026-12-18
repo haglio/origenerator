@@ -3,11 +3,13 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 import subprocess
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
+from app_support import site_chrome
 from app_support.threading_utils import wait_until
 from websockets.sync.client import connect
 
@@ -32,6 +34,14 @@ def chrome_here(environ=os.environ) -> Path | None:
     return next((chrome for under in _CHROME_UNDER
                  if environ.get(under) and (chrome := Path(environ[under]) / _CHROME).is_file()),
                 None)
+
+
+def the_shared_profile(kept_here_before: Path) -> Path:
+    shared = site_chrome.profile()
+    if kept_here_before.is_dir() and not shared.exists():
+        shared.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(kept_here_before, shared)
+    return shared
 
 
 def command_line(chrome: Path, profile: Path, address: str) -> list[str]:
@@ -114,14 +124,23 @@ class SiteChrome:
     def __init__(self, profile: Path, chrome: Path, *,
                  start_unseen: Callable = start_unseen, start_seen: Callable = _StartedSeen,
                  connect: Callable = _connected, read_json: Callable = _read_json,
-                 until: Callable = wait_until):
+                 until: Callable = wait_until, claim: site_chrome.Claim | None = None):
         self._profile, self._chrome = Path(profile), Path(chrome)
+        self._claim = site_chrome.Claim() if claim is None else claim
         self._start = {False: start_unseen, True: start_seen}
         self._connect, self._read_json, self._until = connect, read_json, until
         self._started = None
         self._page: DevTools | None = None
 
     def open(self, address: str = "about:blank", *, seen: bool = False) -> SitePage:
+        self._claim.wait_to_take()
+        try:
+            return self._opened(address, seen)
+        except BaseException:
+            self.close()
+            raise
+
+    def _opened(self, address: str, seen: bool) -> SitePage:
         self._profile.mkdir(parents=True, exist_ok=True)
         port_file = self._profile / PORT_FILE
         port_file.unlink(missing_ok=True)
@@ -136,6 +155,12 @@ class SiteChrome:
         return self._started is not None and self._started.is_running()
 
     def close(self) -> None:
+        try:
+            self._close_the_chrome()
+        finally:
+            self._claim.let_go()
+
+    def _close_the_chrome(self) -> None:
         if self._started is None:
             return
         started, self._started = self._started, None

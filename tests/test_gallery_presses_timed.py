@@ -24,9 +24,14 @@ from tests.gallery_view_support import (
 from tests.places_support import places_in
 
 
+class _PressesSettledByTheTest(PressRecord):
+    def a_background_turn_begins(self) -> None:
+        pass
+
+
 @pytest.fixture
 def presses(qapp, monkeypatch):
-    record = PressRecord(write=lambda _line: None, after_a_minute=lambda _then: None)
+    record = _PressesSettledByTheTest(write=lambda _line: None, after_a_minute=lambda _then: None)
     monkeypatch.setattr(qapp, "press_timing", record, raising=False)
     return record
 

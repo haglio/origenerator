@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from app_support import site_chrome
 
 from origenerator.site_chrome import (
     PORT_FILE,
@@ -14,6 +15,7 @@ from origenerator.site_chrome import (
     SitePage,
     chrome_here,
     command_line,
+    the_shared_profile,
 )
 
 
@@ -128,8 +130,9 @@ class FakeStarted:
 
 
 class Chromes:
-    def __init__(self, tmp_path):
+    def __init__(self, tmp_path, *, sleep=None):
         self.profile = tmp_path / "profile"
+        self.claim_file = tmp_path / "site_chrome.claim"
         self.started: list[tuple[str, FakeStarted]] = []
         self.connections: dict[str, FakeConnection] = {}
         self.read: list[str] = []
@@ -138,7 +141,8 @@ class Chromes:
             self.profile, Path("chrome.exe"),
             start_unseen=lambda command: self._start("unseen", command),
             start_seen=lambda command: self._start("seen", command),
-            connect=self._connect, read_json=self._read_json)
+            connect=self._connect, read_json=self._read_json,
+            claim=site_chrome.Claim(self.claim_file, **({} if sleep is None else {"sleep": sleep})))
 
     def _start(self, how: str, command):
         started = FakeStarted(command, self.profile, "50123")
@@ -226,6 +230,44 @@ def test_closing_a_chrome_never_opened_does_nothing(tmp_path):
     assert chromes.started == []
 
 
+def test_an_open_chrome_holds_the_claim_on_its_profile_until_it_closes(tmp_path):
+    chromes = Chromes(tmp_path)
+    chromes.chrome.open()
+
+    with pytest.raises(site_chrome.InUse):
+        site_chrome.Claim(chromes.claim_file).take()
+    chromes.chrome.close()
+    with site_chrome.Claim(chromes.claim_file).taken():
+        pass
+
+
+def test_a_chrome_waits_to_start_while_another_app_reads_on_its_profile(tmp_path):
+    other_app = site_chrome.Claim(tmp_path / "site_chrome.claim")
+    other_app.take()
+    started_while_held: list[int] = []
+
+    def the_other_app_finishes(_delay_s: float) -> None:
+        started_while_held.append(len(chromes.started))
+        other_app.let_go()
+
+    chromes = Chromes(tmp_path, sleep=the_other_app_finishes)
+
+    chromes.chrome.open()
+
+    assert (started_while_held, len(chromes.started)) == ([0], 1)
+
+
+def test_the_claim_is_let_go_when_a_chrome_fails_to_start(tmp_path):
+    chromes = Chromes(tmp_path)
+    chromes.answers = False
+
+    with pytest.raises(OSError):
+        chromes.chrome.open()
+
+    with site_chrome.Claim(chromes.claim_file).taken():
+        pass
+
+
 def test_the_command_line_names_the_profile_and_asks_for_a_port_of_the_chromes_choosing(tmp_path):
     line = command_line(Path("chrome.exe"), tmp_path, "about:blank")
 
@@ -244,3 +286,35 @@ def test_chrome_is_found_under_the_first_folder_that_holds_it(tmp_path):
     assert chrome_here({"PROGRAMFILES": str(tmp_path / "first"),
                         "LOCALAPPDATA": str(tmp_path / "second")}) == chrome
     assert chrome_here({}) is None
+
+
+def test_the_profile_signed_in_before_it_was_shared_is_carried_over_once(monkeypatch, tmp_path):
+    monkeypatch.setattr(site_chrome, "the_computers_haglio_folder", lambda: tmp_path / "haglio")
+    kept_here = tmp_path / "state" / "site_chrome"
+    (kept_here / "Default").mkdir(parents=True)
+    (kept_here / "Default" / "Cookies").write_text("signed in", encoding="utf-8")
+
+    profile = the_shared_profile(kept_here)
+
+    assert profile == tmp_path / "haglio" / "site_chrome"
+    assert (profile / "Default" / "Cookies").read_text(encoding="utf-8") == "signed in"
+    assert not kept_here.exists()
+
+
+def test_a_shared_profile_already_there_is_never_written_over(monkeypatch, tmp_path):
+    monkeypatch.setattr(site_chrome, "the_computers_haglio_folder", lambda: tmp_path / "haglio")
+    (tmp_path / "haglio" / "site_chrome").mkdir(parents=True)
+    kept_here = tmp_path / "state" / "site_chrome"
+    kept_here.mkdir(parents=True)
+
+    the_shared_profile(kept_here)
+
+    assert kept_here.exists()
+
+
+def test_with_no_profile_anywhere_the_shared_one_is_named_and_none_is_made(monkeypatch, tmp_path):
+    monkeypatch.setattr(site_chrome, "the_computers_haglio_folder", lambda: tmp_path / "haglio")
+
+    assert the_shared_profile(tmp_path / "state" / "site_chrome") == \
+        tmp_path / "haglio" / "site_chrome"
+    assert not (tmp_path / "haglio").exists()

@@ -13,7 +13,7 @@ from origenerator.display_names import shown_name
 from origenerator.gui.off_thread import run_off_thread
 from origenerator.media import MediaType
 from origenerator.output_places import OutputFolders
-from origenerator.site_chrome import SiteChrome, chrome_here
+from origenerator.site_chrome import SiteChrome, chrome_here, the_shared_profile
 from origenerator.site_download import downloaded
 from origenerator.site_generation import (
     CHROME_FAILED,
@@ -95,7 +95,7 @@ def the_site_here():
     script = fill_script([root / "fun_time" for root in haglio_settings.project_roots()])
     if chrome is None or script is None:
         return _NothingToMakeItWith()
-    return Site(SiteChrome(config.LIBRARY_STATE_DIR / "site_chrome", chrome),
+    return Site(SiteChrome(the_shared_profile(config.LIBRARY_STATE_DIR / "site_chrome"), chrome),
                 lambda: script.read_text(encoding="utf-8"))
 
 

@@ -530,10 +530,13 @@ the images one after another off the window's thread.
 
 - The site's page is opened in Chrome on a desktop of its own
   (`unseen_desktop`), so no window, taskbar button or change of focus reaches
-  his screen, on a profile of its own in the production checkout's
-  `state/site_chrome`, which is where the site's sign-in is kept. His own
-  Chrome profile cannot be used: a window opened in a Chrome that is already
-  running lands on his desktop and takes the focus.
+  his screen, on the profile all of Haglio keeps for the sites,
+  `~/.haglio/site_chrome` (`app_support.site_chrome`), which is where the
+  site's sign-in is kept and where Evolver reads, signed in, a page the site
+  shows no one else. One profile runs one Chrome, so a Chrome is started on
+  it only under its claim, which `SiteChrome` waits for and holds until it
+  closes. His own Chrome profile cannot be used: a window opened in a Chrome
+  that is already running lands on his desktop and takes the focus.
 - `site_chrome` drives that Chrome over its DevTools port. `site_generation`
   goes to the address app_support's `site_pages.page_address` packs the form's
   settings into, runs Fun Time's fill script on the page (the private

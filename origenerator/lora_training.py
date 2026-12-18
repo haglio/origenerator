@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from enum import Enum
 from pathlib import Path
 
+from app_support.file_stamp import stamp_of
 from app_support.win32 import process_started
 
 from origenerator import timing
@@ -86,11 +87,10 @@ def image_files(folder: Path) -> list[Path]:
     return sorted(path for path in folder.iterdir() if path.suffix.lower() in IMAGE_SUFFIXES)
 
 
-def image_stamps(images: list[Path]) -> dict[str, list[int]]:
+def image_stamps(images: list[Path]) -> dict[str, list[int] | None]:
     stamps = {}
     for image in images:
-        found = image.stat()
-        stamps[f"{image.parent.name}/{image.name}"] = [found.st_size, found.st_mtime_ns]
+        stamps[f"{image.parent.name}/{image.name}"] = stamp_of(image)
     return stamps
 
 

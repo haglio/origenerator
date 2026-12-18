@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from typing import NamedTuple
 
-from funestra.missed_words import TOO_QUIET, Miss
+from funestra.missed_words import TOO_QUIET, Miss, NotSureOf
 from PySide6.QtCore import QObject, Signal
 
 from origenerator.voice.dictation import SpokenRequest
@@ -37,7 +37,7 @@ class CommandAndRequestListener(QObject):
         self._execute_command = None
         self._dictation = dictation
         self._doubt: tuple[Miss, float] | None = None
-        self._not_sure_of: tuple[str, float] | None = None
+        self._not_sure_of = NotSureOf()
         self._hearing.said.connect(self._on_said)
         self._hearing.missed_it.connect(self._on_missed_it)
         self._hearing.failed.connect(self._on_failed)
@@ -79,11 +79,7 @@ class CommandAndRequestListener(QObject):
         self._doubt = (miss, spoken_at)
 
     def accept(self) -> bool:
-        not_sure_of, self._not_sure_of = self._not_sure_of, None
-        if not_sure_of is None:
-            return False
-        self._answer(*not_sure_of)
-        return True
+        return self._not_sure_of.accept(self._answer)
 
     def _doubt_about(self, spoken_at: float) -> Miss | None:
         doubt, self._doubt = self._doubt, None
@@ -98,15 +94,15 @@ class CommandAndRequestListener(QObject):
         if doubt is not None and doubt.line is TOO_QUIET:
             self._say_it_is_unsure(doubt, spoken_at)
             return
-        self._answer(text, spoken_at, doubt)
+        self._answer(text, spoken_at=spoken_at, doubt=doubt)
 
     def _say_it_is_unsure(self, doubt: Miss, spoken_at: float) -> None:
         logger.info("Voice: %s", doubt.logged)
         if doubt.doubted:
-            self._not_sure_of = (doubt.doubted, spoken_at)
+            self._not_sure_of.keep(doubt.doubted, spoken_at=spoken_at)
         self.unsure.emit(doubt)
 
-    def _answer(self, text: str, spoken_at: float, doubt: Miss | None = None) -> None:
+    def _answer(self, text: str, *, spoken_at: float, doubt: Miss | None = None) -> None:
         self.heard.emit(text)
         meaning = self._meaning(text, spoken_at) if any(char.isalpha() for char in text) else None
         length = len(text.split())

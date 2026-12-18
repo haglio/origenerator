@@ -286,8 +286,7 @@ def _columns(db_path, table):
 
 
 @pytest.mark.parametrize("column", [
-    "duration_seconds", "evolver_exported_at", "genau_exported_at",
-    "genau_requested_at", "progress_json", "favorite", "experiment_verdict",
+    "duration_seconds", "progress_json", "favorite", "experiment_verdict",
     "original_files", "enhance_history", *STORED_NAMES.values(),
     "enhance_of",
 ])
@@ -311,120 +310,6 @@ def test_the_generations_already_there_survive_the_migration(tmp_path):
     db.update_generation("old-001", duration_seconds=9.5)
 
     assert db.get_generation("old-001")["duration_seconds"] == 9.5
-
-
-def test_mark_evolver_exported_persists_across_reopen(tmp_path):
-    db_path = tmp_path / "test.db"
-    db = Database(db_path)
-    db.insert_generation(NewGeneration(
-        prompt_id="vid-001",
-        workflow_name="wan22_i2v",
-        workflow_version="v1",
-        params_json="{}",
-        workflow_json="{}",
-    ))
-    assert db.get_generation("vid-001")["evolver_exported_at"] is None
-
-    db.mark_evolver_exported("vid-001")
-
-    reopened = Database(db_path)
-    assert reopened.get_generation("vid-001")["evolver_exported_at"] is not None
-
-
-def test_taking_a_send_back_clears_it_and_says_so_for_the_other_app(tmp_path):
-    db_path = tmp_path / "test.db"
-    db = Database(db_path)
-    db.insert_generation(NewGeneration(
-        prompt_id="vid-002",
-        workflow_name="wan22_i2v",
-        workflow_version="v1",
-        params_json="{}",
-        workflow_json="{}",
-    ))
-    db.mark_evolver_exported("vid-002")
-
-    db.mark_evolver_unsent("vid-002")
-
-    row = Database(db_path).get_generation("vid-002")
-    assert row["evolver_exported_at"] is None, (
-        "the two stamps change in one write: with one of them written alone, the row would "
-        "hide a copy Evolver still holds or condemn one just handed over")
-    assert row["evolver_unsent_at"] is not None, (
-        "taking a send back only stamps the row: the copies are in Evolver's folders, "
-        "moved since, and only Evolver can find and delete them")
-
-
-def test_sending_again_after_taking_it_back_stands_the_send_up_again(tmp_path):
-    db = Database(tmp_path / "test.db")
-    db.insert_generation(NewGeneration(
-        prompt_id="vid-003",
-        workflow_name="wan22_i2v",
-        workflow_version="v1",
-        params_json="{}",
-        workflow_json="{}",
-    ))
-    db.mark_evolver_exported("vid-003")
-    db.mark_evolver_unsent("vid-003")
-
-    db.mark_evolver_exported("vid-003")
-
-    row = db.get_generation("vid-003")
-    assert row["evolver_exported_at"] is not None
-    assert row["evolver_unsent_at"] is None
-
-
-def test_taking_back_one_lane_leaves_the_other_send_standing(tmp_path):
-    db = Database(tmp_path / "test.db")
-    db.insert_generation(NewGeneration(
-        prompt_id="clip-002",
-        workflow_name="wan22_flf2v_loop",
-        workflow_version="v006",
-        params_json="{}",
-        workflow_json="{}",
-    ))
-    db.mark_evolver_exported("clip-002")
-    db.mark_genau_exported("clip-002")
-
-    db.mark_genau_unsent("clip-002")
-
-    row = db.get_generation("clip-002")
-    assert row["genau_exported_at"] is None
-    assert row["genau_unsent_at"] is not None
-    assert row["evolver_exported_at"] is not None
-    assert row["evolver_unsent_at"] is None
-
-
-def test_opening_db_without_evolver_column_migrates_it(tmp_path):
-    db_path = tmp_path / "old.db"
-    conn = sqlite3.connect(db_path)
-    conn.execute(
-        "CREATE TABLE generations ("
-        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
-        " prompt_id TEXT NOT NULL UNIQUE,"
-        " source TEXT NOT NULL DEFAULT 'generated',"
-        " workflow_name TEXT NOT NULL,"
-        " workflow_version TEXT NOT NULL,"
-        " status TEXT NOT NULL DEFAULT 'pending',"
-        " positive_prompt TEXT, negative_prompt TEXT, seed INTEGER,"
-        " params_json TEXT NOT NULL,"
-        " workflow_json TEXT NOT NULL,"
-        " output_files TEXT, thumbnail_path TEXT, error_message TEXT,"
-        " duration_seconds REAL,"
-        " created_at TEXT NOT NULL DEFAULT (datetime('now')),"
-        " completed_at TEXT)"
-    )
-    conn.execute(
-        "INSERT INTO generations"
-        " (prompt_id, workflow_name, workflow_version, params_json, workflow_json)"
-        " VALUES ('old-001', 'wan22_i2v', 'v1', '{}', '{}')"
-    )
-    conn.commit()
-    conn.close()
-
-    db = Database(db_path)
-    assert db.get_generation("old-001")["evolver_exported_at"] is None
-    db.mark_evolver_exported("old-001")
-    assert db.get_generation("old-001")["evolver_exported_at"] is not None
 
 
 def test_set_workflow_name_relabels_row(tmp_path):
@@ -914,7 +799,6 @@ def test_a_trashed_item_held_since_before_the_image_state_was_renamed_comes_back
     assert db.get_generation("pic-001")["image_state"] == "state two"
 
 
-
 def test_a_recorded_trashed_item_comes_back_as_data(tmp_path):
     db = Database(tmp_path / "test.db")
     row = {"prompt_id": "d-1", "seed": 7}
@@ -989,7 +873,6 @@ def test_a_file_gone_from_the_trash_is_not_found_there(tmp_path):
     assert db.trashed_file(original) is None
 
 
-
 def _record(db, prompt_id, source="src-1", heard="Request, no hat, over."):
     db.record_request(NewRequest(
         prompt_id=prompt_id, source_prompt_id=source, heard=heard,
@@ -1050,67 +933,6 @@ def test_a_request_outlives_the_generation_it_queued(tmp_path):
 
     assert db.get_request("gen-1") is not None, (
         "a delete can be undone, and a restored item comes back with the request that made it")
-def test_the_genau_marks_are_independent_of_evolvers(tmp_path):
-    db_path = tmp_path / "test.db"
-    db = Database(db_path)
-    db.insert_generation(NewGeneration(
-        prompt_id="clip-001",
-        workflow_name="wan22_flf2v_loop",
-        workflow_version="v006",
-        params_json="{}",
-        workflow_json="{}",
-    ))
-    row = db.get_generation("clip-001")
-    assert row["genau_requested_at"] is None
-    assert row["genau_exported_at"] is None
-
-    db.mark_genau_requested("clip-001")
-    db.mark_genau_exported("clip-001")
-
-    reopened = Database(db_path).get_generation("clip-001")
-    assert reopened["genau_requested_at"] is not None
-    assert reopened["genau_exported_at"] is not None
-    assert reopened["evolver_exported_at"] is None
-
-
-def test_opening_db_without_the_genau_columns_migrates_them(tmp_path):
-    db_path = tmp_path / "old.db"
-    conn = sqlite3.connect(db_path)
-    conn.execute(
-        "CREATE TABLE generations ("
-        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
-        " prompt_id TEXT NOT NULL UNIQUE,"
-        " source TEXT NOT NULL DEFAULT 'generated',"
-        " workflow_name TEXT NOT NULL,"
-        " workflow_version TEXT NOT NULL,"
-        " status TEXT NOT NULL DEFAULT 'pending',"
-        " positive_prompt TEXT, negative_prompt TEXT, seed INTEGER,"
-        " params_json TEXT NOT NULL,"
-        " workflow_json TEXT NOT NULL,"
-        " output_files TEXT, thumbnail_path TEXT, error_message TEXT,"
-        " duration_seconds REAL,"
-        " created_at TEXT NOT NULL DEFAULT (datetime('now')),"
-        " completed_at TEXT, evolver_exported_at TEXT)"
-    )
-    conn.execute(
-        "INSERT INTO generations"
-        " (prompt_id, workflow_name, workflow_version, params_json, workflow_json)"
-        " VALUES ('old-001', 'wan22_flf2v_loop', 'v006', '{}', '{}')"
-    )
-    conn.commit()
-    conn.close()
-
-    db = Database(db_path)
-    assert db.get_generation("old-001")["genau_exported_at"] is None
-    db.mark_genau_requested("old-001")
-    db.mark_genau_exported("old-001")
-    row = db.get_generation("old-001")
-    assert row["genau_requested_at"] is not None
-    assert row["genau_exported_at"] is not None
-
-
-
-
 def test_the_distinct_prompts_come_once_each_in_the_order_first_written_without_other_sites(
         tmp_path):
     db = Database(tmp_path / "test.db")
@@ -1124,8 +946,6 @@ def test_the_distinct_prompts_come_once_each_in_the_order_first_written_without_
 
     assert db.requests.distinct_positive_prompts() == ["a baker waving", "a baker yawning"]
     assert db.requests.distinct_prompts() == [("a baker waving", ""), ("a baker yawning", "")]
-
-
 
 
 def test_the_exchange_that_led_to_an_item_is_every_turn_along_the_way_oldest_first(tmp_path):

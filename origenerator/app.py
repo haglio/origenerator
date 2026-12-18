@@ -179,7 +179,7 @@ def _build_window(client, library, app_state, boot, next_launch):
 
     launch = Launch(boot.preview, boot.taskbar, next_launch)
     if boot.fun_time is None:
-        return Core(client, library.db, app_state, launch=launch, inbox=library.inbox)
+        return Core(client, library.db, app_state, launch=launch)
     from origenerator.where_the_time_went import LooksAtAThread, read_seconds, spent_between
 
     began = read_seconds()
@@ -199,7 +199,6 @@ def _build_window(client, library, app_state, boot, next_launch):
                              spent_between(served_at, read_seconds()), looks.said_in_one_line())
 
     window = Core(client, library.db, app_state, fun_time=boot.fun_time, launch=launch,
-                  inbox=library.inbox,
                   satellites_first=SatellitesServedFirst(served=the_satellites_have_their_lists))
     boot.logger.info("Boot: what the Satellites play is built; %s",
                      spent_between(began, read_seconds()))
@@ -279,20 +278,6 @@ def _refuse_a_library_of_its_own(checkout: Path, fun_time) -> int:
     if fun_time is None:
         alert.error("Origenerator: not the production copy", message, a_session_can_work_on=False)
     return 1
-
-
-def _say_what_evolver_no_longer_agrees_with(fun_time) -> None:
-    from origenerator import evolver_agreement
-
-    said = evolver_agreement.disagreements(evolver_agreement.evolver_checkout())
-    if not said:
-        return
-    message = ("Origenerator and Evolver no longer agree about the hand-off, so a "
-               "half-written copy may be read as a whole video:\n\n"
-               + "\n".join(f"    {line}" for line in said))
-    print(f"Origenerator: {message}", file=sys.stderr)
-    if fun_time is None:
-        alert.error("Origenerator: Evolver has moved", message, a_session_can_work_on=True)
 
 
 def _nobody_shown(_step: str) -> None:
@@ -535,7 +520,6 @@ def main(argv: list[str] | None = None) -> int:
 def _open_the_library(boot, client) -> Library:
     from origenerator.config import DB_PATH, OUTPUT_PLACES, THUMB_DIR
     from origenerator.db import Database
-    from origenerator.evolver_export import EvolverInbox
     from origenerator.inflight import in_flight_at
     from origenerator.warm_gun_records import PhoneRecords
 
@@ -543,7 +527,7 @@ def _open_the_library(boot, client) -> Library:
     boot.logger.info("Library: %s", DB_PATH)
     db = Database(DB_PATH)
     library = Library(db=db, client=client, places=OUTPUT_PLACES, thumb_dir=THUMB_DIR,
-                      inbox=EvolverInbox(), in_flight=in_flight_at(db))
+                      in_flight=in_flight_at(db))
     boot.reconnect_before_the_window(library)
     PhoneRecords.of_this_library(db, preview=boot.preview is not None).watch()
     return library
@@ -572,7 +556,6 @@ def _boot_and_run(app, app_args, preview) -> int:
 
     logger = (_log_the_check_to_stderr() if app_args.check_launch
               else _configure_logging(STATE_DIR))
-    _say_what_evolver_no_longer_agrees_with(fun_time)
     from origenerator.gui.stylesheet import dress_application
     dress_application(app, preview)
     taskbar = _taskbar_identity(app, fun_time, preview, STATE_DIR)

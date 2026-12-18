@@ -1494,22 +1494,6 @@
       "ruled": "2026-11-05, his words"
     },
     {
-      "id": "lane",
-      "thing": "where a finished video is sent: to Kino for the Satellites, or to Genau",
-      "screen": [
-        "Kino",
-        "Genau",
-        "Send this video to Kino"
-      ],
-      "his_word": null,
-      "code_today": [
-        "lane",
-        "export lane"
-      ],
-      "code_word": "lane",
-      "status": "agreed"
-    },
-    {
       "id": "action_setter_tool",
       "thing": "the window that sets each image's, each video's or each flick's actions, one press per item, each type of item in a line of its own, the image buttons wearing his drawings, the checkboxes and their locks above them; an item set before comes up with its checkboxes as it saved them and the button it was set with filled yellow, its name in black, with a yellow line beside the checkboxes saying what the yellow box means",
       "screen": [

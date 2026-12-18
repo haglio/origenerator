@@ -8,7 +8,6 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple
 
-from app_support.gallery_rows import made_here
 from funestra.zoom_to_fit import zoom_leaving_vr_alone
 from PySide6.QtCore import QPoint, Qt, QTimer, Signal
 from PySide6.QtGui import QAction
@@ -20,16 +19,13 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from shared_ui.colors import TEXT_PRIMARY, YELLOW
+from shared_ui.colors import YELLOW
 from shared_ui.flow_layout import FlowLayout
 from shared_ui.geometry import geometry_of_size
-from shared_ui.icons import icon_then_text, qt_icon
 from shared_ui.message_label import set_marked_text
 from shared_ui.spacing import BUTTON_GAP, BUTTON_ROW_GAP, GAP_MEDIUM, MARGIN_STANDARD
 
 from origenerator import (
-    alert,
-    evolver_export,
     gallery,
     request_settings,
 )
@@ -44,7 +40,6 @@ from origenerator.config import (
 from origenerator.content import with_its_article
 from origenerator.db import Database, NewSeedUse
 from origenerator.deferred import defer
-from origenerator.export_lane import UNSEND_CAPTION, lane_for
 from origenerator.gallery import (
     EnhanceSettings,
     config_folder_key,
@@ -263,7 +258,7 @@ class GenerateTab(DropZones):
     actions_saved = Signal(str, object)
 
     def __init__(self, client: ComfyUIClient | None, db: Database,
-                 *, fun_time=None, inbox: evolver_export.EvolverInbox | None = None,
+                 *, fun_time=None,
                  views: TabViews = NO_VIEWS, built_at_once: bool = True,
                  parent: QWidget | None = None):
         super().__init__(parent=parent)
@@ -271,7 +266,6 @@ class GenerateTab(DropZones):
         self._site_prices = views.site_prices
         self._labels = OneChangePerFill(lambda: line_up_the_labels(self))
         self._advice = OneChangePerFill(self._show_advice)
-        self._inbox = inbox or evolver_export.EvolverInbox()
         self._client = client
         self._db = db
         self._library = views.library or LibraryViews(db)
@@ -509,14 +503,6 @@ class GenerateTab(DropZones):
     def _build_button_row(self) -> FlowLayout:
         btn_row = FlowLayout(spacing=BUTTON_GAP, row_spacing=BUTTON_ROW_GAP,
                              align_right=True)
-        self._lane_button = QPushButton()
-        self._lane_button.clicked.connect(
-            lambda _checked=False: self._on_send(self._offered_lane))
-        btn_row.addWidget(self._lane_button)
-        self._sent_row = self._build_sent_row()
-        btn_row.addWidget(self._sent_row)
-        self._offered_lane = None
-        self._update_lane_button(None)
         self._cancel_btn = QPushButton(CANCEL_TEXT)
         self._cancel_btn.setObjectName("cancelBtn")
         self._cancel_btn.clicked.connect(self.cancel_requested)
@@ -529,20 +515,6 @@ class GenerateTab(DropZones):
         self._generate_pair = GenerateWithHowMany(self._generate_btn, self._how_many)
         btn_row.addWidget(self._generate_pair)
         return btn_row
-
-    def _build_sent_row(self) -> QWidget:
-        row = QWidget()
-        line = QHBoxLayout(row)
-        line.setContentsMargins(0, 0, 0, 0)
-        line.setSpacing(BUTTON_GAP)
-        self._sent_note = QLabel()
-        self._unsend_button = QPushButton(UNSEND_CAPTION)
-        self._unsend_button.setIcon(qt_icon("cross"))
-        self._unsend_button.clicked.connect(
-            lambda _checked=False: self._on_unsend(self._offered_lane))
-        line.addWidget(self._sent_note)
-        line.addWidget(self._unsend_button)
-        return row
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -1514,7 +1486,7 @@ class GenerateTab(DropZones):
             self._show_on_the_viewport(*preview, row)
         else:
             self._viewport.clear()
-        self._show_footer(row, image_rows, preview)
+        self._show_footer(row, image_rows)
         self._arm_preview_actions()
         if arriving:
             self._note_displayed_config(made_with)
@@ -1785,13 +1757,11 @@ class GenerateTab(DropZones):
         self._related.clear()
         self._enhancements.hide()
         self._pending_enhancement = None
-        self._update_lane_button(None)
 
-    def _show_footer(self, row: dict, image_rows: list[dict], preview):
+    def _show_footer(self, row: dict, image_rows: list[dict]):
         self.reread_folder_buttons()
         self._show_what_is_known_of(row, image_rows)
         self._refresh_versions()
-        self._update_lane_button(preview)
 
     def _show_what_is_known_of(self, row: dict, image_rows: list[dict]) -> None:
         self._metadata_section.show_row(row, self._upscale_of(row),
@@ -1932,57 +1902,6 @@ class GenerateTab(DropZones):
 
     def _video_rows(self) -> list[dict]:
         return self._library.now().video_rows
-
-    def _update_lane_button(self, preview):
-        row = self._displayed_row or {}
-        is_video = preview is not None and preview[1] == MediaType.VIDEO and made_here(row)
-        lane = self._offered_lane = lane_for(row) if is_video else None
-        sent = is_video and bool(row.get(lane.flag))
-        self._lane_button.setVisible(is_video and not sent)
-        self._sent_row.setVisible(sent)
-        if not is_video:
-            return
-        self._lane_button.setText(lane.send_caption)
-        self._lane_button.setToolTip(
-            lane.withdrawn_tooltip if row.get(lane.unsent_flag) else lane.tooltip)
-        self._sent_note.setText(icon_then_text("check", lane.sent_caption, color=TEXT_PRIMARY,
-                                               size=self._sent_note.fontMetrics().height()))
-        self._unsend_button.setToolTip(lane.unsend_tooltip)
-
-    def _on_send(self, lane):
-        if not self._displayed_row or self._displayed_row.get(lane.flag):
-            return
-        path = self._displayed_video_path()
-        if path is None:
-            return
-        try:
-            lane.send(path, self._displayed_row["prompt_id"], db=self._db,
-                      inbox=self._inbox)
-        except Exception as e:
-            logger.exception("Failed to send %s to %s", path, lane.name)
-            alert.error(lane.failure_title, lane.failure_body(e), a_session_can_work_on=True)
-            return
-        self._redraw_lane_button()
-
-    def _on_unsend(self, lane):
-        if not self._displayed_row or not self._displayed_row.get(lane.flag):
-            return
-        lane.unmark(self._db, self._displayed_row["prompt_id"])
-        self._redraw_lane_button()
-
-    def _redraw_lane_button(self):
-        prompt_id = self._displayed_row["prompt_id"]
-        self._set_displayed_row(self._db.get_generation(prompt_id) or self._displayed_row)
-        path = self._displayed_video_path()
-        self._update_lane_button(None if path is None else (path, MediaType.VIDEO))
-
-    def _displayed_video_path(self) -> Path | None:
-        if not self._displayed_row:
-            return None
-        preview = resolve_preview(self._displayed_row, OUTPUT_PLACES)
-        if preview is None or preview[1] != MediaType.VIDEO:
-            return None
-        return preview[0]
 
     def release_media(self, paths) -> None:
         self._viewport.release_media(paths)

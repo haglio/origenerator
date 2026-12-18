@@ -30,7 +30,6 @@ from origenerator import (
 )
 from origenerator.base_render_fold import fold_completed_base_renders
 from origenerator.deleter import Deleter
-from origenerator.export_lane import EXPORT_LANES_BY_KEY
 from origenerator.favorite_reconcile import reconcile_favorites
 from origenerator.gallery_edits import GalleryEdits
 from origenerator.hashed_videos import HashedVideos
@@ -48,7 +47,6 @@ class KeptLibrary:
     places: OutputPlaces
     thumb_dir: Path
     log_dir: Path
-    inbox: object
     root: Path
     videos: HashedVideos
     worked_on: Callable[..., None] = nothing_noted
@@ -61,9 +59,9 @@ class UpkeepPass:
     failure: str
 
 
-def the_library_here(db, inbox, out_of_time: Callable[[], bool]) -> KeptLibrary:
+def the_library_here(db, out_of_time: Callable[[], bool]) -> KeptLibrary:
     return KeptLibrary(db=db, places=config.OUTPUT_PLACES, thumb_dir=config.THUMB_DIR,
-                       log_dir=config.COMFYUI_LOG_DIR, inbox=inbox, root=config.LIBRARY_ROOT,
+                       log_dir=config.COMFYUI_LOG_DIR, root=config.LIBRARY_ROOT,
                        videos=HashedVideos(config.LIBRARY_STATE_DIR / "frame hashes", out_of_time))
 
 
@@ -124,11 +122,7 @@ def _tidy_video_previews(library: KeptLibrary) -> int:
 
 
 def _merge_silent_copies(library: KeptLibrary) -> int:
-    def send_down(video: dict, lane_key: str) -> None:
-        EXPORT_LANES_BY_KEY[lane_key].send_video_of(
-            video, db=library.db, inbox=library.inbox, places=library.places)
-
-    return (importer.merge_silent_copy_rows(library.db, send_down=send_down)
+    return (importer.merge_silent_copy_rows(library.db)
             + importer.fold_audio_versions_into_their_videos(library.db))
 
 

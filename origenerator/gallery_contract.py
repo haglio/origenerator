@@ -24,10 +24,6 @@ COLUMNS = (
 
 OPTIONAL_COLUMNS = (
     "provenance",
-    "evolver_exported_at",
-    "evolver_unsent_at",
-    "genau_exported_at",
-    "genau_unsent_at",
     "remade_at",
     "favorite",
     "evolver_upscale",
@@ -51,11 +47,6 @@ PARAMS_MODEL_KEYS = ("unet_high", "unet", "checkpoint", "unet_low")
 
 # ComfyUI's LoadImage node records the image under its own annotated name.
 PARAMS_INPUT_IMAGE_KEY = "input_image"
-
-LANES = {
-    "evolver": {"sent": "evolver_exported_at", "unsent": "evolver_unsent_at"},
-    "genau": {"sent": "genau_exported_at", "unsent": "genau_unsent_at"},
-}
 
 SILENT_COPY_ROLE = "silent"
 
@@ -82,7 +73,6 @@ def declaration() -> dict:
         "optional_columns": list(OPTIONAL_COLUMNS),
         "params_model_keys": list(PARAMS_MODEL_KEYS),
         "params_input_image_key": PARAMS_INPUT_IMAGE_KEY,
-        "lanes": {lane: dict(stamps) for lane, stamps in LANES.items()},
         "silent_copy_role": SILENT_COPY_ROLE,
         "generated_fps": NATIVE_FPS,
         "generated_fps_by_workflow": {name: workflow.native_fps

@@ -29,7 +29,6 @@ from shared_ui.tick_control import TickControl
 from origenerator import (
     alert,
     combine_runs,
-    evolver_export,
     gallery,
     outside_videos,
     timing,
@@ -305,7 +304,6 @@ class GalleryView(QWidget):
         super().__init__()
         self._db = db
         self._prompt_heights = shared.prompt_heights
-        self._inbox = shared.inbox or evolver_export.EvolverInbox()
         self._two_screens = shared.two_screens or TwoScreens(self)
         self._app_title = shared.app_title
         self._client = client
@@ -525,7 +523,7 @@ class GalleryView(QWidget):
             CombineParts(
                 jobs=self._jobs, client=client, info_tabs_of=lambda: self.generate_pane,
                 slideshows=self.slideshows, starting=self._starting,
-                names=self._item_names, inbox=self._inbox),
+                names=self._item_names),
             parent=self, db=db, library=self.library)
         self.enhance = EnhanceController(
             self,
@@ -688,7 +686,7 @@ class GalleryView(QWidget):
 
     def _build_generate_pane(self):
         self.generate_pane = GeneratePane(
-            self._client, self._db, fun_time=self._fun_time, inbox=self._inbox,
+            self._client, self._db, fun_time=self._fun_time,
             views=TabViews(heights=self._prompt_heights, names=self._item_names, library=self.library,
                            animated_preview=self.animated_preview,
                            requests=self._voice.requests, request_aims=RequestAims(self),
@@ -2221,7 +2219,6 @@ class GalleryView(QWidget):
                 folded = True
                 finished_row = self._db.get_generation(source_id)
                 self.slideshows.note_enhanced(finished_row)
-        self.combine.send_to_genau_if_requested(finished_row)
         self.carry_out_when_finished()
         if key == self._selected_reroll_key and not self._populate.is_active(key):
             self._clear_reroll_selection()

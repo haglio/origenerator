@@ -12,7 +12,6 @@ class Library:
     client: object
     places: OutputPlaces
     thumb_dir: Path
-    inbox: object
     in_flight: frozenset[str] | None = None
 
 

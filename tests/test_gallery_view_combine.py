@@ -851,8 +851,7 @@ def test_a_combine_left_running_comes_back_after_a_restart_in_its_folder(qtbot, 
 def test_a_combine_pressed_just_before_a_close_is_started_when_it_opens_again(qtbot, tmp_path):
     db = _combine_db(tmp_path)
     db.record_unstarted(UNSTARTED_KIND, PressedCombine(image_id="img", video_id="vid", category="",
-                                             intent=action_settings.VIDEO, checked=(),
-                                             send=False).as_asked())
+                                             intent=action_settings.VIDEO, checked=()).as_asked())
     reopened = GalleryView(db, client=_reroll_client())
     qtbot.addWidget(reopened)
     reopened.refresh()

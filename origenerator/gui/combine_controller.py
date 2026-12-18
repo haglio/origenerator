@@ -27,7 +27,6 @@ from origenerator.default_animation_settings import (
     the_default_animation_settings_window,
 )
 from origenerator.deferred import defer
-from origenerator.export_lane import GENAU as GENAU_LANE
 from origenerator.gallery.combine import cycle_names
 from origenerator.gui import frame_picking
 from origenerator.gui.combination import Combination
@@ -46,7 +45,6 @@ from origenerator.video_lengths import length_said_of
 logger = logging.getLogger(__name__)
 
 ALREADY_GENAUD = "already Genau'd"
-ALREADY_MAKING_ONE = "already making it — handing that one over"
 
 NOT_AN_IMAGE = "only an image can be animated"
 
@@ -74,7 +72,6 @@ class CombineController(QObject):
         self._starting = parts.starting
         self._names = parts.names or ItemNames(db)
         self._files = FilesOnly(places=OUTPUT_PLACES, input_dir=COMFYUI_INPUT_DIR)
-        self._inbox = parts.inbox
         self._generate_pane_of = parts.info_tabs_of
         self._slideshows = parts.slideshows
         shared = {"preview": self._zone_preview, "named": self._names.prompt_id_of,
@@ -276,7 +273,7 @@ class CombineController(QObject):
             self._press(PressedCombine(
                 image_id=request.image_id, video_id=None if name else request.video_id,
                 category=name, intent=request.intent,
-                checked=() if name else tuple(request.checked), send=False))
+                checked=() if name else tuple(request.checked)))
 
     def _press(self, pressed: PressedCombine) -> None:
         self._carry_out_later(self._db.record_unstarted(UNSTARTED_KIND, pressed.as_asked()), pressed)
@@ -300,7 +297,7 @@ class CombineController(QObject):
                                            press=number)
             else:
                 self._generate_as(pressed.image_id, pressed.category, pressed.intent,
-                                  pressed.send, press=number)
+                                  press=number)
         finally:
             self._starting.drop(starting)
             self._db.forget_unstarted(number)
@@ -365,27 +362,25 @@ class CombineController(QObject):
             return str(preview[0])
         return row.get("thumbnail_path")
 
-    def _generate_combination(self, image_id: str, video_id: str, send: bool = False,
-                              category: str = "",
+    def _generate_combination(self, image_id: str, video_id: str, category: str = "",
                               intent: str = action_settings.VIDEO,
                               checked: tuple[str, ...] = (), press: int | None = None) -> None:
         run = self._combined_run(image_id, video_id, intent, category)
         if run is None:
             return
-        self._launch(run, category, send, checked, press=press,
+        self._launch(run, category, checked, press=press,
                      noted=lambda prompt_id: combine_runs.note_the_video_it_used(
                          self._db, prompt_id, category, intent, video_id))
 
-    def _launch(self, run: CombineRun, category: str, send: bool,
-                checked: tuple[str, ...] = (), *, press: int | None = None,
+    def _launch(self, run: CombineRun, category: str, checked: tuple[str, ...] = (), *,
+                press: int | None = None,
                 noted: Callable[[str], None] = lambda prompt_id: None) -> None:
         key = self._folder_of(run)
         with self._db.in_one_go():
-            going = self._already_making_one(key, send)
+            going = self._jobs.job_for(key) is not None
             prompt_id = None if going else combine_runs.launch(
                 self._jobs, self._db, key, run, name=category, checked=checked)
             if prompt_id:
-                self._mark_for_sending(prompt_id, send)
                 noted(prompt_id)
             if press is not None:
                 self._db.forget_unstarted(press)
@@ -397,15 +392,6 @@ class CombineController(QObject):
             return self._library.folder_key_for(run.workflow.name, run.params, run.workflow.version)
         return self._library.folder_key_of(_the_row_this_run_will_make(
             self._db.get_generation(run.video_id), run.params, run.workflow))
-
-    def _already_making_one(self, key: str, send: bool) -> bool:
-        going = self._jobs.job_for(key)
-        if going is None:
-            return False
-        if send:
-            self._mark_for_sending(going.prompt_id, send)
-            self._slideshows.note_voice_run(None, ALREADY_MAKING_ONE, kind=INFO)
-        return True
 
     def _say_no_past_video(self, category: str, intent: str) -> None:
         said = action_settings.no_past_video(category, intent)
@@ -425,17 +411,13 @@ class CombineController(QObject):
             combine_runs.curated(reference, category, intent, self._state_of(image_id)),
             intent, category, image_id)
 
-    def _mark_for_sending(self, prompt_id: str, send: bool) -> None:
-        if send:
-            self._db.mark_genau_requested(prompt_id)
-
     def generate_category(self, image_id: str, category: str,
-                          intent: str = action_settings.VIDEO, send: bool = False) -> None:
+                          intent: str = action_settings.VIDEO) -> None:
         pressed = PressedCombine(image_id=image_id, video_id=None, category=category,
-                                 intent=intent, checked=(), send=send)
+                                 intent=intent, checked=())
         self._carry_out(self._db.record_unstarted(UNSTARTED_KIND, pressed.as_asked()), pressed)
 
-    def _generate_as(self, image_id: str, category: str, intent: str, send: bool,
+    def _generate_as(self, image_id: str, category: str, intent: str,
                      press: int | None = None) -> None:
         reference = self._image_reference(image_id)
         if reference is None:
@@ -445,7 +427,7 @@ class CombineController(QObject):
         if run is None:
             self._say_no_past_video(category, intent)
             return
-        self._launch(self._shaped_for_the_lane(run, intent, category, image_id), category, send,
+        self._launch(self._shaped_for_the_lane(run, intent, category, image_id), category,
                      press=press)
 
     def _open_category(self, image_id: str, category: str,
@@ -459,24 +441,9 @@ class CombineController(QObject):
             self._open_prepared(run.workflow, run.params, self._image_still(image_id), None,
                                 (category, None, intent))
 
-    def send_to_genau_if_requested(self, row: dict | None) -> None:
-        if not row or not row.get("genau_requested_at") or row.get("genau_exported_at"):
-            return
-        preview = gallery.resolve_preview(row, OUTPUT_PLACES)
-        if preview is None or preview[1] != MediaType.VIDEO:
-            return
-        try:
-            GENAU_LANE.send(preview[0], row["prompt_id"], db=self._db,
-                            inbox=self._inbox)
-        except Exception as e:
-            logger.warning("Automatic send to Genau failed for %s: %s",
-                           row.get("prompt_id"), e)
-            return
-        logger.info("genau: sent %s down the Genau lane", preview[0].name)
-
     def _already_genaud(self, row: dict) -> bool:
         return any(
-            other.get("genau_requested_at")
+            gallery.item_type_of(other) is ItemType.FLICK
             and (gallery.is_in_progress(other) or gallery.produced_output(other))
             and gallery.find_source_image_id(other, [row]) is not None
             for other in self._db.list_generations()
@@ -499,7 +466,7 @@ class CombineController(QObject):
         if animation.action not in available:
             return None, action_settings.no_past_video(action, asked.lane), WARNING
         logger.info("animate as: image=%s lane=%s -> action=%s", image_id, asked.lane, action)
-        self.generate_category(image_id, action, asked.lane, send=loop)
+        self.generate_category(image_id, action, asked.lane)
         return image_id, f"animating as “{action}”", INFO
 
 

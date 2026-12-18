@@ -109,16 +109,6 @@ class GenerationStore(Store):
                 (prompt_id,),
             )
 
-    def _record_send(self, prompt_id: str, at_column: str, unsent_column: str,
-                     *, sent: bool):
-        held, taken_back = ("datetime('now')", "NULL") if sent else ("NULL", "datetime('now')")
-        with self._connect() as conn:
-            conn.execute(
-                f"UPDATE generations SET {at_column} = {held},"
-                f" {unsent_column} = {taken_back} WHERE prompt_id = ?",
-                (prompt_id,),
-            )
-
     def insert_generation(self, new: NewGeneration):
         with self._connect() as conn:
             conn.execute(
@@ -261,25 +251,6 @@ class GenerationStore(Store):
                 f"set_library_record does not write {', '.join(sorted(refused))}; it writes "
                 f"{', '.join(sorted(LIBRARY_RECORD_COLUMNS))}.")
         self._set_columns(prompt_id, fields)
-
-    def mark_evolver_exported(self, prompt_id: str):
-        self._record_send(prompt_id, "evolver_exported_at", "evolver_unsent_at",
-                          sent=True)
-
-    def mark_evolver_unsent(self, prompt_id: str):
-        self._record_send(prompt_id, "evolver_exported_at", "evolver_unsent_at",
-                          sent=False)
-
-    def mark_genau_exported(self, prompt_id: str):
-        self._record_send(prompt_id, "genau_exported_at", "genau_unsent_at",
-                          sent=True)
-
-    def mark_genau_unsent(self, prompt_id: str):
-        self._record_send(prompt_id, "genau_exported_at", "genau_unsent_at",
-                          sent=False)
-
-    def mark_genau_requested(self, prompt_id: str):
-        self._stamp(prompt_id, "genau_requested_at")
 
     def ask_when_finished(self, prompt_id: str, wish: str):
         if wish == TRASH_WHEN_FINISHED:

@@ -11,9 +11,9 @@ from app_support import haglio_settings, library_plays
 from app_support.gallery_records import GalleryReading, size_labels
 from app_support.gallery_rows import made_here
 from app_support.threading_utils import start_daemon_timer
+from app_support.video_names import PARTIAL_MARK
 
 from origenerator import config, content
-from origenerator.evolver_export import PARTIAL_MARKER
 from origenerator.media import VideoHeader, video_header
 from origenerator.non_ai_videos import played_from
 
@@ -56,7 +56,7 @@ class PhoneRecords:
         self._later, self._measure = later, measure
         self._writing = threading.Lock()
         self._cancel_the_wait: Callable[[], None] = lambda: None
-        self._partial = f"{PARTIAL_MARKER}{uuid.uuid4().hex}.json"
+        self._partial = f"{PARTIAL_MARK}{uuid.uuid4().hex}.json"
 
     @classmethod
     def of_this_library(cls, db, *, preview: bool, **timing) -> PhoneRecords:

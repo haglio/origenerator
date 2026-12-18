@@ -25,6 +25,7 @@ from shared_ui.spacing import BUTTON_SIZE_HUD, GAP_SMALL
 
 from origenerator.gallery.collection import ENHANCED_KEY
 from origenerator.gui.combination import Combination
+from origenerator.gui.drags import carried_by
 from origenerator.gui.folder_icons import collection_icon
 from origenerator.gui.icons import item_type_mark
 from origenerator.gui.inflight import EMPTY_QUEUE_TEXT, InFlightItem, RunReading
@@ -1039,6 +1040,20 @@ def test_the_dragged_row_lights_up_while_it_is_being_dragged(queue, monkeypatch)
 
     assert lit == [True], (
         "lit while it moves, the drag reads as something the Job Queue offers, not an accident")
+    assert row.property("dragging") is False
+
+
+def test_a_row_carried_by_hand_stays_lit_until_it_is_let_go(queue):
+    _four(queue)
+    row = queue.rows()[2]
+    taken = []
+
+    with carried_by(taken.append):
+        row.mousePressEvent(_mouse(QEvent.Type.MouseButtonPress, 5, 5))
+        row.mouseMoveEvent(_mouse(QEvent.Type.MouseMove, 5, 80))
+
+    assert row.property("dragging") is True
+    taken[0].ended()
     assert row.property("dragging") is False
 
 

@@ -25,6 +25,8 @@ from origenerator.fun_time_mode import (
     HEADSET_SCROLL,
     FunTimeSession,
 )
+from origenerator.gui.controller_drag import ControllerDrag
+from origenerator.gui.drags import Carried, carried_by
 from origenerator.win32 import keep_out_of_sight
 
 logger = logging.getLogger(__name__)
@@ -35,13 +37,13 @@ HEARTBEAT_S = 10.0
 
 CAP_PX = 1440
 
-_NO_DRAG_PX = 1 << 20
+_SHARE_OF_THE_WIDTH_A_HAND_SHAKES = 1 / 48
 
 
 @contextmanager
-def _no_drag_can_start():
+def _drags_start_past(distance: int):
     before = QApplication.startDragDistance()
-    QApplication.setStartDragDistance(_NO_DRAG_PX)
+    QApplication.setStartDragDistance(distance)
     try:
         yield
     finally:
@@ -188,6 +190,7 @@ class HeadsetWindow(QObject):
         self._frames = FrameWriter(session.frames_file, max_pixels=CAP_PX * CAP_PX)
         self._pointer = QPoint(0, 0)
         self._pressed: QWidget | None = None
+        self._carried: ControllerDrag | None = None
         self._windows_pointed_into: list[QWidget] = []
         self._published: tuple[int, int] | None = None
         self._looks = FrameLooks()
@@ -204,6 +207,9 @@ class HeadsetWindow(QObject):
 
     def close(self) -> None:
         self._timer.stop()
+        if self._carried is not None:
+            self._carried.give_up()
+            self._carried = None
         self._off_the_loop.close()
         self._frames.close()
         logger.info("Stopped publishing this window for the headset after %d "
@@ -244,8 +250,12 @@ class HeadsetWindow(QObject):
             if kind != HEADSET_HOVER:
                 self._looks.ask()
         elif kind == HEADSET_RELEASE:
-            self._mouse(self._pressed, QMouseEvent.Type.MouseButtonRelease,
-                        Qt.MouseButton.NoButton)
+            if self._carried is not None:
+                self._carried.let_go()
+                self._carried = None
+            else:
+                self._mouse(self._pressed, QMouseEvent.Type.MouseButtonRelease,
+                            Qt.MouseButton.NoButton)
             self._pressed = None
             self._looks.ask()
         elif kind == HEADSET_SCROLL:
@@ -269,8 +279,12 @@ class HeadsetWindow(QObject):
             self._mouse(self._pressed, QMouseEvent.Type.MouseButtonPress,
                         Qt.MouseButton.LeftButton)
         elif kind == HEADSET_DRAG:
-            self._mouse(self._pressed, QMouseEvent.Type.MouseMove,
-                        Qt.MouseButton.LeftButton)
+            if self._carried is None:
+                self._mouse(self._pressed, QMouseEvent.Type.MouseMove,
+                            Qt.MouseButton.LeftButton)
+            if self._carried is not None:
+                self._carried.move(self._under_the_pointer(),
+                                   self._window.mapToGlobal(self._pointer))
         elif kind == HEADSET_RIGHT_CLICK:
             self._ask_for_the_menu(self._under_the_pointer())
         elif self._pressed is None:
@@ -297,10 +311,17 @@ class HeadsetWindow(QObject):
         if target is None or not shiboken6.isValid(target) or _held_off(target):
             return
         at = QPointF(self._window.mapToGlobal(self._pointer))
-        with _no_drag_can_start():
+        with _drags_start_past(self._a_shake_of_the_hand()), carried_by(self._take_up):
             QApplication.sendEvent(target, QMouseEvent(
                 kind, target.mapFromGlobal(at), at, Qt.MouseButton.LeftButton, buttons,
                 Qt.KeyboardModifier.NoModifier))
+
+    def _a_shake_of_the_hand(self) -> int:
+        return max(QApplication.startDragDistance(),
+                   round(self._window.width() * _SHARE_OF_THE_WIDTH_A_HAND_SHAKES))
+
+    def _take_up(self, carried: Carried) -> None:
+        self._carried = ControllerDrag(carried)
 
     def _ask_for_the_menu(self, target: QWidget | None) -> None:
         if target is None or not shiboken6.isValid(target) or _held_off(target):

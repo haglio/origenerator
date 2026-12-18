@@ -10,6 +10,7 @@ from origenerator import branch_session, gallery
 from origenerator.db import NewGeneration
 from origenerator.gallery.collection import FAVORITES_KEY
 from origenerator.gui import enhance_settings_drags
+from origenerator.gui.drags import carried_by
 from origenerator.gui.enhancements import params_from_mime, version_mime
 from origenerator.gui.folder_tree import TREE_KEY_ROLE, folder_keys_mime
 from origenerator.gui.gallery_view import GalleryView
@@ -223,7 +224,7 @@ def test_a_folders_row_dropped_on_the_enhance_pane_brings_its_settings(qtbot, tm
 def _dragged_from(button, monkeypatch) -> list:
     carried = []
     monkeypatch.setattr(enhance_settings_drags, "carry",
-                        lambda _drag, mime, _source, _action: carried.append(mime))
+                        lambda _drag, mime, _source, _action, **_after: carried.append(mime))
     at = button.rect().center()
     QTest.mousePress(button, Qt.MouseButton.LeftButton, pos=at)
     QTest.mouseMove(button, at + QPoint(QApplication.startDragDistance() + 5, 0))
@@ -243,6 +244,21 @@ def test_the_lit_enhance_button_dragged_onto_the_enhance_pane_brings_its_setting
 
     assert view.enhance.settings.params["enhance_steps"] == 11
     assert view._buttons.enhance.isChecked(), "a drag is no press, so the folder stays on"
+
+
+def test_the_enhance_button_carried_by_hand_stays_down_until_it_is_let_go(qtbot, tmp_path):
+    view, _db, _leaf = _enhancing_view(qtbot, tmp_path)
+    view._buttons.enhance.click()
+    button, taken = view._buttons.enhance, []
+    at = button.rect().center()
+
+    with carried_by(taken.append):
+        QTest.mousePress(button, Qt.MouseButton.LeftButton, pos=at)
+        QTest.mouseMove(button, at + QPoint(QApplication.startDragDistance() + 5, 0))
+
+    assert button.isDown()
+    taken[0].ended()
+    assert not button.isDown()
 
 
 def test_an_enhance_button_that_is_off_drags_nothing(qtbot, tmp_path, monkeypatch):

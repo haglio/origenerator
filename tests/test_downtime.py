@@ -251,6 +251,36 @@ def test_the_command_evolver_runs_hands_evolver_the_library_changes_it_did_not_m
     assert json.loads(capsys.readouterr().out)["unexpected_library_changes"] == ["video one.mp4 was moved"]
 
 
+def _out_of_time_as_told(monkeypatch, tmp_path, *arguments: str):
+    _the_command_on_a_scratch_library(monkeypatch, tmp_path)
+    _the_app_is(monkeypatch, open_now=False)
+    monkeypatch.setattr(downtime, "_comfyui_busy", lambda client: True)
+    clock = [1000.0]
+    monkeypatch.setattr(downtime.time, "monotonic", lambda: clock[0])
+    handed = []
+    monkeypatch.setattr(downtime.library_upkeep, "keep_up",
+                        lambda library, app_open, tell_of_changes: handed.append(library.videos.out_of_time) or 0)
+    downtime.main(list(arguments))
+
+    def out_of_time_after(seconds: float) -> bool:
+        clock[0] = 1000.0 + seconds
+        return handed[0]()
+
+    return out_of_time_after
+
+
+def test_the_command_evolver_runs_stops_its_slow_work_in_time_to_answer_within_the_time_it_was_given(
+        monkeypatch, tmp_path):
+    out_of_time_after = _out_of_time_as_told(monkeypatch, tmp_path, "--within", "480")
+
+    assert [out_of_time_after(480 - downtime.RESERVED_SECONDS - 1),
+            out_of_time_after(480 - downtime.RESERVED_SECONDS)] == [False, True]
+
+
+def test_the_command_run_with_no_time_given_never_runs_out_of_time(monkeypatch, tmp_path):
+    assert _out_of_time_as_told(monkeypatch, tmp_path)(10 ** 6) is False
+
+
 def _answered(request, timeout):
     response = MagicMock()
     response.read.return_value = json.dumps({"prompt_id": "our-id"}).encode()

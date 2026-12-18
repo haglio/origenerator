@@ -25,9 +25,10 @@ JITTER = 1
 MIN_SHARE_OF_THE_CUT_AT_ONE_OFFSET = 0.25
 
 
-def sample_frames(video: Path, fps: float) -> np.ndarray:
+def sample_piece(video: Path, fps: float, start: float, seconds: float) -> np.ndarray:
     filters = ",".join([f"fps={fps}", *_content_filters(shown_part_of(video))])
-    return _thumbnails(_decode(video, ["-i", str(video), "-an", "-vf", filters]))
+    return _thumbnails(_decode(video, ["-ss", f"{start:.3f}", "-i", str(video), "-an", "-vf", filters,
+                                       "-frames:v", str(round(seconds * fps))]))
 
 
 def frames_at(video: Path, seconds: Iterable[float]) -> np.ndarray:

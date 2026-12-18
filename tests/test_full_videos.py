@@ -9,6 +9,7 @@ from origenerator.db import Database
 from origenerator.frame_hashes import SAMPLE_HEIGHT, SAMPLE_WIDTH
 from origenerator.full_videos import find_full_videos
 from origenerator.generation_state import GenerationSource, GenerationStatus
+from origenerator.hashed_videos import HashedVideos
 from origenerator.workflows.non_ai import non_ai_workflow
 
 NORA = "Nora Quill"
@@ -58,6 +59,18 @@ def _links(db) -> dict[str, tuple[str | None, float | None]]:
             for row in db.list_generations() if row["prompt_id"].startswith("cuts/")}
 
 
+def _videos(tmp_path: Path, whole_video, out_of_time=lambda: False) -> HashedVideos:
+    decoded: dict[Path, np.ndarray] = {}
+
+    def piece(video: Path, fps: float, start: float, seconds: float) -> np.ndarray:
+        if video not in decoded:
+            decoded[video] = whole_video(video, fps)
+        first = round(start * fps)
+        return decoded[video][first:first + round(seconds * fps)]
+
+    return HashedVideos(tmp_path / "hashes", out_of_time, piece, 8.0)
+
+
 def _sampler(frames_by_name: dict[str, np.ndarray]):
     def sampler(video: Path, _fps: float) -> np.ndarray:
         return frames_by_name[video.name]
@@ -72,10 +85,10 @@ def test_of_two_videos_naming_the_full_videos_performer_only_the_one_in_its_fram
     elsewhere = _cut(db, tmp_path, records, "Nora Quill - Scene Three 3.mp4")
     full_frames = _frames(400, seed=1)
 
-    matched = find_full_videos(db, records, fps=8.0, sampler=_sampler({
+    matched = find_full_videos(db, records, _videos(tmp_path, _sampler({
         "Nora-Quill_540-izb4ykfa.mp4": full_frames,
         "Nora Quill - Nights of Nonsense 8.mp4": full_frames[80:120],
-        "Nora Quill - Scene Three 3.mp4": _frames(40, seed=2)}))
+        "Nora Quill - Scene Three 3.mp4": _frames(40, seed=2)})))
 
     assert matched == 1
     assert _links(db) == {inside: (full, 10.0), elsewhere: (None, None)}
@@ -88,10 +101,10 @@ def test_every_video_cut_from_one_full_video_is_linked_to_it_at_its_own_place(tm
     late = _cut(db, tmp_path, records, "Nora Quill - Scene Three 3.mp4")
     full_frames = _frames(400, seed=1)
 
-    find_full_videos(db, records, fps=8.0, sampler=_sampler({
+    find_full_videos(db, records, _videos(tmp_path, _sampler({
         "Nora-Quill_540-izb4ykfa.mp4": full_frames,
         "Nora Quill - Nights of Nonsense 8.mp4": full_frames[80:120],
-        "Nora Quill - Scene Three 3.mp4": full_frames[200:230]}))
+        "Nora Quill - Scene Three 3.mp4": full_frames[200:230]})))
 
     assert _links(db) == {early: (full, 10.0), late: (full, 25.0)}
 
@@ -107,7 +120,7 @@ def test_of_a_full_videos_versions_only_the_smallest_file_is_decoded(tmp_path):
         decoded.append(video.name)
         return full_frames[40:80] if video.name == "Nora Quill - Brink.mp4" else full_frames
 
-    find_full_videos(db, records, fps=8.0, sampler=sampler)
+    find_full_videos(db, records, _videos(tmp_path, sampler))
 
     assert sorted(decoded) == ["Nora Quill - Brink.mp4", "Nora-Quill_540-izb4ykfa_small.mp4"]
     assert _links(db) == {cut: (small, 5.0)}
@@ -118,7 +131,7 @@ def test_a_full_video_not_naming_the_performer_is_never_decoded(tmp_path):
     _item(db, tmp_path, "full", "Ada-Roe_540-k2m4n6p8.mp4")
     cut = _cut(db, tmp_path, records, "Nora Quill - Brink.mp4")
 
-    assert _decoded_looking_for_full_videos(db, records) == []
+    assert _decoded_looking_for_full_videos(db, records, tmp_path) == []
     assert _links(db) == {cut: (None, None)}
 
 
@@ -127,7 +140,7 @@ def test_a_performer_spelled_with_other_doubled_letters_is_the_same_performer(tm
     _item(db, tmp_path, "full", "Norra-Quil_540-k2m4n6p8.mp4")
     _cut(db, tmp_path, records, "Nora Quill - Brink.mp4", performer="Nora Quill")
 
-    assert _decoded_looking_for_full_videos(db, records) == ["Norra-Quil_540-k2m4n6p8.mp4", "Nora Quill - Brink.mp4"]
+    assert _decoded_looking_for_full_videos(db, records, tmp_path) == ["Norra-Quil_540-k2m4n6p8.mp4", "Nora Quill - Brink.mp4"]
 
 
 def test_a_cut_whose_record_names_no_performer_is_looked_for_in_no_full_video(tmp_path):
@@ -135,17 +148,17 @@ def test_a_cut_whose_record_names_no_performer_is_looked_for_in_no_full_video(tm
     _item(db, tmp_path, "full", "Nora-Quill_540-k2m4n6p8.mp4")
     _cut(db, tmp_path, records, "Nora Quill - Brink.mp4", performer="")
 
-    assert _decoded_looking_for_full_videos(db, records) == []
+    assert _decoded_looking_for_full_videos(db, records, tmp_path) == []
 
 
-def _decoded_looking_for_full_videos(db, records) -> list[str]:
+def _decoded_looking_for_full_videos(db, records, tmp_path: Path) -> list[str]:
     decoded = []
 
     def sampler(video: Path, _fps: float) -> np.ndarray:
         decoded.append(video.name)
         return _frames(40, seed=4)
 
-    find_full_videos(db, records, fps=8.0, sampler=sampler)
+    find_full_videos(db, records, _videos(tmp_path, sampler))
     return decoded
 
 
@@ -158,10 +171,10 @@ def test_a_cut_found_in_two_full_videos_is_linked_to_the_one_it_matches_best(tmp
     partly = shown.copy()
     partly[100:110] = _frames(10, seed=6)
 
-    find_full_videos(db, records, fps=8.0, sampler=_sampler({
+    find_full_videos(db, records, _videos(tmp_path, _sampler({
         "Petra-Vance_540-paci21ck.mp4": partly,
         "Petra Vance Beta Cut.mp4": shown,
-        "Petra Vance - Scene Three 8.mp4": shown[80:120]}))
+        "Petra Vance - Scene Three 8.mp4": shown[80:120]})))
 
     assert _links(db) == {cut: (better, 10.0)}
 
@@ -176,12 +189,12 @@ def test_a_version_of_a_found_cut_not_shown_in_that_full_video_loses_its_link_to
                             cut_from=second)
     first_frames = _frames(400, seed=21)
 
-    find_full_videos(db, records, fps=8.0, sampler=_sampler({
+    find_full_videos(db, records, _videos(tmp_path, _sampler({
         "Nora-Quill_540-izb4ykfa.mp4": first_frames,
         "Nora-Quill-2_720-qq7mnbet.mp4": _frames(400, seed=22),
         "Nora Quill - Brink.mp4": first_frames[80:120],
         "Nora Quill - Brink 2.mp4": _frames(40, seed=23),
-        "Nora Quill - Brink 3.mp4": _frames(40, seed=24)}))
+        "Nora Quill - Brink 3.mp4": _frames(40, seed=24)})))
 
     assert _links(db) == {found: (first, 10.0), linked_there: (None, None),
                           linked_elsewhere: (second, None)}
@@ -197,12 +210,12 @@ def test_a_cut_already_linked_to_its_full_video_is_not_looked_for_again(tmp_path
         decoded.append(video.name)
         return _frames(40, seed=7)
 
-    find_full_videos(db, records, fps=8.0, sampler=sampler)
+    find_full_videos(db, records, _videos(tmp_path, sampler))
 
     assert (decoded, _links(db)) == ([], {cut: (full, None)})
 
 
-def test_a_pass_decodes_no_more_full_videos_than_its_allowance(tmp_path):
+def test_a_pass_decodes_no_more_full_videos_than_its_time_allows(tmp_path):
     db, records = Database(tmp_path / "test.db"), _Records()
     for number in range(3):
         _item(db, tmp_path, "full", f"Nora-Quill_540-take{number}.mp4")
@@ -213,7 +226,7 @@ def test_a_pass_decodes_no_more_full_videos_than_its_allowance(tmp_path):
         decoded.append(video.name)
         return _frames(40, seed=len(decoded) + 10)
 
-    find_full_videos(db, records, fps=8.0, sampler=sampler, allowance=2)
+    find_full_videos(db, records, _videos(tmp_path, sampler, out_of_time=lambda: len(decoded) >= 3))
 
     assert len([name for name in decoded if "take" in name]) == 2
 
@@ -229,8 +242,27 @@ def test_the_next_pass_looks_in_the_full_videos_the_last_one_left(tmp_path):
         decoded.append(video.name)
         return _frames(40, seed=len(decoded) + 10)
 
-    for _ in range(3):
-        find_full_videos(db, records, fps=8.0, sampler=sampler, allowance=2)
+    for allowed in (2, 3, 4):
+        find_full_videos(db, records, _videos(tmp_path, sampler, out_of_time=lambda allowed=allowed: len(decoded) >= allowed))
 
     assert sorted(name for name in decoded if "take" in name) == [
         "Nora-Quill_540-take0.mp4", "Nora-Quill_540-take1.mp4", "Nora-Quill_540-take2.mp4"]
+
+
+def test_a_cut_is_looked_for_in_a_full_video_the_last_pass_ran_out_of_time_decoding(tmp_path):
+    db, records = Database(tmp_path / "test.db"), _Records()
+    full = _item(db, tmp_path, "full", "Nora-Quill_540-izb4ykfa.mp4")
+    cut = _cut(db, tmp_path, records, "Nora Quill - Brink.mp4")
+    full_frames = _frames(800, seed=31)
+    sampler = _sampler({"Nora-Quill_540-izb4ykfa.mp4": full_frames,
+                        "Nora Quill - Brink.mp4": full_frames[600:640]})
+    pieces = []
+
+    def out_of_time() -> bool:
+        pieces.append(None)
+        return len(pieces) > 2
+
+    find_full_videos(db, records, _videos(tmp_path, sampler, out_of_time=out_of_time))
+    find_full_videos(db, records, _videos(tmp_path, sampler))
+
+    assert _links(db) == {cut: (full, 75.0)}

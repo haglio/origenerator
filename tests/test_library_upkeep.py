@@ -16,6 +16,7 @@ from PIL import Image
 from origenerator import config, gallery, library_upkeep
 from origenerator.db import Database, NewGeneration
 from origenerator.deleter import Deleter
+from origenerator.hashed_videos import HashedVideos
 from origenerator.library_upkeep import (
     LONG_ENOUGH_TO_HAVE_LANDED_S,
     UPKEEP,
@@ -32,7 +33,8 @@ def _kept(tmp_path, db=None, places=None, inbox=None) -> KeptLibrary:
     return KeptLibrary(
         db=db or Database(tmp_path / "t.db"),
         places=places or places_in(tmp_path / "output", trash=tmp_path / "trash"),
-        thumb_dir=tmp_path / "thumbs", log_dir=tmp_path / "logs", inbox=inbox, root=tmp_path / "library")
+        thumb_dir=tmp_path / "thumbs", log_dir=tmp_path / "logs", inbox=inbox, root=tmp_path / "library",
+        videos=HashedVideos(tmp_path / "frame hashes", lambda: False))
 
 
 def _pass(run) -> UpkeepPass:

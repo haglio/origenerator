@@ -33,6 +33,7 @@ from origenerator.deleter import Deleter
 from origenerator.export_lane import EXPORT_LANES_BY_KEY
 from origenerator.favorite_reconcile import reconcile_favorites
 from origenerator.gallery_edits import GalleryEdits
+from origenerator.hashed_videos import HashedVideos
 from origenerator.output_places import OutputPlaces
 from origenerator.trash import Trash, nothing_noted
 
@@ -49,6 +50,7 @@ class KeptLibrary:
     log_dir: Path
     inbox: object
     root: Path
+    videos: HashedVideos
     worked_on: Callable[..., None] = nothing_noted
 
 
@@ -59,9 +61,10 @@ class UpkeepPass:
     failure: str
 
 
-def the_library_here(db, inbox) -> KeptLibrary:
+def the_library_here(db, inbox, out_of_time: Callable[[], bool]) -> KeptLibrary:
     return KeptLibrary(db=db, places=config.OUTPUT_PLACES, thumb_dir=config.THUMB_DIR,
-                       log_dir=config.COMFYUI_LOG_DIR, inbox=inbox, root=config.LIBRARY_ROOT)
+                       log_dir=config.COMFYUI_LOG_DIR, inbox=inbox, root=config.LIBRARY_ROOT,
+                       videos=HashedVideos(config.LIBRARY_STATE_DIR / "frame hashes", out_of_time))
 
 
 UPKEEP_JOB = "Origenerator's work on the library while closed"
@@ -196,7 +199,7 @@ def _join_versions_by_footage(library: KeptLibrary) -> int:
 
 
 def _find_full_videos(library: KeptLibrary) -> int:
-    return full_videos.find_full_videos(library.db, non_ai_videos.places_here())
+    return full_videos.find_full_videos(library.db, non_ai_videos.places_here(), library.videos)
 
 
 def _give_starting_frames(library: KeptLibrary) -> int:

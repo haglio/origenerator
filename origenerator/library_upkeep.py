@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from app_support import library_changes
@@ -34,7 +34,7 @@ from origenerator.export_lane import EXPORT_LANES_BY_KEY
 from origenerator.favorite_reconcile import reconcile_favorites
 from origenerator.gallery_edits import GalleryEdits
 from origenerator.output_places import OutputPlaces
-from origenerator.trash import Trash
+from origenerator.trash import Trash, nothing_noted
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +49,7 @@ class KeptLibrary:
     log_dir: Path
     inbox: object
     root: Path
+    worked_on: Callable[..., None] = nothing_noted
 
 
 @dataclass(frozen=True)
@@ -66,8 +67,9 @@ def the_library_here(db, inbox) -> KeptLibrary:
 UPKEEP_JOB = "Origenerator's work on the library while closed"
 def keep_up(library: KeptLibrary, *, app_open: Callable[[], bool], tell_of_changes: Callable[[str], None],
             passes=None) -> int:
-    with library_changes.checked(UPKEEP_JOB, library=library.root, tell=tell_of_changes):
-        return _every_pass(library, app_open, UPKEEP if passes is None else passes)
+    with library_changes.checked(UPKEEP_JOB, library=library.root, tell=tell_of_changes) as checking:
+        return _every_pass(replace(library, worked_on=checking.worked_on), app_open,
+                           UPKEEP if passes is None else passes)
 
 
 def _every_pass(library: KeptLibrary, app_open: Callable[[], bool], passes) -> int:
@@ -99,7 +101,7 @@ def _copy_the_records_for_backup(library: KeptLibrary) -> int:
 
 
 def _tend_the_trash(library: KeptLibrary) -> int:
-    return trash_collection.tend_the_trash(library.db, library.places)
+    return trash_collection.tend_the_trash(library.db, library.places, worked_on=library.worked_on)
 
 
 def _follow_moved_files(library: KeptLibrary) -> int:

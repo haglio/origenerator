@@ -23,6 +23,7 @@ from origenerator.library_upkeep import (
     UpkeepPass,
     keep_up,
 )
+from origenerator.trash import Trash
 from tests.inbox_support import InboxThatKeepsAList
 from tests.places_support import places_in
 
@@ -110,6 +111,40 @@ def test_a_file_in_the_library_the_upkeep_changed_is_reported_when_it_is_done(tm
 
     assert told == [library_changes.report(library_upkeep.UPKEEP_JOB, [library_changes.Change(
         library_changes.DATED_LATER, video.relative_to(tmp_path / "library"))])]
+
+
+def test_emptying_what_waited_a_day_in_the_libraries_trash_is_never_reported_as_unmeant(tmp_path):
+    db = Database(tmp_path / "t.db")
+    trash = tmp_path / "library/items/trash/videos"
+    video = tmp_path / "output/made_up_00001_.mp4"
+    video.parent.mkdir(parents=True)
+    video.write_bytes(b"made up")
+    db.record_trashed("p1", {"prompt_id": "p1"}, Trash(trash).store([video]).record())
+    with closing(sqlite3.connect(db.path)) as conn:
+        conn.execute("UPDATE deletions SET deleted_at = ?", ("2024-01-01 00:00:00",))
+        conn.commit()
+    told = []
+
+    keep_up(_kept(tmp_path, db, places=places_in(tmp_path / "output", trash=trash)), app_open=_closed,
+            tell_of_changes=told.append, passes=(_the_pass("_tend_the_trash"),))
+
+    assert told == []
+    assert db.get_trashed("p1")["batch"]["emptied"]
+
+
+def test_a_folder_no_record_names_reclaimed_from_the_libraries_trash_is_never_reported_as_unmeant(tmp_path):
+    trash = tmp_path / "library/items/trash/videos"
+    video = tmp_path / "output/made_up_00002_.mp4"
+    video.parent.mkdir(parents=True)
+    video.write_bytes(b"made up")
+    orphan = Trash(trash).store([video])
+    told = []
+
+    keep_up(_kept(tmp_path, places=places_in(tmp_path / "output", trash=trash)), app_open=_closed,
+            tell_of_changes=told.append, passes=(_the_pass("_tend_the_trash"),))
+
+    assert told == []
+    assert not orphan.subdir.exists()
 
 
 def test_the_upkeep_stops_at_the_pass_in_hand_when_origenerator_opens(tmp_path):

@@ -545,6 +545,13 @@ class SlideshowDirector:
                 in_genau=self._plays_in_genau(row))
             or self._fun_time is not None)
 
+    def _a_stroke_to_genau(self, slide) -> bool:
+        row = self._row_for(slide.prompt_id)
+        if not self._plays_in_genau(row):
+            return False
+        self._show_genau_on(row, slide.path)
+        return True
+
     @staticmethod
     def _plays_in_genau(row: dict | None) -> bool:
         return row is not None and gallery.is_a_flick(row)
@@ -808,7 +815,7 @@ class SlideshowDirector:
             Playing(items, actions=showing.actions, hud=showing.hud, versions=showing.versions,
                     opening=showing.opening, **kwargs),
             Seat(geometry, channel, FrameFiles(FRAMES_BEING_MADE_DIR / geometry)),
-            Hosting(clip_seconds=self._clip_seconds.of(geometry)))
+            Hosting(clip_seconds=self._clip_seconds.of(geometry), elsewhere=self._a_stroke_to_genau))
         self._region_slideshows[geometry] = slideshow
         if omnipause.frozen():
             slideshow.set_paused(True)
@@ -830,7 +837,7 @@ class SlideshowDirector:
                     **kwargs),
             Seat(geometry, shown.channel, FrameFiles(FRAMES_BEING_MADE_DIR / "fullscreen")),
             Hosting(clip_seconds=self._clip_seconds.of(self._standalone_slideshow_geometry),
-                    shown=shown.shown_for))
+                    shown=shown.shown_for, elsewhere=self._a_stroke_to_genau))
         shown.setParent(slideshow)
         asks.setParent(shown)
         asks.start()
@@ -913,7 +920,10 @@ class SlideshowDirector:
         return self._library().versions_of(rows)
 
     def _slides_of(self, rows) -> tuple[Slide, ...]:
-        return tuple(Slide.of(item) for item in self.items_of(plays_in_a_slideshow(rows)))
+        return self._cells_of(plays_in_a_slideshow(rows))
+
+    def _cells_of(self, rows) -> tuple[Slide, ...]:
+        return tuple(Slide.of(item) for item in self.items_of(list(rows)))
 
     @looking_once
     def neighbors_of(self, prompt_id: str, *, geometry: str) -> NavMapNeighbors:
@@ -928,7 +938,7 @@ class SlideshowDirector:
             seeds=self._slides_of(around.seeds),
             column=tuple(NavMapRow(slide, label, configuration)
                          for generation, label, configuration in named
-                         for slide in self._slides_of([generation])),
+                         for slide in self._cells_of([generation])),
             label=around.label,
             group=self._slides_of((*(generation for generation, _label in around.configs),
                                    *around.group)),

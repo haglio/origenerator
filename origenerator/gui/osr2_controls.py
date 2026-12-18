@@ -4,7 +4,7 @@ from app_support import broker_state
 from funestra.main_hud import OSR2_CONTROL_UNANSWERED
 from funestra.osr2_controls_host import Osr2ControlsHost
 from funestra.osr2_part_painter import Osr2PartPainter
-from funestra.robot_hand import FULL_INTENSITY
+from funestra.robot_hand import FULL_INTENSITY, max_intensity_said
 from PySide6.QtCore import QTimer, Signal
 from shared_ui.pressable_drawing import PressableDrawing
 
@@ -17,7 +17,7 @@ from origenerator.gui.osr2_controls_state import (
     osr2_controls_room,
     post_device_action,
 )
-from origenerator.osr2_controls_commands import max_intensity_asked_for, max_intensity_said
+from origenerator.osr2_controls_commands import max_intensity_asked_for
 
 
 class Osr2Controls(PressableDrawing):

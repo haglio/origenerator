@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import logging
 import random
+import sys
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -32,6 +34,8 @@ from origenerator.single_instance import Copies
 from origenerator.workflows import WORKFLOW_REGISTRY
 
 logger = logging.getLogger(__name__)
+
+RESERVED_SECONDS = 120
 
 
 @dataclass(frozen=True)
@@ -149,7 +153,15 @@ def hand_comfyui_the_work_left(db, client, ui: AppState) -> None:
     logger.info("Handed ComfyUI %d run(s) Origenerator left for while it is closed", queued)
 
 
-def main() -> int:
+def _out_of_time(arguments: list[str]) -> Callable[[], bool]:
+    if "--within" not in arguments:
+        return lambda: False
+    stop_at = time.monotonic() + float(arguments[arguments.index("--within") + 1]) - RESERVED_SECONDS
+    return lambda: time.monotonic() >= stop_at
+
+
+def main(arguments: list[str] | None = None) -> int:
+    out_of_time = _out_of_time(sys.argv[1:] if arguments is None else arguments)
     if is_branch_session():
         print(json.dumps({"did": "nothing to do, since a preview leaves this to production",
                           "holds_the_graphics_card": False}))
@@ -173,7 +185,7 @@ def main() -> int:
     turn = take_a_turn(Machine(
         app_open=app_open,
         keep_up_the_library=lambda: library_upkeep.keep_up(
-            library_upkeep.the_library_here(db, EvolverInbox()), app_open=app_open,
+            library_upkeep.the_library_here(db, EvolverInbox(), out_of_time), app_open=app_open,
             tell_of_changes=unmeant.append),
         training_running=lambda: bool(running_trainings()),
         comfyui_busy=lambda: _comfyui_busy(client), batches_due=work_left,

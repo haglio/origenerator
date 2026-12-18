@@ -53,7 +53,7 @@ class TestSampleFrames:
         with patch.object(fh, "shown_part_of", lambda video: crop), \
              patch.object(fh.subprocess, "run",
                           lambda command, **kwargs: seen.update(command=command) or _Finished()):
-            fh.sample_frames(Path("scene.mp4"), 8.0)
+            fh.sample_piece(Path("scene.mp4"), 8.0, 0.0, 30.0)
         command = seen["command"]
         return command[command.index("-vf") + 1]
 
@@ -71,7 +71,7 @@ class TestSampleFrames:
         with patch.object(fh, "shown_part_of", lambda video: None), \
              patch.object(fh.subprocess, "run", run), \
              patch.object(fh.log, "warning") as warning:
-            frames = fh.sample_frames(Path("scene.mp4"), 8.0)
+            frames = fh.sample_piece(Path("scene.mp4"), 8.0, 0.0, 30.0)
         return frames, warning
 
     def test_ffmpeg_decodes_below_normal_priority(self):

@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-import numpy as np
 from app_support.file_size import size_if_still_there
 from app_support.gallery_records import (
     CUT_FROM,
@@ -15,24 +13,15 @@ from app_support.gallery_records import (
 )
 from app_support.video_names import names_the_performer
 
-from origenerator.frame_hashes import (
-    SAMPLE_FPS,
-    Alignment,
-    align,
-    cut_from,
-    frame_hashes,
-    sample_frames,
-)
+from origenerator.frame_hashes import Alignment, align, cut_from
 from origenerator.gallery.non_ai import alternate_versions
+from origenerator.hashed_videos import HashedVideos
 from origenerator.item_params import first_video, keep_params, non_ai_videos_in
 from origenerator.output_files import library_paths_in
 
-FULL_VIDEOS_DECODED_PER_PASS = 4
 LOOKED_IN_KEY = "full_videos_looked_in"
 _CUT_RECORD = "clip"
 _PERFORMER = "performer"
-
-Sampler = Callable[[Path, float], np.ndarray]
 
 
 @dataclass(frozen=True)
@@ -48,16 +37,15 @@ class _FullVideo:
     cheapest: Path
 
 
-def find_full_videos(db, places, *, sampler: Sampler = sample_frames, fps: float = SAMPLE_FPS,
-                     allowance: int = FULL_VIDEOS_DECODED_PER_PASS) -> int:
+def find_full_videos(db, places, videos: HashedVideos) -> int:
+    videos.forget_the_videos_gone()
     rows = non_ai_videos_in(db)
     performers = {row["prompt_id"]: performer for row in rows
                   if (performer := _performer_of(places.record_of(first_video(row)))) is not None}
     cuts = [row for row in rows if row["prompt_id"] in performers]
     fulls = _full_videos([row for row in rows if row["prompt_id"] not in performers])
-    hashed = _hashed_once(sampler, fps)
     unlinked = [row for row in cuts if not full_video_item_of(row)]
-    found = _best_full_video_of_each_cut(db, fulls, unlinked, performers, hashed, fps, allowance)
+    found = _best_full_video_of_each_cut(db, fulls, unlinked, performers, videos)
     by_item = {row["prompt_id"]: row for row in rows}
     for cut, where in found.items():
         link_to_full_video(db, by_item[cut], where.full, where.alignment.offset)
@@ -65,12 +53,15 @@ def find_full_videos(db, places, *, sampler: Sampler = sample_frames, fps: float
     for cut, where in found.items():
         for other in alternate_versions(by_item[cut], cuts):
             if other["prompt_id"] not in found:
-                _measure_against(db, other, where.full, cheapest[where.full], hashed, fps)
+                _measure_against(db, other, where.full, cheapest[where.full], videos)
     return len(found)
 
 
-def _measure_against(db, row: dict, full: str, video: Path, hashed, fps: float) -> None:
-    own = align(hashed(first_video(row)), hashed(video), fps=fps)
+def _measure_against(db, row: dict, full: str, video: Path, videos: HashedVideos) -> None:
+    own_hashes, full_hashes = videos.hashes_of(first_video(row)), videos.hashes_of(video)
+    if own_hashes is None or full_hashes is None:
+        return
+    own = align(own_hashes, full_hashes, fps=videos.fps)
     if own is not None:
         link_to_full_video(db, row, full, own.offset)
     elif full_video_item_of(row) == full:
@@ -99,18 +90,7 @@ def _full_videos(rows: list[dict]) -> list[_FullVideo]:
     return fulls
 
 
-def _hashed_once(sampler: Sampler, fps: float) -> Callable[[Path], np.ndarray]:
-    hashes: dict[Path, np.ndarray] = {}
-
-    def hashed(video: Path) -> np.ndarray:
-        if video not in hashes:
-            hashes[video] = frame_hashes(sampler(video, fps))
-        return hashes[video]
-
-    return hashed
-
-
-def _best_full_video_of_each_cut(db, fulls, cuts, performers, hashed, fps, allowance) -> dict[str, _Found]:
+def _best_full_video_of_each_cut(db, fulls, cuts, performers, videos: HashedVideos) -> dict[str, _Found]:
     found: dict[str, _Found] = {}
     for full in fulls:
         looking = [row for row in cuts
@@ -119,10 +99,11 @@ def _best_full_video_of_each_cut(db, fulls, cuts, performers, hashed, fps, allow
         candidates = {first_video(row): row["prompt_id"] for row in looking}
         if not candidates:
             continue
-        if allowance <= 0:
+        full_hashes = videos.hashes_of(full.cheapest)
+        cut_hashes = {video: videos.hashes_of(video) for video in candidates}
+        if full_hashes is None or any(hashes is None for hashes in cut_hashes.values()):
             break
-        allowance -= 1
-        aligned = cut_from(hashed(full.cheapest), {video: hashed(video) for video in candidates}, fps=fps)
+        aligned = cut_from(full_hashes, cut_hashes, fps=videos.fps)
         for row in looking:
             keep_params(db, row, {LOOKED_IN_KEY: [*params_of(row).get(LOOKED_IN_KEY, []), full.item]})
         for video, alignment in aligned.items():

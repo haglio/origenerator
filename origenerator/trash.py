@@ -5,6 +5,7 @@ import os
 import shutil
 import uuid
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -14,6 +15,11 @@ from app_support.file_channel import retried_while_held
 from origenerator.file_numbers import NUMBERED, next_number, numbered
 
 logger = logging.getLogger(__name__)
+
+
+def nothing_noted(*_files: Path) -> None:
+    pass
+
 
 _MOVE_ATTEMPTS = 12
 _MOVE_RETRY_DELAY = 0.15
@@ -143,10 +149,11 @@ class Trash:
         return {name for kept_in in library_layout.everywhere_filed(trash)
                 for _where, _folders, names in os.walk(kept_in) for name in names}
 
-    def purge_orphans(self, keep) -> int:
+    def purge_orphans(self, keep, *, worked_on: Callable[..., None] = nothing_noted) -> int:
         held = {_spelled_alike(path) for path in keep if path}
         orphans = [batch for batch in self._batches() if _spelled_alike(batch) not in held]
         for batch in orphans:
+            worked_on(*(path for path in Path(batch).rglob("*") if path.is_file()))
             shutil.rmtree(batch, ignore_errors=True)
         return len(orphans)
 

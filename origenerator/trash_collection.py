@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -27,7 +28,7 @@ from origenerator.outside_videos import leave_out_for_good
 from origenerator.regeneration import why_it_cannot_be_made_again
 from origenerator.relocate import followed_in_a_rows_file_lists
 from origenerator.thumbnail import generate_thumbnail
-from origenerator.trash import Trash, TrashedBatch
+from origenerator.trash import Trash, TrashedBatch, nothing_noted
 from origenerator.workflows import workflow_named
 
 logger = logging.getLogger(__name__)
@@ -127,7 +128,8 @@ def is_emptied(record: dict) -> bool:
     return bool((record.get("batch") or {}).get("emptied"))
 
 
-def empty_what_has_waited_a_day(db, places: OutputPlaces, now: datetime | None = None) -> int:
+def empty_what_has_waited_a_day(db, places: OutputPlaces, now: datetime | None = None, *,
+                                worked_on: Callable[..., None] = nothing_noted) -> int:
     now = now or _now_in_sqlite_time()
     emptied = 0
     still_needed = _start_images_in_the_library(db)
@@ -137,7 +139,7 @@ def empty_what_has_waited_a_day(db, places: OutputPlaces, now: datetime | None =
                 or any(frame_name(original) in still_needed for original, _held in moves)):
             continue
         try:
-            _empty(db, record, places, now)
+            _empty(db, record, places, now, worked_on)
             emptied += 1
         except OSError as e:
             logger.warning("Could not empty %s in the Trash: %s", record["prompt_id"], e)
@@ -154,8 +156,9 @@ def _start_images_in_the_library(db) -> set[str]:
     return names - {""}
 
 
-def _empty(db, record: dict, places: OutputPlaces, now: datetime) -> None:
+def _empty(db, record: dict, places: OutputPlaces, now: datetime, worked_on: Callable[..., None]) -> None:
     batch = TrashedBatch.from_record(record["batch"])
+    worked_on(*batch.trashed_files())
     item = _trash_item(record, now)
     row = record["row"]
     kept = item.get("thumbnail_path")
@@ -250,15 +253,16 @@ def _regenerate(db, jobs, records: list[dict], image_index: dict) -> str | None:
     return landing
 
 
-def tend_the_trash(db, places: OutputPlaces, *, environ=os.environ) -> int:
-    reclaimed = reclaim_orphans(db, Trash.of(places))
+def tend_the_trash(db, places: OutputPlaces, *, environ=os.environ,
+                   worked_on: Callable[..., None] = nothing_noted) -> int:
+    reclaimed = reclaim_orphans(db, Trash.of(places), worked_on=worked_on)
     if reclaimed:
         logger.info("Trash: reclaimed %d unreachable batch folder(s)", reclaimed)
     settle_regenerations(db)
-    return 0 if is_branch_session(environ) else empty_what_has_waited_a_day(db, places)
+    return 0 if is_branch_session(environ) else empty_what_has_waited_a_day(db, places, worked_on=worked_on)
 
 
-def reclaim_orphans(db, trash) -> int:
+def reclaim_orphans(db, trash, *, worked_on: Callable[..., None] = nothing_noted) -> int:
     return trash.purge_orphans([
         (record.get("batch") or {}).get("subdir") for record in db.list_trashed()
-    ])
+    ], worked_on=worked_on)

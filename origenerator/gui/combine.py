@@ -71,7 +71,6 @@ class CombineParts:
     info_tabs_of: object
     slideshows: object
     starting: object
-    inbox: object = None
     names: object = None
 
 
@@ -162,7 +161,7 @@ class Combine(QWidget):
         self._video_radio.setChecked(True)
         self._genau_radio = self._radio_making(
             ItemType.FLICK, f"Make a Genau {item_words(ItemType.FLICK)[0]}: one complete "
-                            "cycle, looping, sent to Genau when done.")
+                            "cycle, looping.")
         self._intent_group = QButtonGroup(self)
         self._intent_group.addButton(self._video_radio)
         self._intent_group.addButton(self._genau_radio)

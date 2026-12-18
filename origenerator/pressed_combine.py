@@ -11,11 +11,11 @@ class PressedCombine(NamedTuple):
     category: str
     intent: str
     checked: tuple[str, ...]
-    send: bool
 
     def as_asked(self) -> dict:
         return {**self._asdict(), "checked": list(self.checked)}
 
     @classmethod
     def from_asked(cls, asked: dict) -> PressedCombine:
-        return cls(**{**asked, "checked": tuple(asked.get("checked") or ())})
+        kept = {name: asked[name] for name in cls._fields if name in asked}
+        return cls(**{**kept, "checked": tuple(asked.get("checked") or ())})

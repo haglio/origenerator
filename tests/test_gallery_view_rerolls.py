@@ -69,8 +69,7 @@ from tests.gallery_view_support import (
     held_off_the_window_thread,
     land,
 )
-from tests.inbox_support import handed_to_evolver
-from tests.real_db import database_of, kept_on_disk
+from tests.real_db import database_of
 from tests.waiting import until
 
 
@@ -309,7 +308,6 @@ def test_clicking_add_twice_starts_only_one_job(qtbot, tmp_path):
     client.submit_job.assert_called_once()
 
 
-
 def test_a_press_into_a_folder_already_making_one_leaves_the_generate_pane_where_it_was(
         qtbot, tmp_path):
     view = GalleryView(_seeded_db(tmp_path), client=_reroll_client())
@@ -538,7 +536,6 @@ def test_the_new_folder_lists_its_images_in_the_order_the_old_one_reads(qtbot, t
     assert now == was, (
         "the same order, not merely a steady one: laid side by side, the two folders show at a "
         "glance that it worked")
-
 
 
 def test_toggling_populate_starts_populate(qtbot, tmp_path):
@@ -1107,7 +1104,6 @@ def test_a_folder_clicked_while_a_generate_is_read_keeps_him_there(
     assert _selected_folder(view) == clicked, (
         "his click came after the press, so it is where he wants to be, as it was when the "
         "press held the window and the click waited behind it")
-
 
 
 def test_a_tabs_go_to_folder_opens_the_folder_its_settings_have_made(qtbot, tmp_path):
@@ -1876,7 +1872,6 @@ def test_a_press_for_several_puts_every_one_in_its_folder_at_once(qtbot, tmp_pat
     assert tab._generate_btn.isEnabled() is False
 
 
-
 def test_the_genau_lane_runs_looping_settings(qtbot, tmp_path, monkeypatch):
     view = _genau_view(qtbot, tmp_path)
 
@@ -1901,20 +1896,6 @@ def test_the_view_asks_the_video_lane_unless_told_otherwise(qtbot, tmp_path, mon
     view.combine.generate_category("img", "dancing", action_settings.GENAU)
 
     assert asked == [action_settings.VIDEO, action_settings.GENAU]
-
-
-def test_a_pressed_generate_leaves_its_clip_in_the_gallery(qtbot, tmp_path, monkeypatch):
-    view = _genau_view(qtbot, tmp_path)
-    kept_on_disk(view._db, view._db.get_generation("loop"), tmp_path / "flf2v_loop_1.mp4")
-    sent = handed_to_evolver(monkeypatch)
-
-    view.combine.generate_category("img", "alpha", action_settings.GENAU)
-    job = next(iter(view._live_jobs.values()))
-    assert view._db.get_generation(job.prompt_id)["genau_requested_at"] is None
-
-    view._on_reroll_finished("k", "loop")
-    assert sent == []
-    assert view._db.get_generation("loop")["genau_exported_at"] is None
 
 
 def test_a_tabs_generate_goes_off_the_moment_its_folder_is_making_one(qtbot, tmp_path):

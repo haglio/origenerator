@@ -40,7 +40,7 @@ def _a_launch_with_a_run_in_flight(tmp_path):
     _running(db, "from-before")
     library = Library(db=db, client=_ComfyUIThatRestarted(),
                       places=places_in(tmp_path / "saves"),
-                      thumb_dir=tmp_path / "thumbs", inbox=None,
+                      thumb_dir=tmp_path / "thumbs",
                       in_flight=in_flight_at(db))
     _running(db, "this-session")
     return db, library

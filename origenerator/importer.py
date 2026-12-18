@@ -47,7 +47,7 @@ from origenerator.library_filing import run_that_saved
 from origenerator.media import MediaType, media_type_from_filename, sibling_of_type
 from origenerator.one_look import is_file, looking_once
 from origenerator.output_places import OutputPlaces
-from origenerator.record_fold import file_key, fold_record_into, lanes_owed
+from origenerator.record_fold import file_key, fold_record_into
 from origenerator.thumbnail import animate_if_video, generate_thumbnail
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.base import SOURCE_MODEL_PREFIX, silent_copies_of
@@ -195,7 +195,7 @@ def _sidecar_key(file_entry: dict) -> tuple[str, str]:
     return (file_entry.get("subfolder", ""), Path(file_entry.get("filename", "")).stem)
 
 
-def merge_silent_copy_rows(db: Database, *, send_down) -> int:
+def merge_silent_copy_rows(db: Database) -> int:
     rows = db.list_generations()
     video_by_copy_key: dict[tuple[str, str], dict] = {}
     for row in rows:
@@ -211,14 +211,6 @@ def merge_silent_copy_rows(db: Database, *, send_down) -> int:
             continue
         video = video_by_copy_key.get(_sidecar_key(files[0]))
         if video is None:
-            continue
-        try:
-            for lane in lanes_owed(row, video):
-                send_down(video, lane)
-        except Exception:
-            logger.warning("Could not send %s where its soundless copy had gone; "
-                           "the copy waits for the next upkeep",
-                           video["prompt_id"], exc_info=True)
             continue
         _fold_silent_copy(db, row, video, rows)
         merged += 1

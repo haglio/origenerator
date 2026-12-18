@@ -1042,7 +1042,7 @@ the rest, favorites first within each, and a video that failed once last.
   stream copied, AAC at 192k cut to the video's length with a short fade at
   the end, the tags kept, written under the running copy's `state/audio` and
   moved over the video in one step, with the video's date put back. The item
-  stays the same item. A copy of a sent video in use elsewhere among the
+  stays the same item. A copy of the video in use elsewhere among the
   items that is the same file takes the finished file, and one that differs (an
   enhanced version) gets the same audio put on it; the items are read once
   for the whole run (`library_filing.
@@ -1072,8 +1072,8 @@ Evolver's last run moves the OSR2 not at all until GoblinScript's arrives.
 
 ## Each Genau flick gets a finale, made while the app is closed
 
-The user asked for a 15-second video for every flick sent down the Genau lane,
-and since sending was taken out, every enhanced flick:
+The user asked for a 15-second video for every flick sent down the Genau lane
+(2026-11-12), and sending is gone, so every enhanced flick gets one:
 the flick's own action with the video checkbox the overlay's
 `genau_finale_checkbox` names ticked, animated from the flick's start image
 (2026-11-12). "Finale" is the code's word and never his: to him it is that

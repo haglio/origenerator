@@ -2354,7 +2354,7 @@ def test_the_stand_in_row_already_carries_the_action_that_was_picked(qtbot, tmp_
     monkeypatch.setattr(view.combine, "_after_painting", lambda work: None)
 
     view.combine._press(PressedCombine(image_id="img", video_id=None, category="dancing",
-                                       intent=action_settings.VIDEO, checked=(), send=False))
+                                       intent=action_settings.VIDEO, checked=()))
 
     item = view.job_queue.view._items[0]
     assert item.action == "dancing", (
@@ -2392,7 +2392,7 @@ def test_the_stand_in_row_goes_when_the_action_has_no_past_video(qtbot, tmp_path
     monkeypatch.setattr(view.combine, "_after_painting", lambda work: work())
 
     view.combine._press(PressedCombine(image_id="img", video_id=None, category="epsilon",
-                                       intent=action_settings.VIDEO, checked=(), send=False))
+                                       intent=action_settings.VIDEO, checked=()))
 
     assert view.job_queue.view.rows() == []
     assert view._live_jobs == {}
@@ -2405,7 +2405,7 @@ def test_the_stand_in_row_goes_when_the_dropped_image_is_gone(qtbot, tmp_path, m
     monkeypatch.setattr(view.combine, "_after_painting", lambda work: work())
 
     view.combine._press(PressedCombine(image_id="missing", video_id=None, category="dancing",
-                                       intent=action_settings.VIDEO, checked=(), send=False))
+                                       intent=action_settings.VIDEO, checked=()))
 
     assert view.job_queue.view.rows() == []
 

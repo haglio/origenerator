@@ -940,27 +940,21 @@ def _a_video_made_here(tmp_path):
     library = tmp_path / "library"
     actions, db = _library_actions(tmp_path)
     _completed_row(db, library, "v1", f"items/originals/{_FILED}/wan22_i2v_00007_.mp4")
-    others = [library / "items/enhanced" / _FILED / "wan22_i2v_00007__topaz.mp4",
-              library / "items/inbox" / _FILED.replace("portrait", "unspecified_geometry") / "wan22_i2v_00007_.mp4"]
-    for other in others:
-        other.parent.mkdir(parents=True)
-        other.write_bytes(other.parent.parts[-7].encode())
-    return actions, db, library, others
+    enhanced = library / "items/enhanced" / _FILED / "wan22_i2v_00007__topaz.mp4"
+    enhanced.parent.mkdir(parents=True)
+    enhanced.write_bytes(b"enhanced")
+    return actions, db, library, enhanced
 
 
-def test_a_deleted_video_goes_to_the_library_s_trash_with_its_enhanced_version_and_the_app_holds_its_sent_copy(
-        tmp_path):
-    actions, db, library, others = _a_video_made_here(tmp_path)
-    record_of_the_copy = library / "metadata/inbox" / others[1].relative_to(library / "items/inbox").with_suffix(".json")
-    record_of_the_copy.parent.mkdir(parents=True)
-    record_of_the_copy.write_text("{}", encoding="utf-8")
+def test_a_deleted_video_goes_to_the_library_s_trash_with_its_enhanced_version(tmp_path):
+    actions, db, library, enhanced = _a_video_made_here(tmp_path)
 
     actions.delete_rows([db.get_generation("v1")])
 
     assert sorted(left.name for left in (library / "items").rglob("*.mp4") if "trash" not in left.parts) == []
     assert sorted(held.relative_to(library / "items/trash") for held in (library / "items/trash").rglob("*.mp4")) == [
         Path(_FILED, "wan22_i2v_00007_.mp4"), Path(_FILED, "wan22_i2v_00007__topaz.mp4")]
-    assert not any(other.exists() for other in (*others, record_of_the_copy))
+    assert not enhanced.exists()
     (trashed,) = trash_items(db.list_trashed())
     assert json.loads(trashed["output_files"])[0]["path"] == str(library / "items/trash" / _FILED / "wan22_i2v_00007_.mp4")
 
@@ -971,8 +965,7 @@ def test_a_deleted_video_goes_to_the_library_s_trash_with_its_enhanced_version_a
 ])
 def test_a_deleted_video_takes_an_enhanced_version_made_from_its_copy_with_or_without_sound(
         tmp_path, listed_as, enhanced_as):
-    actions, db, library, (enhanced, sent) = _a_video_made_here(tmp_path)
-    sent.unlink()
+    actions, db, library, enhanced = _a_video_made_here(tmp_path)
     enhanced.rename(enhanced.with_name(enhanced_as))
     _completed_row(db, library, "v2", f"items/originals/{_FILED}/{listed_as}")
 
@@ -983,12 +976,12 @@ def test_a_deleted_video_takes_an_enhanced_version_made_from_its_copy_with_or_wi
 
 
 def test_restoring_it_puts_every_version_back_in_the_stage_it_was_in(tmp_path):
-    actions, db, library, others = _a_video_made_here(tmp_path)
+    actions, db, library, enhanced = _a_video_made_here(tmp_path)
     actions.delete_rows([db.get_generation("v1")])
 
     actions.restore_deleted(["v1"])
 
-    assert [other.read_bytes() for other in others] == [b"enhanced", b"inbox"]
+    assert enhanced.read_bytes() == b"enhanced"
     assert (library / "items/originals" / _FILED / "wan22_i2v_00007_.mp4").is_file()
 
 
@@ -1030,7 +1023,7 @@ def test_a_vr_video_linked_to_pcloud_is_handed_to_evolver_to_delete_for_good_lik
 
 
 def test_an_enhanced_version_sent_to_trash_sends_the_generation_it_was_made_from_there(tmp_path):
-    actions, db, library, (enhanced, _sent) = _a_video_made_here(tmp_path)
+    actions, db, library, enhanced = _a_video_made_here(tmp_path)
 
     actions.trash_file(enhanced)
 
@@ -1039,7 +1032,7 @@ def test_an_enhanced_version_sent_to_trash_sends_the_generation_it_was_made_from
 
 
 def test_a_renamed_copy_of_an_enhanced_version_sent_to_trash_goes_and_comes_back_with_its_generation(tmp_path):
-    actions, _db, _library, (enhanced, _sent) = _a_video_made_here(tmp_path)
+    actions, _db, _library, enhanced = _a_video_made_here(tmp_path)
     copy = enhanced.rename(enhanced.with_name("wan22_i2v_00007__topaz (1).mp4"))
 
     actions.trash_file(copy)

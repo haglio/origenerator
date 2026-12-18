@@ -7,7 +7,6 @@ from app_support.gallery_records import RECORD_COLUMNS
 
 from origenerator import db_schema
 from origenerator import gallery_contract as contract
-from origenerator.export_lane import EXPORT_LANES
 from origenerator.media import MediaType
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.frame_rate import NATIVE_FPS
@@ -38,7 +37,7 @@ def test_every_column_the_document_names_is_one_this_app_writes():
     declared = {*document["columns"], *document["optional_columns"]}
 
     assert declared <= set(db_schema.GENERATION_COLUMNS), (
-        "a rename the document does not carry leaves Evolver reading every row as never sent, "
+        "a rename the document does not carry leaves Evolver reading a column that is not there, "
         "with no other test in either app failing")
 
 
@@ -55,15 +54,6 @@ def test_a_column_added_since_the_table_first_shipped_is_one_a_reader_must_ask_f
     assert not added & set(contract.COLUMNS), (
         "a gallery older than a column lacks it, and selecting it there raises")
     assert set(contract.OPTIONAL_COLUMNS) <= added
-
-
-def test_every_lane_the_document_names_stamps_the_columns_it_promises():
-    stamped = {lane.source_key: {"sent": lane.flag, "unsent": lane.unsent_flag}
-               for lane in EXPORT_LANES}
-
-    assert stamped == _document()["lanes"], (
-        "Evolver deletes its copies of a row whose withdrawal stamp is set, "
-        "and a lane stamping other columns than the document's is a send Evolver never sees")
 
 
 def test_a_videos_soundless_copy_is_listed_under_the_role_the_document_promises():

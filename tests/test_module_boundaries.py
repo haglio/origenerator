@@ -44,7 +44,6 @@ QT_FREE = (
     "origenerator.voice.text",
     "origenerator.favorite_reconcile",
     "origenerator.base_backfill",
-    "origenerator.export_lane",
     "origenerator.importer",
     "origenerator.db",
     "origenerator.trash_collection",

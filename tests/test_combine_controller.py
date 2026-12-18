@@ -14,7 +14,6 @@ from origenerator import (
     action_settings,
     animation_paths,
     animation_settings,
-    evolver_export,
     gallery,
     starting_frames,
 )
@@ -44,7 +43,6 @@ from origenerator.outside_videos import (
 from origenerator.pressed_combine import UNSTARTED_KIND, PressedCombine
 from origenerator.starting_frames import FrameFolders
 from origenerator.workflows import WORKFLOW_REGISTRY
-from tests.inbox_support import InboxThatKeepsAList, handed_to_evolver
 from tests.places_support import places_in
 from tests.real_db import database_in, put_rows
 from tests.thumbnail_rows import square
@@ -189,8 +187,6 @@ class FakeReroll:
 class SpiedDB(Database):
     def __init__(self, path):
         super().__init__(path)
-        self.requested = []
-        self.exported = []
         self.uses = []
         self.actions_by_id = {}
         self.listings = 0
@@ -208,13 +204,6 @@ class SpiedDB(Database):
         self.uses.append((intent, video_prompt_id, generation_prompt_id))
         super().record_combine_video_use(intent, video_prompt_id, generation_prompt_id)
 
-    def mark_genau_requested(self, prompt_id):
-        self.requested.append(prompt_id)
-        super().mark_genau_requested(prompt_id)
-
-    def mark_genau_exported(self, prompt_id):
-        self.exported.append(prompt_id)
-        super().mark_genau_exported(prompt_id)
 
 
 @pytest.fixture
@@ -323,8 +312,6 @@ def _video(prompt_id="clip", **given):
             [{"filename": name} for name in files] if files is not None
             else [{"filename": f"{prompt_id}.mp4"}]),
         "params_json": json.dumps({"input_image": source_image} if source_image else {}),
-        "genau_requested_at": given.get("requested"),
-        "genau_exported_at": given.get("exported"),
     }
 
 
@@ -340,8 +327,7 @@ def combine(qtbot, monkeypatch, starting, tmp_path, stored):
     def build(host=None, *, db=None, rows=(), jobs=None, slideshows=None, tabs=None):
         parts = CombineParts(
             jobs=jobs or FakeReroll(), client=_A_CLIENT, info_tabs_of=lambda: tabs or FakeTabs(),
-            slideshows=slideshows or FakeSlideshows(), starting=starting,
-            inbox=evolver_export.EvolverInbox())
+            slideshows=slideshows or FakeSlideshows(), starting=starting)
         return _assembled(qtbot, host, parts, db or stored(rows))
     return build
 
@@ -486,7 +472,6 @@ def test_a_panel_with_no_server_behind_it_hides(qtbot, combine, starting, stored
     assert controller.widget.visible is False
 
 
-
 def test_the_session_keeps_the_image_each_lanes_videos_the_lane_the_action_and_its_boxes(combine):
     controller, _host = combine()
     controller.widget.image_zone.set_item("img")
@@ -590,7 +575,6 @@ def test_the_two_item_list_older_sessions_wrote_still_restores(combine):
     assert controller.widget.video_zone.item == "clip"
 
 
-
 def test_a_press_puts_a_row_in_the_line_before_there_is_a_job(combine, starting):
     controller, _host = combine(rows=([_image("img"), _video("clip")]))
 
@@ -690,7 +674,15 @@ def test_a_press_is_kept_before_anything_of_its_run_is_worked_out(combine, store
 
     assert [PressedCombine.from_asked(asked) for _number, asked in db.unstarted(UNSTARTED_KIND)] == [PressedCombine(
         image_id="img", video_id="clip", category="", intent=action_settings.VIDEO,
-        checked=("alpha",), send=False)]
+        checked=("alpha",))]
+
+
+def test_a_press_kept_by_a_copy_that_could_still_send_is_read_without_the_send():
+    asked = {"image_id": "img", "video_id": None, "category": "alpha",
+             "intent": action_settings.GENAU, "checked": [], "send": True}
+
+    assert PressedCombine.from_asked(asked) == PressedCombine(
+        image_id="img", video_id=None, category="alpha", intent=action_settings.GENAU, checked=())
 
 
 def test_a_press_is_forgotten_once_its_run_is_in_the_line(combine, monkeypatch, stored):
@@ -719,8 +711,7 @@ def test_a_press_a_close_cut_off_is_carried_out_and_forgotten(combine, monkeypat
     jobs = FakeReroll()
     db = stored([_image("img"), _video("clip")])
     db.record_unstarted(UNSTARTED_KIND, PressedCombine(image_id="img", video_id="clip", category="",
-                                             intent=action_settings.VIDEO, checked=(),
-                                             send=False).as_asked())
+                                             intent=action_settings.VIDEO, checked=()).as_asked())
     controller, _host = combine(db=db, jobs=jobs)
 
     controller.carry_out_the_presses_a_close_cut_off()
@@ -750,7 +741,6 @@ def test_an_unrebuildable_pair_launches_nothing(combine, monkeypatch):
     controller._generate_combination("img", "clip")
 
     assert jobs.prepared == []
-
 
 
 def test_a_video_combine_makes_is_given_its_actions_and_its_ticked_boxes(
@@ -891,7 +881,6 @@ def test_the_stand_in_row_goes_whatever_the_match_answers(combine, starting, mon
         image_id="img", category="alpha", intent=action_settings.VIDEO))
 
     assert starting.rows() == []
-
 
 
 def test_an_opened_combination_prefills_a_tab_with_both_its_halves(combine,
@@ -1046,7 +1035,6 @@ def test_settings_assigned_by_prompts_alone_run_as_if_they_named_the_lanes_own_w
     assert params["negative_prompt"].startswith("scene two")
 
 
-
 def test_a_run_that_errored_made_no_clip_and_does_not_stand_in_for_one(combine,
                                                                        monkeypatch, stored):
     _paths(monkeypatch)
@@ -1054,102 +1042,11 @@ def test_a_run_that_errored_made_no_clip_and_does_not_stand_in_for_one(combine,
     monkeypatch.setattr(module.gallery, "find_source_image_id",
                         lambda row, rows: "img")
     db = stored([_image("img", state="state one"),
-                 _video("clip", status="error", requested="now", files=[])])
+                 _video("clip", status="error", workflow_name=LOOP_WORKFLOW, files=[])])
     controller, _host = combine(db=db)
 
     assert controller.animate_it(
         "img", AnimateRequest(action_settings.GENAU, "alpha"))[1] != ALREADY_GENAUD
-
-
-def test_a_spoken_launch_is_stamped_to_hand_its_clip_on(combine, monkeypatch, stored):
-    workflow = FakeWorkflow()
-    monkeypatch.setattr(module.action_settings, "pinned_settings",
-                        lambda c, i: {"workflow": VIDEO_WORKFLOW})
-    monkeypatch.setitem(WORKFLOW_REGISTRY, VIDEO_WORKFLOW, workflow)
-    monkeypatch.setattr(module.gallery, "is_image_conditioned", lambda name: True)
-    monkeypatch.setattr(module.gallery, "written_params", lambda s, r, wf: {"seed": 3})
-    db = stored([_image("img")])
-    controller, _host = combine(db=db)
-
-    controller.generate_category("img", "alpha", action_settings.GENAU, send=True)
-
-    assert db.requested == ["new-run"]
-
-
-def test_a_pressed_generate_leaves_its_clip_in_the_gallery(combine, monkeypatch, stored):
-    workflow = FakeWorkflow()
-    monkeypatch.setattr(module.action_settings, "pinned_settings",
-                        lambda c, i: {"workflow": VIDEO_WORKFLOW})
-    monkeypatch.setitem(WORKFLOW_REGISTRY, VIDEO_WORKFLOW, workflow)
-    monkeypatch.setattr(module.gallery, "is_image_conditioned", lambda name: True)
-    monkeypatch.setattr(module.gallery, "written_params", lambda s, r, wf: {"seed": 3})
-    db = stored([_image("img")])
-    controller, _host = combine(db=db)
-
-    controller.generate_category("img", "alpha", action_settings.GENAU)
-
-    assert db.requested == [], (
-        "only a spoken animation is sent on to Genau by itself: someone pressing Generate is at "
-        "the keyboard and can look at the video first")
-
-
-def test_a_spoken_clip_hands_itself_on_when_it_lands(combine, monkeypatch, tmp_path, stored):
-    output = tmp_path / "output"
-    output.mkdir()
-    (output / "clip.mp4").write_bytes(b"pixels")
-    monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
-    sent = handed_to_evolver(monkeypatch)
-    db = stored()
-    controller, _host = combine(db=db)
-
-    controller.send_to_genau_if_requested(_video("clip", requested="now"))
-
-    assert sent == [output / "clip.mp4"]
-    assert db.exported == ["clip"]
-
-
-def test_the_clip_lands_in_the_inbox_this_controller_was_handed(qtbot, combine, starting,
-                                                                monkeypatch, tmp_path, stored):
-    output = tmp_path / "output"
-    output.mkdir()
-    (output / "clip.mp4").write_bytes(b"pixels")
-    monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
-    inbox = InboxThatKeepsAList()
-    parts = CombineParts(jobs=FakeReroll(), client=_A_CLIENT, info_tabs_of=FakeTabs,
-                         slideshows=FakeSlideshows(), starting=starting,
-                         inbox=inbox)
-    controller, _host = _assembled(qtbot, None, parts, stored())
-
-    controller.send_to_genau_if_requested(_video("clip", requested="now"))
-
-    assert inbox.handed == [output / "clip.mp4"]
-
-
-def test_a_clip_already_handed_on_is_not_sent_twice(combine, monkeypatch, tmp_path):
-    sent = handed_to_evolver(monkeypatch)
-    controller, _host = combine()
-
-    controller.send_to_genau_if_requested(
-        _video("clip", requested="then", exported="then"))
-
-    assert sent == []
-
-
-def test_a_failed_hand_off_leaves_the_clip_in_the_gallery(combine, monkeypatch,
-                                                          tmp_path, stored):
-    output = tmp_path / "output"
-    output.mkdir()
-    (output / "clip.mp4").write_bytes(b"pixels")
-    monkeypatch.setattr(module, "OUTPUT_PLACES", places_in(output))
-
-    handed_to_evolver(monkeypatch, refuses=OSError("the inbox is not there"))
-    db = stored()
-    controller, _host = combine(db=db)
-
-    controller.send_to_genau_if_requested(_video("clip", requested="now"))
-
-    assert db.exported == []
-
 
 
 def test_an_action_with_no_video_under_it_is_grayed_out(combine, monkeypatch):
@@ -1223,7 +1120,7 @@ def test_ticks_lane_switches_and_drops_read_the_gallery_once_until_it_changes(
     assert (read_while_unchanged, db.listings - listed_before) == (1, 2)
 
 
-def test_a_spoken_action_whose_folder_is_already_making_one_joins_that_run(combine, monkeypatch, stored):
+def test_an_action_whose_folder_is_already_making_one_joins_that_run(combine, monkeypatch, stored):
     workflow = FakeWorkflow()
     monkeypatch.setattr(module.action_settings, "pinned_settings",
                         lambda c, i: {"workflow": VIDEO_WORKFLOW})
@@ -1235,11 +1132,9 @@ def test_a_spoken_action_whose_folder_is_already_making_one_joins_that_run(combi
     jobs = FakeReroll(launches=None, making={f"folder-for-{VIDEO_WORKFLOW}-3"})
     controller, _host = combine(db=db, slideshows=slideshows, jobs=jobs)
 
-    controller.generate_category("img", "alpha", send=True)
+    controller.generate_category("img", "alpha")
 
-    assert db.requested == ["the-run-already-going"]
     assert jobs.prepared == []
-    assert [message for _pid, message, _kind in slideshows.runs_said] == [module.ALREADY_MAKING_ONE]
 
 _PATHS = {"video_actions": {
     "buttons": {"alpha": ["alpha"], "leaning": ["leaning"]},
@@ -1271,7 +1166,7 @@ def test_animate_as_runs_the_action_it_names_in_the_lane_it_names(combine, monke
     answer = controller.animate_it("img", AnimateRequest(action_settings.GENAU, "alpha"))
 
     assert answer == ("img", "animating as “alpha”", INFO)
-    assert launched == [(("img", "alpha", action_settings.GENAU), {"send": True})]
+    assert launched == [(("img", "alpha", action_settings.GENAU), {})]
 
 
 def test_animate_as_with_no_action_said_takes_the_one_the_image_leaves(combine,
@@ -1284,7 +1179,7 @@ def test_animate_as_with_no_action_said_takes_the_one_the_image_leaves(combine,
 
     controller.animate_it("img", AnimateRequest(action_settings.GENAU, ""))
 
-    assert launched == [(("img", "alpha", action_settings.GENAU), {"send": True})]
+    assert launched == [(("img", "alpha", action_settings.GENAU), {})]
 
 
 def test_a_full_length_animation_is_left_in_the_gallery_rather_than_handed_on(
@@ -1297,7 +1192,7 @@ def test_a_full_length_animation_is_left_in_the_gallery_rather_than_handed_on(
 
     controller.animate_it("img", AnimateRequest(action_settings.VIDEO, "leaning"))
 
-    assert launched == [(("img", "leaning", action_settings.VIDEO), {"send": False})]
+    assert launched == [(("img", "leaning", action_settings.VIDEO), {})]
 
 
 def test_an_action_this_image_cannot_do_is_said_and_nothing_is_run(combine,
@@ -1353,7 +1248,7 @@ def test_a_second_loop_asked_for_over_an_image_with_one_coming_is_refused(
     _no_mining(monkeypatch)
     monkeypatch.setattr(module.gallery, "find_source_image_id", lambda row, rows: "img")
     db = stored([_image("img", state="state one"),
-                 _video("clip", status="running", requested="now")])
+                 _video("clip", status="running", workflow_name=LOOP_WORKFLOW)])
     controller, _host = combine(db=db)
 
     assert controller.animate_it("img", AnimateRequest(action_settings.GENAU, "alpha")) == (

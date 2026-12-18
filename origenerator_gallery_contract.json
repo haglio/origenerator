@@ -15,10 +15,6 @@
   ],
   "optional_columns": [
     "provenance",
-    "evolver_exported_at",
-    "evolver_unsent_at",
-    "genau_exported_at",
-    "genau_unsent_at",
     "remade_at",
     "favorite",
     "evolver_upscale",
@@ -44,16 +40,6 @@
     "unet_low"
   ],
   "params_input_image_key": "input_image",
-  "lanes": {
-    "evolver": {
-      "sent": "evolver_exported_at",
-      "unsent": "evolver_unsent_at"
-    },
-    "genau": {
-      "sent": "genau_exported_at",
-      "unsent": "genau_unsent_at"
-    }
-  },
   "silent_copy_role": "silent",
   "generated_fps": 16.0,
   "generated_fps_by_workflow": {

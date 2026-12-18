@@ -66,9 +66,8 @@ from tests.gallery_view_support import (
     _set_enhance,
     _will_move_on,
 )
-from tests.inbox_support import handed_to_evolver
 from tests.marked_words import words
-from tests.real_db import keep_on_disk, kept_file, kept_on_disk
+from tests.real_db import keep_on_disk, kept_file
 from tests.slideshow_hud_support import tick_the_funestra
 from tests.text_readers import clip_reader
 from tests.waiting import until
@@ -340,7 +339,6 @@ def test_a_spoken_fix_with_nothing_to_find_it_answers_on_the_slideshow(
     assert "no teeth detector" in words(view.slideshows.showing.shown._note)
 
 
-
 def _voiceable(qtbot, tmp_path, monkeypatch):
     db = _enhanceable_db(tmp_path, count=1)
     keep_on_disk(db)
@@ -438,7 +436,6 @@ def test_start_slideshow_is_heard_with_no_slideshow_and_no_populate(qtbot, tmp_p
 
     assert view.slideshows.showing is not None
     view.slideshows.showing.close()
-
 
 
 def _speak_request(view, qtbot, *utterances):
@@ -746,7 +743,6 @@ def test_the_slideshow_shows_the_request_as_it_is_being_said(
     assert "no hat" in words(view.slideshows.showing.shown._note)
 
 
-
 _SPOKEN_LOOP = AnimateRequest(action_settings.GENAU, "")
 
 
@@ -762,8 +758,6 @@ def test_a_spoken_loop_takes_the_one_action_the_sorted_image_leaves(qtbot, tmp_p
     job = next(iter(view._live_jobs.values()))
     assert job.workflow.name == "wan22_flf2v_loop"
     assert job.params["input_image"] == "sdxl_action.png [output]"
-    assert view._db.get_generation(job.prompt_id)["genau_requested_at"], (
-        "spoken, so it hands itself on: whoever said it is not at the keyboard")
 
 
 def test_a_spoken_loop_over_an_unsorted_image_asks_for_its_action(qtbot, tmp_path,
@@ -833,7 +827,8 @@ def test_a_spoken_loop_is_answered_on_the_surface_that_heard_it(qtbot, tmp_path,
 
 
 def _spoken_genau_rows(view):
-    return [r for r in view._db.list_generations() if r.get("genau_requested_at")]
+    return [r for r in view._db.list_generations()
+            if r["workflow_name"] == "wan22_flf2v_loop" and r["prompt_id"] != "loop"]
 
 
 def test_a_second_spoken_loop_over_the_same_image_is_refused(qtbot, tmp_path, monkeypatch):
@@ -1000,46 +995,6 @@ def test_the_voice_surface_is_given_the_whole_spoken_vocabulary():
     assert match("start slideshow") is not None
     assert match("make her hair longer") is None
     assert match("trash") is None
-
-
-def test_a_spoken_loop_hands_its_finished_clip_on(qtbot, tmp_path, monkeypatch):
-    view = _genau_view(qtbot, tmp_path)
-    view._db.mark_genau_requested("loop")
-    video = tmp_path / "flf2v_loop_1.mp4"
-    kept_on_disk(view._db, view._db.get_generation("loop"), video)
-    sent = handed_to_evolver(monkeypatch)
-
-    view._on_reroll_finished("k", "loop")
-
-    assert sent == [video], (
-        "Evolver upscales what arrives in its inbox before delivering it; "
-        "sent straight on, a loop out of the graph is visibly softer than the videos there")
-    assert view._db.get_generation("loop")["genau_exported_at"]
-
-
-def test_a_clip_already_handed_on_is_not_sent_twice(qtbot, tmp_path, monkeypatch):
-    view = _genau_view(qtbot, tmp_path)
-    view._db.mark_genau_requested("loop")
-    view._db.mark_genau_exported("loop")
-    kept_on_disk(view._db, view._db.get_generation("loop"), tmp_path / "flf2v_loop_1.mp4")
-    sent = handed_to_evolver(monkeypatch)
-
-    view._on_reroll_finished("k", "loop")
-
-    assert sent == []
-
-
-def test_a_failed_hand_off_leaves_the_clip_in_the_gallery(qtbot, tmp_path, monkeypatch):
-    view = _genau_view(qtbot, tmp_path)
-    view._db.mark_genau_requested("loop")
-    kept_on_disk(view._db, view._db.get_generation("loop"), tmp_path / "flf2v_loop_1.mp4")
-
-    handed_to_evolver(monkeypatch, refuses=OSError("the inbox is not there"))
-
-    view._on_reroll_finished("k", "loop")
-
-    assert view._db.get_generation("loop")["genau_exported_at"] is None
-
 
 
 def _listening(qtbot, tmp_path, db=None):

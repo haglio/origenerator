@@ -37,7 +37,7 @@ from shared_ui.preview import Preview
 from shared_ui.preview_taskbar import PREVIEW_LAUNCHER
 from shared_ui.testing import alert_shown, brought_to_front
 
-from origenerator import app_link, config, content, evolver_agreement, warm_gun_records
+from origenerator import app_link, config, content, warm_gun_records
 from origenerator.app import _arm_the_crash_log as unpatched_arm_the_crash_log
 from origenerator.app import (
     _configure_logging,
@@ -373,16 +373,13 @@ def test_the_taskbar_identity_is_claimed_before_any_window_exists(qapp):
 
     with _a_faked_boot([], **{
         "origenerator.app._init_windows_taskbar_identity": built("identity claimed"),
-        "origenerator.app._say_what_evolver_no_longer_agrees_with": built("a warning could open"),
         "origenerator.gui.loading_screen.loading_screen": built("loading screen opened"),
         "origenerator.gui.core.Core": built("window built"),
     }):
         assert main([]) == 0
 
-    assert events == ["identity claimed", "a warning could open", "loading screen opened",
-                      "window built"], (
-        "the launch claims the taskbar identity before any window exists, a warning box before "
-        "the loading screen included")
+    assert events == ["identity claimed", "loading screen opened", "window built"], (
+        "the launch claims the taskbar identity before any window exists")
 
 
 def test_the_loading_screen_wears_the_taskbar_button_the_apps_windows_wear(qapp, tmp_path):
@@ -1440,7 +1437,7 @@ def test_a_run_comfyui_finished_and_then_forgot_is_written_down_on_its_own_row(t
     saved.parent.mkdir(parents=True)
     Image.new("RGB", (8, 8)).save(saved)
     library = Library(db=db, client=_ComfyUIThatRestarted(), places=places,
-                      thumb_dir=tmp_path / "thumbs", inbox=None)
+                      thumb_dir=tmp_path / "thumbs")
 
     reconnect_to_running_generations(library, logging.getLogger("tests.app"))
 
@@ -1460,7 +1457,7 @@ def test_reconnecting_reconciles_only_the_runs_in_flight_when_the_library_opened
                                            workflow_json="{}"))
     db.update_generation("from-before", status="running")
     library = Library(db=db, client=_ComfyUIThatRestarted(), places=places,
-                      thumb_dir=tmp_path / "thumbs", inbox=None,
+                      thumb_dir=tmp_path / "thumbs",
                       in_flight=in_flight_at(db))
     db.update_generation("this-session", status="running")
 
@@ -1567,58 +1564,6 @@ class TestACopyThatWouldStartALibraryOfItsOwn:
         said = " ".join(str(arg) for arg in told.call_args.args)
         assert str(config.PROJECT_DIR) in said
         assert "launch_preview_branch.vbs" in said
-
-
-class TestWhenEvolverHasBeenRenamedUnderUs:
-    SAID = ("the mark a half-written copy wears: this app has A, Evolver has B",)
-
-    def test_the_launch_says_what_disagrees_and_still_opens(self, qapp):
-        told = MagicMock()
-        window = MagicMock()
-
-        with _a_faked_boot([], **{
-            "origenerator.gui.core.Core": MagicMock(return_value=window),
-            "origenerator.evolver_agreement.disagreements": MagicMock(return_value=self.SAID),
-            "shared_ui.alert.show_alert": told,
-        }):
-            assert main([]) == 0, (
-                "said, not refused: nothing else about this app is wrong, and a launch declined "
-                "over a copy's name would cost far more than the sends it protects")
-
-        assert told.call_args is not None, (
-            "a rename on either side left half-written copies read as whole with both apps silent, and "
-            "the test that holds the two together skips wherever no Evolver sits beside the "
-            "checkout, which is every run of this repo's gate, so the launch says what disagrees")
-        said = " ".join(str(arg) for arg in told.call_args.args)
-        assert "the mark a half-written copy wears" in said
-        window.show.assert_called_once()
-
-    def test_a_hosted_session_is_told_without_a_dialog_over_it(self, qapp, capsys):
-        told = MagicMock()
-
-        with _a_faked_boot([], **{
-            "origenerator.evolver_agreement.disagreements": MagicMock(return_value=self.SAID),
-            "shared_ui.alert.show_alert": told,
-        }):
-            main(hosted_launch(**{"--x": "5", "--y": "6", "--width": "700", "--height": "900"}))
-
-        told.assert_not_called()
-        assert "the mark a half-written copy wears" in capsys.readouterr().err
-
-    def test_with_no_evolver_beside_the_checkout_the_launch_says_nothing(self, qapp):
-        assert not (evolver_agreement.evolver_checkout() / evolver_agreement.CONTRACT).exists(), (
-            "the suite's example settings name no real checkouts, so no Evolver sits beside this "
-            "one and the launch has nothing to disagree with: this control never compares two "
-            "real apps, which is why it needs no stand-in")
-        told = MagicMock()
-
-        with _a_faked_boot([], **{
-            "origenerator.gui.core.Core": MagicMock(),
-            "shared_ui.alert.show_alert": told,
-        }):
-            assert main([]) == 0
-
-        told.assert_not_called()
 
 
 class TestASecondCopy:

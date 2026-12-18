@@ -25,15 +25,14 @@ from origenerator.library_upkeep import (
     keep_up,
 )
 from origenerator.trash import Trash
-from tests.inbox_support import InboxThatKeepsAList
 from tests.places_support import places_in
 
 
-def _kept(tmp_path, db=None, places=None, inbox=None) -> KeptLibrary:
+def _kept(tmp_path, db=None, places=None) -> KeptLibrary:
     return KeptLibrary(
         db=db or Database(tmp_path / "t.db"),
         places=places or places_in(tmp_path / "output", trash=tmp_path / "trash"),
-        thumb_dir=tmp_path / "thumbs", log_dir=tmp_path / "logs", inbox=inbox, root=tmp_path / "library",
+        thumb_dir=tmp_path / "thumbs", log_dir=tmp_path / "logs", root=tmp_path / "library",
         videos=HashedVideos(tmp_path / "frame hashes", lambda: False))
 
 
@@ -228,7 +227,7 @@ def test_a_trashed_item_is_kept_however_long_it_has_been_held(tmp_path):
     assert [record["prompt_id"] for record in db.list_trashed()] == ["p1"]
 
 
-def test_a_soundless_copy_sent_down_a_lane_has_its_video_sent_there_as_it_folds(tmp_path):
+def test_a_soundless_copy_folds_into_its_video(tmp_path):
     output = tmp_path / "output"
     (output / "video").mkdir(parents=True)
     (output / "video" / "flf2v_loop_00001-audio.mp4").write_bytes(b"with its sound")
@@ -241,14 +240,11 @@ def test_a_soundless_copy_sent_down_a_lane_has_its_video_sent_there_as_it_folds(
                              source=source))
         db.update_generation(prompt_id, status="completed", output_files=json.dumps(
             [{"filename": filename, "subfolder": "video", "type": "output"}]))
-    db.mark_genau_exported("copy")
-    inbox = InboxThatKeepsAList()
-    library = _kept(tmp_path, db, inbox=inbox)
+    library = _kept(tmp_path, db)
 
     assert _the_pass("_merge_silent_copies").run(library) == 1
 
-    assert inbox.handed == [output / "video" / "flf2v_loop_00001-audio.mp4"]
-    assert db.get_generation("video")["genau_exported_at"]
+    assert [row["prompt_id"] for row in db.list_generations()] == ["video"]
 
 
 def test_an_enhancement_of_a_deleted_image_goes_to_the_trash(tmp_path, monkeypatch):

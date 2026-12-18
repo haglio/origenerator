@@ -968,7 +968,7 @@ def test_the_genau_lane_names_what_it_makes_in_the_overlays_word(qtbot):
     combine = _panel(qtbot)
 
     assert combine._genau_radio.toolTip() == (
-        "Make a Genau flick: one complete cycle, looping, sent to Genau when done.")
+        "Make a Genau flick: one complete cycle, looping.")
 
 
 def test_an_action_the_new_lane_cannot_answer_is_not_left_selected(qtbot):

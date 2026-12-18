@@ -24,7 +24,6 @@ from origenerator.base_backfill import cancel_base_renders
 from origenerator.branch_session import is_branch_session
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.db import Database
-from origenerator.evolver_export import EvolverInbox
 from origenerator.experiments.background import cancel_experiments
 from origenerator.flick_finales import drop_finales_in_flight
 from origenerator.fun_time_bridge import FunTimeBridge
@@ -172,7 +171,6 @@ class Core(QMainWindow):
 
     def __init__(self, client: ComfyUIClient, db: Database, app_state: AppState,
                  *, fun_time: FunTimeSession | None = None, launch: Launch | None = None,
-                 inbox: EvolverInbox | None = None,
                  satellites_first: SatellitesServedFirst | None = None):
         super().__init__()
         launch = launch or Launch()
@@ -197,7 +195,7 @@ class Core(QMainWindow):
         self._title = AppTitle(WINDOW_TITLE, self.windowIcon(), preview)
         self._title.hide()
         self._gallery_view = GalleryView(db, client=client, fun_time=fun_time,
-                                         shared=Shared(prompt_heights=PROMPT_HEIGHTS, inbox=inbox,
+                                         shared=Shared(prompt_heights=PROMPT_HEIGHTS,
                                                        device_waits_for_the_window=True,
                                                        two_screens=self._sides,
                                                        app_title=self._title),

@@ -22,7 +22,6 @@ from PySide6.QtWidgets import (
 
 from origenerator.comfyui_client import ComfyUIClient
 from origenerator.db import Database
-from origenerator.evolver_export import EvolverInbox
 from origenerator.gallery import settings_signature
 from origenerator.gui import icons
 from origenerator.gui.copy_names import offer_copy_names
@@ -72,13 +71,12 @@ class GeneratePane(QTabWidget):
     folder_requested = Signal(str)
 
     def __init__(self, client: ComfyUIClient | None, db: Database,
-                 *, fun_time=None, inbox: EvolverInbox | None = None,
+                 *, fun_time=None,
                  views: TabViews = NO_VIEWS):
         super().__init__()
         self._stack = self.findChild(QStackedWidget, "qt_tabwidget_stackedwidget",
                                      Qt.FindChildOption.FindDirectChildrenOnly)
         self._client = client
-        self._inbox = inbox
         self._fun_time = fun_time
         self.currentChanged.connect(self._front_tab_relayout)
         self._db = db
@@ -198,7 +196,7 @@ class GeneratePane(QTabWidget):
         return self._wired(self._new_tab(built_at_once=True))
 
     def _new_tab(self, *, built_at_once: bool, parent: QWidget | None = None) -> GenerateTab:
-        return GenerateTab(self._client, self._db, fun_time=self._fun_time, inbox=self._inbox,
+        return GenerateTab(self._client, self._db, fun_time=self._fun_time,
                            views=self._views, built_at_once=built_at_once, parent=parent)
 
     def _wired(self, tab: GenerateTab) -> GenerateTab:

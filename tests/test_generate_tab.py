@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 from collections import Counter
 from dataclasses import FrozenInstanceError
 from datetime import datetime
@@ -53,7 +52,6 @@ from origenerator import (
     prompt_edit,
     prompt_tokens,
 )
-from origenerator import export_lane as export_lane_module
 from origenerator.action_vocabulary import vocabulary
 from origenerator.box_breaks import BOX_BREAK
 from origenerator.comfyui_client import ComfyUIClient
@@ -61,7 +59,6 @@ from origenerator.db import Database, NewGeneration, NewRequest
 from origenerator.db_requests import Turn
 from origenerator.deleter import Deleter
 from origenerator.fixes_being_chosen import Shown
-from origenerator.gallery import media_type_of_row as gallery_media_type
 from origenerator.gallery.keys import folder_id, settings_key
 from origenerator.gallery.labels import item_type_labels
 from origenerator.gallery.tree import settings_folder_key
@@ -79,8 +76,6 @@ from origenerator.gui.drags import under_way
 from origenerator.gui.drop_style import LIT
 from origenerator.gui.eliding import ElidingLabel
 from origenerator.gui.enhancements import RunningEnhancement, _AddRow, _PendingRow, _VersionRow
-from origenerator.gui.gallery_view import GalleryView
-from origenerator.gui.gallery_view_parts import Shared
 from origenerator.gui.generate_button import GenerateButton
 from origenerator.gui.generate_tab import TYPICAL_TIME, GenerateTab
 from origenerator.gui.generation_drag import generation_mime
@@ -99,9 +94,7 @@ from origenerator.item_actions import ItemActions, actions_of
 from origenerator.item_names import ItemNames
 from origenerator.library_views import NO_VIEWS, TabViews
 from origenerator.media import ItemType, MediaType
-from origenerator.outside_videos import OutsideVideo, Record, rows_bringing_in
 from origenerator.prompt_tokens import CUT_OFF, READ_IN_PIECES
-from origenerator.starting_frames import FrameFolders
 from origenerator.workflows import WORKFLOW_REGISTRY, offered_workflows
 from origenerator.workflows.base import story_of
 from origenerator.workflows.derived_size import scale_to_total_pixels
@@ -113,7 +106,6 @@ from tests.comfyui_folders import SUITE_FOLDERS
 from tests.conftest import _widgets_something_still_holds
 from tests.funscript_files import script_a_video
 from tests.gallery_view_support import _struck_and_lit, listed_workflows, offered_in_order
-from tests.inbox_support import InboxThatKeepsAList, handed_to_evolver
 from tests.library_items import file_an_item
 from tests.marked_words import words_shown
 from tests.places_support import places_in
@@ -337,8 +329,8 @@ def test_the_floor_stops_at_the_width_a_monitor_third_can_give_the_pane(app_chro
 
 
 def test_the_button_bank_wraps_rather_than_squeezing_its_labels(tab):
-    tab._sent_note.setText(export_lane_module.KINO.sent_caption)
-    buttons = [tab._sent_row, tab._cancel_btn, tab._generate_btn.parentWidget()]
+    tab._cancel_btn.setText("A caption long enough to need a line of its own")
+    buttons = [tab._cancel_btn, tab._generate_btn.parentWidget()]
     for button in buttons:
         button.show()
     tab.show()
@@ -510,13 +502,6 @@ def test_the_metadata_leads_the_items_area_with_its_related_media_below(tab):
     body = tab._item_scroll.widget().layout()
     assert (body.indexOf(tab._metadata_section), body.indexOf(tab._related),
             body.indexOf(tab._enhancements)) == (0, 1, 2)
-
-
-def test_the_lane_button_shares_the_button_bank_with_generate_and_cancel(tab):
-    buttons = _layout_containing(tab._viewport_pane.layout(), tab._generate_btn.parentWidget())
-    assert buttons is not None
-    assert buttons.indexOf(tab._lane_button) != -1
-    assert buttons.indexOf(tab._cancel_btn) != -1
 
 
 def test_switching_workflow_hides_the_old_form_at_once(tab):
@@ -1987,7 +1972,6 @@ def test_a_fresh_tab_shows_no_footer(saved_panel):
     assert tab._enhancements.isHidden()
     assert tab._related._animations.isHidden()
     assert source_tile(tab._related).isHidden()
-    assert tab._lane_button.isHidden()
 
 
 def _enhanced_image_row(db, prompt_id="img1"):
@@ -2424,7 +2408,6 @@ def test_a_tab_with_nothing_to_autoshow_clears_the_last_selections_footer(
     assert _shown_metadata(tab) == [TYPICAL_TIME]
     assert tab._enhancements.isHidden()
     assert source_tile(tab._related).isHidden()
-    assert tab._lane_button.isHidden()
 
 
 def _wizard_panel(qtbot, tmp_path, monkeypatch):
@@ -2480,7 +2463,6 @@ def test_showing_an_image_lists_the_videos_it_was_animated_into(saved_panel):
     assert not tab._related._animations.isHidden()
     assert len(tab._related._animations.findChildren(SourceTile)) == 1
     assert source_tile(tab._related).isHidden()
-    assert tab._lane_button.isHidden()
     assert tab._displayed_row is image
 
 
@@ -2497,7 +2479,7 @@ def test_a_click_on_an_image_s_animation_is_a_link_clicked(saved_panel):
     assert got == ["vid1"]
 
 
-def test_showing_a_video_reveals_evolver_and_source_tile(saved_panel, kept):
+def test_showing_a_video_reveals_its_source_tile(saved_panel, kept):
     tab, db = saved_panel
     image = _image_row(db, "img1", filename="sdxl_img1.png")
     video = _video_row(db, "vid1", input_image="sdxl_img1.png")
@@ -2505,31 +2487,11 @@ def test_showing_a_video_reveals_evolver_and_source_tile(saved_panel, kept):
 
     tab.show_saved_generation(kept(db, video), [image])
 
-    assert not tab._lane_button.isHidden()
     assert not source_tile(tab._related).isHidden()
     assert source_tile(tab._related)._prompt_id == "img1"
     assert source_tile(tab._related)._name.text() == name
     assert [tile.heading for tile in tab._related._animations.findChildren(SourceTile)
             if not tile.isHidden()] == ["Animated from"]
-
-
-def test_a_video_from_another_source_is_never_offered_to_evolver(saved_panel,
-                                                                    tmp_path):
-    tab, db = saved_panel
-    file = tmp_path / "outbox" / "portrait" / "a-site" / "c1_topaz.mp4"
-    file.parent.mkdir(parents=True)
-    file.write_bytes(b"not really a video")
-    db.insert_rows(rows_bringing_in(
-        OutsideVideo(file, "a-site"), Record(), FrameFolders(tmp_path / "frames", tmp_path / "thumbs"),
-        grab=lambda _path: Image.new("RGB", (64, 96))))
-    [video] = [row for row in db.list_generations()
-               if gallery_media_type(row) == MediaType.VIDEO]
-
-    tab.show_saved_generation(video, [])
-
-    assert tab._lane_button.isHidden(), (
-        "Evolver already holds every other source's videos")
-    assert tab._sent_row.isHidden()
 
 
 def test_a_click_on_a_video_s_start_frame_is_a_link_clicked(saved_panel, kept):
@@ -2552,7 +2514,6 @@ def test_video_without_a_known_source_hides_the_link(saved_panel, kept):
     tab.show_saved_generation(kept(db, video), [])
 
     assert source_tile(tab._related).isHidden()
-    assert not tab._lane_button.isHidden()
 
 
 def test_showing_a_generation_emits_displayed_changed(saved_panel, tmp_path, kept):
@@ -2613,7 +2574,6 @@ def test_showing_an_unregistered_generation_still_shows_preview_and_footer(saved
 
     tab.show_saved_generation(row, [])
 
-    assert not tab._lane_button.isHidden()
     assert tab._displayed_row is row
 
 
@@ -3379,7 +3339,6 @@ def test_a_live_frame_clears_the_mark_it_answers(saved_panel):
     assert _message(tab) == ""
 
 
-
 def _request_made(db, prompt_id, source="src", asked="no hat", answered="Done."):
     db.record_request(NewRequest(prompt_id=prompt_id, source_prompt_id=source,
                       heard=f"Request, {asked}, over.", asked=asked,
@@ -3747,7 +3706,6 @@ def test_a_request_for_the_newer_lora_picks_it_on_the_form_and_swaps_its_trigger
         "for exmplnew in the Positive prompt.")
     assert tab.current_config().params["lora"] == "example_style_11.safetensors"
     assert _positive(tab) == "a woman, (exmplnew:1.1), soft light"
-
 
 
 def test_a_second_request_builds_on_the_first_and_generate_records_every_turn(
@@ -4438,285 +4396,6 @@ def test_a_landed_run_does_not_take_the_wall_of_images_away(modify_batch_tab):
 
     assert modify_batch_tab.displayed_row() is None
     assert modify_batch_tab._viewport._stack.currentWidget() is modify_batch_tab._viewport._inline_gallery
-
-
-
-def _lanes():
-    return list(export_lane_module.EXPORT_LANES)
-
-
-_LOOP = "wan22_flf2v_loop"
-
-
-def _lane_video(db, lane, prompt_id="vid1"):
-    return _video_row(db, prompt_id,
-                      workflow_name=_LOOP if lane.carries is ItemType.FLICK else "wan22_i2v")
-
-
-def _lane_offers(tab):
-    names = tuple(f" {lane.name}" for lane in _lanes())
-    return [re.sub(r"^<img[^>]*>&nbsp;", "\u2713 ", widget.text())
-            for widget in tab.findChildren(QWidget) if isinstance(widget, (QPushButton, QLabel))
-            if widget.isVisibleTo(tab) and widget.text().endswith(names)]
-
-
-@pytest.mark.parametrize(("workflow", "offer"), [(_LOOP, "→ Send to Genau"),
-                                                 ("wan22_i2v", "→ Send to Kino"),
-                                                 ("unknown", "→ Send to Kino")])
-def test_a_loop_is_offered_to_genau_and_any_other_video_to_kino_alone(
-        saved_panel, workflow, offer, kept):
-    tab, db = saved_panel
-
-    tab.show_saved_generation(kept(db, _video_row(db, "vid1", workflow_name=workflow)), [])
-
-    assert _lane_offers(tab) == [offer]
-
-
-def test_the_kino_lanes_button_says_where_its_video_ends_up():
-    assert export_lane_module.KINO.tooltip == (
-        "Send this video to Kino: Evolver sorts and enhances it on its usual "
-        "schedule, then files it where Kino plays it.")
-
-
-def _press(tab, caption):
-    (button,) = [button for button in tab.findChildren(QPushButton)
-                 if button.isVisibleTo(tab) and button.text() == caption]
-    button.click()
-
-
-def test_a_loop_already_sent_to_kino_offers_that_copy_back_before_genau(saved_panel,
-                                                                         kept):
-    tab, db = saved_panel
-    _video_row(db, "vid1", workflow_name=_LOOP)
-    db.mark_evolver_exported("vid1")
-    tab.show_saved_generation(kept(db, db.get_generation("vid1")), [])
-    assert _lane_offers(tab) == ["✓ Sent to Kino"]
-
-    _press(tab, "Unsend")
-
-    assert _lane_offers(tab) == ["→ Send to Genau"]
-
-
-def test_a_loop_in_both_lanes_offers_its_kino_copy_back_and_then_its_genau_one(
-        saved_panel, kept):
-    tab, db = saved_panel
-    _video_row(db, "vid1", workflow_name=_LOOP)
-    db.mark_evolver_exported("vid1")
-    db.mark_genau_exported("vid1")
-    tab.show_saved_generation(kept(db, db.get_generation("vid1")), [])
-    assert _lane_offers(tab) == ["✓ Sent to Kino"]
-
-    _press(tab, "Unsend")
-
-    assert _lane_offers(tab) == ["✓ Sent to Genau"]
-
-
-def test_a_fresh_tab_offers_no_lane_at_all(saved_panel):
-    tab, _db = saved_panel
-    assert _lane_offers(tab) == []
-
-
-@pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
-def test_a_lane_offers_itself_for_a_video_and_not_for_an_image(saved_panel,
-                                                               lane, kept):
-    tab, db = saved_panel
-
-    tab.show_saved_generation(kept(db, _lane_video(db, lane)), [])
-    assert _lane_offers(tab) == [lane.send_caption]
-
-    image = _image_row(db, "img1")
-    tab.show_saved_generation(kept(db, image), [image])
-    assert _lane_offers(tab) == []
-
-
-@pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
-def test_a_lane_hands_the_clip_to_evolver_and_remembers_the_send(
-        saved_panel, monkeypatch, lane, tmp_path, kept):
-    tab, db = saved_panel
-    video_path = tmp_path / "kept" / "vid1.mp4"
-    sent = handed_to_evolver(monkeypatch)
-
-    tab.show_saved_generation(kept(db, _lane_video(db, lane)), [])
-    _press(tab, lane.send_caption)
-
-    assert sent == [video_path]
-    assert tab._displayed_row[lane.flag]
-    assert _lane_offers(tab) == [f"✓ {lane.sent_caption}"]
-
-
-@pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
-def test_a_lane_lands_the_clip_in_the_inbox_this_panel_was_handed(
-        qtbot, tmp_path, lane, kept):
-    db = Database(tmp_path / "t.db")
-    inbox = InboxThatKeepsAList()
-    tab = GenerateTab(ComfyUIClient(folders=SUITE_FOLDERS), db,
-                                inbox=inbox)
-    qtbot.addWidget(tab)
-    tab._viewport.show_media = MagicMock()
-    video = tmp_path / "vid1.mp4"
-    video.write_bytes(b"pixels")
-
-    tab.show_saved_generation(kept(db, _lane_video(db, lane), video), [])
-    _press(tab, lane.send_caption)
-
-    assert inbox.handed == [video]
-
-
-@pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
-def test_a_lane_does_not_send_the_same_clip_twice(saved_panel, monkeypatch, lane, kept):
-    tab, db = saved_panel
-    _lane_video(db, lane)
-    lane.mark(db, "vid1")
-    sent = handed_to_evolver(monkeypatch)
-
-    tab.show_saved_generation(kept(db, db.get_generation("vid1")), [])
-    assert _lane_offers(tab) == [f"✓ {lane.sent_caption}"]
-    tab._on_send(lane)
-
-    assert sent == []
-
-
-@pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
-def test_a_lane_refuses_a_send_the_row_records_even_with_its_button_still_live(
-        saved_panel, monkeypatch, lane, kept):
-    tab, db = saved_panel
-    _lane_video(db, lane)
-    sent = handed_to_evolver(monkeypatch)
-    tab.show_saved_generation(kept(db, db.get_generation("vid1")), [])
-    assert _lane_offers(tab) == [lane.send_caption]
-
-    lane.mark(db, "vid1")
-    tab._displayed_row = db.get_generation("vid1")
-    tab._on_send(lane)
-
-    assert sent == [], (
-        "a button is only as fresh as the last time it was drawn; the column is what "
-        "survives a restart, so the row decides")
-
-
-@pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
-def test_a_lane_says_so_loudly_when_the_copy_fails(saved_panel, monkeypatch, lane, kept, alerts_answered_by):
-    tab, db = saved_panel
-    handed_to_evolver(monkeypatch, refuses=OSError("inbox unreachable"))
-    warn = MagicMock()
-    alerts_answered_by(warn)
-
-    tab.show_saved_generation(kept(db, _lane_video(db, lane)), [])
-    _press(tab, lane.send_caption)
-
-    warn.assert_called_once()
-    assert warn.call_args.args[0] == f"Send to {lane.name} failed"
-    assert not tab._displayed_row[lane.flag]
-
-
-@pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
-def test_a_sent_video_says_so_beside_an_unsend_button(saved_panel, lane, kept):
-    tab, db = saved_panel
-    _lane_video(db, lane)
-    lane.mark(db, "vid1")
-
-    tab.show_saved_generation(kept(db, db.get_generation("vid1")), [])
-
-    assert _lane_offers(tab) == [f"✓ Sent to {lane.name}"]
-    assert [button.text() for button in tab.findChildren(QPushButton)
-            if button.isVisibleTo(tab) and "Unsend" in button.text()] == ["Unsend"], (
-        "a send is a file copied into another app's folders, so the only way back is a delete there")
-
-
-@pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
-def test_pressing_unsend_takes_the_send_back_and_offers_it_again(saved_panel,
-                                                                 lane, kept):
-    tab, db = saved_panel
-    _lane_video(db, lane)
-    lane.mark(db, "vid1")
-    tab.show_saved_generation(kept(db, db.get_generation("vid1")), [])
-
-    _press(tab, export_lane_module.UNSEND_CAPTION)
-
-    row = db.get_generation("vid1")
-    assert row[lane.unsent_flag]
-    assert not row[lane.flag]
-    assert _lane_offers(tab) == [lane.send_caption]
-
-
-@pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
-def test_a_withdrawn_clip_says_so_under_the_button_that_offers_it_again(
-        saved_panel, lane, kept):
-    tab, db = saved_panel
-    _lane_video(db, lane)
-    lane.mark(db, "vid1")
-    lane.unmark(db, "vid1")
-
-    tab.show_saved_generation(kept(db, db.get_generation("vid1")), [])
-
-    assert _lane_offers(tab) == [lane.send_caption]
-    assert tab._lane_button.toolTip() == lane.withdrawn_tooltip, (
-        "withdrawn, the button reads as it does for a video never sent, and nothing else on the tab "
-        "mentions the other app: the tooltip is the one place left to say the deletion was called off")
-
-
-@pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
-def test_sending_again_before_the_delete_runs_calls_it_off(saved_panel,
-                                                           monkeypatch, lane, kept):
-    tab, db = saved_panel
-    _lane_video(db, lane)
-    lane.mark(db, "vid1")
-    handed_to_evolver(monkeypatch)
-    tab.show_saved_generation(kept(db, db.get_generation("vid1")), [])
-    _press(tab, export_lane_module.UNSEND_CAPTION)
-
-    _press(tab, lane.send_caption)
-
-    row = db.get_generation("vid1")
-    assert row[lane.flag]
-    assert not row[lane.unsent_flag], (
-        "the deletion waits for the other app's next run, so a send made right after a "
-        "withdrawal has to take the withdrawal back")
-
-
-@pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
-def test_a_lane_will_not_take_back_a_send_the_row_does_not_record(saved_panel,
-                                                                  lane, kept):
-    tab, db = saved_panel
-    _lane_video(db, lane)
-    tab.show_saved_generation(kept(db, db.get_generation("vid1")), [])
-
-    tab._on_unsend(lane)
-
-    assert db.get_generation("vid1")[lane.unsent_flag] is None
-
-
-@pytest.mark.parametrize("lane", _lanes(), ids=lambda lane: lane.name)
-def test_a_press_does_what_the_button_said_and_not_its_opposite(saved_panel,
-                                                                monkeypatch, lane, kept):
-    tab, db = saved_panel
-    _lane_video(db, lane)
-    sent = handed_to_evolver(monkeypatch)
-    tab.show_saved_generation(kept(db, db.get_generation("vid1")), [])
-    lane.mark(db, "vid1")
-    tab._displayed_row = db.get_generation("vid1")
-
-    _press(tab, lane.send_caption)
-
-    assert sent == []
-    assert db.get_generation("vid1")[lane.unsent_flag] is None
-
-
-def test_every_lane_is_told_apart_by_its_column_and_its_stamp():
-    lanes = _lanes()
-    assert len({lane.flag for lane in lanes}) == len(lanes)
-    assert len({lane.unsent_flag for lane in lanes}) == len(lanes)
-
-
-def test_every_lane_stamps_a_column_the_database_actually_writes(saved_panel):
-    _tab, db = saved_panel
-    _video_row(db, "vid1")
-
-    for lane in _lanes():
-        lane.mark(db, "vid1")
-        assert db.get_generation("vid1")[lane.flag]
-        lane.unmark(db, "vid1")
-        assert db.get_generation("vid1")[lane.unsent_flag]
 
 
 def test_generate_is_off_while_its_folder_is_already_making_one(tab, qtbot):
@@ -5561,24 +5240,6 @@ def test_a_finished_run_with_no_file_leaves_the_frames_standing(tab):
     tab._viewport.show_media.assert_not_called()
     assert tab._viewport.show_message.call_count + tab._viewport.clear.call_count == 0, (
         "with nothing to look at, the last frames stay rather than the pane going blank")
-
-
-def test_a_tab_the_gallery_opens_sends_into_the_inbox_the_gallery_was_handed(
-        qtbot, tmp_path, kept):
-    db = Database(tmp_path / "t.db")
-    inbox = InboxThatKeepsAList()
-    view = GalleryView(db, shared=Shared(inbox=inbox))
-    qtbot.addWidget(view)
-    tab = view.generate_pane.current_generate_tab()
-    tab._viewport.show_media = MagicMock()
-    video = tmp_path / "vid1.mp4"
-    video.write_bytes(b"pixels")
-    lane = export_lane_module.KINO
-
-    tab.show_saved_generation(kept(db, _lane_video(db, lane), video), [])
-    _press(tab, lane.send_caption)
-
-    assert inbox.handed == [video]
 
 
 def test_a_run_from_a_lone_image_shows_it_where_and_as_big_as_the_frames_that_follow(

@@ -192,18 +192,12 @@ class GalleryEdits:
         preview = resolve_preview(row, self._places)
         return [] if preview is None else enhanced.upscales_with_or_without_sound(preview[0])
 
-    def _copy_sent_to_evolver(self, row: dict) -> list[Path]:
-        preview = resolve_preview(row, self._places)
-        copy = None if preview is None else library_layout.sent_copy_of(preview[0])
-        return [] if copy is None else [copy, library_layout.kept_for(copy)[0]]
-
     def _files_by_row(self, rows: list[dict],
                       names: set[str] | None = None) -> list[list[Path]]:
         seen: set[str] = set()
         by_row: list[list[Path]] = []
         for row in rows:
-            sent = self._copy_sent_to_evolver(row) if names is None else []
-            candidates = [*sent, *output_disk_files(row, self._places, names)]
+            candidates = list(output_disk_files(row, self._places, names))
             thumb = row.get("thumbnail_path")
             if thumb and names is None:
                 candidates.append(Path(thumb))

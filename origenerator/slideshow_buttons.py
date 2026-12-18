@@ -7,10 +7,10 @@ from typing import Any
 from funestra.funestra_verbs import NEXT_FUNSCRIPTED
 from funestra.hud_overlay import FOOT_DRAG, FOOT_MENU, FOOT_PRESS, FOOT_RELEASE, FOOT_WHEEL
 from funestra.hud_place import HUD_CORNER, HUD_MINIMIZED
-from funestra.inclusion_pair import Included, media_pair
+from funestra.inclusion_pair import Included
 from funestra.loop_cycle import ACTION, SEED
 
-from origenerator.geometry_presses import GEOMETRY_PRESSES
+from origenerator.inclusion_presses import GEOMETRY_PRESSES, MEDIA_PRESSES
 from origenerator.osr2_controls_commands import FILTER
 
 logger = logging.getLogger(__name__)
@@ -22,8 +22,7 @@ LOCK_ON_LED_BY_THE_SESSION = "lock_on_led_by_the_session"
 
 def _inclusion_presses(asked: Mapping[str, Included],
                        press: Callable[[Any, Included], object]) -> dict:
-    return {verb.removeprefix("_"): (lambda host, kept=included: press(host, kept))
-            for verb, included in asked.items()}
+    return {verb: (lambda host, kept=included: press(host, kept)) for verb, included in asked.items()}
 
 
 def _reset(host) -> None:
@@ -52,7 +51,7 @@ _PRESSES: dict[str, Callable[[Any], object]] = {
     "enhanced": lambda host: host.toggle_enhanced_filter(),
     "enhanced_on": lambda host: host.set_enhanced_filter(True),
     "enhanced_off": lambda host: host.set_enhanced_filter(False),
-    **_inclusion_presses(media_pair("").asked, lambda host, kept: host.set_media(kept)),
+    **_inclusion_presses(MEDIA_PRESSES, lambda host, kept: host.set_media(kept)),
     **_inclusion_presses(GEOMETRY_PRESSES, lambda host, kept: host.set_geometries(kept)),
     "seed_loop": lambda host: host.slideshow_loop("seed"),
     "action_loop": lambda host: host.slideshow_loop("action"),

@@ -19,6 +19,8 @@ from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QLabel, QMenu, Q
 from origenerator.gui import headset_window
 from origenerator.gui.drag_thumbnail import DragOut
 from origenerator.gui.drop_target import DropTarget
+from origenerator.gui.drop_zone import DropZone, ZoneLookups
+from origenerator.gui.generation_drag import generation_mime
 from origenerator.gui.headset_window import (
     CAP_PX,
     HEARTBEAT_S,
@@ -307,6 +309,33 @@ class TestTheRoomsPressesReachTheWindow:
             headset.close()
 
         assert dropped == ["carried"], "the drag was not let go where the controller pointed"
+
+    def test_an_item_carried_by_hand_onto_an_image_box_fills_it(
+            self, tmp_path, qtbot, monkeypatch):
+        monkeypatch.setattr(QDrag, "exec", _a_drag_off_the_real_mouse)
+        window = QWidget()
+        qtbot.addWidget(window)
+        window.resize(960, 480)
+        tile = QLabel("tile", window)
+        tile.setGeometry(20, 20, 100, 100)
+        gesture = DragOut()
+        tile.mousePressEvent = gesture.note_press
+        tile.mouseMoveEvent = lambda event: (
+            gesture.should_start(event) and gesture.start(generation_mime("img1"), QPixmap()))
+        box = DropZone(kind="image", lookups=ZoneLookups(
+            lent_by=lambda pid: pid, preview=lambda pid: (None, None)))
+        box.setParent(window)
+        box.setGeometry(600, 20, 200, 200)
+        headset = HeadsetWindow(window, a_headset_session_publishing_into(tmp_path))
+        try:
+            headset._heard("press 50 50")
+            headset._heard("drag 300 50")
+            headset._heard("drag 700 100")
+            headset._heard("release")
+        finally:
+            headset.close()
+
+        assert box.current_id() == "img1"
 
     def test_a_drag_let_go_where_nothing_takes_it_lands_nowhere_and_ends(
             self, tmp_path, qtbot, monkeypatch):

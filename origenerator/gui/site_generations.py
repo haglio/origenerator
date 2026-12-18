@@ -122,6 +122,19 @@ def _off_the_window_thread(work, done, *, owner) -> None:
     run_off_thread(work, done, owner=owner, waits_long=True)
 
 
+@dataclass(frozen=True)
+class SiteRun:
+    prompt_id: str
+    params: dict
+    last_preview: None = None
+    foreign_ahead: None = None
+
+    @property
+    def origin(self) -> str:
+        return self.prompt_id
+
+
+
 class SiteGenerations(QObject):
     finished = Signal(str, str, str)
     failed = Signal(str, str, bool)
@@ -135,7 +148,7 @@ class SiteGenerations(QObject):
         self._site_here, self._download, self._run_off = site, download, run_off
         self._site = None
         self._waiting: list[_Asked] = []
-        self._making: str | None = None
+        self._making: _Asked | None = None
         self.prices = SitePrices()
         self._prices_asked: list[tuple[PricesOf, tuple[str, ...]]] = []
         self._looking_at: PricesOf | None = None
@@ -167,8 +180,14 @@ class SiteGenerations(QObject):
                           reads_prices=not workflow.starts_from_an_image())
 
     def making(self) -> set[str]:
-        return {asked.prompt_id for asked in self._waiting} | (
-            {self._making} if self._making else set())
+        return {asked.prompt_id for asked in self._asked()}
+
+    def run_in(self, key: str) -> SiteRun | None:
+        return next((SiteRun(asked.prompt_id, asked.params)
+                     for asked in self._asked() if asked.key == key), None)
+
+    def _asked(self) -> list[_Asked]:
+        return ([self._making] if self._making else []) + self._waiting
 
     def close(self) -> None:
         self._waiting.clear()
@@ -188,7 +207,7 @@ class SiteGenerations(QObject):
                           lambda priced: self._took_prices(of, priced), owner=self)
             return
         asked = self._waiting.pop(0)
-        self._making = asked.prompt_id
+        self._making = asked
         self._run_off(lambda: self._made_for(asked), lambda ended: self._ended(asked, ended),
                       owner=self)
 

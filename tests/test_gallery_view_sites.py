@@ -5,6 +5,7 @@ from functools import partial
 
 import pytest
 from app_support import haglio_settings
+from PySide6.QtCore import QPoint
 
 from origenerator import sites
 from origenerator.db import Database
@@ -16,7 +17,12 @@ from origenerator.media import MediaType
 from origenerator.site_generation import Made
 from origenerator.workflows import workflow_named
 from origenerator.workflows.outside import outside_workflow
-from tests.gallery_view_support import _reroll_client, _selected_folder
+from tests.gallery_view_support import (
+    _menu_offering,
+    _open_all_items,
+    _reroll_client,
+    _selected_folder,
+)
 from tests.test_site_generations import FakeSite, Later
 from tests.test_site_items import _webp
 
@@ -93,3 +99,40 @@ def test_generate_on_a_site_stands_on_the_new_folder_with_the_tile_being_made(ga
     assert view.toc.item_for(folder) is not None
     assert _selected_folder(view) == folder
     assert list(view._gallery_pane._inflight_tiles) == [row["prompt_id"]]
+
+def _its_tile_in_all(view, db) -> str:
+    view._on_generate_requested(ITS_IMAGES, [ASKED])
+    (row,) = _its_rows(db)
+    view.refresh()
+    _open_all_items(view)
+    assert row["prompt_id"] in view._gallery_pane._inflight_tiles
+    return row["prompt_id"]
+
+
+def test_clicking_the_tile_of_an_image_a_site_is_making_opens_its_generate_tab(gallery):
+    view, db, _site, _later = gallery
+    prompt_id = _its_tile_in_all(view, db)
+    key = view.library.folder_key_of(db.get_generation(prompt_id))
+    view.generate_pane.setCurrentWidget(view.generate_pane.landing_tab())
+    view.generate_pane.current_generate_tab().stop_watching()
+
+    view._gallery_pane._on_inflight_clicked(prompt_id)
+
+    assert view.generate_pane.current_generate_tab().watched_key() == key, (
+        "a click on a tile a site is making answered with nothing, where a tile ComfyUI is "
+        "making opens its Generate tab (his report, 2026-12-18)")
+
+
+def test_right_clicking_the_tile_of_an_image_a_site_is_making_offers_the_item_menu(
+        gallery, monkeypatch):
+    view, db, _site, _later = gallery
+    prompt_id = _its_tile_in_all(view, db)
+    labels = _menu_offering(monkeypatch)
+
+    view._gallery_pane._inflight_context_menu(prompt_id, QPoint(0, 0))
+
+    (offered,) = labels
+    assert "Copy name" in offered, (
+        "a right-click on a tile a site is making offered no menu at all (his report, 2026-12-18)")
+    assert not any(label.startswith("Cancel") for label in offered), (
+        "what canceling a site's run does is his to decide")

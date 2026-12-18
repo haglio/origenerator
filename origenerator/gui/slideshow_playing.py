@@ -31,6 +31,7 @@ class Hosting:
     messages: object = None
     shown: object = None
     clock: object = time.monotonic
+    elsewhere: object = None
 
 
 NO_HOSTING = Hosting()

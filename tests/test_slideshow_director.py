@@ -640,6 +640,7 @@ def slideshows(monkeypatch, tmp_path):
             clip_seconds=hosting.clip_seconds, messages=hosting.messages)
         if hosting.shown is not None:
             slideshow.shown = hosting.shown(slideshow)
+        slideshow.elsewhere = hosting.elsewhere
         return slideshow
 
     monkeypatch.setattr(module, "FunestraSlideshow", build_funestra_slideshow)
@@ -3823,7 +3824,7 @@ def test_a_regions_slideshow_leaves_out_what_a_looping_workflow_made(slideshows)
     assert [item[2] for item in director.region_slideshow(PORTRAIT).items] == ["g4"]
 
 
-def test_the_map_around_an_image_leaves_out_what_a_looping_workflow_made_from_it(
+def test_the_column_shows_a_stroke_but_the_column_loop_never_plays_one_on_a_satellite(
         slideshows, tmp_path):
     looping = {**_animation("v2", frame="g1.png", action="beta", tmp_path=tmp_path),
                "workflow_name": "wan22_flf2v_loop"}
@@ -3833,7 +3834,7 @@ def test_the_map_around_an_image_leaves_out_what_a_looping_workflow_made_from_it
 
     around = director.neighbors_of("g1", geometry="portrait")
 
-    assert [row.slide.prompt_id for row in around.column] == ["v1"]
+    assert [row.slide.prompt_id for row in around.column] == ["v1", "v2"]
     assert [slide.prompt_id for slide in around.group] == ["v1"]
 
 
@@ -3900,6 +3901,22 @@ def test_a_double_click_on_a_looping_videos_preview_shows_genau_on_it(slideshows
 
     assert _shown_in_genau(made[0])
     assert play_file(PlaylistItem(Path("C:/made/up/v1.mp4"))) in _genau_told(made[0])
+
+
+def _stroke_from_the_fox(tmp_path):
+    return {**_animation("s1", frame="g1.png", action="gamma", tmp_path=tmp_path),
+            "workflow_name": "wan22_flf2v_loop"}
+
+
+def test_a_press_on_a_strokes_thumbnail_on_the_nav_map_shows_genau_on_it(slideshows, tmp_path):
+    rows = [_fox("g1", seed=1), _stroke_from_the_fox(tmp_path)]
+    director, _host, made = slideshows(_library(rows), db=_db_of(rows))
+    director.open([("g1.png", "image", "g1", None)], geometry="portrait")
+    (cell,) = director.neighbors_of("g1", geometry="portrait").column
+
+    assert made[0].elsewhere(cell.slide)
+    assert _shown_in_genau(made[0])
+    assert play_file(PlaylistItem(Path(cell.slide.path))) in _genau_told(made[0])
 
 
 def test_a_double_click_on_anything_else_goes_back_to_kino_and_plays_it(slideshows):

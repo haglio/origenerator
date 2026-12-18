@@ -2379,6 +2379,17 @@ def test_a_walk_off_a_locked_item_lets_go_of_it_first(qtbot, tmp_path):
     assert _sent(slideshow) == ["LOCK_OFF", "PLAY_FILE one-x.png"]
 
 
+def test_a_walk_down_onto_an_item_played_elsewhere_hands_it_there(qtbot, tmp_path):
+    handed = []
+    slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(neighbors=_around),
+                           hosting=Hosting(elsewhere=lambda slide: handed.append(slide.prompt_id) or True))
+    _sent(slideshow)
+
+    slideshow.slideshow_nav("down")
+
+    assert (_sent(slideshow), handed) == ([], ["id-1x"])
+
+
 def test_a_walk_with_nothing_that_way_says_so_and_stays(qtbot, tmp_path):
     said = []
     slideshow = _slideshow(qtbot, tmp_path, say=_into(said))
@@ -2407,6 +2418,18 @@ def test_a_switch_to_an_item_the_slideshow_does_not_hold_says_nothing(qtbot, tmp
     slideshow.switch_to("nowhere.png")
 
     assert (_sent(slideshow), said) == ([], [])
+
+
+def test_a_switch_to_an_item_played_elsewhere_hands_it_there_and_plays_nothing_here(
+        qtbot, tmp_path):
+    handed = []
+    slideshow = _slideshow(qtbot, tmp_path, hosting=Hosting(
+        elsewhere=lambda slide: handed.append(str(slide.path)) or True))
+    _sent(slideshow)
+
+    slideshow.switch_to("three.png")
+
+    assert (_sent(slideshow), handed) == ([], ["three.png"])
 
 
 def test_cycle_seed_plays_the_next_seed_and_says_so(qtbot, tmp_path):

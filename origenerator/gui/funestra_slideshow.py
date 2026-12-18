@@ -106,6 +106,7 @@ class FunestraSlideshow(QObject):
         super().__init__(parent)
         start, versions, opening = playing.start, playing.versions, playing.opening
         self._clock = hosting.clock
+        self._elsewhere = hosting.elsewhere or (lambda _slide: False)
         self._on_screen = OnScreenHistory()
         self.playhead = FunestraPlayhead(self._clock)
         self._geometry, self._frames, self.channel = seat.geometry, seat.frames, seat.channel
@@ -605,8 +606,8 @@ class FunestraSlideshow(QObject):
         slide = self._set.slide_for_path(path)
         if slide is None:
             return False
-        if not (lock and self._is_the_slide_on_show(slide)):
-            self._jump_to(slide)
+        if not (lock and self._is_the_slide_on_show(slide)) and not self._jump_to(slide):
+            return False
         if lock:
             self.set_locked(True)
         return True
@@ -622,12 +623,15 @@ class FunestraSlideshow(QObject):
     def show_locked(self, path) -> None:
         self.show_item(path, lock=True)
 
-    def _jump_to(self, slide) -> None:
+    def _jump_to(self, slide) -> bool:
+        if self._elsewhere(slide):
+            return False
         self._lock(False)
         self._set.jump_to(slide)
         self._leave_the_versions()
         self._send(play_file(self._funestra_item(slide)))
         self._publish()
+        return True
 
     def hud_map(self):
         return self._set.map()

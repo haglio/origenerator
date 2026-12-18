@@ -317,6 +317,14 @@ def test_an_image_that_can_take_another_enhancement_shows_both_at_once(qtbot):
     assert max(y for _x, y in yellows) > 24 + 12
 
 
+def test_the_frame_picker_wears_a_piece_of_film_where_the_toc_keeps_the_reticle(qtbot):
+    def corner(mark):
+        return _corner_image(icons._corner_icon(mark, icons._CORNER_REST, False))
+
+    assert _corner_image(icons.corner_pick_frame_icon(armed=False)) == corner("film")
+    assert corner("film") != corner("reticle")
+
+
 def test_arming_a_corner_button_changes_its_icon(qtbot):
     rest = _corner_image(icons.corner_trash_icon(armed=False))
     armed = _corner_image(icons.corner_trash_icon(armed=True))

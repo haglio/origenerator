@@ -239,7 +239,7 @@ def corner_remove_icon(*, armed: bool) -> QIcon:
 
 @cache
 def corner_pick_frame_icon(*, armed: bool) -> QIcon:
-    return _corner_icon("reticle", _CORNER_REST, armed)
+    return _corner_icon("film", _CORNER_REST, armed)
 
 
 def corner_restore_icon(*, can_restore: bool, armed: bool) -> QIcon:

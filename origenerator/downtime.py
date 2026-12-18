@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 class Turn:
     did: str
     holds_the_graphics_card: bool
+    origenerator_open: bool = False
 
 
 @dataclass(frozen=True)
@@ -62,7 +63,8 @@ def _nothing_while_the_graphics_card_is_in_use(machine: Machine) -> Turn | None:
 
 def take_a_turn(machine: Machine) -> Turn:
     if machine.app_open():
-        return Turn("nothing to do while Origenerator is open", machine.training_running())
+        return Turn("nothing to do while Origenerator is open", machine.training_running(),
+                    origenerator_open=True)
     tidied = machine.keep_up_the_library()
     turn = _start_what_is_due(machine)
     return replace(turn, did=f"tidied the library; {turn.did}") if tidied else turn
@@ -179,7 +181,7 @@ def main() -> int:
         notes_due=lambda: collection_notes.are_due(db, config.COLLECTION_NOTES_PATH),
         take_notes=lambda: collection_notes.take_a_sitting(db, client, config.COLLECTION_NOTES_PATH)))
     print(json.dumps({"did": turn.did, "holds_the_graphics_card": turn.holds_the_graphics_card,
-                      "unexpected_library_changes": unmeant}))
+                      "unexpected_library_changes": unmeant, "origenerator_open": turn.origenerator_open}))
     return 0
 
 

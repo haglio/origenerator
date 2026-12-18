@@ -207,7 +207,7 @@ def test_the_command_evolver_runs_says_what_it_did_and_whether_it_holds_the_tile
 
     assert json.loads(capsys.readouterr().out) == {
         "did": "nothing to do while Origenerator is open", "holds_the_graphics_card": False,
-        "unexpected_library_changes": []}
+        "unexpected_library_changes": [], "origenerator_open": True}
 
 
 def test_the_command_evolver_runs_writes_what_qt_says_into_origenerators_log(
@@ -233,8 +233,9 @@ def test_the_command_evolver_runs_keeps_up_the_library_it_was_started_on(monkeyp
     assert downtime.main() == 0
 
     assert kept == [(tmp_path / "origenerator.db", False)]
-    assert json.loads(capsys.readouterr().out)["did"] == (
-        "tidied the library; nothing to do while ComfyUI is still working")
+    said = json.loads(capsys.readouterr().out)
+    assert (said["did"], said["origenerator_open"]) == (
+        "tidied the library; nothing to do while ComfyUI is still working", False)
 
 
 def test_the_command_evolver_runs_hands_evolver_the_library_changes_it_did_not_mean(
@@ -314,7 +315,8 @@ def test_the_command_evolver_runs_leaves_a_fix_whose_images_changed_for_him_to_t
 
     assert started == []
     assert json.loads(capsys.readouterr().out) == {
-        "did": "nothing to do", "holds_the_graphics_card": False, "unexpected_library_changes": []}
+        "did": "nothing to do", "holds_the_graphics_card": False, "unexpected_library_changes": [],
+        "origenerator_open": False}
 
 
 def test_the_command_evolver_runs_takes_notes_on_the_collection_while_closed_and_idle(
@@ -332,4 +334,4 @@ def test_the_command_evolver_runs_takes_notes_on_the_collection_while_closed_and
     assert taken == [tmp_path / "origenerator.db"]
     assert json.loads(capsys.readouterr().out) == {
         "did": "took notes on the collection", "holds_the_graphics_card": False,
-        "unexpected_library_changes": []}
+        "unexpected_library_changes": [], "origenerator_open": False}

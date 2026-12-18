@@ -1050,7 +1050,7 @@ class GalleryView(QWidget):
             return False
         with self._navigation.off_the_record():
             self._show_the_folder_again(item)
-        if key in self._live_jobs:
+        if self._run_being_made_in(key) is not None:
             self._enter_reroll_selection(key)
             self._after_painting(lambda: self._show_the_run_in_its_tab(key))
         self._navigation.record()
@@ -2111,8 +2111,11 @@ class GalleryView(QWidget):
             self._enter_reroll_selection(key)
             self._show_the_run_in_its_tab(key)
 
+    def _run_being_made_in(self, key: str):
+        return self._live_jobs.get(key) or self._sites.run_in(key)
+
     def _show_the_run_in_its_tab(self, key: str):
-        job = self._live_jobs.get(key)
+        job = self._run_being_made_in(key)
         if job is None:
             return
         tabs = self.generate_pane
@@ -2145,10 +2148,10 @@ class GalleryView(QWidget):
         self._selected_reroll_key = key
         self._selected_row = None
         self._gallery_pane.clear_thumbnail_selection()
-        self._gallery_pane.select_run(self._live_jobs[key].prompt_id)
+        self._gallery_pane.select_run(self._run_being_made_in(key).prompt_id)
 
     def _wait_note(self, key: str) -> WaitNote | None:
-        job = self._live_jobs.get(key)
+        job = self._run_being_made_in(key)
         if job is None:
             return None
         text = queue_wait_text(job.foreign_ahead, self._jobs.starts_at(job.prompt_id))

@@ -19,7 +19,8 @@ from origenerator.hashed_videos import HashedVideos
 from origenerator.item_params import first_video, keep_params, non_ai_videos_in
 from origenerator.output_files import library_paths_in
 
-LOOKED_IN_KEY = "full_videos_looked_in"
+LOOKED_IN_KEY = "full_videos_compared"
+LOOKED_IN_EVEN_WHEN_NOTHING_DECODED_KEY = "full_videos_looked_in"
 _CUT_RECORD = "clip"
 _PERFORMER = "performer"
 
@@ -105,7 +106,9 @@ def _best_full_video_of_each_cut(db, fulls, cuts, performers, videos: HashedVide
             break
         aligned = cut_from(full_hashes, cut_hashes, fps=videos.fps)
         for row in looking:
-            keep_params(db, row, {LOOKED_IN_KEY: [*params_of(row).get(LOOKED_IN_KEY, []), full.item]})
+            if len(full_hashes) and len(cut_hashes[first_video(row)]):
+                keep_params(db, row, {LOOKED_IN_KEY: [*params_of(row).get(LOOKED_IN_KEY, []), full.item],
+                                      LOOKED_IN_EVEN_WHEN_NOTHING_DECODED_KEY: None})
         for video, alignment in aligned.items():
             cut = candidates[video]
             held = found.get(cut)
@@ -119,4 +122,5 @@ def link_to_full_video(db, row: dict, full: str | None, offset: float | None) ->
     if relinked:
         db.set_cut_from(row["prompt_id"], full)
         row[CUT_FROM] = full
-    return keep_params(db, row, {SECONDS_INTO_FULL_VIDEO_KEY: offset, LOOKED_IN_KEY: None}) or relinked
+    return keep_params(db, row, {SECONDS_INTO_FULL_VIDEO_KEY: offset, LOOKED_IN_KEY: None,
+                                 LOOKED_IN_EVEN_WHEN_NOTHING_DECODED_KEY: None}) or relinked

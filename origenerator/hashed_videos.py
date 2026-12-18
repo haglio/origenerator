@@ -33,7 +33,8 @@ class HashedVideos:
             frames = self.sampler(video, self.fps, len(hashes) / self.fps, PIECE_SECONDS)
             hashes = np.concatenate([hashes, frame_hashes(frames)])
             whole = len(frames) < frames_a_piece
-            self._keep(video, hashes, whole)
+            if len(hashes):
+                self._keep(video, hashes, whole)
         return hashes
 
     def forget_the_videos_gone(self) -> None:

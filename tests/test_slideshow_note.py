@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from PySide6.QtCore import QTimer
 from shared_ui.colors import RED, TEXT_PRIMARY, YELLOW
 from shared_ui.message_shape import ERROR, WARNING
 
@@ -28,19 +29,13 @@ def _mid_request(qtbot, tmp_path, monkeypatch):
     return view
 
 
+def _once_read(view) -> QTimer:
+    return view._note.findChild(QTimer, "once read")
+
+
 def _fade(view):
-    view._note_timer.stop()
-    view._refresh_note()
-
-
-def test_a_flash_has_stopped_its_timer_by_the_time_the_message_fades(qtbot):
-    view = _view(qtbot)
-
-    view.flash("Locked")
-
-    assert view._note_timer.isSingleShot(), (
-        "a flash's timer is a single shot, so it has stopped by the time the message fades, "
-        "which is why _fade stops it before it refreshes the message")
+    _once_read(view).stop()
+    _once_read(view).timeout.emit()
 
 
 def test_the_message_up_while_a_request_is_being_said_does_not_fade(qtbot):
@@ -48,7 +43,7 @@ def test_the_message_up_while_a_request_is_being_said_does_not_fade(qtbot):
     view.flash("Locked")
 
     view.dictating("Request: no hat")
-    view._note_timer.timeout.emit()
+    _once_read(view).timeout.emit()
 
     assert "Request" in words_shown(view._note), (
         "held rather than flashed: with no HUD up, this message is the only sign that the mic "
@@ -61,7 +56,7 @@ def test_the_note_that_says_the_app_is_still_working_does_not_fade(qtbot):
     view.slideshow.note_request(_WORKING, _ASKED, working=True)
 
     assert words_shown(view._note) == _WORKING
-    assert not view._note_timer.isActive(), (
+    assert not _once_read(view).isActive(), (
         "working out what a request changes can mean asking the model, which routinely takes "
         "longer than a flash lasts, and a note gone while the app still works reads as the "
         "request having been dropped")

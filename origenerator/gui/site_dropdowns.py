@@ -17,7 +17,7 @@ from origenerator.sites import (
     geometry_of,
     size_of,
 )
-from origenerator.workflows.model_files import NO_LORA
+from origenerator.workflows.model_files import NO_LORA, shown_with_what_is_held
 
 MODEL, STYLE, QUALITY, CREATIVITY = "model", "style", "quality", "creativity"
 NO_SITE_ACTION = ""
@@ -38,7 +38,7 @@ def _offer(dropdown: QComboBox, shown_and_kept: list[tuple[str, str]], chosen: i
 
 def _offer_holding(dropdown: QComboBox, allowed: tuple[str, ...], held: str, *,
                    kept_as: Callable[[str], str] = str, shown_as: Callable[[str], str] = str) -> None:
-    offered = [*allowed, *([] if held in allowed else [held])]
+    offered = shown_with_what_is_held(allowed, held)
     _offer(dropdown, [(shown_as(each), kept_as(each)) for each in offered], offered.index(held))
 
 

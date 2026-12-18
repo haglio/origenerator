@@ -16,7 +16,7 @@ from funestra.satellite_hud import parse_hud
 from funestra.session_quit import SESSION_QUIT
 from funestra.volume import VolumeHud
 from PIL import Image
-from PySide6.QtCore import QCoreApplication, QRect, Qt
+from PySide6.QtCore import QCoreApplication, QRect, Qt, QTimer
 from PySide6.QtGui import QKeyEvent
 from shared_ui.colors import GREEN, RED, TEXT_PRIMARY, YELLOW
 from shared_ui.icons import icon_then_text
@@ -341,9 +341,13 @@ _ARROW_KEYS_OR_WASD = pytest.mark.parametrize("arrows", [
 ], ids=["arrow keys", "WASD"])
 
 
+def _once_read(view) -> QTimer:
+    return view._note.findChild(QTimer, "once read")
+
+
 def _fade(view):
-    view._note_timer.stop()
-    view._refresh_note()
+    _once_read(view).stop()
+    _once_read(view).timeout.emit()
 
 
 def test_opens_on_the_first_item(qtbot):
@@ -3027,11 +3031,11 @@ def test_a_requests_line_stays_up_long_enough_to_be_read(qtbot):
     view = _view(qtbot)
 
     view.request_message("Request submitted")
-    assert view._note_timer.interval() == 3000
+    assert _once_read(view).interval() == 3000
 
     view.request_message("Moved her to a tropical beach at golden hour, the way your beach "
                       "prompts usually have it, and kept the pose and the lighting as they were.")
-    assert view._note_timer.interval() > 3000
+    assert _once_read(view).interval() > 3000
 
 
 @pytest.mark.parametrize("said", ["Locked", "Including no other items, so this one stays up a "
@@ -3041,7 +3045,7 @@ def test_every_message_stays_up_as_long_as_its_words_take_to_read(qtbot, said):
 
     view.flash(said)
 
-    assert view._note_timer.interval() == time_to_read_ms(said), (
+    assert _once_read(view).interval() == time_to_read_ms(said), (
         "a press's message, a spoken command's and a request's all stay up for the reading "
         "time of their words, the same rule a Fun Time session's messages follow")
 

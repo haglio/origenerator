@@ -31,10 +31,10 @@ from funestra.said_to_either_app import KINO, SAVE_FLICK
 from funestra.session_quit import SESSION_QUIT
 from funestra.status import parse_status
 from funestra.volume import SOUND_CHANGES, VolumeHud, changed_by, sound_message
-from PySide6.QtCore import QObject, QRect, Qt, QTimer, Signal
+from PySide6.QtCore import QObject, QRect, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QWidget
-from shared_ui.message_shape import HEARD_MARK, INFO, time_to_read_ms
+from shared_ui.message_shape import HEARD_MARK, INFO
 from shared_ui.message_window import MessageWindow
 
 from origenerator.fun_time_mode import Rect
@@ -172,9 +172,6 @@ class OnItsOwnFunestra(QObject):
         program.channel.send(set_volume(opens_at.volume, muted=opens_at.muted))
         self._note = message if message is not None else MessageWindow()
         self._request_notes = RequestNotes()
-        self._note_timer = QTimer(self)
-        self._note_timer.setSingleShot(True)
-        self._note_timer.timeout.connect(self._refresh_note)
         self._stroke_saved.connect(self._say_the_stroke_saved)
         self._asks = asks
         if asks is not None:
@@ -422,14 +419,12 @@ class OnItsOwnFunestra(QObject):
             self._actions.relief()
 
     def flash(self, text: str, *, kind: str = INFO, mark: str = "") -> None:
-        self._say(text, kind=kind, mark=mark)
-        self._note_timer.start(time_to_read_ms(text))
+        if self._over is not None:
+            self._note.flash_over(self._over, text, kind=kind, mark=mark)
 
     def dictating(self, note: str) -> None:
-        if note:
-            self._note_timer.stop()
         self._request_notes.dictating(note)
-        self._refresh_note()
+        self._show_what_stays()
 
     def request_message(self, message: str, request=None, *, working: bool = False,
                      kind: str = INFO) -> None:
@@ -437,21 +432,19 @@ class OnItsOwnFunestra(QObject):
             return
         if working:
             self._request_notes.working(message, request)
-            self._note_timer.stop()
-            self._refresh_note()
+            self._show_what_stays()
             return
         self._request_notes.answered(request)
+        self._show_what_stays()
         self.flash(message, kind=kind, mark=HEARD_MARK)
 
-    def _say(self, text: str, *, kind: str, mark: str) -> None:
-        if self._over is not None:
-            self._note.say_over(self._over, text, kind=kind, mark=mark)
-
-    def _refresh_note(self) -> None:
-        if self._request_notes.staying:
-            self._say(self._request_notes.staying, kind=INFO, mark=HEARD_MARK)
-        else:
-            self._note.hide()
+    def _show_what_stays(self) -> None:
+        staying = self._request_notes.staying
+        if self._over is None:
+            if not staying:
+                self._note.hide()
+            return
+        self._note.stay_over(self._over, staying, kind=INFO, mark=HEARD_MARK)
 
     def take_key(self, event) -> bool:
         answered = self._key(event.key(), **modifiers_held(event))
@@ -571,7 +564,6 @@ class OnItsOwnFunestra(QObject):
         if not self._up:
             return
         self._up = False
-        self._note_timer.stop()
         self._note.shutdown()
         self.over_the_funestra.deleteLater()
         if self._tuner is not None:

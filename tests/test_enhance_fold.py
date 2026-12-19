@@ -683,12 +683,14 @@ def test_a_video_enhancement_folds_into_its_video_as_its_enhanced_copy(tmp_path)
         prompt_id="run", workflow_name=gallery.VIDEO_ENHANCE_WORKFLOW, workflow_version="v002",
         params_json="{}", workflow_json="{}", provenance='{"method": "made it"}'))
     db.set_enhance_target("run", "v1")
+    db.record_item_numbers({"v1": ("ABCD1234", 7)})
     copy = str(tmp_path / "items/enhanced/videos/v_topaz.mp4")
     db.update_generation("run", status="completed", completed_at="2026-12-18T10:00:00+00:00",
                          output_files=json.dumps([{"filename": "v_topaz.mp4",
                                                    "library_path": copy}]))
 
     assert fold_enhancement(db, db.get_generation("run")) == "v1"
+    assert db.list_item_numbers()["v1"] == ("ABCD1234", 7), "the video keeps its name"
 
     video = db.get_generation("v1")
     assert (video["evolver_upscale"], video["evolver_upscaled_at"], video["upscale_provenance"]) == (

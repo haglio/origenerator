@@ -57,13 +57,14 @@ from tests.places_support import places_in
 
 
 def _filed(library, geometry: str, source: str, name: str) -> Path:
-    return file_an_item(library, "enhanced", name, shape=geometry, category="external_site",
+    return file_an_item(library, "originals", name, shape=geometry, category="external_site",
                         subcategory=source)
 
 
-def test_the_videos_found_are_the_sites_enhanced_videos_this_app_did_not_make(tmp_path):
+def test_the_videos_found_are_the_sites_videos_as_they_arrived_that_this_app_did_not_make(tmp_path):
     found = _filed(tmp_path, "portrait", "a-site", "clip1_topaz.mp4")
-    file_an_item(tmp_path, "enhanced", "made-here_topaz.mp4")
+    file_an_item(tmp_path, "originals", "made-here_topaz.mp4")
+    file_an_item(tmp_path, "enhanced", "clip9_topaz.mp4", category="external_site", subcategory="a-site")
     _filed(tmp_path, "portrait", "a-site", "half.partial.mp4")
     _filed(tmp_path, "portrait", "a-site", "clip1_topaz [Conflicted].mp4")
     _filed(tmp_path, "portrait", "a-site", "notes.txt")
@@ -278,7 +279,7 @@ def test_a_sites_enhanced_video_is_brought_in_by_itself_and_a_video_made_here_is
     brought = bring_in_one(db, one, places=places, grab=_still)
 
     assert brought is True
-    assert bring_in_one(db, file_an_item(places.library, "enhanced", "c3_topaz.mp4"), places=places, grab=_still) is False
+    assert bring_in_one(db, file_an_item(places.library, "originals", "c3_topaz.mp4"), places=places, grab=_still) is False
     assert [json.loads(row["output_files"])[0]["library_path"] for row in _videos(db)] == [str(one)]
 
 
@@ -996,11 +997,19 @@ def test_a_scan_dates_the_videos_it_holds_from_their_folders_listing(tmp_path, m
     assert dated == []
 
 
-def test_a_scan_brings_in_each_sites_enhanced_videos_and_no_others(tmp_path):
+def test_a_sites_video_already_an_item_by_its_enhanced_copy_is_not_brought_in_again(tmp_path):
+    _filed(tmp_path, "portrait", "a-site", "scene one.mp4")
+    copy = file_an_item(tmp_path, "enhanced", "scene one_topaz.mp4", category="external_site",
+                        subcategory="a-site")
+
+    assert outside_videos(_places(tmp_path).filed_by_site(), rows=[], held={str(copy)}) == []
+
+
+def test_a_scan_brings_in_each_sites_videos_as_they_arrived_and_no_others(tmp_path):
     db, places = Database(tmp_path / "test.db"), _places(tmp_path)
     _filed(tmp_path, "portrait", "a-site", "c1_topaz.mp4")
-    file_an_item(tmp_path, "enhanced", "c2_topaz.mp4")
-    file_an_item(tmp_path, "originals", "c3.mp4", category="external_site", subcategory="a-site")
+    file_an_item(tmp_path, "originals", "c2_topaz.mp4")
+    file_an_item(tmp_path, "enhanced", "c3.mp4", category="external_site", subcategory="a-site")
 
     assert (scan(db, places, grab=_still), scan(db, places, grab=_still)) == (1, 0)
     [video] = _videos(db)

@@ -8,12 +8,14 @@ from pathlib import Path
 
 from app_support import library_layout, topaz, topaz_encode, video_probe
 from app_support.topaz_encode import Outcome
-from app_support.video_names import UPSCALE_SUFFIX, partial_path
+from app_support.video_names import partial_path
 
 from origenerator import config, graphics_card, video_audio
 from origenerator.gallery.output import output_file_path
+from origenerator.library_homes import enhanced_copy_of
 from origenerator.workflows import workflow_named
 from origenerator.workflows.frame_rate import NATIVE_FPS
+from origenerator.workflows.outside import VideoKind, outside_parts
 
 TOPAZ_FAILED = "Topaz could not enhance it. What it said last:"
 GRAPHICS_CARD_STAYED_BUSY = "The graphics card stayed busy, so it was not enhanced: "
@@ -50,15 +52,13 @@ class Enhanced:
     stopped: bool = False
 
 
-def enhanced_copy_of(video: Path) -> Path | None:
-    filed = library_layout.filed_again(video, stage=library_layout.ENHANCED)
-    return None if filed is None else filed.with_name(f"{video.stem}{UPSCALE_SUFFIX}.mp4")
-
-
 def settings_for(video: Path, workflow_name: str, video_fps: Fraction | None) -> topaz.Settings:
+    filed = library_layout.place_filed_at(video)
     workflow = workflow_named(workflow_name)
     generated = Fraction(workflow.native_fps if workflow is not None else NATIVE_FPS)
-    return topaz.settings_for(library_layout.place_filed_at(video).geometry, topaz.ORIGENERATOR,
+    site = outside_parts(workflow_name)
+    return topaz.settings_for(filed.geometry, filed.category,
+                              made_from_words_alone=site is not None and site[2] == VideoKind.TEXT_TO_VIDEO,
                               video_fps=video_fps, generated_fps=generated.limit_denominator())
 
 

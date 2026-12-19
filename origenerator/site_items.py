@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import io
-import json
 import uuid
 from datetime import UTC, datetime
 
@@ -14,6 +13,7 @@ from origenerator.gallery.output import input_image_reference, output_file_path
 from origenerator.gallery.signatures import parse_params
 from origenerator.gallery.source_image import source_image_id_for
 from origenerator.generation_state import GenerationSource, GenerationStatus
+from origenerator.item_params import keep_params
 from origenerator.library_filing import file_into_library
 from origenerator.media import MediaType
 from origenerator.output_places import OutputFolders
@@ -82,8 +82,7 @@ def settings_of_its_start_image(db, site: str, video_params: dict) -> dict | Non
 def start_from(db, video_id: str, image_id: str) -> None:
     video, image = db.get_generation(video_id), db.get_generation(image_id)
     if video is not None and image is not None:
-        db.set_params_json(video_id, json.dumps({
-            **parse_params(video.get("params_json")), "input_image": input_image_reference(image)}))
+        keep_params(db, video, {"input_image": input_image_reference(image)})
 
 
 def give_up(db, prompt_id: str, why: str) -> None:

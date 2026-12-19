@@ -46,7 +46,6 @@ import origenerator.workflows.model_dropdowns as model_dropdowns_module
 from origenerator import (
     config,
     gallery,
-    library_views,
     look_training,
     one_look,
     prompt_edit,
@@ -2059,19 +2058,16 @@ def test_an_unenhanced_image_still_shows_its_original_and_the_add_tile(saved_pan
     assert tab._enhancements._host.findChildren(_AddRow)
 
 
-_WELL_BEFORE_ITS_UPSCALE = (1_000_000, 1_000_000)
-
-
 def _evolver_upscaled_video(db, monkeypatch, tmp_path, prompt_id="vid1"):
     output = tmp_path / "out"
     video = output / "video" / f"{prompt_id}.mp4"
     video.parent.mkdir(parents=True)
     video.write_bytes(b"video")
-    os.utime(video, _WELL_BEFORE_ITS_UPSCALE)
     upscale = file_an_item(tmp_path, "enhanced", f"{prompt_id}_topaz.mp4")
     monkeypatch.setattr(generate_tab_module, "OUTPUT_PLACES", places_in(output))
-    monkeypatch.setattr(library_views, "LIBRARY_ROOT", tmp_path)
-    return _video_row(db, prompt_id), upscale
+    _video_row(db, prompt_id)
+    db.set_enhanced_copy(prompt_id, str(upscale), None)
+    return db.get_generation(prompt_id), upscale
 
 
 def test_a_video_evolver_upscaled_lists_the_upscale_over_the_video(saved_panel, monkeypatch,

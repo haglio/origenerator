@@ -14,13 +14,10 @@ def looping_row(prompt_id: str, *, workflow: str = LOOPING, geometry: str = "por
 class FlicksLibrary:
     def __init__(self, rows: list[dict], *, folder: Path = Path("C:/made/up"),
                  enhanced: frozenset[str] = frozenset()) -> None:
-        self.recent_rows = rows
+        self.recent_rows = [{**row, "evolver_upscale": f"{row['prompt_id']}_topaz.mp4"}
+                            if row["prompt_id"] in enhanced else row for row in rows]
         self.folder = folder
-        self._enhanced = enhanced
         self.slides_asked = 0
-
-    def is_enhanced(self, row: dict) -> bool:
-        return row["prompt_id"] in self._enhanced
 
     def file_of(self, prompt_id: str) -> Path:
         return self.folder / f"{prompt_id}.mp4"

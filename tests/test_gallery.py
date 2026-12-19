@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
@@ -24,6 +25,7 @@ from origenerator.gallery import (
     config_folder_name,
     counted,
     enhance_params_for,
+    enhanced_copy_of_row,
     enhanced_generations,
     favorite_folders,
     favorite_generations,
@@ -532,22 +534,31 @@ def test_is_enhanced_row_reads_the_flag_the_workflow_and_the_legacy_era():
                                 params_json=json.dumps({"enhance_denoise": 0.15}))) is False
 
 
-def test_a_video_is_never_enhanced_whatever_its_record_carries():
+def test_a_video_is_enhanced_only_by_an_enhanced_copy_whatever_else_its_record_carries():
     video = _row(workflow_name="wan22_i2v",
                  output_files=json.dumps([{"filename": "wan22_i2v_v1.mp4"}]),
                  original_files=json.dumps([{"filename": "sdxl_t2i_old.png"}]),
                  enhance_history=json.dumps([{"filename": "wan22_i2v_v1.mp4"}]))
 
     assert is_enhanced_row(video) is False
+    assert is_enhanced_row({**video, "evolver_upscale": "wan22_i2v_v1_topaz.mp4"}) is True
 
 
-def test_a_sites_video_filed_among_the_enhanced_offers_no_enhancing(tmp_path):
+def test_a_videos_enhanced_copy_is_the_one_its_record_names():
+    video = _row(workflow_name="wan22_i2v", output_files=json.dumps([{"filename": "clip.mp4"}]))
+
+    assert enhanced_copy_of_row(video) is None
+    assert enhanced_copy_of_row({**video, "evolver_upscale": "clip_topaz.mp4"}) == Path(
+        "clip_topaz.mp4")
+
+
+def test_a_sites_video_filed_among_the_enhanced_is_enhanced_and_offers_no_enhancing(tmp_path):
     copy = item_place(tmp_path, "enhanced", "scene one_topaz.mp4",
                       category=library_layout.EXTERNAL_SITE, subcategory="example_site")
     video = _row(workflow_name="outside video: example_site", source="outside",
                  output_files=json.dumps([{"filename": copy.name, "path": str(copy)}]))
 
-    assert is_enhanceable_row(video) is False
+    assert (is_enhanced_row(video), is_enhanceable_row(video)) == (True, False)
 
 
 def test_rows_awaiting_enhancement_targets_only_plain_uncovered_images():

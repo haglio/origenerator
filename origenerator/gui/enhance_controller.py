@@ -364,12 +364,10 @@ class EnhanceController:
     def _enhance_one(self, prompt_id: str | None,
                      settings: gallery.EnhanceSettings) -> tuple[str | None, str, str]:
         row = self._db.get_generation(prompt_id) if prompt_id else None
-        if row is not None and gallery.has_an_enhanced_copy(row):
+        if row is not None and gallery.is_enhanced_row(row):
             return None, "this one is enhanced already", WARNING
         if row is None or not gallery.is_enhanceable_row(row):
             return None, "only a finished item a model made can be enhanced", WARNING
-        if gallery.is_enhanced_row(row):
-            return None, "this one is enhanced already", WARNING
         params = gallery.enhance_params_for(row, settings)
         if params is None:
             return None, "this one has no file to enhance", WARNING

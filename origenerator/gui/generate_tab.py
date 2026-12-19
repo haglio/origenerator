@@ -1764,7 +1764,7 @@ class GenerateTab(DropZones):
         self._refresh_versions()
 
     def _show_what_is_known_of(self, row: dict, image_rows: list[dict]) -> None:
-        self._metadata_section.show_row(row, self._upscale_of(row),
+        self._metadata_section.show_row(row, self._enhanced_copy_of(row),
                                         self._names.of(row.get("prompt_id")))
         start = start_images_among(image_rows)(row)
         self._action.show_row(row, self._db.get_generation(start["prompt_id"]) if start else None)
@@ -1859,7 +1859,7 @@ class GenerateTab(DropZones):
             self._enhancements.show_versions([])
             return
         if media_type_of_row(row) != MediaType.IMAGE:
-            self._listed_versions = displayed_versions(row, self._upscale_of(row))
+            self._listed_versions = displayed_versions(row, self._enhanced_copy_of(row))
             self._enhancements.show_versions(
                 [(version, row.get("thumbnail_path")) for version in self._listed_versions],
                 dating=Dating.of(row),
@@ -1874,13 +1874,8 @@ class GenerateTab(DropZones):
             Dating.of(row),
         )
 
-    def _upscale_of(self, row: dict) -> Path | None:
-        if media_type_of_row(row) != MediaType.VIDEO:
-            return None
-        preview = resolve_preview(row, OUTPUT_PLACES)
-        if preview is None:
-            return None
-        return self._library.now().upscales.upscale_of(preview[0])
+    def _enhanced_copy_of(self, row: dict) -> Path | None:
+        return self._library.now().enhanced_copy_of(row)
 
     def _add_row_for(self, row: dict) -> EnhanceOffer:
         params = enhance_params_for(row, self._enhance_settings)

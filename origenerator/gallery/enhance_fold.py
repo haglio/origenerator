@@ -86,7 +86,7 @@ def _fold_a_video_enhancement(db, run: dict) -> str | None:
     if not video_id or not copies or db.get_generation(video_id) is None:
         return None
     (copy,) = copies
-    db.set_evolver_upscale(video_id, copy, run.get("completed_at"))
+    db.set_enhanced_copy(video_id, copy, run.get("completed_at"))
     db.set_library_record(video_id, upscale_provenance=run.get("provenance"))
     db.delete_generation(run["prompt_id"])
     return video_id

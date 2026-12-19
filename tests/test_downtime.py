@@ -17,7 +17,7 @@ from origenerator.gui.job_queue import JobQueue
 from origenerator.workflows import WORKFLOW_REGISTRY, detail_parts
 from tests.comfyui_folders import SUITE_FOLDERS
 from tests.places_support import places_in
-from tests.test_flick_finales import a_flick, is_enhanced
+from tests.test_flick_finales import a_flick, with_the_flicks_enhanced
 from tests.unsent_jobs import leave_every_job_unsent
 
 
@@ -152,10 +152,10 @@ def test_the_work_left_queues_a_video_for_each_enhanced_flick_only_while_those_a
     db = Database(tmp_path / "t.db")
     jobs = JobQueue(db, ComfyUIClient(folders=SUITE_FOLDERS))
     a_flick(db)
-    monkeypatch.setattr(flick_finales, "LibrarySnapshot", lambda rows: types.SimpleNamespace(is_enhanced=is_enhanced))
+    rows = with_the_flicks_enhanced(db.list_generations())
 
     for finales_on, queued in ((False, 0), (True, 1)):
-        assert downtime.queue_the_work_left(jobs, db, db.list_generations(), experiments_on=False,
+        assert downtime.queue_the_work_left(jobs, db, rows, experiments_on=False,
                                             finales_on=finales_on, policy=_Proposing([])) == queued
 
 

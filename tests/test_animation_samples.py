@@ -48,7 +48,8 @@ def _video(prompt_id, *, made_from, action="alpha", workflow="wan22_i2v",
 def samples():
     def build(rows, enhanced=()):
         return animation_samples.samples_by_path(
-            rows, content=_PATHS, is_enhanced=lambda row: row["prompt_id"] in enhanced)
+            [{**row, "evolver_upscale": f"{row['prompt_id']}_topaz.mp4"}
+             if row["prompt_id"] in enhanced else row for row in rows], content=_PATHS)
 
     return build
 

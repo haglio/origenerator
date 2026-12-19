@@ -18,7 +18,6 @@ from PySide6.QtWidgets import QApplication
 
 from origenerator import (
     gallery,
-    library_views,
 )
 from origenerator.fun_time_mode import Rect
 from origenerator.gallery import sort_order
@@ -701,12 +700,9 @@ def test_an_item_another_process_files_plays_next_on_a_slideshow_in_latest(qtbot
     slideshow.close()
 
 
-def test_an_item_evolver_upscales_plays_next_as_its_upscale_on_a_slideshow_in_latest(
+def test_an_item_enhanced_while_a_slideshow_plays_plays_next_as_its_enhanced_copy_in_latest(
         qtbot, monkeypatch):
     keep_rows_on_disk(monkeypatch)
-    filed = {}
-    monkeypatch.setattr(library_views.EvolverUpscales, "scan", lambda *args: SimpleNamespace(
-        upscale_of=lambda video: filed.get(str(video))))
     db = database_of([_image("i1", "a cat", 50, 1), _image("i2", "a dog", 50, 2),
                  _image("i3", "a bird", 50, 3)])
     view = GalleryView(db)
@@ -717,13 +713,14 @@ def test_an_item_evolver_upscales_plays_next_as_its_upscale_on_a_slideshow_in_la
     slideshow = view.slideshows.showing
     playlist = slideshow._set.playlist
     last = playlist.order_ids()[-1]
-    filed[str(kept_file(f"sdxl_t2i_{last}.png"))] = f"{last}_topaz.mp4"
-    db.set_evolver_upscale(last, f"{last}_topaz.mp4", None)
+    copy = kept_file(f"{last}_topaz.mp4")
+    copy.write_bytes(b"enhanced")
+    db.set_enhanced_copy(last, str(copy), None)
 
     view._poll()
 
     following = playlist.in_play_order()[playlist.index + 1]
-    assert (following.prompt_id, str(following.path)) == (last, f"{last}_topaz.mp4")
+    assert (following.prompt_id, following.path) == (last, copy)
     slideshow.close()
 
 

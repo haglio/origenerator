@@ -128,7 +128,7 @@ def enhanced_version_of(image_ref: str | None, image: dict) -> str | None:
 
 def is_enhanced_row(row: dict) -> bool:
     if media_type_of_row(row) != MediaType.IMAGE:
-        return False
+        return _has_an_enhanced_copy(row)
     if original_files_of(row):
         return True
     if parse_file_list(row.get("enhance_history")):
@@ -198,11 +198,16 @@ def is_enhanceable_row(row: dict) -> bool:
         return False
     if media_type_of_row(row) == MediaType.IMAGE:
         return True
-    return not made_by_no_model(row) and not has_an_enhanced_copy(row)
+    return not made_by_no_model(row) and not is_enhanced_row(row)
 
 
-def has_an_enhanced_copy(row: dict) -> bool:
-    return bool(row.get("evolver_upscale")) or any(
+def enhanced_copy_of_row(row: dict) -> Path | None:
+    recorded = row.get("evolver_upscale")
+    return Path(recorded) if recorded else None
+
+
+def _has_an_enhanced_copy(row: dict) -> bool:
+    return enhanced_copy_of_row(row) is not None or any(
         (filed := library_layout.place_filed_at(_where_kept(file))) is not None
         and filed.stage == library_layout.ENHANCED
         for file in row_output_files(row))

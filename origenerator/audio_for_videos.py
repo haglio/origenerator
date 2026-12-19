@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Callable
-
 from app_support.gallery_rows import source_of
 
 from origenerator import gallery
@@ -48,14 +46,13 @@ def left_out_for_having_no_prompt(rows: list[dict]) -> list[dict]:
             and not _has_a_prompt(row)]
 
 
-def _turn(is_enhanced: Callable[[dict], bool]) -> Callable[[dict], tuple[bool, bool, bool]]:
-    return lambda row: (row.get(COLUMN) == FAILED_ONCE, not is_enhanced(row),
-                        not row.get("favorite"))
+def _turn(row: dict) -> tuple[bool, bool, bool]:
+    return row.get(COLUMN) == FAILED_ONCE, not gallery.is_enhanced_row(row), not row.get("favorite")
 
 
 def after_a_failure(row: dict) -> str:
     return FAILED if row.get(COLUMN) == FAILED_ONCE else FAILED_ONCE
 
 
-def owed(rows: list[dict], is_enhanced: Callable[[dict], bool]) -> list[dict]:
-    return sorted((row for row in rows if is_owed(row)), key=_turn(is_enhanced))
+def owed(rows: list[dict]) -> list[dict]:
+    return sorted((row for row in rows if is_owed(row)), key=_turn)

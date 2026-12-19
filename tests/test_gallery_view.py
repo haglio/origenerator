@@ -867,7 +867,7 @@ def test_a_tick_hands_the_slideshows_an_item_evolver_just_upscaled(qtbot, monkey
     arrived = []
     monkeypatch.setattr(view.slideshows, "note_arrived",
                         lambda rows: arrived.append([row["prompt_id"] for row in rows]))
-    view._db.set_evolver_upscale("i1", "video_one_topaz.mp4", None)
+    view._db.set_enhanced_copy("i1", "video_one_topaz.mp4", None)
 
     view._poll()
 

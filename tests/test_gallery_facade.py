@@ -32,7 +32,7 @@ PUBLISHED = {
     "folder_chain", "folder_id", "folder_key_at_level", "folder_key_for", "folder_level", "folder_signature",
     "forget_fixes_of_enhancements_gone", "full_settings",
     "finish_fix_switches_cut_short", "seed_written_in",
-    "generation_seed", "group_level", "has_an_enhanced_copy", "holds", "image_lent_by", "input_image_reference",
+    "generation_seed", "group_level", "enhanced_copy_of_row", "holds", "image_lent_by", "input_image_reference",
     "is_a_flick", "is_enhance_product_row", "is_enhanceable_row", "item_type_of",
     "is_enhanced_row", "is_image_conditioned", "is_in_progress", "item_type_labels",
     "job_kind_label", "job_kind_said", "landing_for", "made_by_a_job",

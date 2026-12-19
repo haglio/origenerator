@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 from origenerator import gallery, library_views
@@ -338,13 +337,7 @@ def test_a_custom_collection_of_a_geometry_gathers_the_folders_and_items_its_rec
     assert library.custom_collections("portrait") == []
 
 
-def _no_upscales(monkeypatch):
-    monkeypatch.setattr(library_views.EvolverUpscales, "scan",
-                        lambda *args: library_views.EvolverUpscales({}))
-
-
-def test_a_reading_resolves_each_slides_file_once_however_many_sets_ask_for_it(monkeypatch):
-    _no_upscales(monkeypatch)
+def test_a_reading_resolves_each_slides_file_once_however_many_sets_ask_for_it():
     rows = [on_disk(_listed("pic-1")), on_disk(_listed("pic-2"))]
     library = LibrarySnapshot(rows)
 
@@ -357,8 +350,7 @@ def test_a_reading_resolves_each_slides_file_once_however_many_sets_ask_for_it(m
     assert again == [first[1]], "looked up again, the file taken away since would leave no slide"
 
 
-def test_a_row_whose_files_changed_is_resolved_again_within_the_same_reading(monkeypatch):
-    _no_upscales(monkeypatch)
+def test_a_row_whose_files_changed_is_resolved_again_within_the_same_reading():
     row = on_disk(_listed("pic-1"))
     library = LibrarySnapshot([row])
     library.slides_of([row])
@@ -366,26 +358,6 @@ def test_a_row_whose_files_changed_is_resolved_again_within_the_same_reading(mon
     changed = on_disk({**row, "output_files": json.dumps([{"filename": "pic-1_v2.png"}])})
 
     assert library.slides_of([changed]) == [(kept_file("pic-1_v2.png"), "image", "pic-1", None)]
-
-
-def _a_video(prompt_id):
-    return on_disk({**_listed(prompt_id),
-                    "output_files": json.dumps([{"filename": f"{prompt_id}.mp4"}])})
-
-
-def test_a_reading_scans_evolvers_upscales_once(monkeypatch):
-    scanned = []
-    monkeypatch.setattr(library_views.EvolverUpscales, "scan",
-                        lambda *args: scanned.append(args) or library_views.EvolverUpscales({}))
-    library = LibrarySnapshot([_a_video("pic-1"), _a_video("pic-2")])
-
-    library.slides_of(library.rows)
-    library.versions_of(library.rows)
-    library.slides_of(library.rows)
-
-    assert len(scanned) == 1, (
-        "listed afresh at every look, Evolver's folder of upscales was read three to eight "
-        "times over before a double-clicked slideshow could open")
 
 
 def _a_sites_video(library, stage: str, name: str) -> tuple[dict, Path]:
@@ -462,21 +434,18 @@ def test_a_reading_after_another_indexes_only_the_changed_rows_start_frames(monk
     assert asked == ["pic-2"]
 
 
-def _video_upscaled_by_evolver(tmp_path, monkeypatch, prompt_id: str) -> dict:
+def _video_with_its_enhanced_copy(tmp_path, prompt_id: str) -> dict:
     video = tmp_path / "videos" / f"{prompt_id}.mp4"
-    upscale = item_place(tmp_path, "enhanced", f"{prompt_id}_topaz.mp4")
-    for made in (video, upscale):
+    copy = item_place(tmp_path, "enhanced", f"{prompt_id}_topaz.mp4")
+    for made in (video, copy):
         made.parent.mkdir(parents=True, exist_ok=True)
         made.write_bytes(b"video")
-    os.utime(video, (1_000, 1_000))
-    monkeypatch.setattr(library_views.EvolverUpscales, "scan",
-                        lambda *args: library_views.EvolverUpscales({prompt_id: upscale}))
-    return {**_listed(prompt_id), "workflow_name": "wan22_i2v",
+    return {**_listed(prompt_id), "workflow_name": "wan22_i2v", "evolver_upscale": str(copy),
             "output_files": json.dumps([{"filename": video.name, "path": str(video)}])}
 
 
-def test_a_video_that_plays_as_its_evolver_upscale_counts_as_enhanced(tmp_path, monkeypatch):
-    upscaled = _video_upscaled_by_evolver(tmp_path, monkeypatch, "vid-1")
+def test_a_video_with_an_enhanced_copy_counts_as_enhanced_and_one_without_does_not(tmp_path):
+    upscaled = _video_with_its_enhanced_copy(tmp_path, "vid-1")
     plain_file = tmp_path / "videos" / "vid-2.mp4"
     plain_file.write_bytes(b"video")
     plain = {**_listed("vid-2"), "workflow_name": "wan22_i2v",
@@ -486,34 +455,44 @@ def test_a_video_that_plays_as_its_evolver_upscale_counts_as_enhanced(tmp_path, 
     assert [library.is_enhanced_id(name) for name in ("vid-1", "vid-2")] == [True, False]
 
 
-def test_a_video_with_an_upscale_is_enhanced_in_the_enhanced_folder_and_on_a_slideshow_alike(
-        tmp_path, monkeypatch):
-    upscaled = _video_upscaled_by_evolver(tmp_path, monkeypatch, "vid-1")
+def test_a_video_with_an_enhanced_copy_is_enhanced_in_the_enhanced_folder_and_on_a_slideshow_alike(
+        tmp_path):
+    upscaled = _video_with_its_enhanced_copy(tmp_path, "vid-1")
     library = LibrarySnapshot([upscaled])
 
-    assert library.is_enhanced(upscaled) is True
     assert library.is_enhanced_id("vid-1") is True
     assert [row["prompt_id"] for row in library.enhanced_rows] == ["vid-1"]
 
 
-def test_a_reading_after_evolver_upscaled_a_video_judges_that_video_again(
-        tmp_path, monkeypatch):
-    video = _video_upscaled_by_evolver(tmp_path, monkeypatch, "vid-1")
-    upscaled = library_views.EvolverUpscales.scan()
-    monkeypatch.setattr(library_views.EvolverUpscales, "scan",
-                        lambda *args: library_views.EvolverUpscales({}))
-    before = LibrarySnapshot([video])
+def test_a_video_plays_and_steps_through_its_enhanced_copy_and_its_original(tmp_path):
+    video = _video_with_its_enhanced_copy(tmp_path, "vid-1")
+    copy, original = Path(video["evolver_upscale"]), tmp_path / "videos" / "vid-1.mp4"
+    library = LibrarySnapshot([video])
+
+    assert [slide[0] for slide in library.slides_of([video])] == [copy]
+    assert [entry[0] for entry in library.versions_of([video])[str(copy)]] == [copy, original]
+
+
+def test_an_enhanced_copy_taken_away_is_neither_played_nor_listed(tmp_path):
+    video = _video_with_its_enhanced_copy(tmp_path, "vid-1")
+    Path(video["evolver_upscale"]).unlink()
+    library = LibrarySnapshot([video])
+
+    assert [slide[0] for slide in library.slides_of([video])] == [tmp_path / "videos" / "vid-1.mp4"]
+    assert library.versions_of([video]) == {}
+
+
+def test_a_reading_after_a_video_was_enhanced_judges_that_video_again(tmp_path):
+    video = _video_with_its_enhanced_copy(tmp_path, "vid-1")
+    before = LibrarySnapshot([{**video, "evolver_upscale": None}])
     assert before.enhanced_rows == []
 
-    monkeypatch.setattr(library_views.EvolverUpscales, "scan", lambda *args: upscaled)
     after = LibrarySnapshot([video], previous=before)
 
     assert [row["prompt_id"] for row in after.enhanced_rows] == ["vid-1"]
 
 
-def test_an_image_origenerator_enhanced_counts_as_enhanced_and_one_it_did_not_does_not(
-        monkeypatch):
-    _no_upscales(monkeypatch)
+def test_an_image_origenerator_enhanced_counts_as_enhanced_and_one_it_did_not_does_not():
     enhanced = on_disk({**_listed("pic-1"), "params_json": json.dumps({"enhance": True})})
     library = LibrarySnapshot([enhanced, on_disk(_listed("pic-2"))])
 
@@ -524,13 +503,6 @@ def test_a_sites_enhanced_video_counts_as_enhanced(tmp_path):
     row, _enhanced = _a_sites_video(tmp_path, "enhanced", "scene one_topaz.mp4")
 
     assert LibrarySnapshot([row]).is_enhanced_id("o1") is True
-
-
-def test_a_video_with_no_file_yet_is_not_enhanced(tmp_path, monkeypatch):
-    upscaled = _video_upscaled_by_evolver(tmp_path, monkeypatch, "vid-1")
-    being_made = {**upscaled, "status": "running", "output_files": None}
-
-    assert LibrarySnapshot([being_made]).is_enhanced_id("vid-1") is False
 
 
 def test_the_videos_files_are_indexed_once_for_every_file_asked_after(monkeypatch):

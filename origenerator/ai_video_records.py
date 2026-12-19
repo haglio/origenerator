@@ -40,11 +40,8 @@ def _parser() -> argparse.ArgumentParser:
     turned = flipped.add_mutually_exclusive_group(required=True)
     turned.add_argument("--on", dest="flipped", action="store_true")
     turned.add_argument("--off", dest="flipped", action="store_false")
-    upscaled = verbs.add_parser("upscaled")
-    upscaled.add_argument("--video", type=Path, required=True)
-    upscaled.add_argument("--provenance", type=Path, required=True)
     verbs.add_parser("phones_file").set_defaults(leave_the_phones_file=False)
-    for verb in (record, watched, favorite, flipped, upscaled):
+    for verb in (record, watched, favorite, flipped):
         verb.add_argument("--leave-the-phones-file", action="store_true")
     return parser
 
@@ -99,10 +96,7 @@ def _written_on_their_rows(db, args) -> list[bool]:
 
     if args.verb == "favorite":
         return [on_its_row(args.video, "set_generation_favorite", args.favorite)]
-    if args.verb == "flipped":
-        return [on_its_row(args.video, "set_library_record", genau_flipped=int(args.flipped))]
-    return [on_its_row(args.video, "set_library_record",
-                       upscale_provenance=json.dumps(read_json(args.provenance)))]
+    return [on_its_row(args.video, "set_library_record", genau_flipped=int(args.flipped))]
 
 
 def _watch_totals_written(db, rows, row_of, totals: dict) -> tuple[list[bool], int]:

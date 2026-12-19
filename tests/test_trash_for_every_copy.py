@@ -114,6 +114,7 @@ class TestAFlick:
         library = Library(tmp_path)
         library.made_here()
         flick = library.a_flick(ENHANCED)
+        library.db.set_enhanced_copy("v1", str(flick), None)
 
         library.edits.delete_rows([library.db.get_generation("v1")])
         waited = item_place(library.items, "trash", ENHANCED, item_type=library.flicks).read_bytes()
@@ -136,7 +137,8 @@ class TestDeletePermanently:
     def test_it_hands_evolver_every_enhanced_copy_waiting_in_the_trash(self, tmp_path):
         library = Library(tmp_path)
         library.made_here()
-        file_an_item(library.items, "enhanced", ENHANCED)
+        copy = file_an_item(library.items, "enhanced", ENHANCED)
+        library.db.set_enhanced_copy("v1", str(copy), None)
         library.edits.delete_rows([library.db.get_generation("v1")])
 
         library.edits.purge_deleted(["v1"])
@@ -187,6 +189,7 @@ class TestATrashThatCannotMoveTheVideo:
         library = Library(tmp_path)
         made = library.made_here()
         enhanced = file_an_item(library.items, "enhanced", ENHANCED, holding=b"enhanced")
+        library.db.set_enhanced_copy("v1", str(enhanced), None)
 
         with enhanced.open("rb"), testing.no_wait_for_a_held_file(), pytest.raises(PermissionError):
             library.edits.delete_rows([library.db.get_generation("v1")])

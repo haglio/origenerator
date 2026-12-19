@@ -169,19 +169,6 @@ def test_the_phones_favorite_goes_on_and_comes_off(tmp_path, capsys):
         {"done": 1, "no_row": 0}, 1, {"done": 1, "no_row": 0}, 0)
 
 
-def test_an_upscales_provenance_lands_on_the_row_of_the_video_it_upscaled(tmp_path, capsys):
-    db = _the_gallery(tmp_path)
-    video = _filed(_places(tmp_path))
-    _outside(db, "o1", video)
-    provenance = {"app": "an-upscaler", "model": "made-up"}
-
-    said = _run(tmp_path, capsys, "upscaled", "--video", str(video),
-                "--provenance", _json_file(tmp_path, "provenance.json", provenance))
-
-    assert said == {"done": 1, "no_row": 0}
-    assert json.loads(db.get_generation("o1")["upscale_provenance"]) == provenance
-
-
 def test_a_favorite_of_a_non_ai_video_not_yet_in_the_gallery_brings_it_in_first(tmp_path, capsys):
     db = _the_gallery(tmp_path)
     video, its_namesake = tmp_path / "video one.mp4", tmp_path / "elsewhere" / "video one.mp4"

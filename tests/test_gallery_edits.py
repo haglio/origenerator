@@ -943,6 +943,7 @@ def _a_video_made_here(tmp_path):
     enhanced = library / "items/enhanced" / _FILED / "wan22_i2v_00007__topaz.mp4"
     enhanced.parent.mkdir(parents=True)
     enhanced.write_bytes(b"enhanced")
+    db.set_enhanced_copy("v1", str(enhanced), None)
     return actions, db, library, enhanced
 
 
@@ -968,11 +969,23 @@ def test_a_deleted_video_takes_an_enhanced_version_made_from_its_copy_with_or_wi
     actions, db, library, enhanced = _a_video_made_here(tmp_path)
     enhanced.rename(enhanced.with_name(enhanced_as))
     _completed_row(db, library, "v2", f"items/originals/{_FILED}/{listed_as}")
+    db.set_enhanced_copy("v2", str(enhanced.with_name(enhanced_as)), None)
 
     actions.delete_rows([db.get_generation("v2")])
 
     assert not enhanced.with_name(enhanced_as).exists()
     assert (library / "items/trash" / _FILED / enhanced_as).read_bytes() == b"enhanced"
+
+
+def test_a_video_enhanced_here_leaves_and_comes_back_with_the_copy_its_record_names(tmp_path):
+    actions, db, _library, enhanced = _a_video_made_here(tmp_path)
+
+    actions.delete_rows([db.get_generation("v1")])
+    gone = enhanced.exists()
+    actions.restore_deleted(["v1"])
+
+    assert (gone, enhanced.read_bytes(), db.get_generation("v1")["evolver_upscale"]) == (
+        False, b"enhanced", str(enhanced))
 
 
 def test_restoring_it_puts_every_version_back_in_the_stage_it_was_in(tmp_path):

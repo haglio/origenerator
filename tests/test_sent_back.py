@@ -67,11 +67,13 @@ def test_a_video_fun_time_said_was_wrong_is_sent_back_when_the_app_takes_it_in(t
     assert kept.ids() == ("video-one", "image-one")
 
 
-def test_the_enhanced_version_of_one_of_the_apps_videos_is_that_video(tmp_path):
+def test_the_enhanced_copy_of_one_of_the_apps_videos_is_that_video(tmp_path):
     db = _a_library(tmp_path)
     places = places_in(tmp_path)
     kept = sent_back.SentBack(tmp_path / "sent_back.json")
-    wrong_actions.say(tmp_path, file_an_item(tmp_path, "enhanced", "video one_topaz.mp4"))
+    copy = file_an_item(tmp_path, "enhanced", "video one_topaz.mp4")
+    db.set_enhanced_copy("video-one", str(copy), None)
+    wrong_actions.say(tmp_path, copy)
 
     assert sent_back.take_in(db, places, tmp_path, kept) == 1
     assert kept.ids()[0] == "video-one"

@@ -11,7 +11,6 @@ from origenerator import config, non_ai_videos
 from origenerator.db import Database
 from origenerator.non_ai_videos import NonAiPlaces
 from origenerator.outside_videos import Places, places_here, scan_in_turn
-from origenerator.own_upscales import mark_own_upscales
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +22,6 @@ def main(db_path: Path | None = None, *, places: Callable[[], Places | None] = p
     install_exception_logging(logger)
     where, non_ai_where = places(), non_ai()
     library = Database(config.DB_PATH if db_path is None else db_path)
-    mark_own_upscales(library)
     brought_in = scan_in_turn(library, where) if where is not None else 0
     if brought_in:
         logger.info("Brought in %d video(s) other sources made", brought_in)

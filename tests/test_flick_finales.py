@@ -44,8 +44,9 @@ def a_flick(db, flick: str = "flick", *, image: str = "img",
     db.set_actions(flick, MediaType.VIDEO, ItemActions(tuple(flick_actions), ()))
 
 
-def is_enhanced(row: dict) -> bool:
-    return row["prompt_id"].startswith("flick")
+def with_the_flicks_enhanced(rows: list[dict]) -> list[dict]:
+    return [{**row, "evolver_upscale": f"{row['prompt_id']}_topaz.mp4"}
+            if row["prompt_id"].startswith("flick") else row for row in rows]
 
 
 def _made(db) -> list[dict]:
@@ -57,7 +58,7 @@ def test_an_enhanced_flick_gets_a_fifteen_second_video_of_its_action_with_the_bo
     db, jobs = library
     a_flick(db)
 
-    assert flick_finales.queue_finales(jobs, db, db.list_generations(), is_enhanced) == 1
+    assert flick_finales.queue_finales(jobs, db, with_the_flicks_enhanced(db.list_generations())) == 1
 
     (finale,) = _made(db)
     params = json.loads(finale["params_json"])
@@ -68,7 +69,7 @@ def test_an_enhanced_flick_gets_a_fifteen_second_video_of_its_action_with_the_bo
 
 
 def _queued(db, jobs) -> int:
-    return flick_finales.queue_finales(jobs, db, db.list_generations(), is_enhanced)
+    return flick_finales.queue_finales(jobs, db, with_the_flicks_enhanced(db.list_generations()))
 
 
 def test_a_flick_nobody_enhanced_gets_nothing(library):

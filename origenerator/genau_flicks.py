@@ -7,6 +7,7 @@ from typing import Protocol
 from funestra.genau_status import GenauStatus
 from funestra.inclusion_pair import BOTH, Included
 
+from origenerator.gallery.enhance import is_enhanced_row
 from origenerator.gallery.geometries import PORTRAIT
 from origenerator.gallery.output import is_a_flick
 from origenerator.item_geometry import row_geometry
@@ -73,21 +74,19 @@ class Flick:
 class FlicksLibrary(Protocol):
     recent_rows: list[dict]
 
-    def is_enhanced(self, row: dict) -> bool: ...
-
     def slides_of(self, rows) -> list[tuple]: ...
 
 
-def _kept(row: dict, library: FlicksLibrary, filters: GenauFilters) -> bool:
+def _kept(row: dict, filters: GenauFilters) -> bool:
     portrait, landscape = filters.geometries
     return (is_a_flick(row)
             and (portrait if row_geometry(row) == PORTRAIT else landscape)
             and (not filters.favorites or bool(row.get("favorite")))
-            and (not filters.enhanced or library.is_enhanced(row)))
+            and (not filters.enhanced or is_enhanced_row(row)))
 
 
 def flicks_of(library: FlicksLibrary, filters: GenauFilters) -> list[Flick]:
-    rows = [row for row in library.recent_rows if _kept(row, library, filters)]
+    rows = [row for row in library.recent_rows if _kept(row, filters)]
     flipped = {row["prompt_id"] for row in rows if row.get("genau_flipped")}
     return [Flick(Path(path), prompt_id, prompt_id in flipped)
             for path, _kind, prompt_id, _thumb in library.slides_of(rows)]

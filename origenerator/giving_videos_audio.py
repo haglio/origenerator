@@ -18,7 +18,6 @@ from app_support.video_probe import NoAnswer
 
 from origenerator import audio_for_videos, comfyui_api, gallery, video_audio
 from origenerator.library_filing import copies_in_use_by_the_name_each_was_made_under
-from origenerator.library_views import LibrarySnapshot
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.output_places import OutputPlaces
 from origenerator.video_audio import DidNotRun
@@ -82,12 +81,11 @@ def asked_for(row: dict, shown: video_audio.Shown, places: Places,
 
 def give_audio(db, places: Places, make: Callable[[dict], Path], *, wording=None,
                tools: Tools | None = None, at_most: int | None = None,
-               say: Callable[[str], None] = print,
-               is_enhanced: Callable[[dict], bool] | None = None) -> Counter:
+               say: Callable[[str], None] = print) -> Counter:
     wording, tools = wording or video_audio.the_wording(), tools or Tools()
     done: Counter = Counter()
     met: set[str] = set()
-    while owed := _owed_and_not_yet_met(db, met, is_enhanced):
+    while owed := _owed_and_not_yet_met(db, met):
         copies = copies_in_use_by_the_name_each_was_made_under(places.output)
         in_all = len(met) + len(owed)
         for row in owed:
@@ -100,10 +98,8 @@ def give_audio(db, places: Places, make: Callable[[dict], Path], *, wording=None
     return done
 
 
-def _owed_and_not_yet_met(db, met: set[str], is_enhanced) -> list[dict]:
-    rows = db.list_generations()
-    return [row for row in audio_for_videos.owed(rows, is_enhanced or LibrarySnapshot(rows).is_enhanced)
-            if row["prompt_id"] not in met]
+def _owed_and_not_yet_met(db, met: set[str]) -> list[dict]:
+    return [row for row in audio_for_videos.owed(db.list_generations()) if row["prompt_id"] not in met]
 
 
 def _give_one(db, row: dict, places: Places, make, wording, tools: Tools, copies: dict) -> str:

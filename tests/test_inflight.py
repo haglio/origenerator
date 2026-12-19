@@ -112,7 +112,7 @@ def test_the_hover_expands_the_abbreviated_estimate():
 @pytest.mark.parametrize(("kind", "line"), [
     ("Image", "An image"),
     ("Video", "A video made from a start image"),
-    ("Enhance", "An enhancement of an image already made"),
+    ("Enhance", "An enhancement of an item already made"),
 ])
 def test_each_kind_of_work_is_spelled_out_on_hover(kind, line):
     assert line in queue_lead_tooltip(_item(job_kind=kind)).splitlines()

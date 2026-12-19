@@ -5,11 +5,10 @@ import logging
 from pathlib import Path
 from typing import NamedTuple
 
-from app_support import library_layout, wrong_actions
+from app_support import wrong_actions
 
 from origenerator.config import LIBRARY_STATE_DIR
-from origenerator.evolver_upscales import original_stem
-from origenerator.gallery import media_type_of_row
+from origenerator.gallery import enhanced_copy_of_row, media_type_of_row
 from origenerator.gallery.output import output_file_path, row_output_files
 from origenerator.gallery.source_image import image_actions_row, start_images_among
 from origenerator.item_actions import ItemActions, actions_of, combined_actions
@@ -84,17 +83,11 @@ def _same_place(one, other) -> bool:
     return Path(one).as_posix().casefold() == Path(other).as_posix().casefold()
 
 
-def _made_here(said: Path, video: dict, places) -> bool:
-    stem = original_stem(said)
-    if stem is None or library_layout.place_filed_at(said).category != library_layout.ORIGENERATOR:
-        return False
-    return any(output_file_path(file, places).stem == stem for file in row_output_files(video))
-
-
 def _played_as(said: Path, video: dict, places) -> bool:
-    return (any(_same_place(output_file_path(file, places), said)
-                for file in row_output_files(video))
-            or _made_here(said, video, places))
+    copy = enhanced_copy_of_row(video)
+    return any(_same_place(played, said) for played in (
+        *(output_file_path(file, places) for file in row_output_files(video)),
+        *([] if copy is None else [copy])))
 
 
 def take_in(db, places, state_dir, kept: SentBack) -> int:

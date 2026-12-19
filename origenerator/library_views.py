@@ -7,8 +7,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from origenerator import combine_runs, gallery, points_of_interest, trash_collection
-from origenerator.config import LIBRARY_ROOT, OUTPUT_PLACES
-from origenerator.evolver_upscales import EvolverUpscales, original_stem
+from origenerator.config import OUTPUT_PLACES
 from origenerator.gallery.collection import (
     FolderCollection,
     all_collections,
@@ -28,7 +27,7 @@ from origenerator.item_geometry import filter_rows, row_geometry, split_key
 from origenerator.job_rows import JobRows
 from origenerator.media import MediaType
 from origenerator.nav_map import NavIndex, group_keys, one_per_stretch
-from origenerator.one_look import one_look
+from origenerator.one_look import is_file, one_look
 from origenerator.row_readings import RowReadings
 from origenerator.workflows.detail_parts import parts_framed_together
 
@@ -72,7 +71,6 @@ class LibrarySnapshot:
         self.readings = RowReadings(previous.readings if previous else None)
         self._drawn_before = previous.drawn() if previous else {}
         self._image_index_before = previous.image_index if previous else None
-        self._upscales_before = vars(previous).get("upscales") if previous else None
         self._recency_before = vars(previous).get("recency") if previous else None
         self._unmoved = (previous is not None and all_the_same(self.rows, previous.rows)
                          and self.folder_meta is previous.folder_meta)
@@ -199,8 +197,7 @@ class LibrarySnapshot:
     def enhanced_rows(self) -> list[dict]:
         with one_look():
             return self._each_alone(
-                lambda rows: gallery.enhanced_generations(rows, self.is_enhanced), "enhanced",
-                depends_on=self.upscales)
+                lambda rows: gallery.enhanced_generations(rows, gallery.is_enhanced_row), "enhanced")
 
     def populating_rows(self, rows: list[dict]) -> list[dict]:
         populating = self.populating()
@@ -265,11 +262,6 @@ class LibrarySnapshot:
         folder = self.folder(key)
         return gallery.rows_under(folder) if folder is not None else []
 
-    @cached_property
-    def upscales(self) -> EvolverUpscales:
-        scanned = EvolverUpscales.scan(LIBRARY_ROOT)
-        return self._upscales_before if scanned == self._upscales_before else scanned
-
     def slides_of(self, rows) -> list[tuple]:
         with one_look():
             slides = [self._once(self._slides, row, self._slide_of) for row in rows]
@@ -277,16 +269,7 @@ class LibrarySnapshot:
 
     def is_enhanced_id(self, prompt_id: str) -> bool:
         row = self.row_for(prompt_id)
-        return row is not None and self.readings.of(
-            "enhanced", self.is_enhanced, depends_on=self.upscales)(row)
-
-    def is_enhanced(self, row: dict) -> bool:
-        if gallery.is_enhanced_row(row):
-            return True
-        if gallery.media_type_of_row(row) != MediaType.VIDEO:
-            return False
-        slide = self._once(self._slides, row, self._slide_of)
-        return slide is not None and original_stem(slide[0]) is not None
+        return row is not None and gallery.is_enhanced_row(row)
 
     def versions_of(self, rows) -> dict[str, list]:
         with one_look():
@@ -305,21 +288,20 @@ class LibrarySnapshot:
         if resolved is None:
             return None
         path, media_type = resolved
-        return (self.upscales.upscale_of(path) or path, media_type, row["prompt_id"],
+        return (self.enhanced_copy_of(row) or path, media_type, row["prompt_id"],
                 row.get("thumbnail_path"))
 
-    def upscale_of_row(self, row: dict) -> Path | None:
-        return self._upscale_at(gallery.resolve_preview(row, OUTPUT_PLACES))
-
-    def _upscale_at(self, resolved) -> Path | None:
-        return self.upscales.upscale_of(resolved[0]) if resolved is not None else None
+    @staticmethod
+    def enhanced_copy_of(row: dict) -> Path | None:
+        copy = gallery.enhanced_copy_of_row(row)
+        return copy if copy is not None and is_file(copy) else None
 
     def _versions_of_one(self, row: dict) -> tuple | None:
         media_type = gallery.media_type_of_row(row)
         resolved = (gallery.resolve_preview(row, OUTPUT_PLACES)
                     if media_type == MediaType.VIDEO else None)
-        upscale = self._upscale_at(resolved)
-        versions = gallery.displayed_versions(row, upscale)
+        versions = gallery.displayed_versions(
+            row, self.enhanced_copy_of(row) if resolved is not None else None)
         if len(versions) <= 1:
             return None
         framed_together = parts_framed_together()

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
 
 from origenerator import combine_runs, gallery
 from origenerator.action_settings import VIDEO
@@ -11,7 +10,6 @@ from origenerator.combine_runs import CombineRun
 from origenerator.content import genau_flick_word
 from origenerator.generation_state import GenerationStatus
 from origenerator.inflight import drop_runs
-from origenerator.library_views import LibrarySnapshot
 from origenerator.media import ItemType, MediaType
 from origenerator.workflows.duration import lasting
 
@@ -22,13 +20,13 @@ FINALE_COLUMN = "finale_id"
 logger = logging.getLogger(__name__)
 
 
-def _owed_finales(rows: list[dict], is_enhanced: Callable[[dict], bool]) -> list[dict]:
+def _owed_finales(rows: list[dict]) -> list[dict]:
     failed = {row["prompt_id"] for row in rows if row.get("status") == GenerationStatus.ERROR}
-    return [row for row in rows if gallery.item_type_of(row) is ItemType.FLICK and is_enhanced(row)
+    return [row for row in rows if gallery.item_type_of(row) is ItemType.FLICK and gallery.is_enhanced_row(row)
             and (not row.get(FINALE_COLUMN) or row[FINALE_COLUMN] in failed)]
 
 
-def queue_finales(jobs, db, rows: list[dict], is_enhanced: Callable[[dict], bool] | None = None) -> int:
+def queue_finales(jobs, db, rows: list[dict]) -> int:
     words, box = vocabulary(MediaType.VIDEO), finale_checkbox()
     if box not in words.checkboxes:
         logger.warning("No video is made for any Genau %s: the overlay's "
@@ -38,7 +36,7 @@ def queue_finales(jobs, db, rows: list[dict], is_enhanced: Callable[[dict], bool
     videos = combine_runs.rebuildable_videos(rows)
     index = gallery.image_config_index_of(rows)
     queued = 0
-    for flick in _owed_finales(rows, is_enhanced or LibrarySnapshot(rows).is_enhanced):
+    for flick in _owed_finales(rows):
         finale = _finale_of(flick, images, videos, words, box)
         if finale is None:
             continue

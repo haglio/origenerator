@@ -269,8 +269,8 @@ def test_a_change_the_poll_finds_is_worked_out_in_the_read_it_hands_off(qtbot, m
     monkeypatch.setattr(item_names.ItemNames, "work_out",
                         lambda *a, **kw: named_in.append(where[0]) or working_out(*a, **kw))
     enhanced_in = []
-    enhanced = library_views.LibrarySnapshot.is_enhanced
-    monkeypatch.setattr(library_views.LibrarySnapshot, "is_enhanced",
+    enhanced = library_views.gallery.enhanced_generations
+    monkeypatch.setattr(library_views.gallery, "enhanced_generations",
                         lambda *a, **kw: enhanced_in.append(where[0]) or enhanced(*a, **kw))
     indexed_in = []
     indexing = search._build_entry

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 from dataclasses import replace
 from pathlib import Path
@@ -542,19 +541,6 @@ def test_asking_whether_anything_can_play_stops_at_the_first_item(slideshows):
     del director.items_of
 
     assert director.anything_to_play()
-
-
-def test_asking_whether_anything_can_play_lists_no_folder_of_upscales(slideshows, monkeypatch):
-    director, _host, _made = slideshows(FakeHost(rows=[on_disk(_row("g0"))]))
-    del director.items_of
-    scanned = []
-    monkeypatch.setattr(library_views.EvolverUpscales, "scan",
-                        lambda *args: scanned.append(args) or library_views.EvolverUpscales({}))
-
-    assert director.anything_to_play()
-    assert scanned == [], (
-        "an upscale changes which file a slide plays, never whether there is one, and every click "
-        "in the TOC asks this several times over")
 
 
 def _file_checks_counted(monkeypatch) -> list:
@@ -1619,19 +1605,14 @@ def test_a_landed_enhancement_hands_every_slideshow_its_new_thumbnail(
         "along with the new file")
 
 
-_WELL_BEFORE_ITS_UPSCALE = (1_000_000, 1_000_000)
-
-
 def _evolver_upscaled_video(tmp_path, monkeypatch):
     output = tmp_path / "output"
     video = output / "clip.mp4"
     video.parent.mkdir()
     video.write_bytes(b"video")
-    os.utime(video, _WELL_BEFORE_ITS_UPSCALE)
     upscale = file_an_item(tmp_path, "enhanced", "clip_topaz.mp4")
     monkeypatch.setattr(library_views, "OUTPUT_PLACES", places_in(output))
-    monkeypatch.setattr(library_views, "LIBRARY_ROOT", tmp_path)
-    return _row("g1", files=("clip.mp4",)), video, upscale
+    return {**_row("g1", files=("clip.mp4",)), "evolver_upscale": str(upscale)}, video, upscale
 
 
 def _director():

@@ -102,8 +102,8 @@ class Database:
     def set_source(self, prompt_id: str, source: str):
         return self.generations.set_source(prompt_id, source)
 
-    def set_evolver_upscale(self, prompt_id: str, path: str, upscaled_at: str | None):
-        return self.generations.set_evolver_upscale(prompt_id, path, upscaled_at)
+    def set_enhanced_copy(self, prompt_id: str, path: str, upscaled_at: str | None):
+        return self.generations.set_enhanced_copy(prompt_id, path, upscaled_at)
 
     def set_watch_counts(self, prompt_id: str, counts: dict):
         return self.generations.set_watch_counts(prompt_id, counts)

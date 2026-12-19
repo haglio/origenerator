@@ -23,6 +23,7 @@ def _a_library(tmp_path):
     db_path = tmp_path / "t.db"
     db = Database(db_path)
     _video(db, "enhanced")
+    db.set_enhanced_copy("enhanced", "enhanced_topaz.mp4", None)
     _video(db, "kept here")
     _video(db, "tried once", audio="failed once")
     _video(db, "given audio", audio="made")
@@ -37,8 +38,7 @@ def test_without_apply_it_counts_the_videos_owed_audio_and_changes_nothing(tmp_p
     db_path = _a_library(tmp_path)
     before = db_path.read_bytes()
 
-    assert give_videos_audio.main([], db_path=db_path, give=None,
-                                  is_enhanced=lambda row: row["prompt_id"] == "enhanced") == 0
+    assert give_videos_audio.main([], db_path=db_path, give=None) == 0
 
     assert capsys.readouterr().out.splitlines() == [
         "3 video(s) are owed audio, 1 of them enhanced",

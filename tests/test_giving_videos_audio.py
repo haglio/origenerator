@@ -81,7 +81,7 @@ def _tools(**changed) -> Tools:
 def _give(db, places, made, **kwargs):
     return giving_videos_audio.give_audio(
         db, places, made, **{"wording": WORDING, "tools": _tools(), "say": lambda _line: None,
-                             "is_enhanced": lambda _row: False, **kwargs})
+                             **kwargs})
 
 
 def _recorded(db, prompt_id):
@@ -121,9 +121,10 @@ def test_enhanced_videos_are_given_audio_first(tmp_path):
     db = Database(tmp_path / "t.db")
     _video(db, tmp_path, "kept here", prompt="A boat drifts.")
     _video(db, tmp_path, "enhanced", prompt="A red kite flies.")
+    db.set_enhanced_copy("enhanced", "enhanced_topaz.mp4", None)
     made = _Made(tmp_path)
 
-    _give(db, _places(tmp_path), made, is_enhanced=lambda row: row["prompt_id"] == "enhanced")
+    _give(db, _places(tmp_path), made)
 
     assert ["kite" in asked["positive_prompt"] for asked in made.asked] == [True, False]
 

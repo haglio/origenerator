@@ -10,12 +10,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from origenerator import audio_for_videos, config, giving_videos_audio
+from origenerator import audio_for_videos, config, gallery, giving_videos_audio
 from origenerator.comfyui_api import ComfyUIApi
 from origenerator.comfyui_inputs import ComfyFolders
 from origenerator.db import Database
 from origenerator.giving_videos_audio import AskedOfComfyUI, Places
-from origenerator.library_views import LibrarySnapshot
 from origenerator.records_copy import copy_a_database_in_use
 from origenerator.training_rounds import Machine
 from origenerator.video_audio import LONGEST_S, SHORTEST_S
@@ -43,17 +42,16 @@ def _read(copy: Path) -> list[dict]:
     return Database(copy).list_generations()
 
 
-def _count(db_path: Path, is_enhanced: Callable[[dict], bool] | None) -> None:
+def _count(db_path: Path) -> None:
     with tempfile.TemporaryDirectory() as folder:
         copy = Path(folder) / db_path.name
         copy_a_database_in_use(db_path, copy)
         rows = _read(copy)
         gc.collect()
-    is_enhanced = is_enhanced or LibrarySnapshot(rows).is_enhanced
-    owed = audio_for_videos.owed(rows, is_enhanced)
+    owed = audio_for_videos.owed(rows)
     settled = Counter(row.get(audio_for_videos.COLUMN) for row in rows)
     print(f"{len(owed)} video(s) are owed audio, "
-          f"{sum(1 for row in owed if is_enhanced(row))} "
+          f"{sum(1 for row in owed if gallery.is_enhanced_row(row))} "
           "of them enhanced")
     print(f"{settled[audio_for_videos.MADE]} video(s) have been given audio and "
           f"{settled[audio_for_videos.FAILED]} could not be given any")
@@ -63,8 +61,7 @@ def _count(db_path: Path, is_enhanced: Callable[[dict], bool] | None) -> None:
           "and are given none")
 
 
-def main(argv=None, *, db_path: Path = config.DB_PATH, give: Give | None = _give_on_this_computer,
-         is_enhanced: Callable[[dict], bool] | None = None) -> int:
+def main(argv=None, *, db_path: Path = config.DB_PATH, give: Give | None = _give_on_this_computer) -> int:
     parser = argparse.ArgumentParser(
         description="Give audio to the videos a model made before audio was part of making one, "
                     "enhanced ones first. Without --apply it only counts them.")
@@ -75,7 +72,7 @@ def main(argv=None, *, db_path: Path = config.DB_PATH, give: Give | None = _give
     parser.add_argument("--at-most", type=int, help="stop after this many videos")
     args = parser.parse_args(argv)
     if not args.apply:
-        _count(db_path, is_enhanced)
+        _count(db_path)
         return 0
     for came_to, videos in give(Database(db_path), args.archive, args.at_most).items():
         print(f"{videos}: {came_to}")

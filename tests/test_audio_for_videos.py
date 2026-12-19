@@ -37,7 +37,8 @@ def _video(db, tmp_path, prompt_id, *, seconds=5.0, source=GenerationSource.GENE
 
 def _owed(db, enhanced=()) -> list[str]:
     return [row["prompt_id"] for row in audio_for_videos.owed(
-        db.list_generations(), lambda row: row["prompt_id"] in enhanced)]
+        [{**row, "evolver_upscale": f"{row['prompt_id']}_topaz.mp4"}
+         if row["prompt_id"] in enhanced else row for row in db.list_generations()])]
 
 
 def test_enhanced_videos_come_first_and_favorites_lead_each_group(tmp_path):

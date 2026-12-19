@@ -116,11 +116,11 @@ for one thing cost four. So:
   opened under it and then went, and a trainable look's folder is the
   overlay's `images` key.
 - **An item made better is enhanced on the screen, whoever did it.** An image
-  this app re-samples and a video Evolver ran through Topaz are both enhanced
+  this app re-samples and a video run through Topaz are both enhanced
   items to the user: the Enhanced folder, the slideshow's Enhanced filter, a
   tooltip, an empty folder's line and a phrase he says to the app say enhance,
   enhanced or enhancement, and none says upscale. That is the word this code and Evolver's use for Topaz's
-  work (`evolver_upscales`, `upscale_of`, the `evolver_upscale` column), and an
+  work (`UPSCALE_SUFFIX`, the `evolver_upscale` column), and an
   agent who read it here put "upscaled videos" in the Enhanced folder's
   tooltip. The code keeps upscale for Topaz's step and for ComfyUI's (the
   `upscale_model` an enhancement runs first), and the screen keeps it only
@@ -1022,7 +1022,7 @@ rulings, 2026-12-06). Genau's flicks are not videos and get none.
 video from any source but `non_ai`, out of Trash, 3 to 15 seconds long, with
 a prompt (his ruling: audio made without one did not fit the video), whose
 `audio` column says nothing yet; enhanced ones first (the gallery's one
-answer to whether an item is enhanced, `LibrarySnapshot.is_enhanced`), then
+answer to whether an item is enhanced, `gallery.is_enhanced_row`), then
 the rest, favorites first within each, and a video that failed once last.
 
 - The audio is MiniMax H3's, shown the video's own frames and asked for the
@@ -1070,8 +1070,12 @@ beside a ComfyUI job of this app or the local model (the card's claim is held
 per holder). Nothing is set: the Enhance pane's settings and the switches that
 enhance as items arrive stay images' alone. Landing folds it into the video's
 row (`evolver_upscale`, `evolver_upscaled_at`, `upscale_provenance`, stamped
-as Evolver stamped it), and an encode the app closes on is dropped. Videos no
-model made are still Evolver's to enhance.
+as Evolver stamped it), and an encode the app closes on is dropped. That
+recorded copy is the only answer to whether such a video is enhanced and what
+plays (`gallery.enhanced_copy_of_row`): Evolver no longer makes one, so nothing
+looks for `_topaz` files on disk. Videos no model made are still Evolver's to
+enhance, which gives their item the enhanced file itself
+(`follow_enhanced_copies`).
 
 ## This app writes no funscript: GoblinScript makes every video's
 

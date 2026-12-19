@@ -52,6 +52,20 @@ def test_a_holder_takes_its_own_claim_again_and_lets_go_of_only_its_own(tmp_path
     card_claim.release(another_program.pid, claim)
 
 
+def test_two_holders_in_one_program_take_the_card_in_turn(tmp_path, another_program):
+    claim = tmp_path / "claim.json"
+    assert card_claim.take("video enhancement", another_program.pid, claim)
+
+    assert not card_claim.take("request", another_program.pid, claim)
+    assert card_claim.held_by_another(another_program.pid, claim, holder="request")
+    assert card_claim.holder_other_than(another_program.pid, claim,
+                                        holder="request") == "video enhancement"
+    card_claim.release(another_program.pid, claim, holder="request")
+    assert claim.exists(), "a holder that never got the card lets go of nobody else's claim"
+    card_claim.release(another_program.pid, claim, holder="video enhancement")
+    assert card_claim.take("request", another_program.pid, claim)
+
+
 def test_a_claim_nobody_can_read_is_stale(tmp_path):
     claim = tmp_path / "claim.json"
     claim.write_text("not a claim", encoding="utf-8")

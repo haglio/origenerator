@@ -66,11 +66,12 @@ def wait_for_the_graphics_card(comfyui, holder: str, *, deadline_s: float = 600.
     deadline = clock() + deadline_s
     while True:
         busy = _comfyui_busy(comfyui)
-        if (not busy and not card_claim.held_by_another(pid, claim_path)
+        if (not busy and not card_claim.held_by_another(pid, claim_path, holder=holder)
                 and card_claim.take(holder, pid, claim_path)):
             break
         if clock() >= deadline:
-            return _gave_up(busy, card_claim.holder_other_than(pid, claim_path), deadline_s)
+            return _gave_up(busy, card_claim.holder_other_than(pid, claim_path, holder=holder),
+                            deadline_s)
         sleep(_POLL_S)
     if busy is None:
         return Waited(True)
@@ -84,8 +85,8 @@ def wait_for_the_graphics_card(comfyui, holder: str, *, deadline_s: float = 600.
     return Waited(True)
 
 
-def let_go_of_the_graphics_card(claim_path=None) -> None:
-    card_claim.release(os.getpid(), claim_path)
+def let_go_of_the_graphics_card(claim_path=None, *, holder: str | None = None) -> None:
+    card_claim.release(os.getpid(), claim_path, holder=holder)
 
 
 def leave_the_graphics_card(*, unload=local_llm.let_go, give_back=let_go_of_the_graphics_card) -> None:

@@ -54,7 +54,7 @@ def take(holder: str, pid: int, path: Path | None = None) -> bool:
             existing = _read(path)
             if existing is None:
                 continue
-            if existing.get("pid") == pid:
+            if existing.get("pid") == pid and existing.get("holder") == holder:
                 return True
             if alive(existing.get("pid")):
                 return False
@@ -65,22 +65,26 @@ def take(holder: str, pid: int, path: Path | None = None) -> bool:
         return True
 
 
-def holder_other_than(pid: int, path: Path | None = None) -> str | None:
+def holder_other_than(pid: int, path: Path | None = None, *, holder: str | None = None) -> str | None:
     existing = _read(path or CLAIM)
-    if existing is None or existing.get("pid") == pid or not alive(existing.get("pid")):
+    if existing is None or _held_by(existing, pid, holder) or not alive(existing.get("pid")):
         return None
     return str(existing.get("holder") or "another program")
 
 
-def held_by_another(pid: int, path: Path | None = None) -> bool:
-    return holder_other_than(pid, path) is not None
+def held_by_another(pid: int, path: Path | None = None, *, holder: str | None = None) -> bool:
+    return holder_other_than(pid, path, holder=holder) is not None
 
 
-def release(pid: int, path: Path | None = None) -> None:
+def release(pid: int, path: Path | None = None, *, holder: str | None = None) -> None:
     path = path or CLAIM
     existing = _read(path)
-    if existing is not None and existing.get("pid") == pid:
+    if existing is not None and _held_by(existing, pid, holder):
         path.unlink(missing_ok=True)
+
+
+def _held_by(existing: dict, pid: int, holder: str | None) -> bool:
+    return existing.get("pid") == pid and holder in (None, existing.get("holder"))
 
 
 def main(argv: list[str]) -> int:

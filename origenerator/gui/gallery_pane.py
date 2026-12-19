@@ -262,7 +262,7 @@ class SortChoice(Protocol):
 
 @dataclass(frozen=True)
 class PaneHost:
-    image_rows: Callable[[], list]
+    rows: Callable[[], list]
     animated_preview: Callable[[dict], str | None]
     enhancing: Callable[[], object]
     experiments_enabled: Callable[[], bool]
@@ -299,7 +299,7 @@ class GalleryPane(QObject):
         self._host = host
         self._queue_model = InFlightItems(
             InFlightSources(db=db, jobs=jobs, populate=populate, tree=self._tree),
-            image_rows=host.image_rows,
+            rows=host.rows,
             image_index=lambda: self._model.image_index,
             callbacks=InFlightCallbacks(
                 cancel=self.cancel_requested.emit,

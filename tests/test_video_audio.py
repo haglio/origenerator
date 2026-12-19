@@ -174,3 +174,32 @@ def test_a_videos_old_audio_is_kept_as_it_is_in_a_file_of_its_own(tmp_path):
                           "-c:a", "copy", "-f", "matroska", f"{kept}.partial"]]
     assert kept.read_bytes() == b"written by ffmpeg"
     assert not Path(f"{kept}.partial").exists()
+
+
+_FLICK = "items/enhanced/flicks/2D/portrait/AI/origenerator/Alpha_Loop/loop_00001__topaz.mp4"
+
+
+def _a_flick(tmp_path) -> Path:
+    flick = tmp_path / _FLICK
+    flick.parent.mkdir(parents=True)
+    flick.write_bytes(b"flick")
+    return flick
+
+
+def test_an_enhanced_flick_with_sound_has_it_saved_where_genau_plays_it_from(tmp_path):
+    flick, ran = _a_flick(tmp_path), _Ran()
+
+    video_audio.save_the_sound_it_lacks(flick, run=ran, prober=_probed([], audio=b"audio\n"))
+
+    sound = tmp_path / "audio/non_trash/flicks/2D/portrait/AI/origenerator/Alpha_Loop/loop_00001_.mp3"
+    assert sound.read_bytes() == b"written by ffmpeg"
+    assert [asked[-3:] for asked in ran.asked] == [["-f", "mp3",
+                                                    str(sound.with_name("loop_00001_.partial.mp3"))]]
+
+
+def test_a_flick_whose_sound_is_saved_or_that_has_none_is_left_as_it_is(tmp_path):
+    flick, ran = _a_flick(tmp_path), _Ran()
+
+    video_audio.save_the_sound_it_lacks(flick, run=ran, prober=_probed([], audio=b""))
+
+    assert ran.asked == []

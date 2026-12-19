@@ -11,6 +11,7 @@ from shared_ui.message_shape import ERROR, INFO, WARNING
 from origenerator import (
     alert,
     config,
+    content,
     enhance_presets,
     fix_switches,
     fix_training,
@@ -37,14 +38,22 @@ from origenerator.workflows.detail_parts import (
     name_parts,
     part_named,
 )
+from origenerator.workflows.topaz_enhancement import TOPAZ_ENHANCEMENT
 
 logger = logging.getLogger(__name__)
 
-NO_VIDEO_ENHANCER = "Enhancement is for images — there is no video enhancer"
+def settings_are_for_images() -> str:
+    return (f"These settings are for images. A video or {content.genau_flick_word()} is enhanced "
+            "the way Evolver enhanced it, with nothing to set")
+NO_VIDEO_TO_ENHANCE = "Each one is enhanced already, or was made by no model"
 ALREADY_AT_THESE_SETTINGS = (
     "Already enhanced at these settings — change one to make another"
 )
 _WHAT_AN_ENHANCE_DOES = "(upscale + light redraw)"
+
+
+def _workflow_for(params: dict):
+    return TOPAZ_ENHANCEMENT if "video_file" in params else WORKFLOW_REGISTRY[gallery.ENHANCE_WORKFLOW]
 
 
 def _folder_of(workflow, params: dict, image_index: dict) -> str:
@@ -58,18 +67,19 @@ def _folder_of(workflow, params: dict, image_index: dict) -> str:
 def launch_enhancements(jobs, db, asks, image_index, *, source=GenerationSource.GENERATED,
                         seeds_as_asked: bool = False, even_if_made: bool = False,
                         ) -> list[tuple[dict, dict, str, str | None]]:
-    workflow = WORKFLOW_REGISTRY[gallery.ENHANCE_WORKFLOW]
-    by_folder: dict[str, list[tuple[dict, dict]]] = {}
+    by_folder: dict[str, tuple[object, list[tuple[dict, dict]]]] = {}
     made_by = starting_frames.workflows_that_made([row for row, _params in asks], db.get_generations)
-    for (row, params), workflow_name in zip(asks, made_by, strict=True):
-        if _made_or_on_its_way(jobs, row, params, even_if_made=even_if_made):
+    for (row, asked), workflow_name in zip(asks, made_by, strict=True):
+        if _made_or_on_its_way(jobs, row, asked, even_if_made=even_if_made):
             logger.info("Not enhancing %s again: it has, or has on its way, an enhancement "
                         "at these settings", row.get("prompt_id"))
             continue
-        by_folder.setdefault(_folder_of(workflow, params, image_index), []).append(
-            (row, {**params, IMAGE_MADE_BY: workflow_name}))
+        workflow = _workflow_for(asked)
+        params = asked if workflow is TOPAZ_ENHANCEMENT else {**asked, IMAGE_MADE_BY: workflow_name}
+        by_folder.setdefault(_folder_of(workflow, params, image_index), (workflow, []))[1].append(
+            (row, params))
     launched = []
-    for key, entries in by_folder.items():
+    for key, (workflow, entries) in by_folder.items():
         batch = [params if seeds_as_asked else randomize_seeds(params, workflow.seed_keys())
                  for _row, params in entries]
         for (row, params), prompt_id in zip(entries, jobs.start_batch(key, workflow, batch,
@@ -83,6 +93,8 @@ def launch_enhancements(jobs, db, asks, image_index, *, source=GenerationSource.
 def _made_or_on_its_way(jobs, row: dict, params: dict, *, even_if_made: bool = False) -> bool:
     if not even_if_made and gallery.version_matching_params(row, params) is not None:
         return True
+    if "video_file" in params:
+        return any(job.params.get("video_file") == params["video_file"] for job in jobs.all_jobs)
     image = frame_name(params.get("input_image"))
     return any(job.workflow.name == gallery.ENHANCE_WORKFLOW
                and frame_name(job.params.get("input_image")) == image
@@ -114,7 +126,7 @@ class EnhanceController:
         self._db = db
         self._library = library
         self._enhance_runs = KeptUntilTheLibraryChanges(
-            db, lambda: db.rows_made_by(gallery.ENHANCE_WORKFLOW))
+            db, lambda: db.rows_made_by(*gallery.ENHANCING_WORKFLOWS))
         (self._jobs, self._gallery_pane, self._slideshows,
          self._generate_pane_of) = parts
         self._settings = gallery.EnhanceSettings()
@@ -216,18 +228,17 @@ class EnhanceController:
                   if (row := found.get(pid) or self._library.row_for(pid)) is not None]
         folder = None if picked or self._gallery_pane.selected_ids else self._host.current_group()
         in_front = picked or list(getattr(folder, "rows", []) or [])
-        self.pane.set_applicable(not all_video(in_front), NO_VIDEO_ENHANCER)
+        self.pane.set_applicable(not all_video(in_front), settings_are_for_images())
         self.pane.show_offer(offer.available, offer.tip)
         self.pane.show_images_in_front(picked, folder)
 
     def offer(self) -> Offer:
         if self._gallery_pane.selected_ids:
             picked = self._picked_rows()
-            ids = self._enhanceable_among(picked)
-            if ids:
-                return Offer(True, f"Enhance {gallery.counted([self._db.get_generation(pid) for pid in ids])} "
-                                   f"{_WHAT_AN_ENHANCE_DOES}")
-            return Offer(False, NO_VIDEO_ENHANCER if all_video(picked)
+            enhanceable = [row for row in picked if self.would_enhance(row)]
+            if enhanceable:
+                return Offer(True, _enhance_tip(gallery.counted(enhanceable), enhanceable))
+            return Offer(False, NO_VIDEO_TO_ENHANCE if all_video(picked)
                          else ALREADY_AT_THESE_SETTINGS)
         group = self._host.current_group()
         awaiting = (
@@ -235,9 +246,9 @@ class EnhanceController:
         )
         if not awaiting:
             return Offer(False, NOTHING_LEFT_TO_ENHANCE)
-        return Offer(True, f"Enhance {len(awaiting)} not-yet-enhanced image"
-                           f"{'s' if len(awaiting) != 1 else ''} in this folder "
-                           f"{_WHAT_AN_ENHANCE_DOES}")
+        return Offer(True, _enhance_tip(
+            f"{gallery.counted(awaiting).replace(' ', ' not-yet-enhanced ', 1)} in this folder",
+            awaiting))
 
     def _awaiting(self, rows) -> list[dict]:
         return gallery.rows_awaiting_enhancement(rows, self._enhance_runs())
@@ -343,7 +354,8 @@ class EnhanceController:
         return False
 
     def enhance_when_wanted(self, row: dict | None) -> None:
-        if row is not None and self._settings.auto and self.would_enhance(row):
+        if row is not None and self._settings.auto and not all_video([row]) \
+                and self.would_enhance(row):
             self._enqueue([row], self._settings)
 
     def enhance_it(self, prompt_id: str | None) -> tuple[str | None, str, str]:
@@ -352,8 +364,10 @@ class EnhanceController:
     def _enhance_one(self, prompt_id: str | None,
                      settings: gallery.EnhanceSettings) -> tuple[str | None, str, str]:
         row = self._db.get_generation(prompt_id) if prompt_id else None
+        if row is not None and gallery.has_an_enhanced_copy(row):
+            return None, "this one is enhanced already", WARNING
         if row is None or not gallery.is_enhanceable_row(row):
-            return None, "only a finished image can be enhanced", WARNING
+            return None, "only a finished item a model made can be enhanced", WARNING
         if gallery.is_enhanced_row(row):
             return None, "this one is enhanced already", WARNING
         params = gallery.enhance_params_for(row, settings)
@@ -364,7 +378,7 @@ class EnhanceController:
     def fix_parts(self, prompt_id: str | None, parts) -> tuple[str | None, str, str]:
         asked = name_parts(parts)
         row = self._db.get_generation(prompt_id) if prompt_id else None
-        if row is None or not gallery.is_enhanceable_row(row):
+        if row is None or all_video([row]) or not gallery.is_enhanceable_row(row):
             return None, f"only a finished image can get a {asked} fix", WARNING
         params = gallery.fix_params_for(row, parts, self._settings)
         if params is None:
@@ -379,7 +393,7 @@ class EnhanceController:
     def _launch_spoken(self, row: dict, params: dict, what: str,
                        doing: str) -> tuple[str | None, str, str]:
         if self.run_of(row) is not None:
-            return None, "an enhance of this image is already running", WARNING
+            return None, "an enhance of this one is already running", WARNING
         logger.info("Voice %s on %s at %s", what, row.get("prompt_id"),
                     gallery.describe_enhance_params(params))
         if not self._launch(row, params):
@@ -387,7 +401,9 @@ class EnhanceController:
         return row["prompt_id"], doing, INFO
 
     def enhance_from_slideshow(self, prompt_id: str) -> bool:
-        if self._enhance_one(prompt_id, basic_enhance_settings())[0] is not None:
+        row = self._db.get_generation(prompt_id)
+        if (row is not None and not all_video([row])
+                and self._enhance_one(prompt_id, basic_enhance_settings())[0] is not None):
             return True
         self.put_what_is_locked_first()
         self.reconcile()
@@ -400,7 +416,7 @@ class EnhanceController:
 
     def _enhances_in_flight(self) -> list:
         return [job for job in self._jobs.all_jobs
-                if job.workflow.name == gallery.ENHANCE_WORKFLOW]
+                if job.workflow.name in gallery.ENHANCING_WORKFLOWS]
 
     def _target_of(self, job) -> str | None:
         if job.prompt_id not in self._targets:
@@ -485,7 +501,7 @@ class EnhanceController:
                 for job in running
                 for row in rows_an_enhance_run_targets(
                     self._target_of(job), job.params.get("input_image"),
-                    self._library.reading.image_rows)
+                    self._library.reading.rows)
             }
         self._show_the_runs_on_their_tiles()
 
@@ -525,6 +541,12 @@ class EnhanceController:
             self._jobs.cancel_job(job.prompt_id)
         if jobs:
             self.reconcile()
+
+
+def _enhance_tip(what: str, rows) -> str:
+    if all_video(rows):
+        return f"Enhance {what}"
+    return f"Enhance {what} {_WHAT_AN_ENHANCE_DOES}"
 
 
 def all_video(rows) -> bool:

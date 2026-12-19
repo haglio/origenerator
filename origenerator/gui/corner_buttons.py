@@ -11,6 +11,7 @@ from origenerator.content import item_words
 from origenerator.gui import icons, square_buttons
 from origenerator.gui.progress_bar import BAR_HEIGHT
 from origenerator.gui.tile_rules import CORNER_FACE
+from origenerator.media import MediaType
 
 STAR = "star"
 TRASH = "trash"
@@ -41,12 +42,13 @@ def size_a_corner_button(button: QPushButton) -> None:
 
 _DELETE_FOR_GOOD_TIP = "Delete permanently — remove it and its files for good"
 _TIPS = {
-    icons.ENHANCE_OPEN: ("Enhance this image (upscale + re-sample)",),
-    icons.ENHANCE_HELD: (("Already enhanced at these settings — "
-                          "change one to make a different version"),),
-    icons.ENHANCE_MORE: ("Enhance again, at the settings now on the panel",),
-    icons.ENHANCE_QUEUED: ("An enhancement of this image is queued",),
+    icons.ENHANCE_OPEN: "Enhance this {said}",
+    icons.ENHANCE_HELD: ("Already enhanced at these settings — "
+                         "change one to make a different version"),
+    icons.ENHANCE_MORE: "Enhance again, at the settings now on the panel",
+    icons.ENHANCE_QUEUED: "An enhancement of this {said} is queued",
 }
+_WHAT_ENHANCING_AN_IMAGE_IS = " (upscale + re-sample)"
 BLINK_MS = 900
 
 
@@ -192,7 +194,10 @@ class CornerButtons(QObject):
         self._trash.setToolTip(_DELETE_FOR_GOOD_TIP if self._restore_tip
                                else f"Delete this {self._said}")
         if self._enhance is not None:
-            self._enhance_button.setToolTip(_TIPS[self._enhance][0])
+            tip = _TIPS[self._enhance].format(said=self._said)
+            if self._enhance == icons.ENHANCE_OPEN and self._said == MediaType.IMAGE:
+                tip += _WHAT_ENHANCING_AN_IMAGE_IS
+            self._enhance_button.setToolTip(tip)
 
     def _sync(self):
         self._star.setVisible(self._available)

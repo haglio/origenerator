@@ -1058,6 +1058,21 @@ the rest, favorites first within each, and a video that failed once last.
   phase of generating it, Enable audio on by default, and writing down a
   video given audio afterward as one generated with Enable audio on.
 
+## A video or flick a model made is enhanced from its plus, as Evolver did it
+
+The plus at a tile's lower right enhances a video or flick a model made the way
+Evolver always has (his ask, 2026-12-18): one Topaz encode at Evolver's
+settings (`app_support.topaz`), into `<stem>_topaz.mp4` among the enhanced
+items, the original untouched, a flick's sound saved beside it. It is a job in
+the Job Queue (`TOPAZ_ENHANCEMENT`, run by `VideoEnhancementJob` off the
+window's thread), so it takes its turn among his generations and never runs
+beside a ComfyUI job of this app or the local model (the card's claim is held
+per holder). Nothing is set: the Enhance pane's settings and the switches that
+enhance as items arrive stay images' alone. Landing folds it into the video's
+row (`evolver_upscale`, `evolver_upscaled_at`, `upscale_provenance`, stamped
+as Evolver stamped it), and an encode the app closes on is dropped. Videos no
+model made are still Evolver's to enhance.
+
 ## This app writes no funscript: GoblinScript makes every video's
 
 A finished video is filed with no funscript. Evolver's Make funscripts has

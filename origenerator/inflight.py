@@ -104,7 +104,7 @@ def _record(db, row, workflow, history: dict, folders: OutputFolders) -> bool:
 def finish_what_landed(db, prompt_id: str, folders: OutputFolders) -> None:
     landed = db.get_generation(prompt_id)
     try:
-        if landed.get("workflow_name") == gallery.ENHANCE_WORKFLOW:
+        if landed.get("workflow_name") in gallery.ENHANCING_WORKFLOWS:
             gallery.fold_enhancement(db, landed)
         elif landed["source"] == GenerationSource.BASE_RENDER:
             fold_base_render(db, landed)

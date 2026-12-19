@@ -476,6 +476,22 @@ def test_taking_the_jobs_back_reads_the_library_once_and_files_them_where_the_ga
             for prompt_id in ("rr", "pp", "vid-1", "vid-2")] == ["rr", "pp", "vid-1", "vid-2"]
 
 
+@pytest.mark.parametrize("status", ["running", "pending"])
+def test_a_video_enhancement_the_last_copy_left_unfinished_is_not_taken_up(qtbot, tmp_path,
+                                                                            status):
+    db = Database(tmp_path / "test.db")
+    queue = JobQueue(db, _client())
+    db.insert_generation(NewGeneration(prompt_id="enh", workflow_name=gallery.VIDEO_ENHANCE_WORKFLOW,
+                                       workflow_version="v", params_json="{}", workflow_json="{}"))
+    db.update_generation("enh", status=status)
+
+    queue.reconnect_running(folder_key_of=gallery.settings_folder_key)
+
+    assert (queue.jobs, db.get_generation("enh")) == ({}, None), (
+        "an encode never outlives the copy of the app that ran it, and its unfinished file "
+        "went with it, so the video simply stays unenhanced")
+
+
 def test_reconnect_running_seeds_progress_from_the_row(qtbot, tmp_path):
     client = _client()
     client.executing_prompts.return_value = {"rr"}

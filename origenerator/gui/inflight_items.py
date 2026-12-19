@@ -38,13 +38,13 @@ class InFlightCallbacks:
 
 
 class InFlightItems:
-    def __init__(self, sources: InFlightSources, image_rows: Callable[[], list],
+    def __init__(self, sources: InFlightSources, rows: Callable[[], list],
                  image_index: Callable[[], dict], callbacks: InFlightCallbacks):
         self._db = sources.db
         self._jobs = sources.jobs
         self._populate = sources.populate
         self._tree = sources.tree
-        self._image_rows = image_rows
+        self._rows = rows
         self._image_index = image_index
         self._on_cancel = callbacks.cancel
         self._on_reveal = callbacks.reveal
@@ -97,7 +97,7 @@ class InFlightItems:
                             else listed.row_for(row.get("source_video")))
             workflow = WORKFLOW_REGISTRY.get(workflow_name)
             if kind == gallery.JobKind.ENHANCE:
-                reveal = partial(self._go_to_the_image_of, row)
+                reveal = partial(self._go_to_the_item_of, row)
             else:
                 reveal = partial(self._on_reveal, folder_key)
             items.append(InFlightItem(
@@ -159,10 +159,10 @@ class InFlightItems:
                 job_kind=gallery.JobKind.TRAINING))
         return items
 
-    def _go_to_the_image_of(self, enhancement: dict) -> None:
-        image = gallery.enhance_target_id(enhancement, self._image_rows())
+    def _go_to_the_item_of(self, enhancement: dict) -> None:
+        image = gallery.enhance_target_id(enhancement, self._rows())
         if image is None:
-            logger.info("Nothing to go to for %s: the image it enhances is gone",
+            logger.info("Nothing to go to for %s: the item it enhances is gone",
                         enhancement.get("prompt_id"))
             return
         self._on_go_to_item(image)

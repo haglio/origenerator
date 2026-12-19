@@ -170,8 +170,8 @@ class Database:
     def when_changed(self, told):
         return self.generations.when_changed(told)
 
-    def rows_made_by(self, workflow_name: str) -> list[dict]:
-        return self.generations.rows_made_by(workflow_name)
+    def rows_made_by(self, *workflow_names: str) -> list[dict]:
+        return self.generations.rows_made_by(*workflow_names)
 
     def seed_history_rows(self) -> list[dict]:
         return self.generations.seed_history_rows()

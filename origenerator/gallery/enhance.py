@@ -27,6 +27,7 @@ from origenerator.gallery.groups import rows_under
 from origenerator.gallery.moments import BEFORE_EVERY_RECORD, moment_of
 from origenerator.gallery.output import (
     frame_names_of,
+    is_a_flick,
     media_type_of_row,
     output_file_reference,
     place_of_its_own,
@@ -34,7 +35,7 @@ from origenerator.gallery.output import (
 )
 from origenerator.gallery.signatures import parse_params
 from origenerator.gallery.source_image import source_image_id_for
-from origenerator.generation_state import GenerationSource
+from origenerator.generation_state import GenerationSource, made_by_no_model
 from origenerator.kept_for_the_same_rows import KeptForTheSameRows
 from origenerator.library_homes import is_an_enhanced_version
 from origenerator.media import MediaType
@@ -193,7 +194,23 @@ def remove_versions(row: dict, filenames) -> dict:
 
 
 def is_enhanceable_row(row: dict) -> bool:
-    return media_type_of_row(row) == MediaType.IMAGE and produced_output(row)
+    if not produced_output(row):
+        return False
+    if media_type_of_row(row) == MediaType.IMAGE:
+        return True
+    return not made_by_no_model(row) and not has_an_enhanced_copy(row)
+
+
+def has_an_enhanced_copy(row: dict) -> bool:
+    return bool(row.get("evolver_upscale")) or any(
+        (filed := library_layout.place_filed_at(_where_kept(file))) is not None
+        and filed.stage == library_layout.ENHANCED
+        for file in row_output_files(row))
+
+
+def _where_kept(file: dict) -> Path:
+    return Path(file.get("path") or file.get("library_path")
+                or f"{file.get('subfolder') or ''}/{file.get('filename') or ''}")
 
 
 def enhance_target_id(enhance_row: dict, image_rows) -> str | None:
@@ -288,8 +305,12 @@ def model_matching_the_source(row: dict) -> str:
     return WORKFLOW_REGISTRY[ENHANCE_WORKFLOW].default_params()["checkpoint"]
 
 
+def _takes_the_settings(row: dict) -> bool:
+    return media_type_of_row(row) == MediaType.IMAGE and is_enhanceable_row(row)
+
+
 def models_matching_the_sources(rows) -> frozenset[str]:
-    return frozenset(model_matching_the_source(row) for row in rows if is_enhanceable_row(row))
+    return frozenset(model_matching_the_source(row) for row in rows if _takes_the_settings(row))
 
 
 def models_matching_a_folders_sources(folder) -> frozenset[str] | None:
@@ -297,7 +318,7 @@ def models_matching_a_folders_sources(folder) -> frozenset[str] | None:
         return None
     models: set[str] = set()
     for row in rows_under(folder):
-        if is_enhanceable_row(row):
+        if _takes_the_settings(row):
             models.add(model_matching_the_source(row))
             if len(models) > 1:
                 return None
@@ -371,7 +392,7 @@ def rows_awaiting_enhancement(folder_rows, enhance_rows) -> list[dict]:
     in_flight_ids, in_flight_names = _LAST_ENHANCES_IN_FLIGHT.of(enhance_rows, _enhances_in_flight)
     awaiting = []
     for row in folder_rows:
-        if not is_enhanceable_row(row) or is_enhanced_row(row):
+        if not _takes_the_settings(row) or is_enhanced_row(row):
             continue
         if row.get("prompt_id") in in_flight_ids:
             continue
@@ -382,6 +403,8 @@ def rows_awaiting_enhancement(folder_rows, enhance_rows) -> list[dict]:
 
 
 def enhance_params_for(row: dict, settings: EnhanceSettings | None = None) -> dict | None:
+    if media_type_of_row(row) != MediaType.IMAGE:
+        return _video_enhance_params(row)
     files = original_files_of(row) or row_output_files(row)
     input_ref = output_file_reference(files)
     if input_ref is None:
@@ -401,6 +424,14 @@ def enhance_params_for(row: dict, settings: EnhanceSettings | None = None) -> di
     params.update({key: value for key, value in chosen.items() if key in ENHANCE_SETTING_KEYS
                    and not (key == "checkpoint" and value == MATCH_SOURCE_MODEL)})
     return params
+
+
+def _video_enhance_params(row: dict) -> dict | None:
+    files = row_output_files(row)
+    if not files:
+        return None
+    return {"video_file": files[0], "made_by_workflow": row.get("workflow_name") or "",
+            "flick": is_a_flick(row)}
 
 
 def fix_params_for(row: dict, parts, settings: EnhanceSettings | None = None) -> dict | None:

@@ -672,3 +672,25 @@ def test_the_seed_of_an_enhancement_is_read_from_what_comfyui_wrote_inside_its_f
     assert gallery.seed_written_in(tmp_path / "enhanced.png") == 99
     assert gallery.seed_written_in(tmp_path / "says nothing.png") is None
     assert gallery.seed_written_in(tmp_path / "gone.png") is None
+
+
+def test_a_video_enhancement_folds_into_its_video_as_its_enhanced_copy(tmp_path):
+    db = Database(tmp_path / "t.db")
+    db.insert_generation(NewGeneration(prompt_id="v1", workflow_name="wan22_i2v",
+                                       workflow_version="v003", params_json="{}",
+                                       workflow_json="{}"))
+    db.insert_generation(NewGeneration(
+        prompt_id="run", workflow_name=gallery.VIDEO_ENHANCE_WORKFLOW, workflow_version="v002",
+        params_json="{}", workflow_json="{}", provenance='{"method": "made it"}'))
+    db.set_enhance_target("run", "v1")
+    copy = str(tmp_path / "items/enhanced/videos/v_topaz.mp4")
+    db.update_generation("run", status="completed", completed_at="2026-12-18T10:00:00+00:00",
+                         output_files=json.dumps([{"filename": "v_topaz.mp4",
+                                                   "library_path": copy}]))
+
+    assert fold_enhancement(db, db.get_generation("run")) == "v1"
+
+    video = db.get_generation("v1")
+    assert (video["evolver_upscale"], video["evolver_upscaled_at"], video["upscale_provenance"]) == (
+        copy, "2026-12-18T10:00:00+00:00", '{"method": "made it"}')
+    assert db.get_generation("run") is None

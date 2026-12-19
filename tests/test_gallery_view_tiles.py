@@ -43,7 +43,7 @@ from origenerator.gui import (
 )
 from origenerator.gui.drag_thumbnail import DragOut
 from origenerator.gui.drop_style import LIT
-from origenerator.gui.enhance_controller import ALREADY_AT_THESE_SETTINGS
+from origenerator.gui.enhance_controller import ALREADY_AT_THESE_SETTINGS, settings_are_for_images
 from origenerator.gui.enhancements import _AddRow, _VersionRow, version_mime
 from origenerator.gui.gallery_view import GalleryView
 from origenerator.gui.item_type_icon import ItemTypeIcon
@@ -771,14 +771,27 @@ def _video_leaf(view):
     view._tree.setCurrentItem(item)
 
 
-def test_enhance_is_dark_on_a_video_and_says_why(qtbot):
+def test_enhancing_a_video_folder_as_videos_arrive_is_dark_and_says_why(qtbot):
     view = GalleryView(database_of([_i2v_video("v1", "styleA")]))
     qtbot.addWidget(view)
     view.refresh()
     _video_leaf(view)
     assert view._gallery_pane.selected_prompt_ids() == ["v1"]
     assert not view._buttons.enhance.isEnabled()
-    assert "no video enhancer" in view._buttons.enhance.toolTip()
+    assert view._buttons.enhance.toolTip() == settings_are_for_images()
+
+
+def test_a_videos_right_click_offers_its_enhancement(qtbot, monkeypatch):
+    view = GalleryView(database_of([_i2v_video("v1", "styleA")]), actions=FakeActions())
+    qtbot.addWidget(view)
+    view.refresh()
+    _video_leaf(view)
+    labels = []
+    _menu_labels(monkeypatch, labels)
+
+    _right_click(view, "v1")
+
+    assert "Enhance 1 video" in labels
 
 
 def test_the_enhance_pane_grays_out_on_a_video_too(qtbot):
@@ -788,7 +801,7 @@ def test_the_enhance_pane_grays_out_on_a_video_too(qtbot):
 
     _video_leaf(view)
     assert not view.enhance.pane.isEnabled()
-    assert "no video enhancer" in view.enhance.pane.toolTip()
+    assert view.enhance.pane.toolTip() == settings_are_for_images()
 
     _select_first_leaf(view)
     assert view.enhance.pane.isEnabled()
@@ -1017,13 +1030,15 @@ def test_an_unenhanced_image_offers_its_first_enhancement_in_the_corner(qtbot, t
     assert view._gallery_pane._thumb_widgets["g0"].enhance_state() == icons.ENHANCE_OPEN
 
 
-def test_a_video_tile_has_no_enhance_corner_to_offer(qtbot):
-    view = GalleryView(database_of([_i2v_video("v1", "styleA")]), actions=FakeActions())
+def test_a_video_a_model_made_offers_its_enhance_corner_until_it_has_an_enhanced_copy(qtbot):
+    enhanced = {**_i2v_video("v2", "styleA"), "evolver_upscale": "v2_topaz.mp4"}
+    view = GalleryView(database_of([_i2v_video("v1", "styleA"), enhanced]), actions=FakeActions())
     qtbot.addWidget(view)
     view.refresh()
     view._tree.setCurrentItem(_top_level(view._tree)["All"])
 
-    assert view._gallery_pane._thumb_widgets["v1"].enhance_state() is None
+    tiles = view._gallery_pane._thumb_widgets
+    assert (tiles["v1"].enhance_state(), tiles["v2"].enhance_state()) == (icons.ENHANCE_OPEN, None)
 
 
 def test_the_enhance_corner_offers_another_the_moment_a_setting_moves(qtbot, tmp_path):

@@ -127,11 +127,11 @@ class FakeTree:
 
 @pytest.fixture
 def build(sources):
-    def make(rows=(), *, sources_given=None, image_rows=(), image_index=None, callbacks=None):
+    def make(rows=(), *, sources_given=None, library_rows=(), image_index=None, callbacks=None):
         model = InFlightItems(
             sources_given or sources(rows),
-            image_rows=lambda: list(image_rows),
-            image_index=lambda: (gallery.build_image_config_index(list(image_rows))
+            rows=lambda: list(library_rows),
+            image_index=lambda: (gallery.build_image_config_index(list(library_rows))
                                  if image_index is None else image_index),
             callbacks=callbacks or _callbacks(),
         )

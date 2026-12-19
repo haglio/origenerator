@@ -7,8 +7,11 @@ from types import MappingProxyType
 from origenerator.model_titles import model_title
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.detail_parts import detail_fixes_of, fix_prompts, part_table
+from origenerator.workflows.topaz_enhancement import TOPAZ_ENHANCEMENT
 
 ENHANCE_WORKFLOW = "image_enhance"
+VIDEO_ENHANCE_WORKFLOW = TOPAZ_ENHANCEMENT.name
+ENHANCING_WORKFLOWS = (ENHANCE_WORKFLOW, VIDEO_ENHANCE_WORKFLOW)
 IMAGE_MADE_BY = "image_made_by"
 
 ENHANCE_SETTING_KEYS = (

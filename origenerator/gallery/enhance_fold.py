@@ -12,7 +12,11 @@ from origenerator.gallery.enhance import (
     enhance_version_params,
     is_enhance_product_row,
 )
-from origenerator.gallery.enhance_settings import ENHANCE_WORKFLOW, version_settings
+from origenerator.gallery.enhance_settings import (
+    ENHANCE_WORKFLOW,
+    VIDEO_ENHANCE_WORKFLOW,
+    version_settings,
+)
 from origenerator.gallery.output import (
     media_type_of_row,
     output_file_path,
@@ -22,6 +26,7 @@ from origenerator.gallery.output import (
 from origenerator.gallery.signatures import parse_params
 from origenerator.generation_state import GenerationStatus
 from origenerator.media import MediaType
+from origenerator.output_files import library_paths_in
 from origenerator.output_places import OutputPlaces
 from origenerator.record_fold import file_key
 
@@ -45,6 +50,8 @@ def _seed_kept(enhance_row: dict) -> dict:
 
 def fold_enhancement(db, enhance_row: dict,
                      image_rows: list[dict] | None = None) -> str | None:
+    if enhance_row.get("workflow_name") == VIDEO_ENHANCE_WORKFLOW:
+        return _fold_a_video_enhancement(db, enhance_row)
     enhanced_files = row_output_files(enhance_row)
     if not enhanced_files:
         return None
@@ -72,6 +79,17 @@ def fold_enhancement(db, enhance_row: dict,
     db.update_generation(source_id, **updates)
     db.delete_generation(enhance_row["prompt_id"])
     return source_id
+
+
+def _fold_a_video_enhancement(db, run: dict) -> str | None:
+    video_id, copies = run.get("enhance_of"), library_paths_in(run.get("output_files"))
+    if not video_id or not copies or db.get_generation(video_id) is None:
+        return None
+    (copy,) = copies
+    db.set_evolver_upscale(video_id, copy, run.get("completed_at"))
+    db.set_library_record(video_id, upscale_provenance=run.get("provenance"))
+    db.delete_generation(run["prompt_id"])
+    return video_id
 
 
 def fold_completed_enhancements(db) -> int:

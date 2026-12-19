@@ -386,12 +386,12 @@ class GenerationStore(Store):
             ).fetchall()
         return [as_read(r) for r in rows]
 
-    def rows_made_by(self, workflow_name: str) -> list[dict]:
+    def rows_made_by(self, *workflow_names: str) -> list[dict]:
         with self._connect() as conn:
             rows = conn.execute(
-                f"SELECT * FROM generations WHERE workflow_name = ? AND {_OF_A_KNOWN_SOURCE}"
-                " AND source != ? ORDER BY id DESC",
-                (workflow_name, *_KNOWN_SOURCES, GenerationSource.LEFT_OUT),
+                f"SELECT * FROM generations WHERE workflow_name IN ({', '.join('?' * len(workflow_names))})"
+                f" AND {_OF_A_KNOWN_SOURCE} AND source != ? ORDER BY id DESC",
+                (*workflow_names, *_KNOWN_SOURCES, GenerationSource.LEFT_OUT),
             ).fetchall()
             return [dict(row) for row in rows]
 

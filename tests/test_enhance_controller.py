@@ -15,11 +15,12 @@ from origenerator.gallery.enhance_settings import IMAGE_MADE_BY
 from origenerator.gui import enhance_controller as module
 from origenerator.gui.enhance_controller import (
     ALREADY_AT_THESE_SETTINGS,
-    NO_VIDEO_ENHANCER,
+    NO_VIDEO_TO_ENHANCE,
     NOTHING_LEFT_TO_ENHANCE,
     EnhanceController,
     EnhanceParts,
     Offer,
+    settings_are_for_images,
 )
 from origenerator.workflows import detail_parts
 from origenerator.workflows.detail_parts import DetailPart
@@ -96,9 +97,9 @@ class FakeWorkflow:
 
 class FakeJob:
     def __init__(self, prompt_id, *, input_image="one.png", state="running",
-                 workflow=None):
+                 workflow=None, params=None):
         self.prompt_id = prompt_id
-        self.params = {"input_image": input_image}
+        self.params = params or {"input_image": input_image}
         self.workflow = workflow or FakeWorkflow()
         self.state = state
         self.last_preview = b"frame" if state == "running" else None
@@ -129,7 +130,8 @@ class FakeReroll:
         self.prepared.extend((key, dict(params)) for params in batch)
         if self.launches:
             self.all_jobs.extend(
-                FakeJob(self.launches, input_image=params.get("input_image"), state="queued")
+                FakeJob(self.launches, input_image=params.get("input_image"), state="queued",
+                        params=params)
                 for params in batch)
         return [self.launches for _params in batch]
 
@@ -230,7 +232,6 @@ class FakeGroup:
 class FakeLibrary:
     def __init__(self, rows=()):
         self.rows = list(rows)
-        self.walks = 0
 
     def row_for(self, prompt_id):
         return next((r for r in self.rows if r["prompt_id"] == prompt_id), None)
@@ -238,11 +239,6 @@ class FakeLibrary:
     @property
     def reading(self):
         return self
-
-    @property
-    def image_rows(self):
-        self.walks += 1
-        return self.rows
 
     @property
     def image_index(self):
@@ -277,13 +273,14 @@ def _stamped_run(db, run, image):
     put_rows(db, [{"prompt_id": run, "workflow_name": ENHANCE, "enhance_of": image}])
 
 
-def _video(prompt_id="v1"):
+def _video(prompt_id="v1", **extra):
     return {
         "prompt_id": prompt_id,
         "workflow_name": "wan22_i2v",
         "status": "completed",
         "output_files": json.dumps([{"filename": f"{prompt_id}.mp4"}]),
         "params_json": "{}",
+        **extra,
     }
 
 
@@ -311,7 +308,7 @@ def test_a_pick_of_many_items_reads_their_rows_in_one_query(enhance, stored):
     controller, _host = enhance(FakeHost(), db=db,
                                 gallery_pane=FakeGalleryPane(picked))
 
-    assert controller.offer() == (False, NO_VIDEO_ENHANCER)
+    assert controller.offer() == (True, "Enhance 5 videos")
     assert db.looked_up == []
     assert db.batches == [picked]
 
@@ -332,13 +329,45 @@ def test_a_pick_of_images_is_what_the_button_aims_at(enhance, monkeypatch, store
     assert offer.tip == "Enhance 2 images (upscale + light redraw)"
 
 
-def test_a_picked_clip_is_nothing_to_run_rather_than_a_run_that_fails(enhance, stored):
+def test_a_picked_video_already_enhanced_is_nothing_to_run(enhance, stored):
     controller, _host = enhance(
-        FakeHost(), db=stored([_video("v1")]), gallery_pane=FakeGalleryPane(["v1"]))
+        FakeHost(), db=stored([_video("v1", evolver_upscale="v1_topaz.mp4")]),
+        gallery_pane=FakeGalleryPane(["v1"]))
 
-    offer = controller.offer()
+    assert controller.offer() == (False, NO_VIDEO_TO_ENHANCE)
 
-    assert offer == (False, NO_VIDEO_ENHANCER)
+
+def test_a_picked_video_is_enhanced_by_topaz_with_nothing_of_the_panels(enhance, stored):
+    jobs = FakeReroll()
+    controller, _host = enhance(FakeHost(), db=stored([_video("v1")]), jobs=jobs,
+                                gallery_pane=FakeGalleryPane(["v1"]))
+
+    controller.enhance_the_selection()
+
+    ((_key, params),) = jobs.prepared
+    assert (sorted(params), params["made_by_workflow"], params["flick"]) == (
+        ["flick", "made_by_workflow", "video_file"], "wan22_i2v", False)
+
+
+def test_a_video_is_not_enhanced_twice_while_its_first_enhancement_waits(enhance, stored):
+    jobs = FakeReroll()
+    controller, _host = enhance(FakeHost(), db=stored([_video("v1")]), jobs=jobs,
+                                gallery_pane=FakeGalleryPane(["v1"]))
+
+    controller.enhance_the_selection()
+    controller.enhance_the_selection()
+
+    assert len(jobs.prepared) == 1
+
+
+def test_the_panels_switch_enhances_no_video_as_it_lands(enhance, stored):
+    jobs = FakeReroll()
+    controller, _host = enhance(FakeHost(), db=stored([_video("v1")]), jobs=jobs)
+    controller._settings = module.gallery.EnhanceSettings(auto=True)
+
+    controller.enhance_when_wanted(_video("v1"))
+
+    assert jobs.prepared == []
 
 
 def test_an_image_already_made_at_these_settings_says_so_rather_than_no(enhance,
@@ -401,9 +430,9 @@ def test_a_folders_offer_reads_what_the_enhance_runs_made_never_the_whole_librar
 class CountsTheEnhanceRuns(SpiedDB):
     reads = 0
 
-    def rows_made_by(self, workflow_name):
+    def rows_made_by(self, *workflow_names):
         self.reads += 1
-        return super().rows_made_by(workflow_name)
+        return super().rows_made_by(*workflow_names)
 
 
 def test_a_folders_offer_asked_again_of_an_unchanged_library_reads_the_enhance_runs_once(
@@ -661,9 +690,16 @@ def test_the_panel_greys_out_where_nothing_it_says_could_run(enhance, monkeypatc
     controller, _host = enhance(FakeHost(rows=rows),
                                 gallery_pane=FakeGalleryPane(["v1"]))
 
-    controller.sync_pane(Offer(False, NO_VIDEO_ENHANCER))
+    controller.sync_pane(Offer(False, settings_are_for_images()))
 
-    assert controller.pane.applicable == (False, NO_VIDEO_ENHANCER)
+    assert controller.pane.applicable == (False, settings_are_for_images())
+
+
+def test_why_the_settings_are_out_names_a_flick_by_the_word_the_shared_settings_give_it(monkeypatch):
+    monkeypatch.setattr(module.content, "genau_flick_words", lambda: ("made-up one", "made-up many"))
+
+    assert settings_are_for_images() == ("These settings are for images. A video or made-up one is "
+                                         "enhanced the way Evolver enhanced it, with nothing to set")
 
 
 def test_a_mixed_folder_keeps_its_settings_live(enhance):
@@ -673,7 +709,7 @@ def test_a_mixed_folder_keeps_its_settings_live(enhance):
 
     controller.sync_pane(Offer(True, "Enhance 1 image"))
 
-    assert controller.pane.applicable == (True, NO_VIDEO_ENHANCER)
+    assert controller.pane.applicable == (True, settings_are_for_images())
 
 
 def test_the_panels_enhance_button_is_aimed_with_the_offer_the_bank_button_is(enhance):
@@ -825,17 +861,21 @@ def test_a_runs_stamp_is_read_once_however_many_frames_stream_in(enhance, stored
         "frames stream in several times a second, so a run's stamp is read once and kept")
 
 
-def test_which_image_a_run_is_of_is_worked_out_once_while_the_runs_stay_the_same(enhance, stored):
+def test_which_item_a_run_is_of_is_worked_out_once_while_the_runs_stay_the_same(
+        enhance, stored, monkeypatch):
     db = stored([_image("i1"), _image("i2")])
     _stamped_run(db, "run-a", "i1")
     host = FakeHost(rows=[_image("i1"), _image("i2")])
     controller, _host = enhance(host, db=db, jobs=FakeReroll([FakeJob("run-a")]))
+    walks = []
+    monkeypatch.setattr(module, "rows_an_enhance_run_targets",
+                        lambda *asked: walks.append(asked) or [_image("i1")])
 
     for _frame in range(5):
         controller.reconcile()
 
-    assert host.library.walks == 1, (
-        "the match walks every image and frames come several times a second, so it is "
+    assert len(walks) == 1, (
+        "the match walks every item and frames come several times a second, so it is "
         "worked out again only when the set of runs changes")
 
 
@@ -990,13 +1030,30 @@ def test_a_spoken_enhance_refuses_an_image_that_already_has_one(enhance,
         "whatever the settings say now, an enhancement someone chose")
 
 
-def test_a_spoken_enhance_over_a_clip_says_there_is_nothing_to_enhance(enhance,
-                                                                       monkeypatch, stored):
-    monkeypatch.setattr(module.gallery, "is_enhanceable_row", lambda row: False)
-    controller, _host = enhance(db=stored([_video("v1")]))
+def test_a_spoken_enhance_over_a_video_no_model_made_says_there_is_nothing_to_enhance(
+        enhance, stored):
+    controller, _host = enhance(db=stored([_video("v1", source="non_ai")]))
 
     assert controller.enhance_it("v1") == (
-        None, "only a finished image can be enhanced", WARNING)
+        None, "only a finished item a model made can be enhanced", WARNING)
+
+
+def test_a_spoken_enhance_over_an_enhanced_video_says_it_is_enhanced_already(enhance, stored):
+    jobs = FakeReroll()
+    controller, _host = enhance(db=stored([_video("v1", evolver_upscale="v1_topaz.mp4")]),
+                                jobs=jobs)
+
+    assert controller.enhance_it("v1") == (None, "this one is enhanced already", WARNING)
+    assert jobs.prepared == []
+
+
+def test_a_spoken_enhance_over_a_video_a_model_made_starts_its_enhancement(enhance, stored):
+    jobs = FakeReroll()
+    controller, _host = enhance(db=stored([_video("v1")]), jobs=jobs)
+
+    assert controller.enhance_it("v1") == ("v1", "enhancing…", INFO)
+    ((_key, params),) = jobs.prepared
+    assert "video_file" in params
 
 
 def test_a_spoken_fix_names_the_parts_it_is_actually_redrawing(enhance,
@@ -1070,7 +1127,7 @@ def test_a_spoken_enhance_over_an_image_that_has_one_in_flight_is_refused(enhanc
                                 jobs=FakeReroll([FakeJob("run-a")]))
 
     assert controller.enhance_it("i1") == (
-        None, "an enhance of this image is already running", WARNING)
+        None, "an enhance of this one is already running", WARNING)
 
 
 def test_a_spoken_enhance_that_cannot_launch_says_so_as_an_error(enhance, monkeypatch, stored):

@@ -74,6 +74,7 @@ def wait_for_the_stops_on_their_way() -> None:
 
 
 class GenerationJob(QObject):
+    outlives_the_app = True
     started = Signal()
     sent = Signal()
     progress = Signal(int, int)

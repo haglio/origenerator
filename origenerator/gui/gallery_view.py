@@ -480,7 +480,7 @@ class GalleryView(QWidget):
         self._gallery_pane = GalleryPane(
             self._scroll, db, self._jobs, self._populate,
             PaneHost(
-                image_rows=lambda: self.library.reading.image_rows,
+                rows=lambda: self.library.reading.rows,
                 animated_preview=self.animated_preview,
                 enhancing=lambda: self.enhance,
                 experiments_enabled=self.experiments_enabled,
@@ -2213,7 +2213,7 @@ class GalleryView(QWidget):
             return
         folded = False
         if finished_row is not None \
-                and finished_row.get("workflow_name") == gallery.ENHANCE_WORKFLOW:
+                and finished_row.get("workflow_name") in gallery.ENHANCING_WORKFLOWS:
             source_id = gallery.fold_enhancement(self._db, finished_row)
             if source_id is not None:
                 folded = True
@@ -2352,8 +2352,8 @@ class GalleryView(QWidget):
                       if (not row.get("enhance_requested_at") if gallery.is_in_progress(row)
                           else self.enhance.would_enhance(row))]
         if enhanceable:
-            n = len(to_enhance) or len(enhanceable)
-            offer(f"Enhance {n} image{'s' if n != 1 else ''}",
+            named = [row for row in enhanceable if row["prompt_id"] in to_enhance] or enhanceable
+            offer(f"Enhance {gallery.counted(named)}",
                   lambda: [self.run_item_action(pid, corner_buttons.ENHANCE) for pid in to_enhance],
                   enabled=bool(to_enhance),
                   tip=None if to_enhance else ALREADY_AT_THESE_SETTINGS)

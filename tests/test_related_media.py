@@ -7,7 +7,7 @@ from app_support import haglio_settings
 from PIL import Image
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor, QImage, QMouseEvent
-from PySide6.QtWidgets import QApplication, QToolTip
+from PySide6.QtWidgets import QApplication, QToolTip, QWidget
 from shared_ui.spacing import GAP_DIALOG
 from shared_ui.testing import appending_to, hover
 
@@ -35,6 +35,7 @@ from tests.related_links import (
     settings_used_for_tiles,
     source_tile,
 )
+from tests.shown_as_windows import shown_as_windows
 
 
 def _image_row(prompt_id="img1", filename="sdxl_t2i_img1.png"):
@@ -269,6 +270,20 @@ def test_an_image_lists_the_videos_it_was_animated_into(make_related):
     assert not related._animations.isHidden()
     assert len(related._animations.findChildren(SourceTile)) == 1
     assert source_tile(related).isHidden()
+
+
+def test_listing_links_shows_no_tile_as_a_window_of_its_own(make_related, qtbot):
+    image = _image_row()
+    related = make_related(_video_row("vid1"), _video_row("vid2"))
+    host = QWidget()
+    qtbot.addWidget(host)
+    related.setParent(host)
+    host.show()
+
+    with shown_as_windows() as shown:
+        related.show_row(image, [image])
+
+    assert shown == []
 
 
 def _animated(related):

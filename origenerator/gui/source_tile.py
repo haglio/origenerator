@@ -31,7 +31,7 @@ def _in_lines(heading: str, width_of) -> str:
 class SourceTile(QWidget):
     activated = Signal(str)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent: QWidget):
         super().__init__(parent)
         self._prompt_id: str | None = None
         self.setCursor(Qt.CursorShape.PointingHandCursor)

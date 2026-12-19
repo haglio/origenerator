@@ -681,7 +681,7 @@ def test_the_pointer_over_a_turns_thumbnail_is_the_hand_a_link_tile_shows(qtbot,
 
     assert (_the_thumbnail(exchange).cursor().shape(),
             exchange._conversation.viewport().cursor().shape()) == (
-        SourceTile().cursor().shape(), Qt.CursorShape.IBeamCursor)
+        SourceTile(exchange).cursor().shape(), Qt.CursorShape.IBeamCursor)
 
 
 def test_a_turn_whose_item_is_being_made_shows_its_progress_until_the_thumbnail_comes(

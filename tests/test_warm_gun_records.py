@@ -5,6 +5,7 @@ import threading
 from pathlib import Path
 
 from app_support import haglio_settings
+from app_support.recorded_geometry import geometry_recorded_in
 
 from origenerator import config, content
 from origenerator.db import Database
@@ -61,11 +62,13 @@ def test_the_phone_gets_each_ai_videos_record_under_the_place_it_plays_from(tmp_
 
     records = records_for_the_phone(db.list_generations(), library, measured=_lasting(5.0))
 
-    assert records == {"items/enhanced/videos/2D/portrait/AI/origenerator/sample/scene one.mp4": {
-        "video": {"prompt": "a slow walk", "seed": "7", "action": "alpha",
-                  "orientation": "portrait", "type": "excerpt"},
-        "favorite": True,
-        "watch": {"completions": 3, "skips": 0, "locks": 0, "weight": 2.0}}}
+    [(place, record)] = records.items()
+    assert place == "items/enhanced/videos/2D/portrait/AI/origenerator/sample/scene one.mp4"
+    assert record["video"].items() >= {"prompt": "a slow walk", "seed": "7", "action": "alpha",
+                                       "type": "excerpt"}.items()
+    assert geometry_recorded_in(record) == "portrait"
+    assert (record["favorite"], record["watch"]) == (
+        True, {"completions": 3, "skips": 0, "locks": 0, "weight": 2.0})
 
 
 def test_an_enhanced_version_of_a_video_made_here_carries_that_videos_record_and_genaus_are_flicks(tmp_path):

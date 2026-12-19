@@ -261,7 +261,7 @@ def test_the_claim_is_let_go_when_a_chrome_fails_to_start(tmp_path):
     chromes = Chromes(tmp_path)
     chromes.answers = False
 
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="refused"):
         chromes.chrome.open()
 
     with site_chrome.Claim(chromes.claim_file).taken():
@@ -288,8 +288,7 @@ def test_chrome_is_found_under_the_first_folder_that_holds_it(tmp_path):
     assert chrome_here({}) is None
 
 
-def test_the_profile_signed_in_before_it_was_shared_is_carried_over_once(monkeypatch, tmp_path):
-    monkeypatch.setattr(site_chrome, "the_computers_haglio_folder", lambda: tmp_path / "haglio")
+def test_the_profile_signed_in_before_it_was_shared_is_carried_over_once(tmp_path):
     kept_here = tmp_path / "state" / "site_chrome"
     (kept_here / "Default").mkdir(parents=True)
     (kept_here / "Default" / "Cookies").write_text("signed in", encoding="utf-8")
@@ -301,8 +300,7 @@ def test_the_profile_signed_in_before_it_was_shared_is_carried_over_once(monkeyp
     assert not kept_here.exists()
 
 
-def test_a_shared_profile_already_there_is_never_written_over(monkeypatch, tmp_path):
-    monkeypatch.setattr(site_chrome, "the_computers_haglio_folder", lambda: tmp_path / "haglio")
+def test_a_shared_profile_already_there_is_never_written_over(tmp_path):
     (tmp_path / "haglio" / "site_chrome").mkdir(parents=True)
     kept_here = tmp_path / "state" / "site_chrome"
     kept_here.mkdir(parents=True)
@@ -312,8 +310,7 @@ def test_a_shared_profile_already_there_is_never_written_over(monkeypatch, tmp_p
     assert kept_here.exists()
 
 
-def test_with_no_profile_anywhere_the_shared_one_is_named_and_none_is_made(monkeypatch, tmp_path):
-    monkeypatch.setattr(site_chrome, "the_computers_haglio_folder", lambda: tmp_path / "haglio")
+def test_with_no_profile_anywhere_the_shared_one_is_named_and_none_is_made(tmp_path):
 
     assert the_shared_profile(tmp_path / "state" / "site_chrome") == \
         tmp_path / "haglio" / "site_chrome"

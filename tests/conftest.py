@@ -15,7 +15,7 @@ import pytest
 import shiboken6
 from app_support import library_trash
 from app_support import win32 as windows_api
-from app_support.testing import StandInWindows
+from app_support.testing import StandInWindows, keep_the_sites_chrome_in
 from funestra.testing import the_beat_reaches_no_one
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, Signal, qInstallMessageHandler
 from PySide6.QtTest import QTest
@@ -296,8 +296,7 @@ def keep_the_microphone_shut(setattr) -> None:
 
 @pytest.fixture(autouse=True)
 def _never_open_his_signed_in_chrome_for_sites(monkeypatch, tmp_path):
-    from app_support import site_chrome
-    monkeypatch.setattr(site_chrome, "the_computers_haglio_folder", lambda: tmp_path / "haglio")
+    keep_the_sites_chrome_in(tmp_path / "haglio", monkeypatch)
 
 
 @pytest.fixture(autouse=True)

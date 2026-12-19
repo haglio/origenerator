@@ -84,7 +84,7 @@ class RequestAnswerer(QObject):
         finally:
             logger.info(_how_it_ended(by_the_model, revision), self._clock() - began)
             if not by_the_model:
-                graphics_card.let_go_of_the_graphics_card()
+                graphics_card.let_go_of_the_graphics_card(holder=HOLDER)
             elif self._hold is None:
                 self._leave_the_graphics_card()
 

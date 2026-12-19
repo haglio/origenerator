@@ -119,7 +119,7 @@ def _pane_host(lead_tiles=lambda group: LeadTiles(), selected=None,
                animated_preview=lambda row: None, folder_context=lambda key: "",
                sort=sort_order.LATEST):
     return PaneHost(
-        image_rows=list,
+        rows=list,
         animated_preview=animated_preview,
         enhancing=_NothingEnhancing,
         experiments_enabled=lambda: False,

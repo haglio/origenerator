@@ -50,6 +50,7 @@ from origenerator.gui import (
     slideshow_lock,
     square_buttons,
     two_screens,
+    video_enhancement_job,
     viewport,
     voice_router,
     windows_together,
@@ -65,6 +66,7 @@ from origenerator.gui.off_the_machine import (
     start_no_comfyui_on_this_machine,
 )
 from origenerator.osr2_beat_here import let_go_of_the_beat
+from origenerator.video_enhancement import Enhanced
 from origenerator.workflows import detail_parts
 from tests import real_db
 from tests.alert_windows import alerts_kept
@@ -336,6 +338,12 @@ def start_no_funestra_program(setattr) -> None:
 
     setattr(funestra_program, "_started", started)
     setattr(AsksFromTheFunestra, "start", lambda self: None)
+
+
+@pytest.fixture(autouse=True)
+def _no_test_runs_topaz(monkeypatch):
+    monkeypatch.setattr(video_enhancement_job, "enhancing_on_this_machine",
+                        lambda params, comfyui, stopped: lambda: Enhanced(why_not="no Topaz here"))
 
 
 @pytest.fixture(autouse=True)

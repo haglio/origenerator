@@ -38,15 +38,20 @@ from origenerator.gui.job_records import (
     record_failed_run,
 )
 from origenerator.gui.off_thread import run_off_thread
+from origenerator.gui.video_enhancement_job import VideoEnhancementJob
 from origenerator.media import MediaType
 from origenerator.run_toast import RunOutcome
 from origenerator.setting_advice import files_not_installed, made_with_files_not_installed
 from origenerator.timing import JOB_QUEUE_CLOCK, elapsed_since
 from origenerator.workflows import WORKFLOW_REGISTRY, this_copy_has_the_form_of
+from origenerator.workflows.topaz_enhancement import TOPAZ_ENHANCEMENT
 
 logger = logging.getLogger(__name__)
 
 _PROGRESS_PERSIST_INTERVAL_S = 1.0
+_JOB_RUNNING = {TOPAZ_ENHANCEMENT: VideoEnhancementJob}
+_ENDED_WITH_THE_APP = frozenset(workflow.name for workflow, job in _JOB_RUNNING.items()
+                                if not job.outlives_the_app)
 
 COMFYUI_DID_NOT_START = "Origenerator couldn't start ComfyUI."
 
@@ -337,7 +342,8 @@ class JobQueue(QObject):
         if self._needs_files_not_installed(key, (plan,)):
             return None
         try:
-            job = GenerationJob(self._client, JobSpec(plan.workflow, plan.params, plan.source))
+            job = _JOB_RUNNING.get(plan.workflow, GenerationJob)(
+                self._client, JobSpec(plan.workflow, plan.params, plan.source))
         except Exception as e:
             logger.warning("Could not build a re-roll for %s: %s", key, e)
             if _the_users_own(plan.source):
@@ -540,7 +546,7 @@ class JobQueue(QObject):
     def _hand_comfyui_the_line(self) -> int:
         handed = 0
         for job in list(self._waiting):
-            if queue_line.waits_for_any(job, self.all_jobs):
+            if not job.outlives_the_app or queue_line.waits_for_any(job, self.all_jobs):
                 continue
             if job.speaks_first and self.making_something():
                 logger.info("Kept %s back for whoever comes next: its voice would share the "
@@ -646,7 +652,7 @@ class JobQueue(QObject):
             return
 
         def read() -> tuple[set[str] | None, list[dict]]:
-            return self._what_comfyui_is_making(), self._db.list_generations()
+            return self._what_comfyui_is_making(), self._without_what_ended_with_the_app()
 
         def take_up(read_then: tuple[set[str] | None, list[dict]] | None) -> bool:
             if self._still_to_take_up is None:
@@ -678,6 +684,14 @@ class JobQueue(QObject):
                 self._start_from(job, start_image)
         self._pump()
         self.changed.emit()
+
+    def _without_what_ended_with_the_app(self) -> list[dict]:
+        rows = self._db.list_generations()
+        ended = [row["prompt_id"] for row in rows if row.get("workflow_name") in _ENDED_WITH_THE_APP
+                 and gallery.is_in_progress(row)]
+        for prompt_id in ended:
+            self._db.delete_generation(prompt_id)
+        return [row for row in rows if row["prompt_id"] not in ended]
 
     def _what_comfyui_is_making(self) -> set[str] | None:
         try:

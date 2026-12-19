@@ -108,7 +108,7 @@ def enhance_settings(workflow_name: str | None, params: dict) -> dict:
 
 
 def workflow_output_type(workflow_name: str | None) -> str | None:
-    wf = _registered(workflow_name)
+    wf = workflow_named(workflow_name)
     return wf.output_type if wf else None
 
 

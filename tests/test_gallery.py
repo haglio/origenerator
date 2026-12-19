@@ -4,6 +4,7 @@ import json
 from unittest.mock import MagicMock
 
 import pytest
+from app_support import library_layout
 
 from origenerator import display_names, output_files
 from origenerator.gallery import (
@@ -32,6 +33,7 @@ from origenerator.gallery import (
     folder_level,
     generate_tab_title,
     group_level,
+    is_enhanceable_row,
     is_enhanced_row,
     job_kind_label,
     legacy_preframe_settings_folder_key,
@@ -73,6 +75,7 @@ from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.model_files import NO_LORA
 from origenerator.workflows.non_ai import non_ai_workflow
 from origenerator.workflows.outside import VideoKind, outside_workflow
+from tests.library_items import item_place
 from tests.places_support import places_in
 
 
@@ -536,6 +539,15 @@ def test_a_video_is_never_enhanced_whatever_its_record_carries():
                  enhance_history=json.dumps([{"filename": "wan22_i2v_v1.mp4"}]))
 
     assert is_enhanced_row(video) is False
+
+
+def test_a_sites_video_filed_among_the_enhanced_offers_no_enhancing(tmp_path):
+    copy = item_place(tmp_path, "enhanced", "scene one_topaz.mp4",
+                      category=library_layout.EXTERNAL_SITE, subcategory="example_site")
+    video = _row(workflow_name="outside video: example_site", source="outside",
+                 output_files=json.dumps([{"filename": copy.name, "path": str(copy)}]))
+
+    assert is_enhanceable_row(video) is False
 
 
 def test_rows_awaiting_enhancement_targets_only_plain_uncovered_images():

@@ -16,6 +16,7 @@ from origenerator.workflows.minimax_h3_t2v import MiniMaxH3T2vWorkflow
 from origenerator.workflows.non_ai import NonAiWorkflow, non_ai_folder
 from origenerator.workflows.outside import OutsideWorkflow, VideoKind, outside_parts
 from origenerator.workflows.sdxl_t2i import SdxlT2iWorkflow
+from origenerator.workflows.topaz_enhancement import TOPAZ_ENHANCEMENT
 from origenerator.workflows.wan22_animate import Wan22AnimateWorkflow
 from origenerator.workflows.wan22_flf2v_loop import Wan22Flf2vLoopWorkflow
 from origenerator.workflows.wan22_i2v import Wan22I2vWorkflow
@@ -67,6 +68,8 @@ def this_copy_has_the_form_of(row: dict) -> bool:
 def workflow_named(name: str | None) -> WorkflowTemplate | None:
     if name in WORKFLOW_REGISTRY:
         return WORKFLOW_REGISTRY[name]
+    if name == TOPAZ_ENHANCEMENT.name:
+        return TOPAZ_ENHANCEMENT
     parts = outside_parts(name)
     if parts is not None:
         return _outside(*parts)

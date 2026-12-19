@@ -53,11 +53,23 @@ def _enhanced_row(settings):
     return row
 
 
-def test_a_video_has_no_enhance_corner_at_all():
-    video = _image_row(workflow_name="wan22_i2v", output_files=json.dumps(
+def _video_row(**extra):
+    return _image_row(workflow_name="wan22_i2v", output_files=json.dumps(
         [{"filename": "wan22_i2v_00001_.mp4", "subfolder": "video",
-          "type": "output"}]))
-    assert enhance_state(video, gallery.EnhanceSettings()) is None
+          "type": "output"}]), **extra)
+
+
+def test_a_video_a_model_made_offers_its_enhancement():
+    assert enhance_state(_video_row(), gallery.EnhanceSettings()) == icons.ENHANCE_OPEN
+
+
+def test_a_video_with_an_enhanced_copy_has_no_enhance_corner():
+    enhanced = _video_row(evolver_upscale="C:/library/items/enhanced/v_topaz.mp4")
+    assert enhance_state(enhanced, gallery.EnhanceSettings()) is None
+
+
+def test_a_video_no_model_made_has_no_enhance_corner():
+    assert enhance_state(_video_row(source="non_ai"), gallery.EnhanceSettings()) is None
 
 
 def test_an_unenhanced_image_offers_the_first_enhancement():
@@ -119,7 +131,7 @@ def test_a_spent_enhance_corner_is_a_sign_rather_than_a_button(qtbot):
 
 def test_a_queued_enhancement_blinks_the_plus_yellow_slowly(qtbot):
     _host, controls = _controls(qtbot)
-    controls.show_for(favorite=False, enhance=icons.ENHANCE_QUEUED)
+    controls.show_for(favorite=False, enhance=icons.ENHANCE_QUEUED, kind=MediaType.IMAGE)
     plus = controls.buttons()[2]
     resting = plus.icon().cacheKey()
 
@@ -134,6 +146,19 @@ def test_a_queued_enhancement_blinks_the_plus_yellow_slowly(qtbot):
     assert plus.icon().cacheKey() == resting
     assert not plus.isEnabled(), "a second press would queue the same enhancement twice"
     assert plus.toolTip() == "An enhancement of this image is queued"
+
+
+@pytest.mark.parametrize("kind", [MediaType.VIDEO, "flick"])
+def test_the_plus_on_a_video_or_flick_says_it_enhances_that_item(qtbot, kind):
+    _host, controls = _controls(qtbot)
+    controls.show_for(favorite=False, enhance=icons.ENHANCE_OPEN, kind=kind)
+    plus = controls.buttons()[2]
+    said = controls._said
+
+    assert plus.toolTip() == f"Enhance this {said}"
+
+    controls.set_enhance(icons.ENHANCE_QUEUED)
+    assert plus.toolTip() == f"An enhancement of this {said} is queued"
 
 
 def test_the_plus_stops_blinking_once_nothing_is_queued(qtbot):

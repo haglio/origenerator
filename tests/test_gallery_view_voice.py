@@ -930,8 +930,10 @@ def test_a_spoken_enhance_leaves_an_already_enhanced_image_alone(qtbot, tmp_path
     assert view._live_jobs == {}
 
 
-def test_a_spoken_enhance_over_a_clip_says_there_is_nothing_to_enhance(qtbot, tmp_path):
+def test_a_spoken_enhance_over_a_video_no_model_made_says_there_is_nothing_to_enhance(
+        qtbot, tmp_path):
     db = _enhanceable_db(tmp_path, count=1)
+    db.set_source("g0", "non_ai")
     db.update_generation("g0", output_files=json.dumps(
         [{"filename": "clip.mp4", "subfolder": "video", "type": "output"}]))
     view = GalleryView(db, client=_reroll_client())
@@ -942,7 +944,7 @@ def test_a_spoken_enhance_over_a_clip_says_there_is_nothing_to_enhance(qtbot, tm
 
     view._voice.on_command(SurfaceCommand(gallery.ENHANCE_COMMAND))
 
-    assert surface.noted == (None, "only a finished image can be enhanced", WARNING)
+    assert surface.noted == (None, "only a finished item a model made can be enhanced", WARNING)
     assert view._live_jobs == {}
 
 

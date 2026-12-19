@@ -10,7 +10,7 @@ from typing import NamedTuple
 from app_support.gallery_rows import source_of
 
 from origenerator.gallery.enhance import enhancement_recency
-from origenerator.gallery.enhance_settings import ENHANCE_WORKFLOW
+from origenerator.gallery.enhance_settings import ENHANCING_WORKFLOWS
 from origenerator.gallery.groups import (
     AllGroup,
     LoraGroup,
@@ -497,7 +497,7 @@ def is_placeable(row: dict) -> bool:
 
 
 def is_an_enhance_being_made(row: dict) -> bool:
-    return row.get("workflow_name") == ENHANCE_WORKFLOW and is_in_progress(row)
+    return row.get("workflow_name") in ENHANCING_WORKFLOWS and is_in_progress(row)
 
 
 def rows_with_a_folder(rows: list[dict]) -> list[dict]:

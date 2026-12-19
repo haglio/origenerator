@@ -86,10 +86,22 @@ def test_an_enhanced_version_of_a_video_made_here_carries_that_videos_record_and
     assert {record["favorite"] for record in records.values()} == {False}
 
 
-def test_an_original_a_non_ai_video_a_vr_one_a_file_being_written_and_one_with_no_row_are_left_off(tmp_path):
+def test_a_video_with_no_enhanced_copy_is_on_the_phone_as_it_was_made_until_it_has_one(tmp_path):
     db, library = Database(tmp_path / "gallery.db"), tmp_path / "library"
     _made_here(db, "m1", "wan22_i2v_00001_.mp4")
     file_an_item(library, "originals", "wan22_i2v_00001_.mp4")
+    before = records_for_the_phone(db.list_generations(), library, measured=_lasting(5.0))
+    _enhanced(library, "wan22_i2v_00001__topaz.mp4")
+
+    after = records_for_the_phone(db.list_generations(), library, measured=_lasting(5.0))
+
+    kept_at = "videos/2D/portrait/AI/origenerator/sample/wan22_i2v_00001_"
+    assert (list(before), list(after)) == ([f"items/originals/{kept_at}.mp4"], [f"items/enhanced/{kept_at}_topaz.mp4"])
+
+
+def test_a_non_ai_video_a_vr_one_a_file_being_written_and_one_with_no_row_are_left_off(tmp_path):
+    db, library = Database(tmp_path / "gallery.db"), tmp_path / "library"
+    _made_here(db, "m1", "wan22_i2v_00001_.mp4")
     file_an_item(library, "originals", "wan22_i2v_00001_.mp4", presentation="VR")
     _enhanced(library, "wan22_i2v_00001_.mp4", intelligence="non_AI")
     _enhanced_flick(library, "wan22_i2v_00001_.mp4", intelligence="non_AI")

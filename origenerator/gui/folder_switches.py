@@ -5,7 +5,7 @@ from typing import Protocol
 from origenerator import gallery
 from origenerator.branch_session import is_branch_session
 from origenerator.folder_arrivals import arrivals_in
-from origenerator.gui.enhance_controller import NO_VIDEO_ENHANCER, all_video
+from origenerator.gui.enhance_controller import all_video, settings_are_for_images
 from origenerator.gui.gallery_pane_buttons import Button
 from origenerator.item_geometry import split_key
 
@@ -45,7 +45,7 @@ class FolderSwitches:
         if leaf is None:
             return Button(enabled=False, tip=ONLY_A_LEAF_IS_ENHANCED, checked=False)
         if all_video(leaf.rows):
-            return Button(enabled=False, tip=NO_VIDEO_ENHANCER, checked=False)
+            return Button(enabled=False, tip=settings_are_for_images(), checked=False)
         if self.enhancing(leaf.key):
             held = self.enhance_settings_of(leaf.key)
             return Button(tip=f"Stop enhancing new images in “{leaf.label}” "

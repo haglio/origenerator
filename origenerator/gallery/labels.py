@@ -7,7 +7,7 @@ from app_support.comfy_file_refs import frame_name, reference_basename, unannota
 
 from origenerator.content import as_sentence, item_words
 from origenerator.display_names import in_parentheses, shown_name
-from origenerator.gallery.enhance_settings import ENHANCE_WORKFLOW
+from origenerator.gallery.enhance_settings import ENHANCING_WORKFLOWS
 from origenerator.gallery.keys import folder_id, settings_key
 from origenerator.gallery.signatures import (
     _named_loras,
@@ -104,7 +104,7 @@ def job_kind_said(job_kind: str) -> str:
 
 
 def job_kind_label(workflow_name: str | None) -> JobKind | str:
-    if workflow_name == ENHANCE_WORKFLOW:
+    if workflow_name in ENHANCING_WORKFLOWS:
         return JobKind.ENHANCE
     workflow = workflow_named(workflow_name)
     return _JOB_MAKING[workflow.item_type] if workflow is not None else ""

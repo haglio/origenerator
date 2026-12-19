@@ -100,7 +100,7 @@ def queue_lead_tooltip(item: InFlightItem) -> str:
 
 
 _KIND_TOOLTIPS = {
-    JobKind.ENHANCE: "An enhancement of an image already made",
+    JobKind.ENHANCE: "An enhancement of an item already made",
     JobKind.TRAINING: "A fix's LoRA being trained: nothing is sent to ComfyUI until it ends",
 }
 

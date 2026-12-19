@@ -4,7 +4,7 @@ import pytest
 from PIL import Image
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPixmap
-from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QLabel, QWidget
 from shared_ui.testing import appending_to
 
 from origenerator.gui.looping_preview import what_plays_in
@@ -13,9 +13,10 @@ from origenerator.gui.source_tile import SourceTile
 
 @pytest.fixture
 def tile(qtbot):
-    t = SourceTile()
-    qtbot.addWidget(t)
-    return t
+    host = QWidget()
+    qtbot.addWidget(host)
+    host.show()
+    return SourceTile(host)
 
 
 def _labels(tile):
@@ -103,8 +104,9 @@ def test_a_heading_of_more_than_three_words_takes_two_lines_and_a_shorter_one_ta
 def test_thumbnails_under_one_and_two_line_headings_sit_at_one_height(qtbot):
     tiles = []
     for heading in ("Animated from", "Video settings used for animation of"):
-        tile = SourceTile()
-        qtbot.addWidget(tile)
+        host = QWidget()
+        qtbot.addWidget(host)
+        tile = SourceTile(host)
         tile.show_source({"prompt_id": "vid1", "thumbnail_path": None}, "77B2E1A0 012",
                          heading=heading)
         tile.layout().activate()

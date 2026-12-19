@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QColor, QImage
+from PySide6.QtWidgets import QWidget
 
 from origenerator.gallery.enhance import EnhanceVersion
 from origenerator.gui.drop_zone import DropZone, ZoneLookups
@@ -28,8 +29,9 @@ def _as_the_drop_box_draws_it(qtbot, path) -> QSize:
 
 def test_a_source_tile_draws_a_thumbnail_the_size_the_drop_box_does(qtbot, tmp_path):
     path = _wide_thumbnail(tmp_path)
-    tile = SourceTile()
-    qtbot.addWidget(tile)
+    host = QWidget()
+    qtbot.addWidget(host)
+    tile = SourceTile(host)
 
     tile.show_source({"prompt_id": "img", "thumbnail_path": path}, "a name")
 

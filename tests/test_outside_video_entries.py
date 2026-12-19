@@ -19,7 +19,7 @@ def _places(tmp_path) -> Places:
 
 
 def _a_sites_video(places: Places) -> Path:
-    return write_mp4(item_place(places.library, "enhanced", "scene one_topaz.mp4",
+    return write_mp4(item_place(places.library, "originals", "scene one.mp4",
                                 category="external_site", subcategory="a-site"))
 
 

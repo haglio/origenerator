@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import threading
+from dataclasses import replace
 from fractions import Fraction
 
+import pytest
 from app_support import topaz
 from app_support.topaz_encode import Encoded, Outcome
 
@@ -49,6 +51,28 @@ def test_a_video_is_enhanced_beside_its_original_among_the_enhanced_under_evolve
     assert partial.parent == tmp_path / "unfinished"
     assert settings == topaz.settings_for("portrait", topaz.ORIGENERATOR, video_fps=Fraction(16),
                                           generated_fps=Fraction(16))
+
+
+_SITES_VIDEO = "items/originals/videos/2D/landscape/AI/external_site/example_site/scene one.mp4"
+
+
+@pytest.mark.parametrize(("workflow_name", "settings"), [
+    ("outside text-to-video: example_site", topaz.AI_UPSCALE_T2V),
+    ("outside image-to-video: example_site", topaz.AI_UPSCALE),
+    ("outside: example_site", topaz.AI_UPSCALE),
+], ids=["from words alone", "from an image", "of a site that names no kind"])
+def test_a_sites_video_is_enhanced_with_the_settings_evolver_gave_a_sites_video(tmp_path, workflow_name, settings):
+    encodes = _Encodes()
+    enhancing = _enhancing(tmp_path, encodes, workflow_name=workflow_name)
+    site_video = tmp_path / _SITES_VIDEO
+    site_video.parent.mkdir(parents=True)
+    site_video.write_bytes(b"made")
+
+    video_enhancement.enhance(replace(enhancing, video=site_video))
+
+    (_original, _partial, out, used), = encodes.asked
+    assert used == settings
+    assert out.name == "scene one_topaz.mp4"
 
 
 def test_an_encode_that_fails_says_what_topaz_said_and_leaves_no_copy(tmp_path):

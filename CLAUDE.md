@@ -1073,7 +1073,12 @@ row (`evolver_upscale`, `evolver_upscaled_at`, `upscale_provenance`, stamped
 as Evolver stamped it), and an encode the app closes on is dropped. That
 recorded copy is the only answer to whether such a video is enhanced and what
 plays (`gallery.enhanced_copy_of_row`): Evolver no longer makes one, so nothing
-looks for `_topaz` files on disk. Videos no model made are still Evolver's to
+looks for `_topaz` files on disk. A site's video is brought in from the
+original Evolver files among the originals (`Places.filed_by_site`), so it has
+a plus too, and is enhanced at the settings Evolver gave a site's video (the
+text-to-video ones where its workflow says so); one brought in from its
+enhanced copy before December 2026 keeps that file and is not brought in
+again from its original. Videos no model made are still Evolver's to
 enhance, which gives their item the enhanced file itself
 (`follow_enhanced_copies`).
 

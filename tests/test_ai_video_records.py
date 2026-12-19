@@ -5,7 +5,7 @@ import os
 
 from PIL import Image
 
-from origenerator import ai_video_records, config, gallery_contract
+from origenerator import ai_video_records, config, gallery, gallery_contract
 from origenerator.db import Database
 from origenerator.generation_state import GenerationSource
 from origenerator.outside_videos import Places
@@ -17,8 +17,8 @@ def _places(tmp_path) -> Places:
     return Places(library=tmp_path, frames_dir=tmp_path / "frames", thumb_dir=tmp_path / "thumbs")
 
 
-def _filed(places: Places, name: str = "c1_topaz.mp4"):
-    return file_an_item(places.library, "enhanced", name, category="external_site", subcategory="a-site")
+def _filed(places: Places, name: str = "c1.mp4"):
+    return file_an_item(places.library, "originals", name, category="external_site", subcategory="a-site")
 
 
 def _outside(db, prompt_id: str, video) -> None:
@@ -90,20 +90,22 @@ def test_a_site_record_lands_on_its_videos_row(tmp_path, capsys):
         "a slow walk on the shore", "Wave", "https://example.com/watch/1")
 
 
-def test_a_site_record_of_a_video_with_no_row_brings_it_in(tmp_path, capsys):
+def test_a_site_record_of_a_video_with_no_row_brings_it_in_as_it_arrived_to_be_enhanced(tmp_path, capsys):
     video = _filed(_places(tmp_path))
 
     said = _run(tmp_path, capsys, "record", "--video", str(video),
                 "--record", _json_file(tmp_path, "record.json", {"video": {"prompt": "a run"}}))
 
     assert said == {"done": 1, "no_row": 0}
-    assert [row["positive_prompt"] for row in _the_gallery(tmp_path).list_generations()
-            if row["source"] == GenerationSource.OUTSIDE] == ["a run"]
+    [row] = [row for row in _the_gallery(tmp_path).list_generations()
+             if row["source"] == GenerationSource.OUTSIDE]
+    assert (row["positive_prompt"], json.loads(row["output_files"])[0]["library_path"]) == ("a run", str(video))
+    assert (gallery.is_enhanced_row(row), gallery.is_enhanceable_row(row)) == (False, True)
 
 
 def test_a_site_record_of_a_video_that_cannot_come_in_is_counted_as_having_no_row(
         tmp_path, capsys):
-    elsewhere = tmp_path / "elsewhere" / "c1_topaz.mp4"
+    elsewhere = tmp_path / "elsewhere" / "c1.mp4"
 
     said = _run(tmp_path, capsys, "record", "--video", str(elsewhere),
                 "--record", _json_file(tmp_path, "record.json", {}))
@@ -239,7 +241,7 @@ def test_a_flick_turned_over_in_genau_is_turned_over_on_its_row_and_back(tmp_pat
 def test_the_watch_totals_of_many_videos_are_written_in_one_go_and_only_when_they_moved(
         tmp_path, capsys, monkeypatch):
     db = _the_gallery(tmp_path)
-    videos = [_filed(_places(tmp_path), f"c{n}_topaz.mp4") for n in range(4)]
+    videos = [_filed(_places(tmp_path), f"c{n}.mp4") for n in range(4)]
     for n, video in enumerate(videos):
         _outside(db, f"o{n}", video)
     totals = {str(video): {"completions": 2, "skips": 1, "locks": 0} for video in videos}

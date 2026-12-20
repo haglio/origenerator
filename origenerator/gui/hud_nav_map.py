@@ -63,8 +63,9 @@ def build_nav_map(playlist: SlideshowPlaylist,
         lit = neighbors_of(current.prompt_id)
         return NavMap(anchor, tuple(others), lit.column, playing, playlist.loop,
                             at_anchor.label)
-    column = tuple(NavMapRow(slide, neighbors_of(slide.prompt_id).label)
-                   for slide in others)
+    looped = {slide.prompt_id for slide in playlist.items}
+    column = (*(NavMapRow(slide, neighbors_of(slide.prompt_id).label) for slide in others),
+              *(row for row in at_anchor.column if row.slide.prompt_id not in looped))
     return NavMap(anchor, at_anchor.seeds, column, playing, playlist.loop,
                         at_anchor.label)
 

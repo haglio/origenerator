@@ -482,6 +482,20 @@ def test_a_loop_down_the_column_plays_the_whole_group_not_one_of_each_action():
     assert _ids(slideshow_set.map().actions) == ["id-1x", "id-1y"]
 
 
+def test_a_column_looping_on_a_satellite_still_shows_the_flicks_it_never_plays():
+    flick = Slide("one-f.mp4", "video", "id-1f")
+    video = Slide("one-x.mp4", "video", "id-1x")
+    slideshow_set, _dealt = _set(neighbors=lambda pid: NavMapNeighbors(
+        column=(NavMapRow(video, "dawn"), NavMapRow(flick, "dusk")),
+        group=(video,)) if pid == "id-1" else NavMapNeighbors())
+
+    assert slideshow_set.start_loop(ACTION) is True
+
+    assert _ids(slideshow_set.playlist.items) == ["id-1", "id-1x"]
+    assert _ids(slideshow_set.map().actions) == ["id-1x", "id-1f"]
+    assert slideshow_set.map().column[-1].label == "dusk"
+
+
 def test_an_axis_with_nothing_to_loop_is_stepped_over():
     seeds_only = lambda pid: NavMapNeighbors(seeds=_SEEDS.get(pid, ()))  # noqa: E731
     slideshow_set, _dealt = _set(neighbors=seeds_only)

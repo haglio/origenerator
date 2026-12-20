@@ -20,6 +20,7 @@ from origenerator.gallery import (
 from origenerator.gallery.output import (
     with_files_renamed,
 )
+from origenerator.library_homes import is_an_enhanced_version
 from origenerator.one_look import is_file, looking_once
 from origenerator.output_files import library_paths_in
 from origenerator.output_places import OutputFolders, OutputPlaces
@@ -182,7 +183,7 @@ class GalleryEdits:
     @looking_once
     def _in_play(self, rows: list[dict], pressed: Pressed | None = None) -> list[list[Path]]:
         enhanced = EvolverUpscales.scan(self._places.library)
-        pressed_now = [pressed.video] if pressed is not None and _is_an_enhanced_version(pressed.video) else []
+        pressed_now = [pressed.video] if pressed is not None and is_an_enhanced_version(pressed.video) else []
         return [list(dict.fromkeys(filter(is_file, [
                     *_filed_by_another(row), *self._enhanced_versions_of(row, enhanced), *pressed_now])))
                 for row in rows]
@@ -379,13 +380,8 @@ class CustomCollectionActions:
 def _filed_by_another(row: dict) -> list[Path]:
     filed = [video for video in map(Path, library_paths_in(row.get("output_files")))
              if library_layout.place_filed_at(video) is not None]
-    return [*filed, *(original for video in filed if _is_an_enhanced_version(video)
+    return [*filed, *(original for video in filed if is_an_enhanced_version(video)
               if (original := library_layout.original_on_disk(video)) is not None)]
-
-
-def _is_an_enhanced_version(video: Path) -> bool:
-    filed = library_layout.place_filed_at(video)
-    return filed is not None and filed.stage == library_layout.ENHANCED
 
 
 def _delete_label(rows: list[dict]) -> str:

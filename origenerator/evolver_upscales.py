@@ -7,7 +7,7 @@ from pathlib import Path
 from app_support import library_layout
 from app_support.video_names import SOUND_MARK, UPSCALE_SUFFIX
 
-from origenerator.library_homes import enhanced_and_made_by_a_model
+from origenerator.library_homes import enhanced_and_made_by_a_model, is_an_enhanced_version
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.one_look import is_file, stat_of
 
@@ -38,8 +38,7 @@ class EvolverUpscales:
 
 def original_stem(path) -> str | None:
     path = Path(path)
-    filed = library_layout.place_filed_at(path)
-    if filed is None or filed.stage != library_layout.ENHANCED or not path.stem.endswith(UPSCALE_SUFFIX):
+    if not is_an_enhanced_version(path) or not path.stem.endswith(UPSCALE_SUFFIX):
         return None
     return path.stem.removesuffix(UPSCALE_SUFFIX)
 

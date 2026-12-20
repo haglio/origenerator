@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 
+from app_support import library_layout
+
 from origenerator import library_homes
 from origenerator.library_homes import WorkflowFolders
 
@@ -85,3 +87,11 @@ def test_a_sites_video_is_kept_among_the_original_videos_under_that_site(tmp_pat
 
     assert home_of("video", tmp_path / "a.mp4") == (
         "items/originals/videos/2D/landscape/AI/external_site/a-site")
+
+
+def test_only_a_video_filed_under_enhanced_is_an_enhanced_version(tmp_path):
+    items = tmp_path / library_layout.ITEMS
+    enhanced = items / library_layout.ENHANCED / "videos" / "2D" / "portrait" / "AI" / "origenerator" / "W" / "a__topaz.mp4"
+    original = items / library_layout.ORIGINALS / "videos" / "2D" / "portrait" / "AI" / "origenerator" / "W" / "a_.mp4"
+    assert [library_homes.is_an_enhanced_version(video) for video in (enhanced, original, tmp_path / "elsewhere.mp4")] \
+        == [True, False, False]

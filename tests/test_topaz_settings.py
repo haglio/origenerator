@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from origenerator.topaz_settings import settings_rows
+from pathlib import Path
+
+from app_support import testing
+
+from origenerator.topaz_settings import settings_of, settings_rows
 
 
 def test_the_sentence_evolver_writes_for_a_video_no_model_made_reads_as_labeled_rows():
@@ -82,10 +86,10 @@ def test_topazs_shorter_sentence_reads_in_the_same_rows():
     ]
 
 
-def test_quotes_around_the_sentence_and_a_note_in_parentheses_are_left_out():
+def test_a_note_in_parentheses_is_left_out():
     assert settings_rows(
-        '"Processed using apo-8 for 60 fps interpolation and prob-4 for 4x upscale '
-        '(t2v provider)"') == [
+        'Processed using apo-8 for 60 fps interpolation and prob-4 for 4x upscale '
+        '(t2v provider)') == [
         ("Interpolation", "apo-8 to 60 fps"),
         ("Upscaler", "prob-4"),
         ("Scale", "4x"),
@@ -94,6 +98,13 @@ def test_quotes_around_the_sentence_and_a_note_in_parentheses_are_left_out():
 
 def test_a_sentence_in_no_shape_it_knows_is_shown_whole():
     assert settings_rows("Something else entirely") == [("Topaz", "Something else entirely")]
+
+
+def test_a_files_sentence_holding_a_comma_is_read_as_written():
+    with testing.ffprobe_answering({"format_tags=videoai": "Processed using rxl-1 for 4x upscale, keeping the sound"}) as ffprobe:
+        assert settings_of(Path("x.mp4")) == [("Upscaler", "rxl-1"), ("Scale", "4x")]
+    command = ffprobe.call_args_list[0].args[0]
+    assert command[command.index("-of") + 1] == "default=noprint_wrappers=1:nokey=1"
 
 
 def test_a_file_with_no_sentence_shows_no_rows():

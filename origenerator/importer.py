@@ -14,6 +14,7 @@ from pathlib import Path
 
 from app_support.comfy_file_refs import TEMP_TAG, split_annotation
 from app_support.gallery_rows import place_of_its_own, source_of
+from app_support.recorded_geometry import RECORDED_GEOMETRY, geometry_entries
 from app_support.subprocess_utils import hidden_subprocess_kwargs
 from PIL import Image
 from shared_ui.geometry import geometry_of_size
@@ -611,9 +612,6 @@ def _extract_metadata(fpath: Path, graph: dict, kind: MediaType | None = None) -
     return result
 
 
-RECORDED_GEOMETRY = "geometry"
-
-
 def _states_its_size(params: dict) -> bool:
     return "width" in params or RECORDED_GEOMETRY in params
 
@@ -627,7 +625,7 @@ def _size_from_its_own_file(fpath: Path, workflow_name: str) -> dict:
         return {}
     width, height = size
     if workflow is None:
-        return {RECORDED_GEOMETRY: geometry_of_size(width, height)}
+        return geometry_entries(geometry_of_size(width, height))
     return {"width": width, "height": height}
 
 

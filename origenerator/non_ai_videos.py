@@ -78,7 +78,7 @@ def played_from(library: Path) -> Iterator[tuple[Path, library_layout.Place]]:
     _one_flick, many_flicks = content.genau_flick_words()
     there = [video for item_type in (library_layout.VIDEOS, many_flicks)
              for stage in library_plays.folders_played(library, item_type) for video in finished_videos_under(stage)]
-    for video in library_plays.played(there):
+    for video in library_plays.playable(there):
         filed = library_layout.place_filed_at(video)
         if filed is not None:
             yield video, filed

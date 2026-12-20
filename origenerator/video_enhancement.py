@@ -6,13 +6,12 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
-from app_support import library_layout, topaz, topaz_encode, video_probe
+from app_support import flick_sound, library_layout, topaz, topaz_encode, video_probe
 from app_support.topaz_encode import Outcome
 from app_support.video_names import partial_path
 
-from origenerator import config, graphics_card, video_audio
+from origenerator import config, graphics_card
 from origenerator.gallery.output import output_file_path
-from origenerator.library_homes import enhanced_copy_of
 from origenerator.workflows import workflow_named
 from origenerator.workflows.frame_rate import NATIVE_FPS
 from origenerator.workflows.outside import VideoKind, outside_parts
@@ -65,7 +64,7 @@ def settings_for(video: Path, workflow_name: str, video_fps: Fraction | None) ->
 def enhance(enhancing: Enhancing) -> Enhanced:
     if enhancing.signed_out():
         return Enhanced(why_not=SIGNED_OUT)
-    video, out = enhancing.video, enhanced_copy_of(enhancing.video)
+    video, out = enhancing.video, library_layout.enhanced_copy_of(enhancing.video)
     settings = settings_for(video, enhancing.workflow_name, enhancing.frame_rate(video))
     kept_by = enhancing.take_the_graphics_card(enhancing.stopped)
     if kept_by:
@@ -93,7 +92,7 @@ def enhancing_on_this_machine(params: dict, comfyui, stopped: threading.Event):
         encode=topaz_encode.encode, signed_out=topaz.sign_in_expired,
         take_the_graphics_card=lambda stopping: _graphics_card_taken(comfyui, stopping),
         let_go_of_the_graphics_card=lambda: graphics_card.let_go_of_the_graphics_card(holder=_HOLDER),
-        frame_rate=frame_rate_of, save_the_sound=video_audio.save_the_sound_it_lacks,
+        frame_rate=frame_rate_of, save_the_sound=flick_sound.save_the_sound_it_lacks,
         flick=bool(params.get("flick")))
     return lambda: enhance(enhancing)
 

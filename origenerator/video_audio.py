@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from app_support import library_layout, video_probe
+from app_support import video_probe
 from app_support.file_channel import retried_while_held
 from app_support.video_probe import NoAnswer, Prober
 
@@ -98,8 +98,7 @@ def look_at(video: Path, *, prober: Prober = _PROBER) -> Look:
     size, seconds = prober.geometry(video), prober.duration_seconds(video)
     if size is None or seconds is None:
         raise NoAnswer(str(video))
-    audio = prober.ffprobe(["-select_streams", "a", "-show_entries", "stream=codec_type", str(video)])
-    return Look(seconds=seconds, width=size.width, height=size.height, has_audio=bool(audio))
+    return Look(seconds=seconds, width=size.width, height=size.height, has_audio=prober.has_sound(video))
 
 
 def frames_to_show(video: Path, look: Look, written: Path, *, run: Run = _run) -> Shown:
@@ -133,15 +132,6 @@ def keep_the_audio_of(video: Path, kept: Path, *, run: Run = _run) -> None:
     _written_whole(kept, kept.with_name(f"{kept.name}.partial"), lambda written: run(
         ["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vn", "-map", "0:a:0",
          "-c:a", "copy", "-f", "matroska", str(written)]))
-
-
-def save_the_sound_it_lacks(flick: Path, *, run: Run = _run, prober: Prober = _PROBER) -> None:
-    sound = library_layout.sound_of(flick)
-    if sound is None or sound.is_file() or not look_at(flick, prober=prober).has_audio:
-        return
-    _written_whole(sound, sound.with_name(f"{sound.stem}.partial.mp3"), lambda written: run(
-        ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(flick), "-vn", "-map", "0:a:0",
-         "-map_metadata", "-1", "-c:a", "libmp3lame", "-q:a", "2", "-f", "mp3", str(written)]))
 
 
 def _written_whole(kept: Path, written: Path, write: Callable[[Path], object]) -> None:

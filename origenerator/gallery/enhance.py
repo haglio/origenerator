@@ -36,6 +36,7 @@ from origenerator.gallery.signatures import parse_params
 from origenerator.gallery.source_image import source_image_id_for
 from origenerator.generation_state import GenerationSource
 from origenerator.kept_for_the_same_rows import KeptForTheSameRows
+from origenerator.library_homes import is_an_enhanced_version
 from origenerator.media import MediaType
 from origenerator.output_files import parse_file_list, produced_output
 from origenerator.workflows import WORKFLOW_REGISTRY
@@ -151,8 +152,7 @@ def upscale_and_original(upscale: dict, original: dict) -> list[EnhanceVersion]:
 
 def evolved_or_original(file: dict) -> list[EnhanceVersion]:
     shown = Path(place_of_its_own(file) or "")
-    filed = library_layout.place_filed_at(shown)
-    if filed is None or filed.stage != library_layout.ENHANCED:
+    if not is_an_enhanced_version(shown):
         return [EnhanceVersion(0, "Original", file)]
     original = library_layout.original_on_disk(shown)
     if original is None:

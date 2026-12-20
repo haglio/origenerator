@@ -23,7 +23,7 @@ from origenerator.gallery.output import generations_by_stem, parse_file_list
 from origenerator.gallery.signatures import parse_params
 from origenerator.gallery.source_image import videos_from_source_image
 from origenerator.generation_state import GenerationSource, GenerationStatus
-from origenerator.library_homes import enhanced_and_made_by_a_model
+from origenerator.library_homes import enhanced_and_made_by_a_model, is_an_enhanced_version
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.one_at_a_time import WAIT_S, Turn
 from origenerator.one_look import looking_once, stat_of
@@ -91,8 +91,7 @@ class Places:
     @staticmethod
     def site_of(video: Path) -> str | None:
         filed = library_layout.place_filed_at(video)
-        of_a_site = (filed is not None and filed.stage == library_layout.ENHANCED
-                     and filed.category == library_layout.EXTERNAL_SITE)
+        of_a_site = is_an_enhanced_version(video) and filed.category == library_layout.EXTERNAL_SITE
         return filed.subcategory if of_a_site else None
 
 

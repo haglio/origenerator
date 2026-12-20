@@ -82,6 +82,11 @@ def _as_a_subfolder(filed: library_layout.Place) -> str:
     return "/".join((library_layout.ITEMS, *astuple(filed)))
 
 
+def is_an_enhanced_version(video: Path) -> bool:
+    filed = library_layout.place_filed_at(video)
+    return filed is not None and filed.stage == library_layout.ENHANCED
+
+
 def enhanced_and_made_by_a_model(library: Path, category: str) -> list[Path]:
     enhanced = Path(library, library_layout.ITEMS, library_layout.ENHANCED)
     return sorted(enhanced.glob(f"*/{library_layout.FLAT}/*/{library_layout.AI}/{category}/*/*"))

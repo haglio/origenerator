@@ -2082,7 +2082,7 @@ def test_no_payload_writes_faster_than_the_fastest_rate_the_form_offers(name):
 
 
 @pytest.mark.parametrize("name", _SCORED_VIDEO_WORKFLOWS)
-def test_the_soundtrack_stays_the_clips_real_length_at_every_rate(name):
+def test_the_sound_stays_the_clips_real_length_at_every_rate(name):
     wf = WORKFLOW_REGISTRY[name]
     params = dict(wf.default_params(), frame_count=81, frame_rate=MAX_PLAYBACK_FPS, enable_audio=True)
     payload = wf.build_api_payload(params)

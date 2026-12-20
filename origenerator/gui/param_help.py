@@ -69,7 +69,7 @@ PARAM_HELP: dict[str, str] = {
         "scene with lines renders on the speaking model, and her speaking is all "
         "that happens in it — its prompts go unused, so a scene is one or the "
         "other. Words past the scene's end are cut; a scene left blank renders "
-        "as it always has, prompts and soundtrack and all."
+        "as it always has, prompts and audio and all."
     ),
     "voice": (
         "Whose voice speaks the lines: one of the speech model's preset speakers, "

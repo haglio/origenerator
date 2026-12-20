@@ -50,10 +50,10 @@ def _from_its_window(tag: str) -> list[tuple[str, str]] | None:
 def _from_evolver(tag: str) -> list[tuple[str, str]] | None:
     if not tag.startswith("Processed using "):
         return None
-    work, _comma, also = tag.removeprefix("Processed using ").partition(", ")
+    work = tag.removeprefix("Processed using ").partition(", ")[0]
     noted = _NOTE.fullmatch(work)
     if noted is not None:
-        work, also = noted["said"], also or noted["note"]
+        work = noted["said"]
     interpolation = upscale = None
     for part in work.split(" and "):
         interpolation = interpolation or _INTERPOLATION.fullmatch(part)
@@ -70,8 +70,6 @@ def _from_evolver(tag: str) -> list[tuple[str, str]] | None:
         rows.append(("Scale", upscale["toward"] or upscale["factor"] or ""))
         if upscale["with"]:
             rows.append(_setting(upscale["with"]))
-    if also:
-        rows.append(("Also", also[0].upper() + also[1:]))
     return rows
 
 

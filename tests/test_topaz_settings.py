@@ -30,14 +30,13 @@ def test_the_sentence_topaz_writes_from_its_own_window_reads_as_labeled_rows():
     ]
 
 
-def test_an_ai_videos_upscale_by_a_factor_keeps_what_else_it_says():
+def test_what_evolver_adds_after_the_settings_is_no_row():
     assert settings_rows(
         "Processed using apo-8 for 60 fps interpolation and gcg-5 for 4x upscale, "
         "keeping the soundtrack") == [
         ("Interpolation", "apo-8 to 60 fps"),
         ("Upscaler", "gcg-5"),
         ("Scale", "4x"),
-        ("Also", "Keeping the soundtrack"),
     ]
 
 
@@ -48,7 +47,6 @@ def test_upscaling_before_interpolating_reads_in_the_same_rows():
         ("Interpolation", "apo-8 to 60 fps"),
         ("Upscaler", "rxl-1"),
         ("Scale", "4x"),
-        ("Also", "Keeping the soundtrack"),
     ]
 
 
@@ -60,7 +58,6 @@ def test_a_stroke_upscaled_without_interpolating_has_no_interpolation_row():
         ("Mode", "auto"),
         ("Scale", "toward a 2560 long edge"),
         ("Recover original detail", "100"),
-        ("Also", "Keeping every frame"),
     ]
 
 
@@ -85,14 +82,13 @@ def test_topazs_shorter_sentence_reads_in_the_same_rows():
     ]
 
 
-def test_quotes_around_the_sentence_and_a_note_in_parentheses_are_kept_apart():
+def test_quotes_around_the_sentence_and_a_note_in_parentheses_are_left_out():
     assert settings_rows(
         '"Processed using apo-8 for 60 fps interpolation and prob-4 for 4x upscale '
         '(t2v provider)"') == [
         ("Interpolation", "apo-8 to 60 fps"),
         ("Upscaler", "prob-4"),
         ("Scale", "4x"),
-        ("Also", "T2v provider"),
     ]
 
 

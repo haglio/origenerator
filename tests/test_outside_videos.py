@@ -83,7 +83,7 @@ def _record(tmp_path, video, record: dict):
 _VIDEO_BLOCK = {"prompt": "a slow walk on the shore", "seed": "11", "action": "Wave",
                 "created": "2025-03-02", "model": "Video Model", "style": "Video Style",
                 "resolution": "720p", "aspect_ratio": "9:16", "quality": "High",
-                "creativity": "Low", "duration_seconds": 5.0, "orientation": "portrait",
+                "creativity": "Low", "duration_seconds": 5.0, "geometry": "portrait",
                 "type": "image"}
 _IMAGE_BLOCK = {"positive_prompt": "a quiet shore", "negative_prompt": "rain", "seed": "22",
                   "created": "2025-03-01", "model": "Image Model", "style": "Image Style",
@@ -550,7 +550,7 @@ def test_each_video_whose_record_names_no_prompt_is_a_folder_of_its_own_keeping_
         tmp_path):
     db = _brought_in_with_records(tmp_path, {
         "c1_topaz.mp4": {"video": {"action": "Wave", "duration_seconds": 5.0}},
-        "c2_topaz.mp4": {"video": {"action": "Wave", "orientation": "portrait"}},
+        "c2_topaz.mp4": {"video": {"action": "Wave", "geometry": "portrait"}},
         "c3_topaz.mp4": {"video": {"action": "Bow"}}})
 
     assert _leaves(db, "Videos") == [["c1_topaz.mp4"], ["c2_topaz.mp4"], ["c3_topaz.mp4"]]

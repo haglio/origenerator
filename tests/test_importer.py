@@ -315,20 +315,6 @@ def test_backfill_splits_the_imports_of_no_known_workflow_by_their_geometry(tmp_
     assert backfill_import_params(db, places_in(output_dir)) == 0
 
 
-def test_an_import_recorded_under_the_old_word_says_geometry_and_keeps_the_rest(tmp_path):
-    db = Database(tmp_path / "test.db")
-    for name, source in (("brought in", "imported"), ("made here", "generated")):
-        db.insert_generation(NewGeneration(
-            prompt_id=name, workflow_name="unknown", workflow_version="imported", source=source,
-            params_json=json.dumps({"orientation": "portrait", "steps": 4}), workflow_json="{}"))
-
-    assert imp.say_geometry_in_every_import(db) == 1
-
-    recorded = {row["prompt_id"]: json.loads(row["params_json"]) for row in db.list_generations()}
-    assert recorded["brought in"] == {"geometry": "portrait", "steps": 4}
-    assert imp.say_geometry_in_every_import(db) == 0
-
-
 def test_backfill_never_opens_again_a_file_whose_geometry_it_already_recorded(tmp_path, monkeypatch):
     output_dir = tmp_path / "output"
     (output_dir / "image").mkdir(parents=True)
@@ -347,19 +333,6 @@ def test_backfill_never_opens_again_a_file_whose_geometry_it_already_recorded(tm
     monkeypatch.setattr(imp, "_media_size", opened_again)
 
     assert backfill_import_params(db, places_in(output_dir)) == 0
-
-
-def test_backfill_leaves_a_geometry_recorded_under_the_old_word_as_the_renaming_left_it(tmp_path, monkeypatch):
-    db = Database(tmp_path / "test.db")
-    db.insert_generation(NewGeneration(prompt_id="tall", workflow_name="unknown",
-                                       workflow_version="imported", workflow_json="{}", source="imported",
-                                       params_json=json.dumps({"orientation": "portrait"})))
-    db.update_generation("tall", output_files=json.dumps(
-        [{"filename": "tall.png", "subfolder": "image", "type": "output"}]))
-    monkeypatch.setattr(imp, "_media_size", lambda _path: (480, 832))
-
-    assert imp.say_geometry_in_every_import(db) == 1
-    assert backfill_import_params(db, places_in(tmp_path / "output")) == 0
 
 
 def test_backfill_fills_the_start_frame_an_imports_graph_loaded(tmp_path):

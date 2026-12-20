@@ -361,18 +361,6 @@ def backfill_import_params(db: Database, places: OutputPlaces) -> int:
     return updated
 
 
-def say_geometry_in_every_import(db: Database) -> int:
-    moved = 0
-    for row in db.list_generations():
-        params = parse_params(row.get("params_json"))
-        if row.get("source") != GenerationSource.IMPORTED or _RECORDED_BEFORE_ITS_NAME not in params:
-            continue
-        geometry = params.pop(_RECORDED_BEFORE_ITS_NAME)
-        db.set_params_json(row["prompt_id"], json.dumps({RECORDED_GEOMETRY: geometry, **params}))
-        moved += 1
-    return moved
-
-
 def backfill_imported_video_seeds(db: Database) -> int:
     updated = 0
     for row in db.list_generations():
@@ -624,7 +612,6 @@ def _extract_metadata(fpath: Path, graph: dict, kind: MediaType | None = None) -
 
 
 RECORDED_GEOMETRY = "geometry"
-_RECORDED_BEFORE_ITS_NAME = "orientation"
 
 
 def _states_its_size(params: dict) -> bool:

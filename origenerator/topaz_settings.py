@@ -26,14 +26,13 @@ _FIRST = ("Interpolation", "Upscaler", "Mode", "Scale")
 
 
 def settings_rows(tag: str) -> list[tuple[str, str]]:
-    tag = tag.strip().strip('"').strip()
     if not tag:
         return []
     return _from_its_window(tag) or _from_evolver(tag) or [("Topaz", tag)]
 
 
 def settings_of(video: Path) -> list[tuple[str, str]]:
-    return settings_rows(video_probe.WHILE_HE_WAITS.format_entries(Path(video), "format_tags=videoai"))
+    return settings_rows(video_probe.WHILE_HE_WAITS.format_tag(Path(video), "videoai"))
 
 
 def _from_its_window(tag: str) -> list[tuple[str, str]] | None:

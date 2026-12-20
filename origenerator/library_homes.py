@@ -7,7 +7,6 @@ from pathlib import Path
 
 from app_support import library_layout
 from app_support.json_store import locked_update, read_json_or_empty
-from app_support.video_names import UPSCALE_SUFFIX
 from shared_ui.geometry import geometry_of_size
 
 from origenerator.media import MediaType, image_size, media_type_from_filename, video_frame_size
@@ -91,11 +90,6 @@ def is_an_enhanced_version(video: Path) -> bool:
 def originals_made_by_a_model(library: Path, category: str) -> list[Path]:
     originals = Path(library, library_layout.ITEMS, library_layout.ORIGINALS)
     return sorted(originals.glob(f"*/{library_layout.FLAT}/*/{library_layout.AI}/{category}/*/*"))
-
-
-def enhanced_copy_of(video: Path) -> Path | None:
-    filed = library_layout.filed_again(video, stage=library_layout.ENHANCED)
-    return None if filed is None else filed.with_name(f"{video.stem}{UPSCALE_SUFFIX}.mp4")
 
 
 def _enhanced_place_of(enhanced_from: Path | None) -> library_layout.Place | None:

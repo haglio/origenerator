@@ -23,7 +23,7 @@ from origenerator.gallery.output import generations_by_stem, parse_file_list
 from origenerator.gallery.signatures import parse_params
 from origenerator.gallery.source_image import videos_from_source_image
 from origenerator.generation_state import GenerationSource, GenerationStatus
-from origenerator.library_homes import enhanced_copy_of, originals_made_by_a_model
+from origenerator.library_homes import originals_made_by_a_model
 from origenerator.media import MediaType, media_type_from_filename
 from origenerator.one_at_a_time import WAIT_S, Turn
 from origenerator.one_look import looking_once, stat_of
@@ -439,5 +439,5 @@ def outside_videos(filed_by_site: list[tuple[str, Path]], *, rows: list[dict],
     return [OutsideVideo(path, source) for source, path in filed_by_site
             if media_type_from_filename(path.name) == MediaType.VIDEO
             and could_be_finished(path.name)
-            and str(path) not in held and str(enhanced_copy_of(path)) not in held
+            and str(path) not in held and str(library_layout.enhanced_copy_of(path)) not in held
             and stem_as_made(path) not in made_here]

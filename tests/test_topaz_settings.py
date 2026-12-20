@@ -33,7 +33,7 @@ def test_the_sentence_topaz_writes_from_its_own_window_reads_as_labeled_rows():
 def test_what_evolver_adds_after_the_settings_is_no_row():
     assert settings_rows(
         "Processed using apo-8 for 60 fps interpolation and gcg-5 for 4x upscale, "
-        "keeping the soundtrack") == [
+        "keeping the sound") == [
         ("Interpolation", "apo-8 to 60 fps"),
         ("Upscaler", "gcg-5"),
         ("Scale", "4x"),
@@ -43,7 +43,7 @@ def test_what_evolver_adds_after_the_settings_is_no_row():
 def test_upscaling_before_interpolating_reads_in_the_same_rows():
     assert settings_rows(
         "Processed using rxl-1 for 4x upscale of the generated frames and apo-8 "
-        "for 60 fps interpolation, keeping the soundtrack") == [
+        "for 60 fps interpolation, keeping the sound") == [
         ("Interpolation", "apo-8 to 60 fps"),
         ("Upscaler", "rxl-1"),
         ("Scale", "4x"),

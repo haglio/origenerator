@@ -6,6 +6,8 @@ from collections.abc import Callable
 from itertools import count
 from pathlib import Path
 
+from origenerator.output_places import files_in
+
 logger = logging.getLogger(__name__)
 
 _JPEG_MAGIC = b"\xff\xd8"
@@ -21,7 +23,7 @@ class FrameFiles:
         self._files: dict[str, list[Path]] = {}
         self._newest_frame: dict[str, bytes] = {}
         self._leaving: list[tuple[float, Path]] = []
-        self._remove_now(_files_in(folder))
+        self._remove_now(files_in(folder))
 
     def write(self, key: str, frame: bytes) -> Path | None:
         self._remove_what_has_waited()
@@ -72,12 +74,6 @@ class FrameFiles:
         self._leaving = [(since, path) for since, path in self._leaving
                          if since > due or not _removed(path)]
 
-
-def _files_in(folder: Path) -> list[Path]:
-    try:
-        return [path for path in folder.iterdir() if path.is_file()]
-    except OSError:
-        return []
 
 
 def _removed(path: Path) -> bool:

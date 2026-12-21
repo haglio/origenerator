@@ -52,7 +52,7 @@ class OutputPlaces:
         for folder, names in self._folders_of_what_was_made_here():
             subfolder = self.subfolder_of(folder)
             yield from ((folder / name, subfolder) for name in names)
-        yield from ((path, "") for path in _files_in(self.comfyui))
+        yield from ((path, "") for path in files_in(self.comfyui))
 
     def subfolders_by_filename(self) -> dict[str, set[str]]:
         index: dict[str, set[str]] = defaultdict(set)
@@ -100,10 +100,11 @@ def folders_in(folder: Path) -> list[Path]:
                   if entry.is_dir() and not entry.is_junction())
 
 
-def _files_in(folder: Path) -> list[Path]:
-    if not folder.is_dir():
+def files_in(folder: Path) -> list[Path]:
+    try:
+        return sorted(child for child in folder.iterdir() if child.is_file())
+    except OSError:
         return []
-    return sorted(child for child in folder.iterdir() if child.is_file())
 
 
 def files_under(top: Path) -> Iterator[tuple[Path, list[str]]]:

@@ -50,8 +50,20 @@ def _saved_thumbnail(img: Image.Image, thumb_dir: Path, name: str) -> Path:
     return dest
 
 
+_STILL = ".jpg"
+_ANIMATED = "_anim.webp"
+_ANIMATED_BEING_WRITTEN = ".partial.anim"
+
+
 def still_thumbnail_path(thumb_dir: Path, name: str) -> Path:
-    return thumb_dir / f"{name}.jpg"
+    return thumb_dir / f"{name}{_STILL}"
+
+
+def item_named_by(thumbnail: Path) -> str:
+    for ending in (_ANIMATED, _ANIMATED_BEING_WRITTEN, _STILL):
+        if thumbnail.name.endswith(ending):
+            return thumbnail.name.removesuffix(ending)
+    return thumbnail.stem
 
 
 FRAME_MS = 140
@@ -95,7 +107,7 @@ def generate_animated_thumbnail(
     dest = animated_thumbnail_path(thumb_dir, name)
     if dest.exists() and not again:
         return dest
-    being_written = dest.with_name(f"{name}.partial.anim")
+    being_written = dest.with_name(f"{name}{_ANIMATED_BEING_WRITTEN}")
     try:
         thumb_dir.mkdir(parents=True, exist_ok=True)
         images = _sample_video_frames(source_path, frames, _THUMB_MAX)
@@ -118,7 +130,7 @@ def animate_if_video(path: Path, thumb_dir: Path, *, name: str) -> None:
 
 
 def animated_thumbnail_path(thumb_dir: Path, name: str) -> Path:
-    return thumb_dir / f"{name}_anim.webp"
+    return thumb_dir / f"{name}{_ANIMATED}"
 
 
 _LOOKS_IN_A_STRETCH = 4

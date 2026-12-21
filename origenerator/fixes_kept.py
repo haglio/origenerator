@@ -11,6 +11,8 @@ from urllib.parse import quote, unquote
 from PIL import Image, ImageChops
 from PIL.PngImagePlugin import PngInfo
 
+from origenerator.unnamed_and_settled import unnamed_and_settled
+
 _FOLDER = "kept from fixes"
 _BEFORE, _AFTER, _CHANGED = "before", "after", "changed"
 _BLANK = (0, 0, 0)
@@ -123,9 +125,9 @@ def forget_all_but(root: Path, kept_names, *, settled_before: float) -> int:
     if not root.is_dir():
         return 0
     wanted = set(kept_names)
-    forgotten = [folder for folder in root.iterdir()
-                 if folder.is_dir() and folder.name not in wanted
-                 and folder.stat().st_mtime < settled_before]
+    forgotten = unnamed_and_settled((folder for folder in root.iterdir() if folder.is_dir()),
+                                    lambda folder: folder.name in wanted,
+                                    settled_before=settled_before)
     for folder in forgotten:
         shutil.rmtree(folder, ignore_errors=True)
     return len(forgotten)

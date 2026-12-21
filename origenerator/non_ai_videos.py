@@ -35,6 +35,7 @@ from origenerator.item_params import first_video, keep_params, non_ai_videos_in
 from origenerator.media import ItemType, MediaType, media_type_from_filename
 from origenerator.one_at_a_time import WAIT_S
 from origenerator.output_files import library_paths_in
+from origenerator.output_places import files_in
 from origenerator.outside_videos import (
     VIDEOS_PER_WRITE,
     Made,
@@ -223,8 +224,7 @@ def _enhanced_version_that_plays_in_place_of(video: Path,
 
 
 def _enhanced_copies_in(folder: Path) -> dict[Path, Path]:
-    copies = sorted(copy for copy in folder.iterdir() if copy.is_file()) if folder.is_dir() else []
-    return {original.with_suffix(""): copy for copy in copies
+    return {original.with_suffix(""): copy for copy in files_in(folder)
             if (original := library_layout.original_of(copy)) is not None}
 
 

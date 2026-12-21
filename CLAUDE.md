@@ -690,7 +690,9 @@ of a record. The command that sets one (`ai_video_records favorite`) scans first
 when the video is not in the gallery yet. Which full video a clip
 was cut from, and how many seconds into it, is the gallery's own: the upkeep
 finds it in the frames (`full_videos.find_full_videos`), decoding a few full
-videos a pass and remembering which it has looked in, and a scan takes the
+videos a pass and remembering which it has looked in (a video whose file could
+be read only partway, as while pCloud is still filling it, counts as not looked
+in), and a scan takes the
 link Evolver once found from the record only for a clip the gallery has no
 link for. What it is called
 is the gallery's own (`name_the_videos`): a clip is named for who is in it and

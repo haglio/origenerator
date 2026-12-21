@@ -24,6 +24,7 @@ from origenerator.gallery.output import (
     row_output_files,
 )
 from origenerator.gallery.signatures import parse_params
+from origenerator.gallery_and_trash import rows_in_gallery_and_trash
 from origenerator.generation_state import GenerationStatus
 from origenerator.media import MediaType
 from origenerator.output_files import library_paths_in
@@ -152,8 +153,8 @@ _LONG_ENOUGH_TO_HAVE_LANDED = 24 * 60 * 60
 
 
 def forget_fixes_of_enhancements_gone(db, kept_root: Path, *, now: float) -> int:
-    rows = [*db.list_generations(), *(trashed["row"] for trashed in db.list_trashed())]
-    listed = {entry.get(KEPT_KEY) for row in rows for entry in row_output_files(row)}
+    listed = {entry.get(KEPT_KEY) for row in rows_in_gallery_and_trash(db)
+              for entry in row_output_files(row)}
     return fixes_kept.forget_all_but(kept_root, listed,
                                      settled_before=now - _LONG_ENOUGH_TO_HAVE_LANDED)
 

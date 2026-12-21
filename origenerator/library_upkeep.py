@@ -10,6 +10,7 @@ from app_support import library_changes
 
 from origenerator import (
     config,
+    files_no_item_names,
     fixes_kept,
     former_actions,
     full_videos,
@@ -210,6 +211,12 @@ def _follow_renamed_model_files(library: KeptLibrary) -> int:
     return renamed_model_files.follow(library.db)
 
 
+def _clear_files_no_item_names(library: KeptLibrary) -> int:
+    return files_no_item_names.clear_files_no_item_names(
+        library.db, starting_frames.FrameFolders(config.STARTING_FRAMES_DIR, library.thumb_dir),
+        saved_before=time.time() - LONG_ENOUGH_TO_HAVE_LANDED_S)
+
+
 def _reconcile_favorites(library: KeptLibrary) -> int:
     followed = reconcile_favorites(library.db)
     return followed["folder_meta"]["repointed"] + followed["custom_folders"]["repointed"]
@@ -271,6 +278,9 @@ UPKEEP = (
                failure="Publishing the actions of videos failed: %s"),
     UpkeepPass(_follow_renamed_model_files, "Named %d item(s)' renamed model files by their new names",
                failure="Naming renamed model files anew failed: %s"),
+    UpkeepPass(_clear_files_no_item_names,
+               "Deleted %d thumbnail(s) and starting frame(s) of items deleted for good",
+               failure="Deleting the thumbnails and starting frames of items deleted for good failed: %s"),
     UpkeepPass(_reconcile_favorites, "Moved %d favorite(s) to where their folders are now",
                failure="Moving favorites to where their folders are now failed: %s"),
 )

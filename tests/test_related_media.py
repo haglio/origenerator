@@ -908,6 +908,20 @@ def test_a_non_ai_full_video_points_at_each_clip_under_the_words_the_shared_sett
     assert _links(related._trims) == [("Sample cut", "cut1"), ("Sample cut", "cut2")]
 
 
+def test_a_flick_and_the_non_ai_full_video_it_was_cut_from_point_at_each_other_as_any_flick_and_video_do(
+        make_related, monkeypatch):
+    monkeypatch.setattr(related_media, "item_words", lambda item_type: (item_type.value, f"{item_type.value}s"))
+    full, flick = _non_ai_row("full1"), _non_ai_row("flick1", cut_from="full1", folder="genaumacher")
+    related = make_related(full, flick)
+
+    related.show_row(full, [])
+    from_the_full_video = _links(related._trims)
+    related.show_row(flick, [])
+
+    assert (from_the_full_video, _links(related._trims)) == (
+        [("Trimmed into flick", "flick1")], [("Trimmed from video", "full1")])
+
+
 def test_where_the_shared_settings_give_no_words_a_non_ai_clip_is_headed_clip(make_related):
     related = make_related(_non_ai_row("cut1", cut_from="full1"))
 

@@ -60,6 +60,9 @@ _PASS_NAMES = [upkeep.run.__name__ for upkeep in UPKEEP]
     ("_import_new_files", "_fold_enhancements"),
     ("_fold_enhancements", "_disown_foreign_runs"),
     ("_join_versions_by_footage", "_find_full_videos"),
+    ("_tend_the_trash", "_clear_files_no_item_names"),
+    ("_fold_base_renders", "_clear_files_no_item_names"),
+    ("_give_starting_frames", "_clear_files_no_item_names"),
 ])
 def test_a_pass_runs_before_the_one_that_reads_what_it_leaves(first, then):
     assert _PASS_NAMES.index(first) < _PASS_NAMES.index(then)

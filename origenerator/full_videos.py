@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 from app_support.file_size import size_if_still_there
 from app_support.gallery_records import (
     CUT_FROM,
@@ -15,12 +16,13 @@ from app_support.video_names import names_the_performer
 
 from origenerator.frame_hashes import Alignment, align, cut_from
 from origenerator.gallery.non_ai import alternate_versions
+from origenerator.gallery.output import without_flicks
 from origenerator.hashed_videos import HashedVideos
 from origenerator.item_params import first_video, keep_params, non_ai_videos_in
 from origenerator.output_files import library_paths_in
 
-LOOKED_IN_KEY = "full_videos_compared"
-LOOKED_IN_EVEN_WHEN_NOTHING_DECODED_KEY = "full_videos_looked_in"
+LOOKED_IN_KEY = "compared_with_full_videos"
+_COMPARED_WITH_VIDEOS_PARTLY_READ = {"full_videos_compared": None, "full_videos_looked_in": None}
 _CUT_RECORD = "clip"
 _PERFORMER = "performer"
 
@@ -44,7 +46,7 @@ def find_full_videos(db, places, videos: HashedVideos) -> int:
     performers = {row["prompt_id"]: performer for row in rows
                   if (performer := _performer_of(places.record_of(first_video(row)))) is not None}
     cuts = [row for row in rows if row["prompt_id"] in performers]
-    fulls = _full_videos([row for row in rows if row["prompt_id"] not in performers])
+    fulls = _full_videos([row for row in without_flicks(rows) if row["prompt_id"] not in performers])
     unlinked = [row for row in cuts if not full_video_item_of(row)]
     found = _best_full_video_of_each_cut(db, fulls, unlinked, performers, videos)
     by_item = {row["prompt_id"]: row for row in rows}
@@ -60,13 +62,17 @@ def find_full_videos(db, places, videos: HashedVideos) -> int:
 
 def _measure_against(db, row: dict, full: str, video: Path, videos: HashedVideos) -> None:
     own_hashes, full_hashes = videos.hashes_of(first_video(row)), videos.hashes_of(video)
-    if own_hashes is None or full_hashes is None:
+    if not _both_read(own_hashes, full_hashes):
         return
     own = align(own_hashes, full_hashes, fps=videos.fps)
     if own is not None:
         link_to_full_video(db, row, full, own.offset)
     elif full_video_item_of(row) == full:
         link_to_full_video(db, row, None, None)
+
+
+def _both_read(cut: np.ndarray | None, full: np.ndarray | None) -> bool:
+    return cut is not None and full is not None and len(cut) > 0 and len(full) > 0
 
 
 def _performer_of(record: dict) -> str | None:
@@ -106,9 +112,9 @@ def _best_full_video_of_each_cut(db, fulls, cuts, performers, videos: HashedVide
             break
         aligned = cut_from(full_hashes, cut_hashes, fps=videos.fps)
         for row in looking:
-            if len(full_hashes) and len(cut_hashes[first_video(row)]):
+            if _both_read(cut_hashes[first_video(row)], full_hashes):
                 keep_params(db, row, {LOOKED_IN_KEY: [*params_of(row).get(LOOKED_IN_KEY, []), full.item],
-                                      LOOKED_IN_EVEN_WHEN_NOTHING_DECODED_KEY: None})
+                                      **_COMPARED_WITH_VIDEOS_PARTLY_READ})
         for video, alignment in aligned.items():
             cut = candidates[video]
             held = found.get(cut)
@@ -123,4 +129,4 @@ def link_to_full_video(db, row: dict, full: str | None, offset: float | None) ->
         db.set_cut_from(row["prompt_id"], full)
         row[CUT_FROM] = full
     return keep_params(db, row, {SECONDS_INTO_FULL_VIDEO_KEY: offset, LOOKED_IN_KEY: None,
-                                 LOOKED_IN_EVEN_WHEN_NOTHING_DECODED_KEY: None}) or relinked
+                                 **_COMPARED_WITH_VIDEOS_PARTLY_READ}) or relinked

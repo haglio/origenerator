@@ -701,7 +701,9 @@ the name of a clip cut from one of them, and any other video is named for its
 group of versions. Under Links the
 clip's tab heads that tile "Full video", and the full video's tab heads each
 clip's tile with the words the shared settings give as `non_ai_clip_heading`,
-which this repo cannot carry. Which videos are versions of one scene is
+which this repo cannot carry; a flick cut from a full video is no clip of it,
+so the two say "Trimmed into" and "Trimmed from" as any flick and video do.
+Which videos are versions of one scene is
 the gallery's own and no record's (his ruling, 2026-12-14: "that should be
 something that the database Origenerator browses knows"): a scan gives each new
 video of a folder the group of the videos its name is a numbered version of

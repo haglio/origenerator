@@ -24,7 +24,7 @@ from origenerator.gallery import (
 )
 from origenerator.gallery.frames_taken import frame_taken_from
 from origenerator.gallery.non_ai import alternate_versions, started_from_no_image
-from origenerator.gallery.output import frame_names_of
+from origenerator.gallery.output import frame_names_of, is_a_flick
 from origenerator.gui.change_tip import change_tip
 from origenerator.gui.collapsible_section import CollapsibleSection
 from origenerator.gui.source_tile import SourceTile
@@ -69,13 +69,17 @@ _BY_STRUCTURE_IMAGE: KeptForTheSameRows[list[dict], dict[str, list[dict]]] = (
     KeptForTheSameRows(lists_kept=4))
 
 
-def trimmed_from(source: dict) -> str:
-    return (FULL_VIDEO if started_from_no_image(source)
+def is_the_full_video_of(source: dict, cut: dict) -> bool:
+    return started_from_no_image(source) and not is_a_flick(cut)
+
+
+def trimmed_from(source: dict, cut: dict) -> str:
+    return (FULL_VIDEO if is_the_full_video_of(source, cut)
             else f"Trimmed from {item_words(item_type_of(source))[0]}")
 
 
 def trimmed_into(source: dict, cut: dict) -> str:
-    return (non_ai_clip_heading() if started_from_no_image(source)
+    return (non_ai_clip_heading() if is_the_full_video_of(source, cut)
             else f"Trimmed into {item_words(item_type_of(cut))[0]}")
 
 
@@ -258,7 +262,7 @@ class RelatedMedia(QWidget):
     def _made_from(self, row: dict, start_image_of, videos: list[dict]):
         trimmed = self._trimmed_from(row)
         if trimmed is not None:
-            return [(trimmed_from(version), version)
+            return [(trimmed_from(version, row), version)
                     for version in (trimmed, *alternate_versions(trimmed, videos))], []
         frame = self._source_of(row, start_image_of)
         if frame is None:

@@ -192,14 +192,14 @@ def test_a_file_name_only_a_deleted_item_has_still_finds_the_item_named_for_it()
     assert _hits(index, "Example-Name-sample-clip", within={"kept"}) == ["kept"]
 
 
-def test_an_item_is_found_by_its_whole_name_though_another_items_file_wears_it():
+def test_items_whose_names_hold_what_was_typed_are_found_though_another_items_file_wears_it():
     rows = [_made_as("the file", "Example Name.mp4"), _made_as("the name", "clip_00043_.mp4"),
-            _made_as("other", "clip_00044_.mp4")]
-    names = {"the name": "Example Name", "other": "Example Name 2"}
+            _made_as("the longer name", "clip_00044_.mp4"), _made_as("other", "clip_00045_.mp4")]
+    names = {"the name": "Example Name", "the longer name": "Example Name - Sample Series 4"}
     index = search.GallerySearch()
     index.update(rows, item_name=lambda prompt_id: names.get(prompt_id, ""))
 
-    assert _hits(index, "Example Name") == ["the file", "the name"]
+    assert _hits(index, "Example Name") == ["the file", "the name", "the longer name"]
 
 
 def test_the_first_few_characters_of_a_file_name_find_the_item_it_was_made_as():

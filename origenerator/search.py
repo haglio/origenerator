@@ -368,7 +368,7 @@ class GallerySearch:
             return []
         name = query.strip().lower()
         return [prompt_id for prompt_id in in_scope
-                if file in self._entries[prompt_id].files or self._entries[prompt_id].name == name]
+                if file in self._entries[prompt_id].files or name in self._entries[prompt_id].name]
 
     def search(self, query: str, *, within=None) -> SearchOutcome:
         if called := self._made_or_named_as(query, within):

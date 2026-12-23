@@ -8,6 +8,7 @@ import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
+from app_support.process_activity import Program
 from app_support.threading_utils import wait_until
 from PySide6.QtWidgets import QApplication
 from shared_ui.late_lines import LATE_AFTER_S
@@ -24,7 +25,6 @@ from origenerator.freeze_watch import (
     Timing,
 )
 from origenerator.where_the_time_went import PACKAGE_DIR, ProcessorTime, StoodAt
-from origenerator.who_held_the_processors import Program
 from tests.children import run_python
 
 

@@ -1,73 +1,18 @@
 from __future__ import annotations
 
-import ctypes
-import struct
 from collections import Counter
 from collections.abc import Callable
-from ctypes import wintypes
 from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
-from typing import NamedTuple
 
+from app_support.process_activity import Program
 from app_support.process_identity import STAMP_FIELD, read_version_field
 from app_support.processes import exe_of as _exe_of
 
-from origenerator.where_the_time_went import FILETIME_TICKS_A_SECOND
-
-_SYSTEM_PROCESS_INFORMATION = 5
-_INFO_LENGTH_MISMATCH = 0xC0000004
-_FIRST_GUESS_BYTES = 1 << 20
 NAMED_IN_A_LINE = 8
 _PYTHONS = frozenset({"python.exe", "pythonw.exe"})
 _VENV_FOLDERS = frozenset({".venv", "venv"})
 _PRIORITIES = {4: "idle", 6: "below normal", 10: "above normal", 13: "high", 24: "realtime"}
-# Windows' SYSTEM_PROCESS_INFORMATION on x64: the next entry's offset, then from byte 32 the
-# creation, user and kernel times, the image name's length and buffer, the base priority, the
-# process id and the parent's.
-_ENTRY = struct.Struct("<I28xqqqH6xQi4xQQ")
-
-_NTDLL = ctypes.WinDLL("ntdll")
-_NTDLL.NtQuerySystemInformation.restype = wintypes.ULONG
-_NTDLL.NtQuerySystemInformation.argtypes = (wintypes.ULONG, ctypes.c_void_p, wintypes.ULONG,
-                                            ctypes.POINTER(wintypes.ULONG))
-
-
-class Program(NamedTuple):
-    pid: int
-    parent: int
-    started: int
-    image: str
-    priority: int
-    seconds: float
-
-
-def _the_table(size: int) -> ctypes.Array:
-    while True:
-        table = ctypes.create_string_buffer(size)
-        needed = wintypes.ULONG()
-        status = _NTDLL.NtQuerySystemInformation(_SYSTEM_PROCESS_INFORMATION, table, size,
-                                                 ctypes.byref(needed))
-        if status == 0:
-            return table
-        if status != _INFO_LENGTH_MISMATCH:
-            raise OSError(f"NtQuerySystemInformation failed ({status:#x})")
-        size = max(size * 2, needed.value + (1 << 16))
-
-
-def read_programs() -> dict[tuple[int, int], Program]:
-    table = _the_table(_FIRST_GUESS_BYTES)
-    programs = {}
-    offset = 0
-    while True:
-        (step, started, user, kernel, name_bytes, name_at, priority, pid,
-         parent) = _ENTRY.unpack_from(table, offset)
-        if pid:
-            image = ctypes.wstring_at(name_at, name_bytes // 2) if name_at else ""
-            programs[pid, started] = Program(pid, parent, started, image, priority,
-                                             (user + kernel) / FILETIME_TICKS_A_SECOND)
-        if not step:
-            return programs
-        offset += step
 
 
 def _venv_owner(exe: str) -> str | None:

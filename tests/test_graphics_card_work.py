@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from app_support.process_activity import Program
+
 from origenerator.graphics_card_work import EngineRunningTimes, graphics_card_work_between
-from origenerator.who_held_the_processors import Program, ProgramNames
+from origenerator.who_held_the_processors import ProgramNames
 
 _BROWSER = Program(pid=0xB0, parent=1, started=1, image="chrome.exe", priority=8, seconds=0.0)
 

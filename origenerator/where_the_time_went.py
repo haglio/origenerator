@@ -13,7 +13,11 @@ from dataclasses import astuple, dataclass
 from pathlib import Path
 from typing import NamedTuple
 
-from app_support.computer_load import ComputerSeconds, read_computer_seconds
+from app_support.computer_load import (
+    FILETIME_TICKS_A_SECOND,
+    ComputerSeconds,
+    read_computer_seconds,
+)
 
 PACKAGE_DIR = str(Path(__file__).resolve().parent)
 LOOK_EVERY_S = 0.1
@@ -140,7 +144,6 @@ class Seconds(NamedTuple):
     computer_all: float
 
 
-FILETIME_TICKS_A_SECOND = 10_000_000
 _KERNEL32_KEEPING_THE_LOCK = ctypes.PyDLL("kernel32")
 
 

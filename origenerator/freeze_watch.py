@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import NamedTuple
 
+from app_support.process_activity import programs_running
 from PySide6.QtCore import QObject, QTimer
 from shared_ui.late_lines import A_MINUTE_S, LATE_AFTER_S, LateMinute, clock_time
 from shared_ui.press_timing import time_the_presses
@@ -24,7 +25,7 @@ from origenerator.where_the_time_went import (
     every_threads_stack,
     most_often_first,
 )
-from origenerator.who_held_the_processors import Held, ProgramNames, held_between, read_programs
+from origenerator.who_held_the_processors import Held, ProgramNames, held_between
 
 logger = logging.getLogger(__name__)
 
@@ -217,7 +218,7 @@ class StallRecord:
     def __init__(self, window: AnsweringWindow, window_thread: int, *,
                  read: Callable[[], ProcessorTime], clock=time.monotonic, wall=time.time,
                  stacks=every_threads_stack, pause=None,
-                 programs: Callable[[], dict] = read_programs,
+                 programs: Callable[[], dict] = programs_running,
                  graphics_card: Callable[[], dict] = read_graphics_card_work,
                  last_press_before: Callable[[float], tuple[str, float] | None] = (
                      lambda _moment: None)) -> None:

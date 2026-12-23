@@ -1,30 +1,9 @@
 from __future__ import annotations
 
-import os
-import time
-
+from app_support.process_activity import Program
 from app_support.process_identity import STAMP_FIELD
 
-from origenerator.who_held_the_processors import Program, ProgramNames, held_between, read_programs
-
-
-def _spin_for(seconds: float) -> None:
-    until = time.process_time() + seconds
-    while time.process_time() < until:
-        pass
-
-
-def test_a_reading_finds_this_program_its_parent_and_the_processor_time_it_has_had():
-    before = read_programs()
-    _spin_for(0.2)
-    after = read_programs()
-
-    [mine_before] = [each for each in before.values() if each.pid == os.getpid()]
-    [mine_after] = [each for each in after.values() if each.pid == os.getpid()]
-    assert mine_after.parent == os.getppid()
-    assert mine_after.image.lower().startswith("python")
-    assert mine_after.seconds - mine_before.seconds >= 0.15
-
+from origenerator.who_held_the_processors import ProgramNames, held_between
 
 _STARTED = 1_000
 

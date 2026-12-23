@@ -4,8 +4,10 @@ import ctypes
 import re
 from ctypes import wintypes
 
-from origenerator.where_the_time_went import FILETIME_TICKS_A_SECOND
-from origenerator.who_held_the_processors import Held, Program, ProgramNames
+from app_support.computer_load import FILETIME_TICKS_A_SECOND
+from app_support.process_activity import Program
+
+from origenerator.who_held_the_processors import Held, ProgramNames
 
 _EVERY_ENGINES_RUNNING_TIME = r"\GPU Engine(*)\Running Time"
 _ENGINE_OF_A_PROCESS = re.compile(r"pid_(\d+)_.*engtype_(.+)$")

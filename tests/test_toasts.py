@@ -278,7 +278,7 @@ _RUN = "7f0c9b2e-1111-4444-8888-aaaabbbbcccc"
 def _watching(monkeypatch, *, app_in_front=True, since_input=1.0):
     taken_back = []
     monkeypatch.setattr(toasts_module, "app_in_front", lambda: app_in_front)
-    monkeypatch.setattr(toasts_module, "seconds_since_input", lambda: since_input)
+    monkeypatch.setattr(toasts_module, "seconds_since_he_was_here", lambda: since_input)
     monkeypatch.setattr(toast_raising, "take_back",
                         lambda app_id, **filing: taken_back.append((app_id, filing["tag"])))
     return taken_back
@@ -326,7 +326,7 @@ def test_a_user_whose_time_away_windows_will_not_say_is_taken_to_be_away(qapp, m
 
     toasts = Toasts(QIcon(), video_in_front=lambda: _RUN)
     taken_back = _watching(monkeypatch)
-    monkeypatch.setattr(toasts_module, "seconds_since_input", refuse)
+    monkeypatch.setattr(toasts_module, "seconds_since_he_was_here", refuse)
 
     toasts.look()
 

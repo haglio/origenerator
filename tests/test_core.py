@@ -2012,7 +2012,7 @@ def test_a_video_watched_in_the_window_takes_its_toast_back(qtbot, tmp_path, mon
     monkeypatch.setattr(toast_raising, "take_back",
                         lambda app_id, **filing: taken_back.append(filing["tag"]))
     monkeypatch.setattr(toasts, "app_in_front", lambda: True)
-    monkeypatch.setattr(toasts, "seconds_since_input", lambda: 0.0)
+    monkeypatch.setattr(toasts, "seconds_since_he_was_here", lambda: 0.0)
     win._gallery_view._jobs.run_ended.emit(
         RunOutcome(kind="Video", display_name="I2V WAN 2.2", seconds=252.0,
                    ok=True, source=GenerationSource.GENERATED, generation="alpha-1"))

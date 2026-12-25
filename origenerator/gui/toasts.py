@@ -5,7 +5,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from app_support.win32 import seconds_since_input
+from app_support.presence import seconds_since_he_was_here
 from PySide6.QtCore import QObject, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtWidgets import QSystemTrayIcon
@@ -44,7 +44,7 @@ def app_in_front() -> bool:
 
 def _away() -> bool:
     try:
-        return seconds_since_input() > AWAY_AFTER_S
+        return seconds_since_he_was_here() > AWAY_AFTER_S
     except OSError:
         return True
 

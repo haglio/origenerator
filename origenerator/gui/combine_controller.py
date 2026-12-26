@@ -26,7 +26,7 @@ from origenerator.content import an_item, as_sentence, item_words
 from origenerator.default_animation_settings import (
     the_default_animation_settings_window,
 )
-from origenerator.deferred import defer
+from origenerator.deferred import behind_the_press
 from origenerator.gallery.combine import cycle_names
 from origenerator.gui import frame_picking
 from origenerator.gui.combination import Combination
@@ -303,7 +303,7 @@ class CombineController(QObject):
             self._db.forget_unstarted(number)
 
     def _after_painting(self, work) -> None:
-        defer(self, work)
+        behind_the_press(self.widget, work)
 
     def _show_starting(self, image_id: str, *, category: str = "",
                         video_id: str | None = None,

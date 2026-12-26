@@ -143,7 +143,7 @@ class SlideshowHost(Protocol):
 
     def follow_link(self, prompt_id: str) -> None: ...
 
-    def show_generation(self, prompt_id: str) -> None: ...
+    def follow_a_lock(self, prompt_id: str) -> None: ...
 
     def reveal(self, prompt_id: str) -> bool: ...
 
@@ -713,7 +713,7 @@ class SlideshowDirector:
             kind_being_made=self._kind_being_made,
             geometries_chosen=self._play_the_geometries_chosen if self._fun_time is None else None,
             unfavorite=partial(self._host.favorite_generation, favorite=False),
-            lock=partial(lock_held, LockedOn(self._row_for, self._host.show_generation,
+            lock=partial(lock_held, LockedOn(self._row_for, self._host.follow_a_lock,
                                              self._host.favorite_generation), self.items_of,
                          partial(tell_of_a_lock, self._session_channel, geometry)),
             reset=self.reset_region,

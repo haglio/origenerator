@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from itertools import cycle
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -110,15 +111,18 @@ class FakeJob:
 
 
 class FakeReroll:
-    def __init__(self, jobs=(), launches="run-1"):
+    def __init__(self, jobs=(), launches=("run-1",)):
         self.all_jobs = list(jobs)
         self.prepared = []
         self.asks = []
         self.cancelled = []
-        self.launches = launches
+        self._launched_as = cycle(launches)
         self.first = set()
+        self.put_first_asks = 0
+        self.changed = FakeSignal()
 
     def put_first(self, prompt_ids):
+        self.put_first_asks += 1
         self.first = set(prompt_ids)
 
     def start_prepared(self, key, workflow, params):
@@ -128,12 +132,12 @@ class FakeReroll:
     def start_batch(self, key, workflow, batch, *, source="generated"):
         self.asks.append((key, len(batch)))
         self.prepared.extend((key, dict(params)) for params in batch)
-        if self.launches:
-            self.all_jobs.extend(
-                FakeJob(self.launches, input_image=params.get("input_image"), state="queued",
-                        params=params)
-                for params in batch)
-        return [self.launches for _params in batch]
+        launched = [next(self._launched_as) for _params in batch]
+        self.all_jobs.extend(
+            FakeJob(prompt_id, input_image=params.get("input_image"), state="queued", params=params)
+            for prompt_id, params in zip(launched, batch, strict=True) if prompt_id)
+        self.changed.emit()
+        return launched
 
     def cancel_job(self, prompt_id):
         self.cancelled.append(prompt_id)
@@ -188,6 +192,7 @@ class FakeGalleryPane:
 
 class FakeSlideshows:
     def __init__(self, locked=()):
+        self.times_told = 0
         self.told = None
         self.frames = None
         self.locked = set(locked)
@@ -196,6 +201,7 @@ class FakeSlideshows:
         return self.locked
 
     def note_enhancing(self, statuses, frames=None):
+        self.times_told += 1
         self.told = dict(statuses)
         self.frames = dict(frames or {})
 
@@ -532,7 +538,7 @@ def test_a_launch_the_server_refused_is_logged_rather_than_dropped(enhance,
     monkeypatch.setitem(module.WORKFLOW_REGISTRY, ENHANCE, FakeWorkflow())
     monkeypatch.setattr(module, "randomize_seeds", lambda params, keys: params)
     controller, _host = enhance(db=stored([_image("i1")]),
-                                jobs=FakeReroll(launches=None))
+                                jobs=FakeReroll(launches=(None,)))
 
     with caplog.at_level("WARNING"):
         controller.enhance_items(["i1"])
@@ -1136,8 +1142,7 @@ def test_a_spoken_enhance_that_cannot_launch_says_so_as_an_error(enhance, monkey
     monkeypatch.setattr(module.gallery, "enhance_params_for",
                         lambda row, settings: {"input_image": "one.png"})
     monkeypatch.setattr(module.gallery, "describe_enhance_params", lambda p: "enhance")
-    controller, _host = enhance(db=stored([_image("i1")]))
-    monkeypatch.setattr(controller, "_launch", lambda row, params: False)
+    controller, _host = enhance(db=stored([_image("i1")]), jobs=FakeReroll(launches=(None,)))
 
     assert controller.enhance_it("i1") == (
         None, "couldn't launch the enhance — see the log", ERROR)
@@ -1595,3 +1600,18 @@ def test_every_enhance_run_says_what_made_its_image_and_a_starting_frame_names_w
     controller.enhance_items(["i1", "frame"])
 
     assert [params[IMAGE_MADE_BY] for _key, params in jobs.prepared] == ["sdxl_t2i", "wan22_t2v"]
+
+
+def test_enhancing_several_items_tells_the_slideshows_once_that_they_are_on_their_way(
+        enhance, stored):
+    rows = [_image("i1"), _image("i2", files=("two.png",)), _image("i3", files=("three.png",))]
+    jobs, slideshows = FakeReroll(launches=("run-1", "run-2", "run-3")), FakeSlideshows()
+    controller, _host = enhance(FakeHost(rows=rows), db=stored(rows), jobs=jobs,
+                                slideshows=slideshows)
+    jobs.changed.connect(controller.reconcile)
+
+    controller.enhance_rows(rows)
+
+    assert slideshows.times_told == 1
+    assert jobs.put_first_asks == 1
+    assert set(slideshows.told) == {"i1", "i2", "i3"}

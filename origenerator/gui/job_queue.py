@@ -384,7 +384,6 @@ class JobQueue(QObject):
         if queue_line.takes_the_front(newcomer):
             self._image_asked_at = self._clock()
             self._set_aside_for(newcomer)
-        self.changed.emit()
         self._pump()
         self.changed.emit()
 

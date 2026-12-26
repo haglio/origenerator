@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from origenerator.db_combine_video_uses import CombineVideoUseStore
@@ -160,6 +160,9 @@ class Database:
 
     def list_generations(self) -> list[dict]:
         return self.generations.list_generations()
+
+    def generations_where(self, wanted: Callable[[dict], bool]) -> list[dict]:
+        return self.generations.generations_where(wanted)
 
     def generation_of_file(self, path) -> str | None:
         return self.generations.generation_of_file(path)

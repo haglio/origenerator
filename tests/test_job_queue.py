@@ -2367,6 +2367,20 @@ def test_a_video_from_an_image_never_enhanced_has_the_image_enhanced_first(qtbot
     assert enhanced == ["image"]
 
 
+def test_the_image_a_video_starts_from_is_found_without_a_copy_of_every_item(
+        qtbot, tmp_path, monkeypatch):
+    db = Database(tmp_path / "test.db")
+    _image(db)
+    enhanced = []
+    queue = _enhanced_into(JobQueue(db, _client()), enhanced)
+    monkeypatch.setattr(db, "list_generations", lambda: pytest.fail(
+        "copying every item of the library was half of what Generate took"))
+
+    _launch_video(queue, "v", input_image=_IMAGE)
+
+    assert enhanced == ["image"]
+
+
 def test_an_image_already_being_enhanced_is_not_enhanced_again_for_a_video(qtbot, tmp_path):
     db = Database(tmp_path / "test.db")
     _image(db)

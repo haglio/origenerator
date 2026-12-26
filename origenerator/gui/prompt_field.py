@@ -5,6 +5,8 @@ from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import QPlainTextEdit
 from shared_ui.colors import BORDER_SUBTLE
 
+from origenerator.gui import diff_text
+
 DEFAULT_HEIGHT = 100
 MAX_HEIGHT = 1600
 GRIP = 6
@@ -51,6 +53,8 @@ PROMPT_HEIGHTS = PromptHeights()
 
 
 class PromptField(QPlainTextEdit):
+    prompt_changed = Signal()
+
     def __init__(self, key: str, parent=None, *, heights: PromptHeights | None = None):
         super().__init__(parent)
         self._key = key
@@ -61,6 +65,14 @@ class PromptField(QPlainTextEdit):
         self.viewport().setMouseTracking(True)
         self._apply_height(self._heights.height(key))
         self._heights.changed.connect(self._on_shared_height_changed)
+        self._told_of = ""
+        self.textChanged.connect(self._tell_of_a_new_prompt)
+
+    def _tell_of_a_new_prompt(self) -> None:
+        prompt = diff_text.live_text(self)
+        if prompt != self._told_of:
+            self._told_of = prompt
+            self.prompt_changed.emit()
 
     def _on_shared_height_changed(self, key: str, height: int):
         if key == self._key:

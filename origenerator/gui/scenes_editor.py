@@ -65,14 +65,34 @@ class _Scene(QFrame):
         super().__init__(parent)
         self._pd = pd
         self._shut_down = shut_down
-        column = QVBoxLayout(self)
-        border_as_a_set(self, column)
-        column.setSpacing(GAP_SMALL)
+        self._column = QVBoxLayout(self)
+        border_as_a_set(self, self._column)
+        self._column.setSpacing(GAP_SMALL)
+        self._column.addLayout(self._header(prepare_length))
+        self.fields: dict[str, PromptField] = {}
+        self.captions: dict[str, ElidingLabel] = {}
+        self._countdowns: dict[str, Countdown] = {}
+        self._readings: dict[str, PromptReading | None] = {}
+        self._leaving: dict[str, TidiesOnLeaving] = {}
+        self._why_unused: dict[str, str | None] | None = None
+        for key, caption in TEXT_CAPTIONS.items():
+            if key != "scene_lines" or lines:
+                self._add_field(key, caption)
+        for key in SPOKEN_OVER:
+            self._watch_a_prompt(key)
+        if lines:
+            self.fields["scene_lines"].setPlaceholderText(LINES_PLACEHOLDER)
+            self.fields["scene_lines"].prompt_changed.connect(self.reflect_use)
+        self.reflect_use()
+        self.length.editTextChanged.connect(self.changed)
+        self.length.edited.connect(self._settle)
+
+    def _header(self, prepare_length: Callable[[PresetDropdown], None]) -> QHBoxLayout:
         header = QHBoxLayout()
         self.title = ElidingLabel("")
         self.title.setObjectName("sceneTitle")
         header.addWidget(self.title, 1)
-        self.length = PresetDropdown(pd.options, unit=pd.unit)
+        self.length = PresetDropdown(self._pd.options, unit=self._pd.unit)
         self.length.setToolTip(param_help("scene_frames"))
         prepare_length(self.length)
         header.addWidget(self.length)
@@ -84,38 +104,30 @@ class _Scene(QFrame):
         self.remove.setCursor(Qt.CursorShape.PointingHandCursor)
         self.remove.clicked.connect(lambda: self.remove_requested.emit(self))
         header.addWidget(self.remove)
-        column.addLayout(header)
-        self.fields: dict[str, PromptField] = {}
-        self.captions: dict[str, ElidingLabel] = {}
-        self._countdowns: dict[str, Countdown] = {}
-        self._readings: dict[str, PromptReading | None] = {}
-        self._leaving: dict[str, TidiesOnLeaving] = {}
-        for key, caption in TEXT_CAPTIONS.items():
-            if key == "scene_lines" and not lines:
-                continue
-            label = ElidingLabel(caption)
-            label.setToolTip(param_help(key))
-            column.addWidget(label)
-            field = PromptField(key)
-            field.setToolTip(param_help(key))
-            field.textChanged.connect(self.changed)
-            column.addWidget(field)
-            self.fields[key] = field
-            self.captions[key] = label
-            if key in SPOKEN_OVER:
-                self._countdowns[key] = Countdown()
-                column.addWidget(self._countdowns[key])
-                field.textChanged.connect(lambda key=key: self._count_down(key))
-                self._leaving[key] = TidiesOnLeaving(
-                    field, lambda changed, key=key: self._left_a_prompt(key, changed))
-        if lines:
-            self.fields["scene_lines"].setPlaceholderText(LINES_PLACEHOLDER)
-            self.fields["scene_lines"].textChanged.connect(self.reflect_use)
-        self.reflect_use()
-        self.length.editTextChanged.connect(self.changed)
-        self.length.edited.connect(self._settle)
+        return header
+
+    def _add_field(self, key: str, caption: str) -> None:
+        label = ElidingLabel(caption)
+        label.setToolTip(param_help(key))
+        self._column.addWidget(label)
+        field = PromptField(key)
+        field.setToolTip(param_help(key))
+        field.prompt_changed.connect(self.changed)
+        self._column.addWidget(field)
+        self.fields[key] = field
+        self.captions[key] = label
+
+    def _watch_a_prompt(self, key: str) -> None:
+        field = self.fields[key]
+        self._countdowns[key] = Countdown()
+        self._column.insertWidget(self._column.indexOf(field) + 1, self._countdowns[key])
+        field.prompt_changed.connect(lambda: self._count_down(key))
+        self._leaving[key] = TidiesOnLeaving(
+            field, lambda changed: self._left_a_prompt(key, changed))
 
     def show_readings(self, readings: dict[str, PromptReading | None]) -> None:
+        if readings == self._readings:
+            return
         self._readings = readings
         for key in self._countdowns:
             self._count_down(key)
@@ -161,14 +173,20 @@ class _Scene(QFrame):
         return (field is not None and not self._shut_down.get("scene_lines")
                 and bool(diff_text.live_text(field).strip()))
 
+    def _why_each_is_unused(self) -> dict[str, str | None]:
+        speaking = self.speaking()
+        return {key: SPEAKING_HELP if speaking and key in SPOKEN_OVER else self._shut_down.get(key)
+                for key in self.fields}
+
     def reflect_use(self) -> None:
-        if "scene_lines" in self.fields:
-            set_in_use(self.fields["scene_lines"], self.captions["scene_lines"],
-                       self._shut_down.get("scene_lines"), param_help("scene_lines"))
+        why_unused = self._why_each_is_unused()
+        if why_unused == self._why_unused:
+            return
+        self._why_unused = why_unused
+        for key, because in why_unused.items():
+            set_in_use(self.fields[key], self.captions[key], because, param_help(key))
         speaking = self.speaking()
         for key in SPOKEN_OVER:
-            set_in_use(self.fields[key], self.captions[key],
-                       SPEAKING_HELP if speaking else self._shut_down.get(key), param_help(key))
             self.captions[key].setText(TEXT_CAPTIONS[key] + (SPEAKING_NOTE if speaking else ""))
             self._count_down(key)
 

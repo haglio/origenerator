@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import QApplication, QPushButton
 
-from origenerator.gui import diff_text
+from origenerator.gui import diff_text, tracked_prompt
 from origenerator.gui.prompt_marks import RESOLVE_IN_BOTH_PROMPTS, problem_to_resolve
 from origenerator.gui.scenes_editor import ScenesEditor
 from origenerator.gui.stylesheet import build_stylesheet
@@ -77,6 +77,50 @@ def test_a_story_reads_each_scene_as_the_prompt_it_would_generate_while_a_change
     assert read == (held, held, ["a dog on a couch"] * 2), (
         "nothing reads a field's own text while a change is up: every reader takes the live "
         "text, the prompt that would generate")
+
+
+def test_a_letter_typed_in_a_scene_is_one_change_however_often_its_marks_are_redrawn(qtbot):
+    editor = _editor(qtbot, scenes=2)
+    editor.set_story("positive_prompt", "red cat, blue dog\n---\ngreen bird")
+    typed_in = editor.fields("positive_prompt")[0]
+    tracked_prompt.track(typed_in, "tall red cat, dog")
+    changes = []
+    editor.changed.connect(lambda: changes.append(editor.story("positive_prompt")))
+
+    typed_in.moveCursor(QTextCursor.MoveOperation.End)
+    qtbot.keyClick(typed_in, Qt.Key.Key_Backspace)
+    QApplication.processEvents()
+    tracked_prompt.track(typed_in, "tall red cat, dog")
+
+    assert changes == ["red cat, blue do\n---\ngreen bird"]
+
+
+class _CountedReading:
+    past_it, weighted, reads_well = CUT_OFF, False, 76
+
+    def __init__(self):
+        self.read = []
+
+    def tokens(self, text):
+        self.read.append(text)
+        return len(text.split())
+
+    def past_limit_at(self, text):
+        return None
+
+
+def test_a_letter_typed_in_a_scene_has_only_the_prompt_it_is_in_counted_again(qtbot):
+    editor = _editor(qtbot, scenes=3)
+    reading = _CountedReading()
+    readings = dict.fromkeys(("positive_prompt", "negative_prompt"), reading)
+    editor.show_readings(readings)
+    editor.changed.connect(editor.reflect_use)
+    editor.changed.connect(lambda: editor.show_readings(readings))
+    reading.read.clear()
+
+    qtbot.keyClick(editor.fields("positive_prompt")[1], "a")
+
+    assert reading.read == ["a"]
 
 
 def test_a_list_of_lengths_short_of_the_scenes_leaves_the_rest_as_they_are(qtbot):

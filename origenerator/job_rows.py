@@ -37,10 +37,16 @@ class JobRows:
         return self._typical[workflow_name]
 
     def with_fresh(self, fresh: dict[str, dict]) -> JobRows:
-        over = JobRows([])
         listed = [fresh.get(row.get("prompt_id"), row) for row in self.in_progress]
         new = [row for prompt_id, row in fresh.items() if prompt_id not in self._by_id]
-        over.in_progress = [row for row in listed + new if is_in_progress(row)]
+        return self._read_over(fresh, [row for row in listed + new if is_in_progress(row)])
+
+    def with_in_flight(self, rows: list[dict]) -> JobRows:
+        return self._read_over({row["prompt_id"]: row for row in rows}, rows)
+
+    def _read_over(self, fresh: dict[str, dict], in_progress: list[dict]) -> JobRows:
+        over = JobRows([])
+        over.in_progress = in_progress
         over._by_id = ChainMap(fresh, self._by_id)
         over._ended, over._typical = self._ended, self._typical
         return over

@@ -825,6 +825,19 @@ def test_latest_redraws_its_tiles_when_the_line_changes_order(qtbot, db):
         "or taking any away")
 
 
+def test_drawing_latest_lists_the_jobs_in_flight_now_without_copying_the_library(
+        qtbot, db, monkeypatch):
+    listed_then = [_waiting("ended since", 1), _row("g1", 2)]
+    pane, _scroll = _pane(qtbot, db, [_row("ended since", 1), _row("g1", 2), _waiting("j2", 3)],
+                          host=_pane_host(selected=ALL_ITEMS_KEY))
+    monkeypatch.setattr(pane._db, "list_generations", lambda: pytest.fail(
+        "a copy of every item was a fifth of what a new Sort by order took to draw"))
+
+    _open_all_items(pane, listed_then)
+
+    assert list(pane._inflight_tiles) == ["j2"]
+
+
 def test_a_pane_with_no_live_tiles_off_latest_asks_the_database_nothing(qtbot, db):
     pane, _scroll = _pane(qtbot, db, [_waiting("j1", 1)])
     pane.show_thumbnails(gallery.SettingsGroup(key="k1", label="scene one", rows=[_row("g1", 1)]))

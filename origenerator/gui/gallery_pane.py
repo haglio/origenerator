@@ -747,7 +747,8 @@ class GalleryPane(QObject):
     def _all_items_inflight_items(self, listed: JobRows | None = None,
                                   requests=None) -> list[InFlightItem]:
         if listed is None:
-            listed = JobRows(self._db.list_generations())
+            listed = self._model.job_rows.with_in_flight(
+                self._db.generations_where(gallery.is_in_progress))
         in_progress = filter_rows(listed.in_progress, self._collection_geometry)
         held = {row["prompt_id"] for row in self._model.placement(self._collection_geometry)
                 .held_by(self._collection_folder, in_progress)}

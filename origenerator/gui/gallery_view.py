@@ -44,7 +44,7 @@ from origenerator.config import (
 )
 from origenerator.db import Database, NewRequest
 from origenerator.db_generations import ENHANCE_WHEN_FINISHED, TRASH_WHEN_FINISHED
-from origenerator.deferred import defer
+from origenerator.deferred import behind_the_press, defer
 from origenerator.evolver_trash import in_the_background as delete_through_evolver
 from origenerator.fixes_being_chosen import FixesBeingChosen
 from origenerator.fun_time_bridge import ask_for_origenerator_mode
@@ -1416,7 +1416,7 @@ class GalleryView(QWidget):
             self._after_painting(lambda: self._land_where_the_click_left_it(here, group))
 
     def _after_painting(self, work: Callable[[], None]) -> None:
-        defer(self, work)
+        behind_the_press(self, work)
 
     def _land_where_the_click_left_it(self, here: str | None, group) -> None:
         if self.toc.selected_folder_key() != here or self._navigation.suppressed:
@@ -2666,6 +2666,9 @@ class GalleryView(QWidget):
         if self._fun_time is not None:
             ask_for_origenerator_mode(self._fun_time.dashboard_cmd_file)
         self.follow_link(prompt_id)
+
+    def follow_a_lock(self, prompt_id: str) -> None:
+        self._after_painting(lambda: self.show_generation(prompt_id))
 
     def go_to_generation(self, prompt_id: str):
         prompt_id = gallery.landing_for(prompt_id, self.library.reading.rows, self.library.reading.image_index)

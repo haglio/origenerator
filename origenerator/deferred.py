@@ -10,7 +10,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QTimer
+from PySide6.QtWidgets import QWidget
+from shared_ui import press_timing
 
 
 class _DeferredCall(QTimer):
@@ -30,3 +32,11 @@ class _DeferredCall(QTimer):
 
 def defer(owner: QObject, work: Callable[[], None], *, after_ms: int = 0) -> None:
     _DeferredCall(owner, work, after_ms)
+
+
+def behind_the_press(owner: QWidget, work: Callable[[], None]) -> None:
+    def once_the_press_is_answered() -> None:
+        QCoreApplication.sendEvent(owner.window(), QEvent(QEvent.Type.UpdateRequest))
+        press_timing.a_background_turn_begins()
+        work()
+    defer(owner, once_the_press_is_answered)

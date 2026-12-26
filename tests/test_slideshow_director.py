@@ -495,7 +495,7 @@ class FakeHost:
     def follow_link(self, prompt_id):
         self.followed.append(prompt_id)
 
-    def show_generation(self, prompt_id):
+    def follow_a_lock(self, prompt_id):
         self.shown.append(prompt_id)
 
     def reveal(self, prompt_id):

@@ -4,12 +4,13 @@ import gc
 import re
 import weakref
 from pathlib import Path
+from types import SimpleNamespace
 
 import shiboken6
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject, Qt, QTimer
 from PySide6.QtWidgets import QWidget
 
-from origenerator.deferred import defer
+from origenerator.deferred import behind_the_press, defer
 
 
 def _pump(qtbot, ms=100):
@@ -37,6 +38,34 @@ def test_work_deferred_by_a_dead_owner_never_runs(qtbot):
     _pump(qtbot)
 
     assert ran == []
+
+
+class _Drawn(QWidget):
+    def __init__(self, happened):
+        super().__init__()
+        self._happened = happened
+        self.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+
+    def paintEvent(self, _event):  # noqa: N802 -- Qt's name
+        self._happened.append("painted")
+
+
+def test_work_behind_a_press_begins_once_what_was_drawn_is_painted_and_the_press_is_answered(
+        qtbot, qapp, monkeypatch):
+    happened = []
+    drawn = _Drawn(happened)
+    qtbot.addWidget(drawn)
+    drawn.show()
+    _pump(qtbot)
+    happened.clear()
+    monkeypatch.setattr(qapp, "press_timing", SimpleNamespace(
+        a_background_turn_begins=lambda: happened.append("answered")), raising=False)
+
+    drawn.update()
+    behind_the_press(drawn, lambda: happened.append("worked"))
+    _pump(qtbot)
+
+    assert happened == ["painted", "answered", "worked"]
 
 
 def test_the_deferred_call_is_owned_by_the_asker(qtbot):

@@ -446,6 +446,22 @@ def test_a_click_on_a_tile_lists_no_folder_on_the_windows_thread_that_the_poll_l
         "every click, three and a half seconds in two clicks on 2026-12-03")
 
 
+def test_the_gallery_goes_to_the_item_a_slideshow_locked_behind_the_lock(qtbot, tmp_path, monkeypatch):
+    view = _two_images_shown(qtbot, tmp_path)
+    view.show_generation("i1")
+    behind = []
+    monkeypatch.setattr(view, "_after_painting", behind.append)
+
+    view.follow_a_lock("i2")
+    tab = view.generate_pane.current_generate_tab()
+    answered_with = tab.shown_item()
+    while behind:
+        behind.pop(0)()
+
+    assert (answered_with, tab.shown_item()) == ("i1", "i2"), (
+        "going to the item took up to half a second, and the lock's own star waited for it")
+
+
 def test_going_to_the_item_a_slideshow_locked_lists_no_folder_on_the_windows_thread_that_the_poll_looked_in(
         qtbot, tmp_path, monkeypatch):
     view = _two_images_shown(qtbot, tmp_path)

@@ -2623,7 +2623,7 @@ class GalleryView(QWidget):
         return self.library.row_for(prompt_id)
 
     def _on_thumbnail_clicked(self, prompt_id: str):
-        with self._answering_from_the_polls_look():
+        with self._answering_from_the_polls_look(), self._aiming_the_buttons_once_painted():
             if self._show_generation(prompt_id):
                 self._navigation.record(prompt_id)
 

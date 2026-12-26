@@ -2206,6 +2206,27 @@ def test_a_press_of_back_or_forward_aims_the_buttons_once(qtbot, monkeypatch):
     assert (after_back, len(aimed)) == (1, 2)
 
 
+def test_a_click_on_a_tile_shows_its_item_before_aiming_the_buttons_once(qtbot, monkeypatch):
+    view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _image("i2", "a cat", 50, 2)]))
+    qtbot.addWidget(view)
+    view.refresh()
+    _select_first_leaf(view)
+    _pick_by_clicking(view, "i1")
+    done, behind = [], []
+    states, load = view.button_states, view.generate_pane.load_selection
+    monkeypatch.setattr(view, "_after_painting", behind.append)
+    monkeypatch.setattr(view, "button_states", lambda: (done.append("aimed"), states())[1])
+    monkeypatch.setattr(view.generate_pane, "load_selection",
+                        lambda *shown: (done.append("shown"), load(*shown))[1])
+
+    view._gallery_pane.thumbnail_activated.emit("i2")
+    at_the_press = list(done)
+    for work in behind:
+        work()
+
+    assert (at_the_press, done) == (["shown"], ["shown", "aimed"])
+
+
 def test_nav_buttons_enable_only_when_there_is_somewhere_to_go(qtbot):
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _image("i2", "a cat", 50, 2)]))
     qtbot.addWidget(view)

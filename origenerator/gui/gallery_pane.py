@@ -21,7 +21,7 @@ from shared_ui.spacing import GAP_DIALOG, MARGIN_DIALOG
 
 from origenerator import gallery, search
 from origenerator.content import item_words
-from origenerator.deferred import defer
+from origenerator.deferred import behind_the_press, defer
 from origenerator.gallery import sort_order
 from origenerator.gallery.collection import (
     ALL_ITEMS_KEY,
@@ -684,7 +684,7 @@ class GalleryPane(QObject):
         if self._drawing_ahead_of is drawn:
             return
         self._drawing_ahead_of = drawn
-        defer(drawn, partial(self._draw_ahead, drawn))
+        behind_the_press(drawn, partial(self._draw_ahead, drawn))
 
     def _draw_ahead(self, drawn: QWidget) -> None:
         self._drawing_ahead_of = None

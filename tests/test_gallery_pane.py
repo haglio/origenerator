@@ -499,6 +499,26 @@ def test_a_page_too_short_to_fill_the_pane_draws_on_until_the_pane_is_full(qtbot
 
 
 
+def test_a_press_is_answered_by_the_tiles_in_view_before_any_below_them_is_made(
+        qtbot, qapp, db, monkeypatch):
+    rows = [_row(f"g{n}", n) for n in range(300)]
+    pane, scroll = _pane(qtbot, db, rows)
+    scroll.setWidgetResizable(True)
+    scroll.resize(1900, 1000)
+    scroll.show()
+    pane.show_thumbnails(gallery.SettingsGroup(key="k1", label="scene one", rows=rows))
+    happened = []
+    monkeypatch.setattr(qapp, "press_timing", SimpleNamespace(
+        a_background_turn_begins=lambda: happened.append("answered")), raising=False)
+    draw = gallery_pane._Pages.draw
+    monkeypatch.setattr(gallery_pane._Pages, "draw",
+                        lambda pages, count: happened.append("made") or draw(pages, count))
+
+    wait_until(lambda: "made" in happened, pump=QApplication.processEvents)
+
+    assert happened[:2] == ["answered", "made"]
+
+
 def test_a_pane_made_taller_after_it_was_drawn_draws_on_without_a_scroll(qtbot, db):
     rows = [_row(f"g{n}", n) for n in range(300)]
     pane, scroll = _pane(qtbot, db, rows)

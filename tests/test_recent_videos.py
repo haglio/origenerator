@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import pytest
+from app_support.threading_utils import wait_until
 from PySide6.QtCore import QEvent, QObject, QSize, Qt
 from PySide6.QtGui import QColor, QImage, QMovie
-from PySide6.QtWidgets import QProxyStyle, QStyle, QStyleOptionViewItem
+from PySide6.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleOptionViewItem
 from shared_ui.testing import appending_to
 
 from origenerator.gui import thumbnail_dropdown
@@ -202,7 +204,8 @@ def test_the_open_list_redraws_a_playing_video_by_itself(qtbot, tmp_path):
     dropdown.hidePopup()
 
 
-def test_a_long_list_opened_again_reads_no_thumbnail_s_file_again(qtbot, monkeypatch):
+@pytest.fixture
+def files_read(monkeypatch):
     read = []
 
     class CountedReader:
@@ -213,11 +216,30 @@ def test_a_long_list_opened_again_reads_no_thumbnail_s_file_again(qtbot, monkeyp
             return QSize(64, 64)
 
     monkeypatch.setattr(thumbnail_dropdown, "QImageReader", CountedReader)
-    dropdown = _dropdown(qtbot, [RecentVideo(f"video {n}", f"made up {n}.jpg") for n in range(1100)])
+    thumbnail_dropdown._geometry_on_disk.cache_clear()
+    yield read
+    thumbnail_dropdown._geometry_on_disk.cache_clear()
+
+
+def _long_list(qtbot):
+    return _dropdown(qtbot, [RecentVideo(f"video {n}", f"made up {n}.jpg") for n in range(1100)])
+
+
+def test_a_long_list_opens_on_the_videos_in_view_and_reads_the_rest_behind(qtbot, files_read):
+    dropdown = _long_list(qtbot)
+
     dropdown.showPopup()
+
+    assert dropdown.maxVisibleItems() <= len(files_read) <= 50
+    wait_until(lambda: len(files_read) == 1100, pump=QApplication.processEvents)
+
+
+def test_a_long_list_opened_again_reads_no_thumbnail_s_file_again(qtbot, files_read):
+    dropdown = _long_list(qtbot)
+    dropdown.showPopup()
+    wait_until(lambda: len(files_read) == 1100, pump=QApplication.processEvents)
     dropdown.hidePopup()
-    read.clear()
 
     dropdown.showPopup()
 
-    assert read == []
+    assert len(files_read) == 1100

@@ -48,6 +48,17 @@ def test_rows_read_afresh_stand_in_for_the_ones_listed():
     assert listed.in_progress == [_row("a", "pending"), _row("b", "pending")]
 
 
+def test_the_jobs_in_flight_now_stand_in_for_the_ones_listed():
+    listed = JobRows([_row("ended", "pending"), _row("going", "pending"), _row("made", "completed")])
+    going, new = _row("going", "running"), _row("new", "pending")
+
+    now = listed.with_in_flight([new, going])
+
+    assert now.in_progress == [new, going]
+    assert now.row_for("new") is new
+    assert now.row_for("made") is listed.row_for("made")
+
+
 def test_every_workflows_typical_time_is_worked_out_in_one_pass_over_the_rows():
     class CountedPasses(list):
         passes = 0

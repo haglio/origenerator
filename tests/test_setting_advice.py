@@ -5,6 +5,7 @@ import pytest
 import origenerator.setting_advice as advice_module
 from origenerator.setting_advice import (
     STRENGTH_BELOW_ONE,
+    files_not_installed,
     fix_lora_model_warning,
     fresh_settings,
     not_installed,
@@ -16,6 +17,7 @@ from origenerator.setting_advice import (
     trigger_word_advice,
 )
 from origenerator.setting_advice import lora_recommendations as real_lora_recommendations
+from origenerator.workflows import WORKFLOW_REGISTRY, lora_rows, model_dropdowns
 from origenerator.workflows.base import ParamDef, ParamType
 from origenerator.workflows.lora_rows import lora_strength
 
@@ -270,6 +272,25 @@ def test_a_chosen_model_its_dropdown_does_not_offer_is_not_installed():
     params = {"checkpoint": "gone.safetensors", "lora_high": "None", "vae": "any.safetensors"}
 
     assert not_installed(params, _PICKERS, _FILE_KEYS) == {"checkpoint": "gone.safetensors"}
+
+
+def test_an_item_whose_files_are_all_installed_is_known_to_be_without_listing_a_dropdown(
+        installed_models, monkeypatch):
+    workflow = WORKFLOW_REGISTRY["wan22_i2v"]
+    params = {**workflow.default_params(), "unet_high": "high.safetensors",
+              "unet_low": "low.safetensors", "lora_high": "look.safetensors"}
+    installed_models.add("diffusion_models", "high.safetensors")
+    installed_models.add("diffusion_models", "low.safetensors")
+    installed_models.add("loras", "look.safetensors", lora=True)
+    files_not_installed(params, workflow)
+    listed = []
+    monkeypatch.setattr(model_dropdowns, "list_model_files",
+                        lambda *asked, **how: listed.append(asked) or [])
+    monkeypatch.setattr(lora_rows, "list_lora_files",
+                        lambda *asked, **how: listed.append(asked) or [])
+
+    assert files_not_installed(params, workflow) == []
+    assert listed == []
 
 
 def test_a_lora_left_on_none_is_never_called_not_installed():

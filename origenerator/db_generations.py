@@ -343,9 +343,12 @@ class GenerationStore(Store):
         self._file.when_written(told)
 
     def list_generations(self) -> list[dict]:
+        return self.generations_where(lambda _row: True)
+
+    def generations_where(self, wanted: Callable[[dict], bool]) -> list[dict]:
         with self._connect(tells_of_writes=False):
             listed = self._brought_up_to_date()
-        return [dict(r) for r in listed]
+        return [dict(row) for row in listed if wanted(row)]
 
     def generation_of_file(self, path) -> str | None:
         with self._connect(tells_of_writes=False):

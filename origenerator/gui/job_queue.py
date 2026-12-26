@@ -10,6 +10,7 @@ from itertools import pairwise
 from types import SimpleNamespace
 from typing import NamedTuple
 
+from app_support.comfy_file_refs import frame_name
 from app_support.gallery_rows import source_of
 from PySide6.QtCore import QObject, QTimer, Signal
 
@@ -22,6 +23,7 @@ from origenerator.config import (
     OUTPUT_PLACES,
     REQUEST_MODEL_STAYS_LOADED_S,
 )
+from origenerator.gallery.output import frame_names_of
 from origenerator.generation_config import filled_params, prepared_params
 from origenerator.generation_state import GenerationSource, GenerationStatus
 from origenerator.gui.errand import Errand
@@ -369,7 +371,7 @@ class JobQueue(QObject):
         if self._enhance is None or not queue_line.is_video(job) or not job.start_image:
             return None
         start_image = job.params.get("input_image")
-        image = (image_named or _images_named_in(self._db.list_generations()))(start_image)
+        image = (image_named or self._images_with_the_file(start_image))(start_image)
         if image is None:
             return None
         if gallery.is_enhanced_row(image):
@@ -377,6 +379,11 @@ class JobQueue(QObject):
         if not queue_line.waits_for_any(job, self.all_jobs):
             self._enhance(image)
         return None
+
+    def _images_with_the_file(self, reference: str | None) -> Callable[[str | None], dict | None]:
+        name = frame_name(reference)
+        return _images_named_in(self._db.generations_where(
+            lambda row: name in frame_names_of(row.get("output_files"))))
 
     def _admit(self, newcomer: GenerationJob):
         if _the_users_own(newcomer.source):

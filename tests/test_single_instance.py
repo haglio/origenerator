@@ -14,7 +14,7 @@ from app_support.one_copy import NamedMemory
 from shared_ui.second_copy import END_OTHER_AND_RETRY
 from shared_ui.testing import asked_to_end_the_other_copy
 
-from origenerator import another_copy
+from origenerator import may_it_open
 from origenerator.single_instance import ALREADY_RUNNING, Copies
 from tests.children import a_child_no_run_can_starve
 
@@ -87,7 +87,7 @@ def test_a_copy_that_has_ended_holds_nothing_though_windows_still_keeps_its_name
 
     assert not copies.one_holds_the_library()
     assert not copies.one_is_closing()
-    assert another_copy.main(copies=copies) == 0
+    assert may_it_open.main(copies=copies) == 0
     copies.claim_the_library().let_go()
     for handle in kept_by_windows:
         win32.release_mutex(handle)

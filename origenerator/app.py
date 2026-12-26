@@ -398,6 +398,13 @@ class Boot:
         if self.loading is not None:
             self.loading.done()
 
+    def refused_to_open(self, copies) -> int | None:
+        from origenerator.gui.monitor_needed import refused_over_a_missing_monitor
+
+        if self.fun_time is None and refused_over_a_missing_monitor():
+            return 1
+        return self.claim_the_library(copies)
+
     def claim_the_library(self, copies) -> int | None:
         log_the_start_up_to_here(self.logger, "Origenerator")
         self.claim = copies.claim_the_library()
@@ -568,7 +575,7 @@ def _boot_and_run(app, app_args, preview) -> int:
     from origenerator.single_instance import Copies
     boot = Boot(app, fun_time, preview, taskbar, logger, STATE_DIR, LIBRARY_STATE_DIR,
                 shows_fun_time=what_fun_time_is_shown(fun_time, preview))
-    refused = boot.claim_the_library(Copies(LIBRARY_STATE_DIR))
+    refused = boot.refused_to_open(Copies(LIBRARY_STATE_DIR))
     if refused is not None:
         return refused
     boot.offer_to_fun_time()

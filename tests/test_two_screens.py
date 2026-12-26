@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from origenerator.gui import two_screens
 from origenerator.gui.two_screens import TwoScreens
 from tests.his_monitors import HIS_TWO_MONITORS
 
@@ -69,3 +70,13 @@ def test_core_would_move_toward_the_monitor_the_slideshow_is_on():
 
     assert (first, sides.core_would_move()) == ("right", "left")
 
+
+@pytest.mark.parametrize(("here", "missing"), [
+    (HIS_TWO_MONITORS, None),
+    ([LANDSCAPE_MONITOR], PORTRAIT),
+    ([PORTRAIT_MONITOR], LANDSCAPE),
+])
+def test_the_monitor_that_is_missing_is_named_by_its_geometry(monkeypatch, here, missing):
+    monkeypatch.setattr(two_screens, "screens", lambda: here)
+
+    assert two_screens.missing_monitor() == missing

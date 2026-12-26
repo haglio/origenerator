@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QGuiApplication
-from shared_ui.geometry import LANDSCAPE, PORTRAIT, geometry_of_size
+from shared_ui.geometry import GEOMETRIES, LANDSCAPE, PORTRAIT, geometry_of_size
 
 from origenerator.gui.on_top import OnTop
 
@@ -17,6 +17,11 @@ def screens():
 
 def monitor_of_geometry(geometry: str):
     return _first_monitor_of_each_geometry().get(geometry)
+
+
+def missing_monitor() -> str | None:
+    here = _first_monitor_of_each_geometry()
+    return next((geometry for geometry in GEOMETRIES if geometry not in here), None)
 
 
 def _first_monitor_of_each_geometry() -> dict:

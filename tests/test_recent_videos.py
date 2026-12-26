@@ -5,6 +5,7 @@ from PySide6.QtGui import QColor, QImage, QMovie
 from PySide6.QtWidgets import QProxyStyle, QStyle, QStyleOptionViewItem
 from shared_ui.testing import appending_to
 
+from origenerator.gui import thumbnail_dropdown
 from origenerator.gui.recent_videos import RecentVideo, RecentVideos
 from origenerator.gui.thumbnail_box import THUMBNAIL_BOX
 from tests.thumbnail_rows import looping_video, painted_row, square
@@ -199,3 +200,24 @@ def test_the_open_list_redraws_a_playing_video_by_itself(qtbot, tmp_path):
     qtbot.waitUntil(lambda: redraws.count > 0, timeout=3000)
     dropdown.view().viewport().removeEventFilter(redraws)
     dropdown.hidePopup()
+
+
+def test_a_long_list_opened_again_reads_no_thumbnail_s_file_again(qtbot, monkeypatch):
+    read = []
+
+    class CountedReader:
+        def __init__(self, path):
+            read.append(path)
+
+        def size(self):
+            return QSize(64, 64)
+
+    monkeypatch.setattr(thumbnail_dropdown, "QImageReader", CountedReader)
+    dropdown = _dropdown(qtbot, [RecentVideo(f"video {n}", f"made up {n}.jpg") for n in range(1100)])
+    dropdown.showPopup()
+    dropdown.hidePopup()
+    read.clear()
+
+    dropdown.showPopup()
+
+    assert read == []

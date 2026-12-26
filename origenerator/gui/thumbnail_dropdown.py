@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from functools import cache, lru_cache
+from functools import cache
 from pathlib import Path
 
 from PySide6.QtCore import QMargins, QPoint, QPointF, QRect, QRectF, QSize, Qt
@@ -76,7 +76,7 @@ def _geometry_of(thumbnail) -> QSize:
     return QSize(width, height)
 
 
-@lru_cache(maxsize=1024)
+@cache
 def _geometry_on_disk(path: str) -> tuple[int, int]:
     size = QImageReader(path).size()
     return size.width(), size.height()

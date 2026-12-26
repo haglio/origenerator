@@ -1480,6 +1480,16 @@ def test_the_window_stays_alive_while_comfyui_takes_its_time_to_answer(
     assert db.list_generations()[0]["status"] == "running"
 
 
+def test_a_batch_put_in_the_line_is_announced_once(qtbot, tmp_path, sending):
+    queue = JobQueue(Database(tmp_path / "test.db"), _client())
+    announced = []
+    queue.changed.connect(lambda: announced.append(len(queue.all_jobs)))
+
+    queue.start_batch("video/wf/deadbeef", _I2V, [_params(), _params(), _params()])
+
+    assert announced == [3]
+
+
 def test_a_launch_canceled_while_its_submit_is_out_is_dequeued_when_it_lands(
         qtbot, tmp_path, sending):
     client = _client()

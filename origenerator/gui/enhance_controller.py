@@ -27,6 +27,7 @@ from origenerator.gui.enhance_pane import EnhancePane
 from origenerator.gui.enhancements import RunningEnhancement
 from origenerator.gui.generation_job import display_status
 from origenerator.gui.inflight import RunReading
+from origenerator.gui.one_change_per_fill import OneChangePerFill
 from origenerator.gui.training_run import TrainingRun
 from origenerator.library_views import KeptUntilTheLibraryChanges
 from origenerator.media import MediaType
@@ -134,6 +135,7 @@ class EnhanceController:
         self._by_prompt: dict[str, object] = {}
         self._signature: tuple = ()
         self._typical_seconds: dict[str, float | None] = {}
+        self._runs_shown = OneChangePerFill(self._show_the_runs)
         self.pane = EnhancePane(self._on_settings_changed)
         self.pane.enhance_requested.connect(self.enhance_the_selection)
         self.pane.fix_training_requested.connect(self._train_fix)
@@ -314,10 +316,7 @@ class EnhanceController:
             gallery.output_file_path(version.file, config.OUTPUT_PLACES))
         if seed is not None:
             params["seed"] = seed
-        for launched in launch_enhancements(
-                self._jobs, self._db, [(row, params)], self._library.reading.image_index,
-                seeds_as_asked=seed is not None, even_if_made=True):
-            self._note_launch(*launched)
+        self._launch([(row, params)], seeds_as_asked=seed is not None, even_if_made=True)
 
     def enhance_a_videos_start_image(self, row: dict) -> None:
         self._enqueue([row], basic_enhance_settings())
@@ -331,20 +330,20 @@ class EnhanceController:
                                row.get("prompt_id"))
                 continue
             asks.append((row, params))
-        for launched in launch_enhancements(self._jobs, self._db, asks,
-                                            self._library.reading.image_index):
-            self._note_launch(*launched)
+        self._launch(asks)
 
-    def _launch(self, row: dict, params: dict) -> bool:
-        launched = launch_enhancements(self._jobs, self._db, [(row, params)],
-                                       self._library.reading.image_index)
-        return bool(launched) and self._note_launch(*launched[0])
+    def _launch(self, asks: list[tuple[dict, dict]], **how) -> bool:
+        with self._runs_shown.filling():
+            launched = [self._note_launch(*each) for each in launch_enhancements(
+                self._jobs, self._db, asks, self._library.reading.image_index, **how)]
+            if any(launched):
+                self.put_what_is_locked_first()
+                self.reconcile()
+        return any(launched)
 
     def _note_launch(self, row: dict, params: dict, key: str, prompt_id: str | None) -> bool:
         if prompt_id:
             self._targets[prompt_id] = row.get("prompt_id")
-            self.put_what_is_locked_first()
-            self.reconcile()
             logger.info("Enhance launched for %s on %s at %s, under %s",
                         row.get("prompt_id"), params.get("input_image"),
                         gallery.describe_enhance_params(params), key)
@@ -394,7 +393,7 @@ class EnhanceController:
             return None, "an enhance of this one is already running", WARNING
         logger.info("Voice %s on %s at %s", what, row.get("prompt_id"),
                     gallery.describe_enhance_params(params))
-        if not self._launch(row, params):
+        if not self._launch([(row, params)]):
             return None, f"couldn't launch the {what} — see the log", ERROR
         return row["prompt_id"], doing, INFO
 
@@ -467,6 +466,9 @@ class EnhanceController:
         self.tell_the_slideshows()
 
     def reconcile(self) -> None:
+        self._runs_shown.changed()
+
+    def _show_the_runs(self) -> None:
         self._typical_seconds = {}
         running = self._enhances_in_flight()
         for pane in self._generate_pane_of().generate_tabs():

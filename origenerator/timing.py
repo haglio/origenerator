@@ -47,10 +47,6 @@ def recent_durations_among(rows: list[dict], workflow_name: str,
     return [row["duration_seconds"] for row in newest_first[:limit]]
 
 
-def typical_run_seconds(rows: list[dict], job) -> float | None:
-    return estimate_seconds(recent_durations_among(rows, job.workflow.name))
-
-
 def average_seconds(durations: list[float]) -> float | None:
     if not durations:
         return None

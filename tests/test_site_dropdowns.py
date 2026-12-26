@@ -57,8 +57,12 @@ def _size_shown(form, geometry: str) -> str:
                 if radio.text() == geometry)
 
 
+def _geometries_picked(form) -> list[str]:
+    return [radio.text() for radio in form._geometry.findChildren(QRadioButton) if radio.isChecked()]
+
+
 def _geometry_picked(form) -> str:
-    return next(radio.text() for radio in form._geometry.findChildren(QRadioButton) if radio.isChecked())
+    return _geometries_picked(form)[0]
 
 
 def _geometries_offered(form) -> list[str]:
@@ -176,6 +180,22 @@ def test_an_older_image_keeps_what_its_record_says(form):
     assert NAMED_AS_TODAY not in values
     assert _shown(form, "resolution", "aspect_ratio", "creativity", "style") == [
         "1280", "1920", "7", "Sepia"]
+
+
+def test_an_image_whose_record_says_no_size_shows_no_geometry_picked_and_keeps_its_record(form):
+    form.set_values({**AS_TODAY, "aspect_ratio": "", "resolution": ""})
+
+    values = form.get_values()
+    assert (_geometries_picked(form), values["resolution"], values["aspect_ratio"]) == ([], "", "")
+    assert _geometries_offered(form) == ["Portrait", "Square", "Landscape"]
+
+
+def test_picking_a_geometry_on_an_image_whose_record_says_no_size_gives_it_one(form):
+    form.set_values({**AS_TODAY, "aspect_ratio": "", "resolution": ""})
+
+    form._geometry.press(PORTRAIT)
+
+    assert form.get_values()["resolution"] == "700x900"
 
 
 def test_an_older_images_model_starts_on_the_model_that_made_it(form):

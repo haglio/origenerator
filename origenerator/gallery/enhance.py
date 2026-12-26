@@ -4,6 +4,7 @@ import json
 import logging
 from bisect import bisect_left
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -231,17 +232,20 @@ def enhance_target_id(enhance_row: dict, image_rows) -> str | None:
 
 def enhance_run_targets_row(enhance_of: str | None, input_image: str | None,
                             row: dict) -> bool:
-    return bool(rows_an_enhance_run_targets(enhance_of, input_image, [row]))
+    return bool(rows_an_enhance_run_targets(enhance_of, input_image, [row],
+                                            {row.get("prompt_id"): row}))
 
 
 def rows_an_enhance_run_targets(enhance_of: str | None, input_image: str | None,
-                                rows) -> list[dict]:
+                                rows, rows_by_id) -> list[dict]:
     if enhance_of:
-        return [row for row in rows if row.get("prompt_id") == enhance_of]
-    name = frame_name(input_image)
-    if not name:
-        return []
-    return [row for row in rows if name in frame_names_of(row.get("output_files"))]
+        return [rows_by_id[enhance_of]] if enhance_of in rows_by_id else []
+    return list(filter(holds_the_file(input_image), rows))
+
+
+def holds_the_file(reference: str | None) -> Callable[[dict], bool]:
+    name = frame_name(reference)
+    return lambda row: bool(name) and name in frame_names_of(row.get("output_files"))
 
 
 _LAST_ENHANCES_IN_FLIGHT: KeptForTheSameRows[list[dict], tuple[set[str], set[str]]] = (

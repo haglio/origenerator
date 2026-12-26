@@ -10,7 +10,6 @@ from itertools import pairwise
 from types import SimpleNamespace
 from typing import NamedTuple
 
-from app_support.comfy_file_refs import frame_name
 from app_support.gallery_rows import source_of
 from PySide6.QtCore import QObject, QTimer, Signal
 
@@ -23,7 +22,7 @@ from origenerator.config import (
     OUTPUT_PLACES,
     REQUEST_MODEL_STAYS_LOADED_S,
 )
-from origenerator.gallery.output import frame_names_of
+from origenerator.gallery.enhance import holds_the_file
 from origenerator.generation_config import filled_params, prepared_params
 from origenerator.generation_state import GenerationSource, GenerationStatus
 from origenerator.gui.errand import Errand
@@ -381,9 +380,7 @@ class JobQueue(QObject):
         return None
 
     def _images_with_the_file(self, reference: str | None) -> Callable[[str | None], dict | None]:
-        name = frame_name(reference)
-        return _images_named_in(self._db.generations_where(
-            lambda row: name in frame_names_of(row.get("output_files"))))
+        return _images_named_in(self._db.generations_where(holds_the_file(reference)))
 
     def _admit(self, newcomer: GenerationJob):
         if _the_users_own(newcomer.source):

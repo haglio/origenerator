@@ -495,11 +495,9 @@ class EnhanceController:
         self._show_the_runs_on_their_tiles()
 
     def _rows_enhanced_by(self, job) -> list[dict]:
-        library, target = self._library.reading, self._target_of(job)
-        if target is not None:
-            named = library.rows_by_id.get(target)
-            return [named] if named is not None else []
-        return rows_an_enhance_run_targets(None, job.params.get("input_image"), library.rows)
+        library = self._library.reading
+        return rows_an_enhance_run_targets(self._target_of(job), job.params.get("input_image"),
+                                           library.rows, library.rows_by_id)
 
     def show_where_each_run_is(self) -> None:
         self._show_the_runs_on_their_tiles()

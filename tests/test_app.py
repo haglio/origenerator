@@ -58,7 +58,7 @@ from origenerator.comfyui_client import ComfyUIClient
 from origenerator.config import STATE_DIR
 from origenerator.db import Database, NewGeneration
 from origenerator.fun_time_mode import TASKBAR_IDENTITY_FLAG
-from origenerator.gui import off_thread
+from origenerator.gui import off_thread, two_screens
 from origenerator.gui.loading_screen import loading_screen
 from origenerator.gui.stylesheet import build_stylesheet
 from origenerator.gui.window_monitor import the_window_on
@@ -66,8 +66,10 @@ from origenerator.inflight import in_flight_at
 from origenerator.library_filing import saving_into_its_run_folder
 from origenerator.opened_library import Library, reconnect_to_running_generations
 from origenerator.workflows import WORKFLOW_REGISTRY
+from tests.alert_windows import messages
 from tests.children import a_child_no_run_can_starve, run_python
 from tests.comfyui_folders import SUITE_FOLDERS
+from tests.his_monitors import HIS_TWO_MONITORS
 from tests.hosted_launch import hosted_launch
 from tests.loading_screens import opened_here
 from tests.media_files import write_mp4_with_a_comment_tag
@@ -1566,6 +1568,36 @@ class TestACopyThatWouldStartALibraryOfItsOwn:
         assert "launch_preview_branch.vbs" in said
 
 
+class TestAMissingMonitor:
+    @pytest.fixture(autouse=True)
+    def the_portrait_monitor_is_missing(self, monkeypatch):
+        monkeypatch.setattr(two_screens, "screens", lambda: HIS_TWO_MONITORS[:1])
+
+    def test_standalone_says_so_and_starts_nothing_before_it_asks_for_the_library(
+            self, qapp, monkeypatch, alerts):
+        copies = _the_copies(monkeypatch, MagicMock())
+        loading, window = MagicMock(), MagicMock()
+
+        with _a_faked_boot([], **{
+            "origenerator.gui.loading_screen.loading_screen": loading,
+            "origenerator.gui.core.Core": window,
+        }):
+            assert main([]) == 1
+
+        assert messages(alerts) == [
+            "The portrait monitor is missing. Origenerator needs both monitors to open."]
+        assert (copies.mock_calls, loading.mock_calls, window.mock_calls) == ([], [], [])
+
+    def test_the_copy_fun_time_starts_opens_on_the_one_monitor(self, qapp, alerts):
+        window = MagicMock()
+
+        with _a_faked_boot([], **{"origenerator.gui.core.Core": window}):
+            assert main(hosted_launch(**{"--x": "5", "--y": "6", "--width": "700", "--height": "900"})) == 0
+
+        assert alerts == []
+        window.assert_called_once()
+
+
 class TestASecondCopy:
     @pytest.fixture(autouse=True)
     def another_copy_holds_the_library(self, monkeypatch):
@@ -1770,6 +1802,7 @@ content.LOCAL_CONTENT = content.EXAMPLE_CONTENT
 from unittest.mock import MagicMock, patch
 from PySide6.QtCore import QTimer
 from origenerator import app
+from tests.his_monitors import HIS_TWO_MONITORS
 
 def built(*args, **kwargs):
     print("MARK opened", flush=True)
@@ -1789,6 +1822,7 @@ with patch("origenerator.app._warm_voice_runtimes"), \\
         patch("origenerator.comfyui_client.ComfyUIClient"), \\
         patch("origenerator.gui.loading_screen.loading_screen"), \\
         patch("origenerator.gui.core.Core", built), \\
+        patch("origenerator.gui.two_screens.screens", lambda: list(HIS_TWO_MONITORS)), \\
         patch("origenerator.freeze_watch.watch_the_window",
               lambda app, crash_log: QTimer.singleShot(0, app.quit)), \\
         patch("shared_ui.second_copy.warn_offering",

@@ -137,7 +137,7 @@ Sub Warn(message)
 End Sub
 
 Function AskFirst()
-  AskFirst = Quote(interpreter) & " " & "-m origenerator.another_copy"
+  AskFirst = Quote(interpreter) & " " & "-m origenerator.may_it_open"
 End Function
 
 Function HeKeptTheOtherCopy()

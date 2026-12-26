@@ -159,7 +159,7 @@ def test_no_window_of_this_apps_fills_the_screen():
 
 
 OPENS_WINDOWS = {"action_setter_tool.py", "app.py", "default_animation_settings.py", "downtime.py",
-                 "hosted_rehearsal.py", "own_window.py"}
+                 "hosted_rehearsal.py", "may_it_open.py", "own_window.py"}
 
 
 def test_only_what_opens_a_window_imports_the_widget_package():

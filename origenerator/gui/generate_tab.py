@@ -264,8 +264,7 @@ class GenerateTab(DropZones):
         super().__init__(parent=parent)
         self._heights = views.heights
         self._site_prices = views.site_prices
-        self._labels = OneChangePerFill(lambda: line_up_the_labels(self))
-        self._advice = OneChangePerFill(self._show_advice)
+        self._follow_the_form_once_a_fill()
         self._client = client
         self._db = db
         self._library = views.library or LibraryViews(db)
@@ -542,14 +541,28 @@ class GenerateTab(DropZones):
     def _contents_floor(self) -> int:
         return max(scroll_floor(self._item_scroll), scroll_floor(self._settings_scroll))
 
-    def _can_generate(self) -> bool:
-        return (self._client is not None
-                and workflow_named(self._workflow_dropdown.currentData()) is not None
-                and self._why_generate_is_blocked() is None)
+    def _follow_the_form_once_a_fill(self) -> None:
+        self._labels = OneChangePerFill(lambda: line_up_the_labels(self))
+        self._advice = OneChangePerFill(self._show_advice)
+        self._button_state = OneChangePerFill(self._show_whether_it_generates)
+        self._titles = OneChangePerFill(self._emit_title)
 
-    def _sync_generate(self) -> None:
-        self._generate_pair.setEnabled(self._can_generate())
+    @contextmanager
+    def _each_shown_once(self) -> Iterator[None]:
+        with (self._labels.filling(), self._advice.filling(), self._button_state.filling(),
+              self._titles.filling()):
+            yield
+
+    def _can_generate(self) -> bool:
+        return self._has_a_workflow_to_ask() and self._why_generate_is_blocked() is None
+
+    def _has_a_workflow_to_ask(self) -> bool:
+        return (self._client is not None
+                and workflow_named(self._workflow_dropdown.currentData()) is not None)
+
+    def _show_whether_it_generates(self) -> None:
         blocked = self._why_generate_is_blocked()
+        self._generate_pair.setEnabled(self._has_a_workflow_to_ask() and blocked is None)
         if blocked:
             self._generate_btn.setToolTip(blocked)
         note = self._why_the_item_cannot_be_remade()
@@ -619,7 +632,7 @@ class GenerateTab(DropZones):
         self._making_one = is_making_one
 
     def reread_generate_button(self) -> None:
-        self._sync_generate()
+        self._button_state.changed()
         self.refresh_generate_caption()
 
     def _folder_is_making_one(self) -> bool:
@@ -668,8 +681,8 @@ class GenerateTab(DropZones):
         self._advice.changed()
         self._refresh_estimate()
         self.refresh_generate_caption()
-        self._sync_generate()
-        self._emit_title()
+        self._button_state.changed()
+        self._titles.changed()
         self.show_recent_preview()
 
     def _fresh_form_of(self, key: str, definitions, *, in_steps: bool = False) -> ParamForm:
@@ -806,7 +819,7 @@ class GenerateTab(DropZones):
         self._param_form.changed.connect(self.refresh_modified_message)
         self._param_form.changed.connect(self._mark_prompt_edits)
         self._param_form.changed.connect(self.refresh_generate_caption)
-        self._param_form.changed.connect(self._sync_generate)
+        self._param_form.changed.connect(self._button_state.changed)
         self._param_form.seed_drawn.connect(self._record_drawn_seed)
         self._param_form.item_activated.connect(self.link_clicked)
         if form.request_exchange() is not None:
@@ -1109,7 +1122,7 @@ class GenerateTab(DropZones):
         self._hide_footer()
         self._arm_preview_actions()
         self._note_displayed_config()
-        self._emit_title()
+        self._titles.changed()
 
     def _follow_the_start_image(self) -> None:
         showing_an_item = self._displayed_row is not None or self._being_made is not None
@@ -1293,7 +1306,7 @@ class GenerateTab(DropZones):
         self._reflow_for_the_media()
         self._mark_prompts()
         self._apply_generate_caption()
-        self._emit_title()
+        self._titles.changed()
 
     def modify_batch_folder(self) -> str | None:
         return None if self._modify_batch is None else self._modify_batch.folder_key
@@ -1307,7 +1320,7 @@ class GenerateTab(DropZones):
 
     @looking_once
     def show_saved_generation(self, row: dict, image_rows: list[dict]):
-        with self._labels.filling(), self._advice.filling():
+        with self._each_shown_once():
             self._point_elsewhere(row)
             self._display_result(row, image_rows)
 
@@ -1428,7 +1441,7 @@ class GenerateTab(DropZones):
             self._show_what_is_known_of(row, self._image_rows())
         self._arm_preview_actions()
         self._note_displayed_config(being_made=row)
-        self._emit_title()
+        self._titles.changed()
 
     def show_live_source(self, made_from: Combination):
         made = self._being_made
@@ -1492,8 +1505,8 @@ class GenerateTab(DropZones):
             self._note_displayed_config(made_with)
         else:
             self.refresh_modified_message()
-        self._sync_generate()
-        self._emit_title()
+        self._button_state.changed()
+        self._titles.changed()
         self.displayed_changed.emit()
 
     def _arm_preview_actions(self, prompt_id: str | None = None):

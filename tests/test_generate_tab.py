@@ -4394,6 +4394,16 @@ def test_a_landed_run_does_not_take_the_wall_of_images_away(modify_batch_tab):
     assert modify_batch_tab._viewport._stack.currentWidget() is modify_batch_tab._viewport._inline_gallery
 
 
+def test_showing_an_item_asks_once_whether_its_folder_is_making_one(saved_panel):
+    tab, db = saved_panel
+    asked = []
+    tab.set_making_one_check(asked.append)
+
+    tab.show_saved_generation(_image_row(db), [])
+
+    assert len(asked) == 1
+
+
 def test_generate_is_off_while_its_folder_is_already_making_one(tab, qtbot):
     tab.set_making_one_check(
         lambda config: config.params["positive_prompt"] == "a folder making one")

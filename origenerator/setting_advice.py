@@ -315,7 +315,11 @@ def recommendations(params: dict) -> dict[str, str]:
 
 def not_installed(params: dict, definitions, keys) -> dict[str, str]:
     return {pd.key: params[pd.key] for pd in _files_left_unoffered(params, definitions, keys)
-            if not is_installed(pd.folder, params[pd.key])}
+            if _is_missing(pd.folder, params[pd.key])}
+
+
+def _is_missing(folder: str, chosen) -> bool:
+    return not is_no_lora(chosen) and not is_installed(folder, chosen)
 
 
 @once_a_look
@@ -325,8 +329,7 @@ def _offered_in_this_look(workflow) -> list[ParamDef]:
 
 def files_not_installed(params: dict, workflow) -> list[str]:
     folders = workflow.folder_of_each_file
-    if all(is_no_lora(params.get(key)) or is_installed(folder, params[key])
-           for key, folder in folders.items()):
+    if not any(_is_missing(folder, params.get(key)) for key, folder in folders.items()):
         return []
     return list(not_installed(params, _offered_in_this_look(workflow), folders).values())
 

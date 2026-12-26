@@ -844,7 +844,7 @@ class GenerateTab(DropZones):
         shown = wf is not None and wf.generates_here
         if shown:
             self._estimate_label.setText(estimate_label(
-                recent_durations_among(self._library.now().rows, wf.name)))
+                recent_durations_among(self._library.now().rows_made_by(wf.name), wf.name)))
         self._metadata_section.show_line(self._estimate_label, shown)
         self._reflect_metadata()
 

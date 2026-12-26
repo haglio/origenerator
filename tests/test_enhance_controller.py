@@ -23,6 +23,7 @@ from origenerator.gui.enhance_controller import (
     Offer,
     settings_are_for_images,
 )
+from origenerator.library_views import LibrarySnapshot
 from origenerator.workflows import detail_parts
 from origenerator.workflows.detail_parts import DetailPart
 from tests.real_db import database_in, put_rows
@@ -237,18 +238,8 @@ class FakeGroup:
 
 class FakeLibrary:
     def __init__(self, rows=()):
-        self.rows = list(rows)
-
-    def row_for(self, prompt_id):
-        return next((r for r in self.rows if r["prompt_id"] == prompt_id), None)
-
-    @property
-    def reading(self):
-        return self
-
-    @property
-    def image_index(self):
-        return {}
+        self.reading = LibrarySnapshot(list(rows))
+        self.row_for = self.reading.row_for
 
 
 class FakeHost:
@@ -869,10 +860,9 @@ def test_a_runs_stamp_is_read_once_however_many_frames_stream_in(enhance, stored
 
 def test_which_item_a_run_is_of_is_worked_out_once_while_the_runs_stay_the_same(
         enhance, stored, monkeypatch):
-    db = stored([_image("i1"), _image("i2")])
-    _stamped_run(db, "run-a", "i1")
     host = FakeHost(rows=[_image("i1"), _image("i2")])
-    controller, _host = enhance(host, db=db, jobs=FakeReroll([FakeJob("run-a")]))
+    controller, _host = enhance(host, db=stored([_image("i1"), _image("i2")]),
+                                jobs=FakeReroll([FakeJob("run-a")]))
     walks = []
     monkeypatch.setattr(module, "rows_an_enhance_run_targets",
                         lambda *asked: walks.append(asked) or [_image("i1")])
@@ -883,6 +873,21 @@ def test_which_item_a_run_is_of_is_worked_out_once_while_the_runs_stay_the_same(
     assert len(walks) == 1, (
         "the match walks every item and frames come several times a second, so it is "
         "worked out again only when the set of runs changes")
+
+
+def test_an_enhancement_that_says_its_item_is_matched_to_it_without_walking_the_library(
+        enhance, stored, monkeypatch):
+    db = stored([_image("i1"), _image("i2")])
+    _stamped_run(db, "run-a", "i2")
+    gallery_pane = FakeGalleryPane()
+    controller, _host = enhance(FakeHost(rows=[_image("i1"), _image("i2")]), db=db,
+                                jobs=FakeReroll([FakeJob("run-a")]), gallery_pane=gallery_pane)
+    monkeypatch.setattr(module, "rows_an_enhance_run_targets",
+                        lambda *_asked: pytest.fail("walked every item to find the one it names"))
+
+    controller.reconcile()
+
+    assert set(gallery_pane.enhancing) == {"i2"}
 
 
 def _enhancing_one_of_two(enhance, stored, *, kind=SpiedDB):
@@ -919,7 +924,7 @@ def test_a_frame_of_an_enhancement_redraws_only_the_tile_and_tab_of_its_image(en
     assert slideshows.frames == {"i1": b"frame"}
 
 
-def test_the_typical_seconds_of_an_enhancement_are_worked_out_once_however_many_frames_stream_in(
+def test_the_typical_seconds_of_an_enhancement_are_worked_out_once_for_each_reading_of_the_library(
         enhance, stored, monkeypatch):
     worked_out = []
     real = timing.recent_durations_among
@@ -929,10 +934,11 @@ def test_the_typical_seconds_of_an_enhancement_are_worked_out_once_however_many_
 
     for _frame in range(5):
         controller.show_the_frame_of("run-a")
+        controller.reconcile()
 
     assert worked_out == [ENHANCE], (
-        "how long an enhancement takes changes only when one finishes, which the Job Queue "
-        "says; frames come several times a second")
+        "how long an enhancement takes changes only when one finishes, and working it out walks every "
+        "item; frames come several times a second and a lock asks again at once")
 
 
 def test_a_run_launched_again_on_the_same_image_is_read_afresh(enhance, stored):

@@ -1510,7 +1510,8 @@ class GalleryView(QWidget):
         if not durations:
             workflow = _group_workflow(group)
             if workflow:
-                durations = timing.recent_durations_among(self.library.reading.rows, workflow)
+                durations = timing.recent_durations_among(
+                    self.library.reading.rows_made_by(workflow), workflow)
         label = timing.average_label(durations)
         self._avg_label.setText(f"Average time: {label}" if label else "")
 

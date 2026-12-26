@@ -31,7 +31,6 @@ from origenerator.gui.one_change_per_fill import OneChangePerFill
 from origenerator.gui.training_run import TrainingRun
 from origenerator.library_views import KeptUntilTheLibraryChanges
 from origenerator.media import MediaType
-from origenerator.timing import typical_run_seconds
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.detail_parts import (
     detail_fixes_of,
@@ -134,7 +133,6 @@ class EnhanceController:
         self._targets: dict[str, str | None] = {}
         self._by_prompt: dict[str, object] = {}
         self._signature: tuple = ()
-        self._typical_seconds: dict[str, float | None] = {}
         self._runs_shown = OneChangePerFill(self._show_the_runs)
         self.pane = EnhancePane(self._on_settings_changed)
         self.pane.enhance_requested.connect(self.enhance_the_selection)
@@ -443,14 +441,8 @@ class EnhanceController:
             pass_progress=job.last_pass_progress,
             stage=job.last_stage,
             started_at=job.started_at,
-            typical_seconds=self._typical_seconds_of(job),
+            typical_seconds=self._library.reading.job_rows.typical_seconds(job.workflow.name),
         )
-
-    def _typical_seconds_of(self, job) -> float | None:
-        name = job.workflow.name
-        if name not in self._typical_seconds:
-            self._typical_seconds[name] = typical_run_seconds(self._library.reading.rows, job)
-        return self._typical_seconds[name]
 
     def show_the_frame_of(self, prompt_id: str) -> None:
         enhanced = {target: job for target, job in self._by_prompt.items()
@@ -469,7 +461,6 @@ class EnhanceController:
         self._runs_shown.changed()
 
     def _show_the_runs(self) -> None:
-        self._typical_seconds = {}
         running = self._enhances_in_flight()
         for pane in self._generate_pane_of().generate_tabs():
             row = pane.displayed_row()
@@ -499,11 +490,16 @@ class EnhanceController:
             self._by_prompt = {
                 row["prompt_id"]: job
                 for job in running
-                for row in rows_an_enhance_run_targets(
-                    self._target_of(job), job.params.get("input_image"),
-                    self._library.reading.rows)
+                for row in self._rows_enhanced_by(job)
             }
         self._show_the_runs_on_their_tiles()
+
+    def _rows_enhanced_by(self, job) -> list[dict]:
+        library, target = self._library.reading, self._target_of(job)
+        if target is not None:
+            named = library.rows_by_id.get(target)
+            return [named] if named is not None else []
+        return rows_an_enhance_run_targets(None, job.params.get("input_image"), library.rows)
 
     def show_where_each_run_is(self) -> None:
         self._show_the_runs_on_their_tiles()

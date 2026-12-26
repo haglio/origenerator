@@ -11,6 +11,7 @@ from shared_ui.message_shape import ERROR, INFO, WARNING
 from origenerator import config, gallery, starting_frames, timing
 from origenerator.db import Database
 from origenerator.enhance_presets import Preset
+from origenerator.gallery import enhance as gallery_enhance
 from origenerator.gallery import output as output_module
 from origenerator.gallery.enhance_settings import IMAGE_MADE_BY
 from origenerator.gui import enhance_controller as module
@@ -882,7 +883,7 @@ def test_an_enhancement_that_says_its_item_is_matched_to_it_without_walking_the_
     gallery_pane = FakeGalleryPane()
     controller, _host = enhance(FakeHost(rows=[_image("i1"), _image("i2")]), db=db,
                                 jobs=FakeReroll([FakeJob("run-a")]), gallery_pane=gallery_pane)
-    monkeypatch.setattr(module, "rows_an_enhance_run_targets",
+    monkeypatch.setattr(gallery_enhance, "holds_the_file",
                         lambda *_asked: pytest.fail("walked every item to find the one it names"))
 
     controller.reconcile()

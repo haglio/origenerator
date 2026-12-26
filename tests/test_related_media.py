@@ -12,6 +12,7 @@ from shared_ui.spacing import GAP_DIALOG
 from shared_ui.testing import appending_to, hover
 
 from origenerator.content import genau_flick_words
+from origenerator.gallery import source_image
 from origenerator.generation_state import GenerationSource
 from origenerator.gui import related_media
 from origenerator.gui.looping_preview import what_plays_in
@@ -94,7 +95,7 @@ def make_related(qtbot):
         widget = RelatedMedia(RelatedLookups(
             video_rows=lambda: (asks.append(True), videos)[1],
             row_of=lambda prompt_id: (looked_up.append(prompt_id), by_id.get(prompt_id))[1],
-            held_rows=lambda: list(held),
+            held_rows=lambda: held,
             animated_preview=lambda row: (movies or {}).get(row["prompt_id"]),
             name_of={"img1": "3FA9C0D2 004", "vid0": "77B2E1A0 012"}.get,
             request_of=by_made.get,
@@ -1165,3 +1166,18 @@ def test_the_tiles_in_a_row_stand_a_wide_gap_apart(make_related, qtbot):
     left, right = sorted((tile.geometry() for tile in related._animations.findChildren(SourceTile)),
                          key=lambda box: box.x())
     assert right.x() - (left.x() + left.width()) == GAP_DIALOG
+
+
+def test_showing_another_item_reads_the_files_of_no_other_item_again(make_related, monkeypatch):
+    images = [_image_row("img1"), _image_row("img2", "sdxl_t2i_img2.png")]
+    trash = [_image_row("img3", "sdxl_t2i_img3.png"), _video_row("vid3", "sdxl_t2i_img3.png")]
+    videos = [_video_row("vid1"), _video_row("vid2", "sdxl_t2i_img2.png")]
+    related = make_related(*videos, held=trash)
+    related.show_row(videos[0], images)
+    read = []
+    monkeypatch.setattr(source_image, "frame_names_of",
+                        lambda files, real=source_image.frame_names_of: read.append(files) or real(files))
+
+    related.show_row(videos[1], images)
+
+    assert read == []

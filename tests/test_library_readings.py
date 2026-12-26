@@ -4,13 +4,16 @@ import gc
 import json
 import weakref
 
-from origenerator import combine_runs, gallery, item_names, library_readings, library_views
+from origenerator import combine_runs, gallery, item_names, library_readings, library_views, sites
 from origenerator.gallery.collection import ALL_ITEMS_KEY
 from origenerator.gallery.placement import Placement
 from origenerator.item_names import ItemNames
 from origenerator.library_readings import LibraryReadings, read_whole
+from origenerator.media import MediaType
 from origenerator.workflows import WORKFLOW_REGISTRY
+from origenerator.workflows.outside import outside_workflow
 from tests.real_db import database_in, put_rows
+from tests.site_support import write_a_site
 
 _GEOMETRIES = ("landscape", "portrait")
 
@@ -489,3 +492,19 @@ def test_the_versions_asked_of_one_reading_are_ready_in_the_next_where_a_slidesh
     assert worked_out == [], (
         "a slideshow asks for the versions of all its items at every change of its order, and "
         "looking for each one's enhanced copies again held the window's thread")
+
+
+def test_a_library_of_a_sites_images_is_worked_out_on_one_read_of_the_sites_settings(
+        tmp_path, monkeypatch):
+    write_a_site(monkeypatch, tmp_path)
+    readings, _db, _published = _readings(tmp_path, *(
+        {**_image(f"made {steps}"), "workflow_name": outside_workflow("a-site", MediaType.IMAGE),
+         "params_json": json.dumps({"positive_prompt": f"scene {steps}", "model": "Beta"})}
+        for steps in range(5)))
+    asked, value = [], sites.haglio_settings.value
+    monkeypatch.setattr(sites.haglio_settings, "value",
+                        lambda *keys: asked.append(keys) or value(*keys))
+
+    readings.read_and_prepare(None, _GEOMETRIES)
+
+    assert asked.count((sites.SETTING, "a-site")) == 1

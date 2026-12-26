@@ -1176,6 +1176,7 @@ def _every_answer_asked_for_since(already) -> bool:
 
 
 _CORE = "origenerator.gui.core.Core"
+_LEAVE_ALONE = "origenerator.loaded_for_good._leave_alone_what_is_loaded"
 
 
 _ASKED_OF_THE_LIBRARY = (
@@ -1195,6 +1196,7 @@ def _a_faked_boot(record, *, passes=None, **patches):
         "origenerator.db.Database": DEFAULT,
         "origenerator.trash.Trash": DEFAULT,
         "origenerator.comfyui_client.ComfyUIClient": DEFAULT,
+        _LEAVE_ALONE: None,
         "PySide6.QtWidgets.QApplication.exec": 0,
     }
     passes = passes or {}
@@ -1289,6 +1291,39 @@ def test_a_hosted_boot_shows_its_window_only_once_the_satellites_are_served(qapp
         for (run,), _named in window.once_the_satellites_are_served.call_args_list:
             run()
         window.showMinimized.assert_called_once()
+
+
+def test_what_was_loaded_is_left_alone_before_the_window_shows(qapp):
+    events = []
+    window = MagicMock()
+    window.once_the_satellites_are_served.side_effect = lambda run: run()
+    window.show.side_effect = lambda: events.append("shown")
+
+    with _a_faked_boot([], **{_CORE: MagicMock(return_value=window), _LEAVE_ALONE: MagicMock(
+            side_effect=lambda: events.append("left alone"))}):
+        assert main([]) == 0
+
+    assert events[0] == "left alone"
+    assert events.count("left alone") == 1
+
+
+def test_a_hosted_boot_leaves_alone_what_was_loaded_once_core_is_built(qapp):
+    events = []
+    window = MagicMock()
+
+    with _a_faked_boot([], **{_CORE: MagicMock(return_value=window),
+                              _LEAVE_ALONE: MagicMock(side_effect=lambda: events.append("left alone")),
+                              "origenerator.gui.job_queue.BRING_UP_COMFYUI": lambda: True}):
+        assert main(hosted_launch()) == 0
+
+        assert events == []
+        *before, (last, _named) = window.once_the_satellites_are_served.call_args_list
+        for (run,), _named in before:
+            run()
+        assert events == []
+        last[0]()
+
+    assert events == ["left alone"]
 
 
 def test_a_boot_outside_fun_time_serves_no_satellites_first(qapp):

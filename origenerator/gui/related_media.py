@@ -34,6 +34,7 @@ from origenerator.media import MediaType
 from origenerator.output_files import produced_output
 from origenerator.row_readings import RowReadings
 from origenerator.voice.dictation import words_of
+from origenerator.workflows.krea2_add_person import ADD_PERSON
 from origenerator.workflows.pose_transfer import STRUCTURE_IMAGE, is_on
 
 
@@ -54,10 +55,36 @@ ANIMATED_FROM_A_FRAME_OF = "Animated from a frame of"
 ANIMATED_INTO = "Animated into"
 STARTING_FRAME_ANIMATED_INTO = "Starting frame animated into"
 A_FRAME_ANIMATED_INTO = "A frame animated into"
+PERSON_ADDED_TO = {
+    ANIMATED_FROM: "Person added to",
+    ANIMATED_FROM_STARTING_FRAME_OF: "Person added to starting frame of",
+    ANIMATED_FROM_A_FRAME_OF: "Person added to a frame of",
+}
+PERSON_ADDED_IN = {
+    ANIMATED_INTO: "Person added in",
+    STARTING_FRAME_ANIMATED_INTO: "Person added to starting frame in",
+    A_FRAME_ANIMATED_INTO: "Person added to a frame in",
+}
 FULL_VIDEO = "Full video"
 ALTERNATE_VERSION_OF = "Alternate version of"
 STRUCTURE_IMAGE_HEADING = "Structure image"
 USED_AS_STRUCTURE_IMAGE_FOR = "Used as Structure image for"
+
+
+def _has_a_person_added(row: dict) -> bool:
+    return row.get("workflow_name") == ADD_PERSON
+
+
+def _made_into(heading: str, item: dict) -> str:
+    return PERSON_ADDED_IN[heading] if _has_a_person_added(item) else heading
+
+
+_WITH_A_PERSON_ADDED: KeptForTheSameRows[list[dict], list[dict]] = KeptForTheSameRows(lists_kept=2)
+
+
+def _with_a_person_added(images: list[dict]) -> list[dict]:
+    return _WITH_A_PERSON_ADDED.of(
+        images, lambda rows: [row for row in rows if _has_a_person_added(row)])
 
 
 def structure_image_named_by(row: dict) -> str | None:
@@ -193,6 +220,7 @@ class RelatedMedia(QWidget):
         def start_image_of(item: dict) -> dict | None:
             return in_the_library(item) or source_image_of(item, held)
         in_the_library_and_held = (self._video_rows(), self._held_of_kind(MediaType.VIDEO))
+        made_from_images = (*in_the_library_and_held, *map(_with_a_person_added, (image_rows, held)))
         videos = [video for video in chain(*in_the_library_and_held) if produced_output(video)]
         prompt_id = row.get("prompt_id")
         self.show_requests_and_batch_modified(prompt_id)
@@ -200,11 +228,13 @@ class RelatedMedia(QWidget):
         into = (STARTING_FRAME_ANIMATED_INTO if media_type_of_row(row) == MediaType.VIDEO
                 else ANIMATED_INTO)
         self._animations.show_links(
-            animated_from + self._settings_from(row)
-            + [(into, video) for video in
-               self._animated_videos(row, start_image_of, in_the_library_and_held)]
-            + [(A_FRAME_ANIMATED_INTO, video) for frame in self._frames_picked_from(row, [*image_rows, *held])
-               for video in self._animated_from(frame, start_image_of, in_the_library_and_held)]
+            [(PERSON_ADDED_TO[heading] if _has_a_person_added(row) else heading, source)
+             for heading, source in animated_from] + self._settings_from(row)
+            + [(_made_into(into, item), item) for item in
+               self._animated_videos(row, start_image_of, made_from_images)]
+            + [(_made_into(A_FRAME_ANIMATED_INTO, item), item)
+               for frame in self._frames_picked_from(row, [*image_rows, *held])
+               for item in self._animated_from(frame, start_image_of, made_from_images)]
             + self._made_with_settings_of(row, videos),
             self._name_of, self._trashed())
         alternates = alternate_versions(row, videos) if prompt_id else []

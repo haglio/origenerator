@@ -208,6 +208,9 @@ def _same_item(one: dict | None, other: dict | None) -> bool:
     return (one or {}).get("prompt_id") == (other or {}).get("prompt_id")
 
 
+_ONLY_TO_AN_AI_IMAGE = "A person can only be added to an AI image — pick one from the gallery first"
+
+
 def _nothing_to_start_from(missing_inputs: list[str]) -> str:
     named = with_its_article(spoken_list(missing_inputs, "and"))
     return f"Nothing to start from — pick {named} first"
@@ -587,6 +590,7 @@ class GenerateTab(DropZones):
         images = self._missing_inputs()
         return ((_pick_installed_ones_first(models) if models else None)
                 or (_nothing_to_start_from(images) if images else None)
+                or (_ONLY_TO_AN_AI_IMAGE if self._holds_an_image_no_model_made(workflow) else None)
                 or (ALREADY_MAKING_ONE_TIP if self._folder_is_making_one() else None))
 
     def _told_why_the_shown_item_cannot_be_remade(self) -> str | None:
@@ -637,6 +641,12 @@ class GenerateTab(DropZones):
 
     def _folder_is_making_one(self) -> bool:
         return self._making_one is not None and self._making_one(self.current_config())
+
+    def _holds_an_image_no_model_made(self, workflow) -> bool:
+        if workflow is None or not workflow.takes_only_ai_images or self._param_form is None:
+            return False
+        held, items = self._param_form.get_values(), self._zone_items()
+        return not all(items.is_ai(str(held[key])) for key, _label in workflow.input_params)
 
     def _missing_inputs(self) -> list[str]:
         wf = workflow_named(self._workflow_dropdown.currentData())

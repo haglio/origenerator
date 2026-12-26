@@ -13,6 +13,7 @@ from origenerator.workflows.base import (
 from origenerator.workflows.derived_size import measure_image_size, override_size
 from origenerator.workflows.detail_parts import FIX_MAX
 from origenerator.workflows.flux_t2i_upscaled import FluxT2iUpscaledWorkflow
+from origenerator.workflows.krea2_add_person import Krea2AddPersonWorkflow
 from origenerator.workflows.krea2_t2i import Krea2T2iWorkflow
 from origenerator.workflows.model_arch import SDXL
 from origenerator.workflows.model_dropdowns import model_dropdown
@@ -23,7 +24,7 @@ from origenerator.workflows.wan22_t2i import Wan22T2iWorkflow
 
 ENHANCE_MODEL_FAMILIES = (SDXL,)
 FORMS_THAT_REDRAW = {form.name: form for form in (
-    Krea2T2iWorkflow(), FluxT2iUpscaledWorkflow(), Wan22T2iWorkflow())}
+    Krea2T2iWorkflow(), Krea2AddPersonWorkflow(), FluxT2iUpscaledWorkflow(), Wan22T2iWorkflow())}
 
 
 class ImageEnhanceWorkflow(WorkflowTemplate):

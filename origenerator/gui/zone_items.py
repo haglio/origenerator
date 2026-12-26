@@ -10,6 +10,7 @@ from app_support.comfy_file_refs import reference_basename, unannotated
 
 from origenerator import gallery
 from origenerator.file_refs import reference_path
+from origenerator.gallery import frames_taken
 from origenerator.gui import frame_picking
 from origenerator.library_views import LibraryViews
 from origenerator.media import ItemType, MediaType, media_type_from_filename, video_header
@@ -36,6 +37,9 @@ class FilesOnly:
 
     def pick_frame(self, video_id: str, held: str) -> str | None:
         return None
+
+    def is_ai(self, held: str) -> bool:
+        return False
 
     def named(self, name: str) -> str | None:
         return None
@@ -92,6 +96,9 @@ class ZoneItems(FilesOnly):
     def item_of(self, held: str) -> str | None:
         row = self._row_of(held)
         return row["prompt_id"] if row is not None else None
+
+    def is_ai(self, held: str) -> bool:
+        return frames_taken.is_ai(self._row_of(held), self._db.get_generation)
 
     def named(self, name: str) -> str | None:
         return self._names.prompt_id_of(name)

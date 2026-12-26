@@ -223,6 +223,7 @@ class WorkflowTemplate(ABC):
     display_name: str
     output_type: MediaType
     derives_size_from_input: bool = False
+    takes_only_ai_images: bool = False
     native_fps: float = NATIVE_FPS
     video_model: str = "WAN 2.2"
     derived_size_source: str = "input_image"

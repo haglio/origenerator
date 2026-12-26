@@ -284,6 +284,19 @@ The near miss that still counts: tightening a signature so an unfamiliar file
 lands in a family rather than in `None` — a confident wrong answer hides the
 model, where the honest shrug only leaves it listed.
 
+## Adding a person to an image is a Krea 2 edit, and takes AI images alone
+
+"I2I Krea 2 (Add a Person)" (`workflows/krea2_add_person.py`) adds the person
+its Positive prompt describes to the image in its Image box (his choice,
+2026-12-25, over taking the person from a second image). It takes only an AI
+image: Generate stays gray for a file that is no item, an item no model made
+and a frame of a video no model made (`frames_taken.is_ai`), because nothing
+here puts real people into scenes they were not in. It runs on the
+`comfyui-krea2edit` nodes in ComfyUI's `custom_nodes` and on a LoRA in
+`loras\image_edit`, a folder no LoRA dropdown lists
+(`model_files.EDIT_LORA_FOLDER`), and ComfyUI loads nodes only as it starts.
+What it shares with T2I Krea 2 is `workflows/krea2_model.py`.
+
 ## A model is shown by its title, and installing one gives it its title
 
 The dropdowns, the TOC and the Enhancements name a model or LoRA file by

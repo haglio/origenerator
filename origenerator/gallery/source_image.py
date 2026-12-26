@@ -151,7 +151,7 @@ def build_image_config_index(image_rows: list[dict]) -> dict[str, _ImageConfig]:
 
 
 _LAST_VIDEOS_BY_START_FRAME: KeptForTheSameRows[
-    list[dict], dict[str, list[tuple[int, dict]]]] = KeptForTheSameRows(lists_kept=2)
+    list[dict], dict[str, list[tuple[int, dict]]]] = KeptForTheSameRows(lists_kept=4)
 
 
 def videos_from_source_image(image_row: dict, video_rows: list[dict]) -> list[dict]:

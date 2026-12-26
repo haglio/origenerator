@@ -533,6 +533,7 @@ _GRAPH_SIGNATURES = (
     ("wan22_t2i", (frozenset({"EmptyHunyuanLatentVideo", "SaveImage"}),)),
     ("flux_t2i_upscaled", (frozenset({"FluxGuidance"}),
                            frozenset({"UnetLoaderGGUF", "DualCLIPLoader"}))),
+    ("krea2_add_person", (frozenset({"Krea2EditModelPatch"}),)),
     ("krea2_t2i", (frozenset({"CLIPLoader", "EmptyLatentImage"}),)),
     ("sdxl_t2i", (frozenset({"CheckpointLoaderSimple"}),)),
 )

@@ -1082,7 +1082,7 @@ def test_every_workflow_of_this_apps_names_what_it_makes_from_what_first():
 
 
 def test_enhance_keys_cover_every_param_only_the_tail_reads():
-    for name in ("sdxl_t2i", "wan22_t2i", "krea2_t2i"):
+    for name in ("sdxl_t2i", "wan22_t2i", "krea2_t2i", "krea2_add_person"):
         wf = WORKFLOW_REGISTRY[name]
         assert set(wf.enhance_keys()) == {
             "enhance", "upscale_model", "enhance_scale", "enhance_steps", "enhance_denoise",
@@ -1728,6 +1728,7 @@ READS_AS = {
     "sdxl_t2i": "sdxl_t2i",
     "flux_t2i_upscaled": "flux_t2i_upscaled",
     "krea2_t2i": "krea2_t2i",
+    "krea2_add_person": "krea2_add_person",
     "wan22_t2i": "wan22_t2i",
     "wan22_flf2v_loop": "wan22_flf2v_loop",
     "wan22_i2v": "wan22_i2v",
@@ -2342,7 +2343,7 @@ def test_enable_audio_is_a_switch_first_under_audio(workflow):
 
 def test_the_forms_whose_text_reader_reads_weight_marks_as_words_say_their_prompts_take_no_weights():
     assert {name for name, workflow in WORKFLOW_REGISTRY.items()
-            if not workflow.prompts_take_weights} == {"krea2_t2i", "minimax_h3_i2v", "minimax_h3_t2v",
+            if not workflow.prompts_take_weights} == {"krea2_t2i", "krea2_add_person", "minimax_h3_i2v", "minimax_h3_t2v",
                                                      "minimax_h3_loop", "ltx25_i2v", "ltx25_t2v"}
 
 

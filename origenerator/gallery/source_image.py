@@ -43,7 +43,7 @@ def source_image_of(row: dict, image_rows: list[dict]) -> dict | None:
 
 
 _LAST_IMAGES_BY_FRAME: KeptForTheSameRows[
-    list[dict], Callable[[str | None], dict | None]] = KeptForTheSameRows()
+    list[dict], Callable[[str | None], dict | None]] = KeptForTheSameRows(lists_kept=2)
 
 
 def images_named_among(image_rows: list[dict]) -> Callable[[str | None], dict | None]:

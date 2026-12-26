@@ -68,6 +68,16 @@ def structure_image_named_by(row: dict) -> str | None:
 _BY_STRUCTURE_IMAGE: KeptForTheSameRows[list[dict], dict[str, list[dict]]] = (
     KeptForTheSameRows(lists_kept=4))
 
+_HELD_BY_KIND: KeptForTheSameRows[list[dict], dict[MediaType | None, list[dict]]] = (
+    KeptForTheSameRows())
+
+
+def _by_kind(rows: list[dict]) -> dict[MediaType | None, list[dict]]:
+    by_kind: dict[MediaType | None, list[dict]] = {}
+    for row in rows:
+        by_kind.setdefault(media_type_of_row(row), []).append(row)
+    return {MediaType.IMAGE: [], MediaType.VIDEO: [], **by_kind}
+
 
 def is_the_full_video_of(source: dict, cut: dict) -> bool:
     return started_from_no_image(source) and not is_a_flick(cut)
@@ -311,7 +321,7 @@ class RelatedMedia(QWidget):
         return frozenset(held["prompt_id"] for held in self._held_rows())
 
     def _held_of_kind(self, kind: MediaType) -> list[dict]:
-        return [held for held in self._held_rows() if media_type_of_row(held) == kind]
+        return _HELD_BY_KIND.of(self._held_rows(), _by_kind)[kind]
 
     def _item(self, prompt_id: str) -> dict | None:
         return self._row_of(prompt_id) or next(

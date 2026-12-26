@@ -26,9 +26,12 @@ def rebuildable_video(row: dict | None) -> bool:
                 and gallery.is_image_conditioned(row.get("workflow_name") or ""))
 
 
+def finished_rebuildable_video(row: dict) -> bool:
+    return row.get("status") == GenerationStatus.COMPLETED and rebuildable_video(row)
+
+
 def rebuildable_videos(rows: list[dict]) -> list[dict]:
-    return [row for row in rows
-            if row.get("status") == GenerationStatus.COMPLETED and rebuildable_video(row)]
+    return [row for row in rows if finished_rebuildable_video(row)]
 
 
 def one_of_each_animation(videos: list[dict]) -> list[dict]:

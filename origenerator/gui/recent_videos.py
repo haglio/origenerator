@@ -4,8 +4,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QListView
 
 from origenerator.gui.thumbnail_dropdown import THUMBNAILS_ROLE, ThumbnailDropdown
+
+_ROWS_MEASURED_A_TURN = 50
 
 
 @dataclass(frozen=True)
@@ -23,6 +26,8 @@ class RecentVideos(ThumbnailDropdown):
         super().__init__(parent, gray=True, looping_preview=looping_preview)
         self._recent = recent
         self.setPlaceholderText("Recent")
+        self.view().setLayoutMode(QListView.LayoutMode.Batched)
+        self.view().setBatchSize(_ROWS_MEASURED_A_TURN)
         self.activated.connect(self._on_activated)
 
     def refresh(self) -> None:

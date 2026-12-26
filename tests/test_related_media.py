@@ -1181,3 +1181,32 @@ def test_showing_another_item_reads_the_files_of_no_other_item_again(make_relate
     related.show_row(videos[1], images)
 
     assert read == []
+
+
+def _with_a_person_added(prompt_id="added1", input_image="sdxl_t2i_img1.png"):
+    return {**_image_row(prompt_id, f"krea2_add_person_{prompt_id}.png"),
+            "workflow_name": "krea2_add_person",
+            "params_json": json.dumps({"input_image": input_image})}
+
+
+def test_an_image_with_a_person_added_and_the_image_it_was_made_from_link_to_each_other(related):
+    before, after = _image_row(), _with_a_person_added()
+
+    related.show_row(after, [before, after])
+    assert _links(related._animations) == [("Person added to", "img1")]
+
+    related.show_row(before, [before, after])
+    assert _links(related._animations) == [("Person added in", "added1")]
+
+
+def test_an_image_with_a_person_added_to_a_videos_frame_links_to_that_video(make_related):
+    video = _video_row(input_image="")
+    frame = {**_image_row("frame1", "vid1 frame 3.jpg"), "source": GenerationSource.STARTING_FRAME}
+    after = _with_a_person_added(input_image="vid1 frame 3.jpg")
+    related = make_related(video)
+
+    related.show_row(after, [frame, after])
+    assert _links(related._animations) == [("Person added to a frame of", "vid1")]
+
+    related.show_row(video, [frame, after])
+    assert _links(related._animations) == [("Person added to a frame in", "added1")]

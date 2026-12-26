@@ -1257,6 +1257,50 @@ def test_picking_the_image_to_start_from_lights_generate(qtbot, tmp_path):
     assert tab._generate_btn.toolTip() == ""
 
 
+def _tab_adding_a_person_to(qtbot, tmp_path, held, *rows):
+    db = Database(tmp_path / "t.db")
+    for prompt_id, source, file in rows:
+        db.insert_generation(NewGeneration(
+            prompt_id=prompt_id, workflow_name="sdxl_t2i", workflow_version="v002",
+            params_json="{}", workflow_json="{}", source=source))
+        db.update_generation(prompt_id, status="completed",
+                             output_files=json.dumps([{"filename": file, "subfolder": "image"}]))
+    tab = GenerateTab(ComfyUIClient(folders=SUITE_FOLDERS), db)
+    qtbot.addWidget(tab)
+    tab.prefill("krea2_add_person", dict(WORKFLOW_REGISTRY["krea2_add_person"].default_params(),
+                                         positive_prompt="a man in a green raincoat",
+                                         input_image=held))
+    wait_until(lambda: not tab._caption_timer.isActive(), pump=QApplication.processEvents)
+    return tab
+
+
+@pytest.mark.parametrize("source", ["generated", "outside"])
+def test_a_person_can_be_added_to_an_ai_image(qtbot, tmp_path, source):
+    tab = _tab_adding_a_person_to(qtbot, tmp_path, "made_up.png", ("img1", source, "made_up.png"))
+
+    assert tab._generate_btn.isEnabled()
+
+
+@pytest.mark.parametrize("rows", [
+    pytest.param([], id="a file that is no item"),
+    pytest.param([("img1", "non_ai", "made_up.png")], id="an item no model made"),
+    pytest.param([("vid1", "non_ai", "vid1.mp4"), ("frame1", "starting_frame", "vid1 frame 3.jpg")],
+                 id="a frame of a video no model made"),
+])
+def test_a_person_can_be_added_to_nothing_but_an_ai_image(qtbot, tmp_path, rows):
+    held = rows[-1][2] if rows else "made_up.png"
+    tab = _tab_adding_a_person_to(qtbot, tmp_path, held, *rows)
+    requested = []
+    tab.generate_requested.connect(lambda wf, batch: requested.append(wf))
+
+    tab._on_generate()
+
+    assert requested == []
+    assert not tab._generate_btn.isEnabled()
+    assert tab._generate_btn.toolTip() == (
+        "A person can only be added to an AI image — pick one from the gallery first")
+
+
 def test_a_tab_opened_on_a_video_that_names_its_start_image_can_generate(saved_panel):
     tab, db = saved_panel
 

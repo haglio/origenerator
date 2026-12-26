@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 from app_support.gallery_rows import source_of
 
 from origenerator.gallery.enhance import original_files_of
 from origenerator.gallery.output import parse_file_list
-from origenerator.generation_state import GenerationSource
+from origenerator.generation_state import GenerationSource, made_by_no_model
 
 NO_WORKFLOW_MADE_IT = "starting frame"
 _PICKED_AT = " frame "
@@ -26,3 +27,9 @@ def frame_taken_from(row: dict) -> tuple[str, int | None] | None:
     if picked and index.isdigit():
         return video_id, int(index)
     return index, None
+
+
+def is_ai(row: dict | None, row_of: Callable[[str], dict | None]) -> bool:
+    taken = frame_taken_from(row) if row is not None else None
+    made = row if taken is None else row_of(taken[0])
+    return made is not None and not made_by_no_model(made)

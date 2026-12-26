@@ -7,6 +7,7 @@ from origenerator.media import ItemType, MediaType
 from origenerator.workflows.base import WorkflowTemplate
 from origenerator.workflows.flux_t2i_upscaled import FluxT2iUpscaledWorkflow
 from origenerator.workflows.image_enhance import ImageEnhanceWorkflow
+from origenerator.workflows.krea2_add_person import Krea2AddPersonWorkflow
 from origenerator.workflows.krea2_t2i import Krea2T2iWorkflow
 from origenerator.workflows.ltx25_i2v import Ltx25I2vWorkflow
 from origenerator.workflows.ltx25_t2v import Ltx25T2vWorkflow
@@ -29,6 +30,7 @@ WORKFLOW_REGISTRY: dict[str, WorkflowTemplate] = {
     "sdxl_t2i": SdxlT2iWorkflow(),
     "flux_t2i_upscaled": FluxT2iUpscaledWorkflow(),
     "krea2_t2i": Krea2T2iWorkflow(),
+    "krea2_add_person": Krea2AddPersonWorkflow(),
     "wan22_t2i": Wan22T2iWorkflow(),
     "image_enhance": ImageEnhanceWorkflow(),
     "wan22_flf2v_loop": Wan22Flf2vLoopWorkflow(),

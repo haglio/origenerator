@@ -96,17 +96,23 @@ def list_model_files(
 
 
 POSE_LORA_FOLDER = "pose_transfer"
+EDIT_LORA_FOLDER = "image_edit"
+_FOLDERS_OF_A_WORKFLOWS_OWN_LORAS = (POSE_LORA_FOLDER, EDIT_LORA_FOLDER)
 
 
 def is_a_pose_lora(value) -> bool:
     return Path(str(value)).parent.name == POSE_LORA_FOLDER
 
 
+def _is_a_workflows_own_lora(name: str) -> bool:
+    return Path(name).parent.name in _FOLDERS_OF_A_WORKFLOWS_OWN_LORAS
+
+
 def list_lora_files(
     fallback: list[str], *, accepts, expert: str | None = None, fix: str | None = "",
 ) -> list[str]:
     listing = _listing("loras", fallback, accepts, expert, want_lora=True)
-    return [NO_LORA, *(name for name in listing if not is_no_lora(name) and not is_a_pose_lora(name)
+    return [NO_LORA, *(name for name in listing if not is_no_lora(name) and not _is_a_workflows_own_lora(name)
                        and (fix is None or not is_a_fixs_lora(name) or fix_of(name) == fix))]
 
 

@@ -381,11 +381,10 @@ class SlideshowDirector:
     def _what_can_play(self) -> WhatCanPlay:
         return WhatCanPlay(lambda row: gallery.resolve_preview(row, OUTPUT_PLACES))
 
-    def anything_to_play(self) -> bool:
-        return self._what_can_play.anything_in(self._listing().rows)
+    def anything_to_play(self, listing: Listing) -> bool:
+        return self._what_can_play.anything_in(listing.rows)
 
-    def plays_what_is_listed(self) -> bool:
-        listing = self._listing()
+    def is_playing(self, listing: Listing) -> bool:
         played = self._where_it_would_play(listing.location, None, listing.geometry)
         switches = {played.switch} - {None}
         return any(where == played.location and _collection_switches_on(slideshow.filters)

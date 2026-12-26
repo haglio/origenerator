@@ -536,11 +536,11 @@ class _ReadingItFailsTheTest(dict):
 
 
 def test_asking_whether_anything_can_play_stops_at_the_first_item(slideshows):
-    director, _host, _made = slideshows(FakeHost(rows=[
+    director, host, _made = slideshows(FakeHost(rows=[
         on_disk(_row("g0")), *(_ReadingItFailsTheTest(_row(f"g{n}")) for n in range(1, 50))]))
     del director.items_of
 
-    assert director.anything_to_play()
+    assert director.anything_to_play(host.listing())
 
 
 def _file_checks_counted(monkeypatch) -> list:
@@ -552,10 +552,10 @@ def _file_checks_counted(monkeypatch) -> list:
 
 def test_asking_again_of_a_listing_with_no_file_on_disk_looks_for_no_file_again(
         slideshows, monkeypatch):
-    director, _host, _made = slideshows(FakeHost(rows=[_row(f"g{n}") for n in range(20)]))
+    director, host, _made = slideshows(FakeHost(rows=[_row(f"g{n}") for n in range(20)]))
     checked = _file_checks_counted(monkeypatch)
 
-    answers = [director.anything_to_play() for _press in range(3)]
+    answers = [director.anything_to_play(host.listing()) for _press in range(3)]
 
     assert answers == [False, False, False]
     assert len(checked) == 20, (
@@ -564,31 +564,31 @@ def test_asking_again_of_a_listing_with_no_file_on_disk_looks_for_no_file_again(
 
 
 def test_asking_again_looks_first_at_the_item_that_had_a_file(slideshows, monkeypatch):
-    director, _host, _made = slideshows(FakeHost(rows=[
+    director, host, _made = slideshows(FakeHost(rows=[
         *(_row(f"g{n}") for n in range(20)), on_disk(_row("g20"))]))
-    first = director.anything_to_play()
+    first = director.anything_to_play(host.listing())
     checked = _file_checks_counted(monkeypatch)
 
-    assert (first, director.anything_to_play(), len(checked)) == (True, True, 1)
+    assert (first, director.anything_to_play(host.listing()), len(checked)) == (True, True, 1)
 
 
 def test_a_listing_that_gains_an_item_with_a_file_on_disk_has_something_to_play(slideshows):
     host = FakeHost(rows=[_row("g0")])
     director, _host, _made = slideshows(host)
-    assert not director.anything_to_play()
+    assert not director.anything_to_play(host.listing())
 
     host.rows.append(on_disk(_row("g1")))
 
-    assert director.anything_to_play()
+    assert director.anything_to_play(host.listing())
 
 
 def test_an_item_whose_file_went_has_nothing_to_play_once_it_is_gone(slideshows, monkeypatch):
-    director, _host, _made = slideshows(FakeHost(rows=[on_disk(_row("g0"))]))
-    assert director.anything_to_play()
+    director, host, _made = slideshows(FakeHost(rows=[on_disk(_row("g0"))]))
+    assert director.anything_to_play(host.listing())
 
     monkeypatch.setattr(gallery_output, "is_file", lambda path: False)
 
-    assert not director.anything_to_play()
+    assert not director.anything_to_play(host.listing())
 
 
 def _row(prompt_id, *, workflow_name="sdxl_t2i", favorite=False, params=None,

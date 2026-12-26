@@ -282,6 +282,12 @@ class WorkflowTemplate(ABC):
     def _seed_keys(self) -> tuple[str, ...]:
         return tuple(pd.key for pd in self.param_definitions() if pd.type == ParamType.SEED)
 
+    @cached_property
+    def folder_of_each_file(self) -> dict[str, str]:
+        files = (*self.model_keys, *self.lora_keys)
+        return {pd.key: pd.folder for pd in self.param_definitions()
+                if pd.key in files and pd.folder}
+
     def missing_inputs(self, params: dict) -> list[str]:
         return [label for key, label in self.inputs_in_use(params)
                 if not str(params.get(key) or "").strip()]

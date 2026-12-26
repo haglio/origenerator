@@ -8,6 +8,7 @@ from origenerator.base_models import filed_apart, loras_offered_beside
 from origenerator.content import load_content
 from origenerator.lora_versions import newest_offered_version
 from origenerator.model_titles import kept_by_stem, model_stem, model_title
+from origenerator.one_look import once_a_look
 from origenerator.trigger_words import (
     lacks_trigger_word,
     trigger_words,
@@ -317,9 +318,17 @@ def not_installed(params: dict, definitions, keys) -> dict[str, str]:
             if not is_installed(pd.folder, params[pd.key])}
 
 
+@once_a_look
+def _offered_in_this_look(workflow) -> list[ParamDef]:
+    return workflow.param_definitions()
+
+
 def files_not_installed(params: dict, workflow) -> list[str]:
-    return list(not_installed(params, workflow.param_definitions(),
-                              (*workflow.model_keys, *workflow.lora_keys)).values())
+    folders = workflow.folder_of_each_file
+    if all(is_no_lora(params.get(key)) or is_installed(folder, params[key])
+           for key, folder in folders.items()):
+        return []
+    return list(not_installed(params, _offered_in_this_look(workflow), folders).values())
 
 
 def made_with_files_not_installed(names: list[str]) -> str:

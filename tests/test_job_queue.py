@@ -9,6 +9,7 @@ import urllib.error
 import weakref
 from io import BytesIO
 from pathlib import Path
+from types import MappingProxyType
 from unittest.mock import MagicMock
 
 import pytest
@@ -860,10 +861,7 @@ def test_a_queue_given_no_bring_up_brings_up_the_comfyui_this_machine_runs(
 
 
 class _UnbuildableWorkflow:
-    model_keys = lora_keys = ()
-
-    def param_definitions(self):
-        return []
+    folder_of_each_file = MappingProxyType({})
 
     def payload_for_comfyui(self, params):
         raise KeyError("width")

@@ -193,7 +193,7 @@ class LibraryReadings:
         library.recently_worked(geometries)
         library.make_ready_what_was_asked_of(before)
         _ = (library.files_made, library.job_rows, library.animations_made, library.recency,
-             library.rows_by_id, library.image_rows)
+             library.rows_by_id, library.image_config_index)
         return Prepared(library, names, before, state, tuple(geometries),
                         _customs_by_geometry(library, geometries),
                         self._db.list_requests(), _arrived(library.rows, before.rows))

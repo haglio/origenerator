@@ -381,8 +381,6 @@ class LibrarySnapshot:
             self.nav_index(geometry).make_ready_where(index)
         for geometry, by_seed_group in list(before._group_keys):
             self.group_keys(geometry, by_seed_group=by_seed_group)
-        if "image_config_index" in vars(before):
-            _ = self.image_config_index
         self.slides_of(self._rows_of(list(before._slides)))
         self.versions_of(self._rows_of(list(before._versions)))
 

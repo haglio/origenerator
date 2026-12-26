@@ -494,7 +494,7 @@ class GalleryView(QWidget):
                 sort_by=self.sort_by,
             ),
         )
-        self.sort_by.changed.connect(self._gallery_pane.redraw_in_the_new_order)
+        self.sort_by.changed.connect(self._redraw_in_the_new_order)
         self.search = GallerySearchController(
             self, parent=self, library=self.library, toc=self.toc, pane=self._gallery_pane)
         self._gallery_pane.pane_reset.connect(self._forget_the_lead_drawn)
@@ -1360,6 +1360,10 @@ class GalleryView(QWidget):
         self._trail = (can_go_back, can_go_forward)
         self._re_aim_every_button()
 
+    def _redraw_in_the_new_order(self) -> None:
+        with self._aiming_the_buttons_once_painted():
+            self._gallery_pane.redraw_in_the_new_order()
+
     def hand_pane_back(self) -> None:
         self._on_folder_selected(self._tree.currentItem(), None)
 
@@ -1382,7 +1386,7 @@ class GalleryView(QWidget):
         return self._gallery_pane.showing_search()
 
     def _on_folder_selected(self, current, _previous):
-        with self._answering_from_the_polls_look(), self._button_aims.filling():
+        with self._answering_from_the_polls_look(), self._aiming_the_buttons_once_painted():
             self._show_the_selected_folder(current)
 
     def _show_the_selected_folder(self, current):

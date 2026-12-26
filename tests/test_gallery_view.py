@@ -2227,6 +2227,32 @@ def test_a_click_on_a_tile_shows_its_item_before_aiming_the_buttons_once(qtbot, 
     assert (at_the_press, done) == (["shown"], ["shown", "aimed"])
 
 
+def _opens_another_folder(view):
+    view._tree.setCurrentItem(_alls(view._tree)["Videos"])
+
+
+def _picks_another_order(view):
+    view.sort_by.changed.emit()
+
+
+@pytest.mark.parametrize("press", [_opens_another_folder, _picks_another_order])
+def test_a_press_that_draws_the_gallery_again_draws_it_before_aiming_the_buttons_once(
+        qtbot, monkeypatch, press):
+    view = _of_both_kinds(qtbot)
+    view._tree.setCurrentItem(_alls(view._tree)["Images"])
+    aimed, behind = [], []
+    states = view.button_states
+    monkeypatch.setattr(view, "_after_painting", behind.append)
+    monkeypatch.setattr(view, "button_states", lambda: (aimed.append(1), states())[1])
+
+    press(view)
+    at_the_press = len(aimed)
+    for work in behind:
+        work()
+
+    assert (at_the_press, len(aimed)) == (0, 1)
+
+
 def test_nav_buttons_enable_only_when_there_is_somewhere_to_go(qtbot):
     view = GalleryView(database_of([_image("i1", "a cat", 50, 1), _image("i2", "a cat", 50, 2)]))
     qtbot.addWidget(view)

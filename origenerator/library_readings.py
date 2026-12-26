@@ -10,7 +10,7 @@ from origenerator.item_names import Naming
 from origenerator.job_rows import JobRows
 from origenerator.kept_for_the_same_rows import KeptForTheSameRows
 from origenerator.library_views import LibrarySnapshot, LibraryViews, carried_over
-from origenerator.one_look import Look
+from origenerator.one_look import Look, looking_once
 
 
 class Read(NamedTuple):
@@ -173,6 +173,7 @@ class LibraryReadings:
         self._geometries = tuple(geometries)
         self.customs_by_geometry = _customs_by_geometry(self.reading, geometries)
 
+    @looking_once
     def prepare(self, rows, meta, geometries, state: tuple[int, int]) -> Prepared:
         before = self.reading
         moved = state != self._lists_built_from

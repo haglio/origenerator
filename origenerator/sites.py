@@ -10,6 +10,7 @@ from app_support.site_pages import page_address
 from shared_ui.geometry import LANDSCAPE, PORTRAIT, geometry_of_size
 
 from origenerator.media import MediaType
+from origenerator.one_look import once_a_look
 
 SETTING = "site_pages"
 NAMED_AS_TODAY = "site_names_as_of_today"
@@ -38,6 +39,7 @@ def geometry_of(resolution: str) -> str | None:
     return SQUARE if size[0] == size[1] else geometry_of_size(*size)
 
 
+@once_a_look
 def _pages_of(site: str) -> dict:
     try:
         pages = haglio_settings.value(SETTING, site)

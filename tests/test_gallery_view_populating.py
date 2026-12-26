@@ -236,3 +236,15 @@ def test_the_buttons_ask_once_whether_a_folders_files_are_still_installed(
     view.button_states()
 
     assert len(asked) == 1, "each click asked the disk twice whether the models were installed"
+
+
+def test_the_buttons_work_out_what_the_gallery_lists_once(qtbot, tmp_path, monkeypatch):
+    view, first, _second = _two_folders(qtbot, tmp_path)
+    _open(view, first)
+    listed = []
+    real = view.rows_to_play
+    monkeypatch.setattr(view, "rows_to_play", lambda: listed.append("listed") or real())
+
+    view.button_states()
+
+    assert listed == ["listed"]

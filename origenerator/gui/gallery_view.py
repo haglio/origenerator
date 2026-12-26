@@ -1791,14 +1791,18 @@ class GalleryView(QWidget):
             favorite=self._folder_switches.favorite_switch(),
             enhance=self._folder_switches.enhance_switch(),
             delete=self._delete_the_folder_offer(),
-            slideshow=(Button(enabled=False, tip="Trash doesn't play as a slideshow")
-                       if self._in_the_trash()
-                       else Button(visible=self.slideshows.anything_to_play(),
-                                   tip=f"Play {self.slideshow_subject()} as a slideshow",
-                                   checked=self.slideshows.plays_what_is_listed())),
+            slideshow=self._slideshow_button(),
             populate=populate,
             populate_tip=self._populate_elsewhere_tip(populate),
         )
+
+    def _slideshow_button(self) -> Button:
+        if self._in_the_trash():
+            return Button(enabled=False, tip="Trash doesn't play as a slideshow")
+        listing = self.listing()
+        return Button(visible=self.slideshows.anything_to_play(listing),
+                      tip=f"Play {listing.subject} as a slideshow",
+                      checked=self.slideshows.is_playing(listing))
 
     def _populate_elsewhere_tip(self, populate: Button) -> str:
         if populate.tip:

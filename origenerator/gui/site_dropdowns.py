@@ -250,13 +250,11 @@ class SiteDropdowns:
 
     def _offer_sizes(self, resolution: str, geometry: str) -> None:
         allowed = self._options.sizes_under(self._model_today(), self._quality.currentData() or "")
-        pairs = list(allowed.items())
-        if not (geometry or resolution):
-            if not pairs:
-                return
-        elif (geometry, resolution) not in pairs:
-            pairs.append((geometry, resolution))
-        chosen = pairs.index((geometry, resolution))
+        if not (allowed or geometry or resolution):
+            return
+        held = (geometry, resolution)
+        pairs = shown_with_what_is_held(allowed.items(), held)
+        chosen = pairs.index(held)
         sizes = [size_of(kept) for _geometry, kept in pairs]
         _offer(self._width, [(str(size[0]) if size else kept, kept)
                              for size, (_geometry, kept) in zip(sizes, pairs, strict=True)], chosen)

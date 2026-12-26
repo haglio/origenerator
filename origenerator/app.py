@@ -610,8 +610,11 @@ def _boot_and_run(app, app_args, preview) -> int:
         return boot.cancel(window, client)
 
     boot.finish_core_behind(library, window)
-    boot.show(window)
-    exit_code = boot.run()
+    from origenerator.loaded_for_good import left_alone_while_it_runs
+    with left_alone_while_it_runs() as leave_alone_what_is_loaded:
+        window.once_the_satellites_are_served(leave_alone_what_is_loaded)
+        boot.show(window)
+        exit_code = boot.run()
     boot.close(window, client)
     from origenerator.landed_while_away import hand_over_what_is_in_flight
     from origenerator.win32 import APP_USER_MODEL_ID

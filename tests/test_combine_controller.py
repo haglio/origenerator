@@ -189,11 +189,16 @@ class SpiedDB(Database):
         super().__init__(path)
         self.uses = []
         self.actions_by_id = {}
-        self.listings = 0
+        self.looks_for_videos = 0
+        self.looks_for_combinations = 0
 
-    def list_generations(self):
-        self.listings += 1
-        return super().list_generations()
+    def generations_where(self, wanted):
+        self.looks_for_videos += 1
+        return super().generations_where(wanted)
+
+    def custom_combinations(self):
+        self.looks_for_combinations += 1
+        return super().custom_combinations()
 
     def set_many_actions(self, side, actions_by_id):
         self.actions_by_id.update({prompt_id: (side, item_actions)
@@ -1103,21 +1108,37 @@ def test_switching_lanes_re_asks_which_actions_are_answerable(combine, monkeypat
     assert seen == [action_settings.GENAU]
 
 
-def test_ticks_lane_switches_and_drops_read_the_gallery_once_until_it_changes(
-        combine, stored):
+def test_ticks_lane_switches_and_drops_read_the_videos_once_until_the_gallery_changes(
+        combine, stored, monkeypatch):
     db = stored([_video("clip"), _image("img")])
+    monkeypatch.setattr(db, "list_generations", lambda: pytest.fail(
+        "copied every item to list the few that are videos to combine"))
     controller, _host = combine(db=db)
-    listed_before = db.listings
+    looked_before = db.looks_for_videos
 
     for _ in range(3):
         controller.widget.checked_changed.emit()
         controller.widget.intent_changed.emit(action_settings.GENAU)
         controller.image_dropped()
-    read_while_unchanged = db.listings - listed_before
+    read_while_unchanged = db.looks_for_videos - looked_before
     put_rows(db, [_video("made since")])
     controller.widget.checked_changed.emit()
 
-    assert (read_while_unchanged, db.listings - listed_before) == (1, 2)
+    assert (read_while_unchanged, db.looks_for_videos - looked_before) == (1, 2)
+
+
+def test_opening_recent_videos_reads_the_combinations_once_until_the_gallery_changes(
+        combine, stored):
+    db = stored([_video("clip"), _image("img")])
+    controller, _host = combine(db=db)
+
+    for _ in range(3):
+        controller._video_history(action_settings.GENAU)
+    read_while_unchanged = db.looks_for_combinations
+    put_rows(db, [_video("made since")])
+    controller._video_history(action_settings.GENAU)
+
+    assert (read_while_unchanged, db.looks_for_combinations) == (1, 2)
 
 
 def test_an_action_whose_folder_is_already_making_one_joins_that_run(combine, monkeypatch, stored):

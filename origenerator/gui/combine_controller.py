@@ -67,7 +67,8 @@ class CombineController(QObject):
         self._db = db
         self._library = library
         self._rebuildable_videos = KeptUntilTheLibraryChanges(
-            db, lambda: combine_runs.rebuildable_videos(db.list_generations()))
+            db, lambda: db.generations_where(combine_runs.finished_rebuildable_video))
+        self._custom_combinations = KeptUntilTheLibraryChanges(db, db.custom_combinations)
         self._jobs = parts.jobs
         self._starting = parts.starting
         self._names = parts.names or ItemNames(db)
@@ -188,7 +189,7 @@ class CombineController(QObject):
     def _video_history(self, intent: str) -> list[RecentVideo]:
         videos = [row for row in self._rebuildable_videos() if gallery.produced_output(row)]
         return [RecentVideo(row["prompt_id"], row.get("thumbnail_path"))
-                for row in video_history(videos, intent, self._db.custom_combinations(),
+                for row in video_history(videos, intent, self._custom_combinations(),
                                          self._db.list_combine_video_uses())]
 
     def reread_names(self) -> None:

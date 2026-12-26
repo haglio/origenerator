@@ -506,6 +506,7 @@ class FunestraSlideshow(QObject):
         press_timing.pressed("a lock in a slideshow's Funestra")
         self.favorite()
         self._enhance_current()
+        press_timing.result_drawn()
         prompt_id = self._set.current_prompt_id()
         if self._actions.lock is not None and prompt_id is not None and not self._the_session_leads:
             self._actions.lock(prompt_id)

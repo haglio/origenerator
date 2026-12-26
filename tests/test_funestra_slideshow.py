@@ -5,6 +5,7 @@ import threading
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from funestra.file_channel import consume_command_file, publish_whole
@@ -23,6 +24,7 @@ from shared_ui.message_shape import (
     answering_his_command,
     answering_what_he_said,
 )
+from shared_ui.press_timing import PressRecord
 from shared_ui.testing import appending_to
 
 from origenerator import fun_time_mode
@@ -3447,3 +3449,18 @@ def test_a_lock_heard_from_the_funestra_is_timed_like_a_press(qtbot, tmp_path, m
     slideshow.tick()
 
     assert pressed == ["a lock in a slideshow's Funestra"]
+
+
+def test_a_lock_is_answered_by_its_own_star_and_not_by_the_gallery_s_redraw(qtbot, tmp_path, qapp, monkeypatch):
+    record = PressRecord(write=lambda _line: None, after_a_minute=lambda _then: None)
+    monkeypatch.setattr(qapp, "press_timing", SimpleNamespace(
+        press=record.pressed, result_drawn=record.result_drawn), raising=False)
+    slideshow = _slideshow(qtbot, tmp_path, actions=SlideshowActions(
+        favorite=lambda _prompt_id: record.waiting_for("the gallery's redraw")))
+
+    slideshow.slideshow_toggle_lock()
+    _says(slideshow, video="one.png", locked=True)
+    slideshow.tick()
+    record.settled()
+
+    assert not record.anything_open()

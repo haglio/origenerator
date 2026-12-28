@@ -5,7 +5,7 @@ import json
 import os
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cache
@@ -76,13 +76,26 @@ class NonAiPlaces:
 
 
 def played_from(library: Path) -> Iterator[tuple[Path, library_layout.Place]]:
+    return _with_their_places(library_plays.playable(_finished_videos_in(library)))
+
+
+def every_copy_with_the_one_that_plays(library: Path) -> Iterator[tuple[Path, Path]]:
+    there = [(video, filed) for video, filed in _with_their_places(_finished_videos_in(library))
+             if filed.presentation == library_layout.FLAT]
+    enhanced_copy_of = _by_the_original_of(video for video, filed in there
+                                           if filed.stage == library_layout.ENHANCED)
+    return ((video, enhanced_copy_of.get(video.with_suffix(""), video)) for video, _filed in there)
+
+
+def _finished_videos_in(library: Path) -> list[Path]:
     _one_flick, many_flicks = content.genau_flick_words()
-    there = [video for item_type in (library_layout.VIDEOS, many_flicks)
-             for stage in library_plays.folders_played(library, item_type) for video in finished_videos_under(stage)]
-    for video in library_plays.playable(there):
-        filed = library_layout.place_filed_at(video)
-        if filed is not None:
-            yield video, filed
+    return [video for item_type in (library_layout.VIDEOS, many_flicks)
+            for stage in library_plays.folders_played(library, item_type) for video in finished_videos_under(stage)]
+
+
+def _with_their_places(videos: list[Path]) -> Iterator[tuple[Path, library_layout.Place]]:
+    return ((video, filed) for video in videos
+            if (filed := library_layout.place_filed_at(video)) is not None)
 
 
 def vr_folders_in(library: Path) -> list[Path]:
@@ -224,7 +237,11 @@ def _enhanced_version_that_plays_in_place_of(video: Path,
 
 
 def _enhanced_copies_in(folder: Path) -> dict[Path, Path]:
-    return {original.with_suffix(""): copy for copy in files_in(folder)
+    return _by_the_original_of(files_in(folder))
+
+
+def _by_the_original_of(enhanced_copies: Iterable[Path]) -> dict[Path, Path]:
+    return {original.with_suffix(""): copy for copy in enhanced_copies
             if (original := library_layout.original_of(copy)) is not None}
 
 

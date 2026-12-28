@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 from pathlib import Path
 
@@ -11,8 +12,10 @@ from origenerator import config, content
 from origenerator.db import Database
 from origenerator.generation_state import GenerationSource
 from origenerator.media import VideoHeader
+from origenerator.video_names_and_groups import names_and_groups
 from origenerator.warm_gun_records import (
     FILE_NAME,
+    NAMES_AND_GROUPS_FILE,
     PhoneRecords,
     records_for_the_phone,
 )
@@ -128,13 +131,13 @@ class _Later:
 
 
 def _phone(tmp_path, db, later=None, measure=None) -> PhoneRecords:
-    return PhoneRecords(db, write_to=tmp_path / "warm_gun" / FILE_NAME,
+    return PhoneRecords(db, write_into=tmp_path / "warm_gun",
                         library=tmp_path / "library", later=later or _Later(),
                         measure=measure or _sized(832, 480))
 
 
-def _written(tmp_path) -> dict:
-    return json.loads((tmp_path / "warm_gun" / FILE_NAME).read_text(encoding="utf-8"))
+def _written(tmp_path, name: str = FILE_NAME) -> dict:
+    return json.loads((tmp_path / "warm_gun" / name).read_text(encoding="utf-8"))
 
 
 def test_the_file_is_written_at_once_when_the_app_starts_watching(tmp_path):
@@ -167,13 +170,41 @@ def test_the_file_is_swapped_in_whole_and_nothing_is_left_beside_it(tmp_path):
 
     assert _phone(tmp_path, db).write() == 1
 
-    assert [path.name for path in (tmp_path / "warm_gun").iterdir()] == [FILE_NAME]
+    assert sorted(path.name for path in (tmp_path / "warm_gun").iterdir()) == [
+        FILE_NAME, NAMES_AND_GROUPS_FILE]
+
+
+def test_the_videos_names_and_groups_are_written_beside_their_records(tmp_path):
+    db, library = Database(tmp_path / "gallery.db"), tmp_path / "library"
+    _outside(db, "o1", _enhanced(library, "scene one.mp4"))
+
+    _phone(tmp_path, db).write()
+
+    written = _written(tmp_path, NAMES_AND_GROUPS_FILE)
+    assert written == names_and_groups(db, library)
+    assert [set(entry) for entry in written.values()] == [{"name", "action_group", "seed_group"}]
+
+
+def test_names_and_groups_that_have_not_changed_are_not_written_again_for_the_phone_to_fetch(tmp_path):
+    db, library = Database(tmp_path / "gallery.db"), tmp_path / "library"
+    _outside(db, "o1", _enhanced(library, "scene one.mp4"))
+    phone, kept = _phone(tmp_path, db), tmp_path / "warm_gun" / NAMES_AND_GROUPS_FILE
+    phone.write()
+    os.utime(kept, ns=(0, 0))
+
+    db.set_generation_favorite("o1", True)
+    phone.write()
+    unchanged_at = kept.stat().st_mtime_ns
+    _outside(db, "o2", _enhanced(library, "scene two.mp4"))
+    phone.write()
+
+    assert (unchanged_at, len(_written(tmp_path, NAMES_AND_GROUPS_FILE))) == (0, 2)
 
 
 def test_with_nowhere_to_write_watching_writes_nothing(tmp_path):
     db, later = Database(tmp_path / "gallery.db"), _Later()
 
-    PhoneRecords(db, write_to=None, library=tmp_path / "library", later=later).watch()
+    PhoneRecords(db, write_into=None, library=tmp_path / "library", later=later).watch()
     db.insert_rows([])
 
     assert later.waiting == []
@@ -223,7 +254,7 @@ def test_a_video_whose_running_time_cannot_be_read_is_full_length(tmp_path):
     _outside(db, "o1", write_mp4(_enhanced(library, "scene one.mp4")))
     _outside(db, "o2", _enhanced(library, "scene two.mp4"))
 
-    PhoneRecords(db, write_to=tmp_path / "warm_gun" / FILE_NAME, library=library).write()
+    PhoneRecords(db, write_into=tmp_path / "warm_gun", library=library).write()
 
     assert {place.rsplit("/", 1)[-1]: record["video"]["type"]
             for place, record in _written(tmp_path).items()} == {
@@ -255,20 +286,20 @@ def test_the_phones_file_goes_among_warm_guns_own_data_and_never_among_the_items
 
     PhoneRecords.of_this_library(Database(tmp_path / "gallery.db"), preview=False).write()
 
-    assert [path.relative_to(library).as_posix() for path in library.rglob("*.json")] == [
-        "app_data/warm_gun/gallery_records.json"]
+    assert sorted(path.relative_to(library).as_posix() for path in library.rglob("*.json")) == [
+        "app_data/warm_gun/gallery_records.json", "app_data/warm_gun/video_names_and_groups.json"]
 
 
 def test_with_nowhere_to_write_a_write_writes_nothing(tmp_path):
     db = Database(tmp_path / "gallery.db")
 
-    assert PhoneRecords(db, write_to=None, library=tmp_path / "library").write() == 0
+    assert PhoneRecords(db, write_into=None, library=tmp_path / "library").write() == 0
 
 
 def test_left_to_itself_the_first_write_runs_on_a_thread_of_its_own(tmp_path):
     db, written_on = Database(tmp_path / "gallery.db"), []
     done = threading.Event()
-    phone = PhoneRecords(db, write_to=tmp_path / "warm_gun" / FILE_NAME,
+    phone = PhoneRecords(db, write_into=tmp_path / "warm_gun",
                          library=tmp_path / "library")
     phone.write = lambda: (written_on.append(threading.current_thread()), done.set())
 

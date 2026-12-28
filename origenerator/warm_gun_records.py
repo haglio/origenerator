@@ -16,8 +16,10 @@ from app_support.video_names import PARTIAL_MARK
 from origenerator import config, content
 from origenerator.media import VideoHeader, video_header
 from origenerator.non_ai_videos import played_from
+from origenerator.video_names_and_groups import names_and_groups
 
 FILE_NAME = "gallery_records.json"
+NAMES_AND_GROUPS_FILE = "video_names_and_groups.json"
 
 
 def ai_videos_played_from(library: Path) -> Iterator[tuple[Path, bool]]:
@@ -42,6 +44,10 @@ def records_for_the_phone(rows: list[dict], library: Path, *,
     return records
 
 
+def _as_text(entries: dict[str, dict]) -> str:
+    return json.dumps(entries, indent=1, sort_keys=True) + "\n"
+
+
 def _timer(seconds: float, work: Callable[[], object]) -> Callable[[], None]:
     return start_daemon_timer(seconds, work).cancel
 
@@ -49,10 +55,10 @@ def _timer(seconds: float, work: Callable[[], object]) -> Callable[[], None]:
 class PhoneRecords:
     QUIET_SECONDS = 30.0
 
-    def __init__(self, db, *, write_to: Path | None, library: Path,
+    def __init__(self, db, *, write_into: Path | None, library: Path,
                  later: Callable[[float, Callable], Callable[[], None]] = _timer,
                  measure: Callable[[Path], VideoHeader | None] = video_header) -> None:
-        self._db, self._write_to, self._library = db, write_to, library
+        self._db, self._write_into, self._library = db, write_into, library
         self._later, self._measure = later, measure
         self._writing = threading.Lock()
         self._cancel_the_wait: Callable[[], None] = lambda: None
@@ -61,11 +67,11 @@ class PhoneRecords:
     @classmethod
     def of_this_library(cls, db, *, preview: bool, **timing) -> PhoneRecords:
         warm_guns_data = Path(haglio_settings.value("warm_gun_journal_dir"))
-        return cls(db, write_to=None if preview or not warm_guns_data.is_dir() else warm_guns_data / FILE_NAME,
+        return cls(db, write_into=None if preview or not warm_guns_data.is_dir() else warm_guns_data,
                    library=config.LIBRARY_ROOT, **timing)
 
     def watch(self) -> None:
-        if self._write_to is None:
+        if self._write_into is None:
             return
         self._db.when_changed(self._changed)
         self._later(0, self.write)
@@ -77,17 +83,25 @@ class PhoneRecords:
         self._cancel_the_wait = self._later(self.QUIET_SECONDS, self.write)
 
     def write(self) -> int:
-        if self._write_to is None:
+        if self._write_into is None:
             return 0
         with self._writing:
             records = records_for_the_phone(self._db.list_generations(), self._library,
                                             measured=self._measured)
-            self._write_to.parent.mkdir(parents=True, exist_ok=True)
-            partial = self._write_to.with_name(self._write_to.stem + self._partial)
-            partial.write_text(json.dumps(records, indent=1, sort_keys=True) + "\n",
-                               encoding="utf-8", newline="\n")
-            os.replace(partial, self._write_to)
+            self._write_into.mkdir(parents=True, exist_ok=True)
+            self._swap_in(self._write_into / FILE_NAME, _as_text(records))
+            self._write_the_names_and_groups(self._write_into / NAMES_AND_GROUPS_FILE)
         return len(records)
+
+    def _write_the_names_and_groups(self, file: Path) -> None:
+        text = _as_text(names_and_groups(self._db, self._library))
+        if not file.is_file() or file.read_text(encoding="utf-8") != text:
+            self._swap_in(file, text)
+
+    def _swap_in(self, file: Path, text: str) -> None:
+        partial = file.with_name(file.stem + self._partial)
+        partial.write_text(text, encoding="utf-8", newline="\n")
+        os.replace(partial, file)
 
     def _measured(self, video: Path, row: dict, genau: bool) -> dict:
         wants_seconds = not genau and row.get("video_seconds") is None

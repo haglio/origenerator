@@ -3,11 +3,13 @@ from __future__ import annotations
 import json
 
 import pytest
+from app_support.gallery_records import TITLE_KEY
 
 from origenerator import gallery
 from origenerator.db import Database, NewGeneration
-from origenerator.item_names import ItemNames
+from origenerator.item_names import ItemNames, names_shown
 from origenerator.row_readings import RowReadings
+from origenerator.workflows.non_ai import non_ai_workflow
 
 
 def _image(prompt_id: str, id_: int, prompt: str = "a red kite", **extra) -> dict:
@@ -112,6 +114,30 @@ def test_read_straight_from_the_database_the_trash_keeps_its_place_too(db):
     names = ItemNames.from_rows(db, db.list_generations())
 
     assert names.of("gen-two") == f"{_code(kept)} 001"
+
+
+def test_names_every_one_of_which_is_recorded_are_read_without_working_out_the_whole_gallery(
+        db, monkeypatch):
+    item, titled = _stored(db, _image("gen-one", 1)), _stored(db, _image("gen-two", 2))
+    db.set_workflow_name("gen-two", non_ai_workflow("sample"))
+    db.set_params_json("gen-two", json.dumps({TITLE_KEY: "Jane Doe in video one"}))
+    rows = db.list_generations()
+    shown = ItemNames.from_rows(db, rows)
+    monkeypatch.setattr(ItemNames, "from_rows", lambda *_asked: pytest.fail("worked out again"))
+
+    names = names_shown(db, rows, rows)
+
+    assert names == {row["prompt_id"]: shown.of(row["prompt_id"]) for row in (item, titled)}
+    assert names["gen-two"] == "Jane Doe in video one"
+
+
+def test_an_item_with_no_name_recorded_yet_is_given_the_one_it_keeps(db):
+    item = _stored(db, _image("gen-one", 1))
+
+    names = names_shown(db, db.list_generations(), [item])
+
+    assert names == {"gen-one": f"{_code(item)} 000"}
+    assert list(db.list_item_numbers()) == ["gen-one"]
 
 
 @pytest.mark.parametrize("not_an_item", [

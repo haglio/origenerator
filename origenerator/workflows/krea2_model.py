@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 
 from origenerator.media import MediaType
@@ -24,8 +25,14 @@ from origenerator.workflows.parts import NodeRefs
 from origenerator.workflows.prompt_readers import QWEN3VL
 
 
-def nothing_to_avoid(positive_ref: list) -> dict:
-    return {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": positive_ref}}
+def prompts_read(positive_id: str, negative_id: str, positive: str, negative: str,
+                 read: Callable[[str, str], dict]) -> dict:
+    nothing_to_avoid = {"class_type": "ConditioningZeroOut",
+                        "inputs": {"conditioning": [positive_id, 0]}}
+    return {
+        **read(positive_id, positive),
+        **(read(negative_id, negative) if negative else {negative_id: nothing_to_avoid}),
+    }
 
 
 def _diffusion_model_loader(unet: str) -> dict:
@@ -121,14 +128,13 @@ class Krea2Workflow(WorkflowTemplate):
 
     @staticmethod
     def prompt_nodes(prefix: str, positive: str, negative: str) -> tuple[dict, list, list]:
-        clip_ref = [f"{prefix}2", 0]
-        positive_ref = [f"{prefix}positive", 0]
-        negative_id = f"{prefix}negative"
-        return {
-            **prompt_conditioning(positive_ref[0], clip_ref, positive),
-            **(prompt_conditioning(negative_id, clip_ref, negative) if negative
-               else {negative_id: nothing_to_avoid(positive_ref)}),
-        }, positive_ref, [negative_id, 0]
+        positive_id, negative_id = f"{prefix}positive", f"{prefix}negative"
+
+        def read_by_its_boxes(node_id: str, text: str) -> dict:
+            return prompt_conditioning(node_id, [f"{prefix}2", 0], text)
+
+        return (prompts_read(positive_id, negative_id, positive, negative, read_by_its_boxes),
+                [positive_id, 0], [negative_id, 0])
 
     def redraw_refs(self, params: dict, image_ref: list, positive: str,
                     negative: str) -> tuple[dict, NodeRefs]:

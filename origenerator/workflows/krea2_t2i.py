@@ -3,8 +3,9 @@ from __future__ import annotations
 import os
 from types import MappingProxyType
 
-from origenerator.workflows.base import ParamDef, ParamType
-from origenerator.workflows.krea2_model import Krea2Workflow, nothing_to_avoid
+from origenerator.box_breaks import unboxed
+from origenerator.workflows.base import ParamDef, ParamType, prompt_conditioning
+from origenerator.workflows.krea2_model import Krea2Workflow, prompts_read
 from origenerator.workflows.model_arch import KREA2
 from origenerator.workflows.model_files import (
     POSE_LORA_FOLDER,
@@ -23,10 +24,8 @@ from origenerator.workflows.pose_transfer import (
 )
 
 
-def _negative_conditioning(negative_prompt: str) -> dict:
-    if negative_prompt:
-        return {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": negative_prompt}}
-    return nothing_to_avoid(["5", 0])
+def _read_whole(node_id: str, text: str) -> dict:
+    return prompt_conditioning(node_id, ["2", 0], unboxed(text))
 
 
 _POSE_LORA = os.path.join(POSE_LORA_FOLDER, "krea2_turbo_openpose_controlnet.safetensors")
@@ -74,13 +73,14 @@ class Krea2T2iWorkflow(Krea2Workflow):
     def before_the_loras(self, params: dict, prefix: str, model_ref: list) -> tuple[dict, list]:
         if not is_on(params):
             return {}, model_ref
+        patch_id = f"{prefix}pose_patch"
+        posed = self.lora_chain(f"{prefix}pose_lora", [patch_id, 0],
+                                [(params["controlnet"], params["controlnet_strength"])])
         return {
-            f"{prefix}pose_patch": {"class_type": "Krea2OstrisEditModelPatch",
-                                    "inputs": {"model": model_ref, "kv_cache": True}},
-            f"{prefix}pose_lora": {"class_type": "LoraLoaderModelOnly", "inputs": {
-                "model": [f"{prefix}pose_patch", 0], "lora_name": params["controlnet"],
-                "strength_model": params["controlnet_strength"]}},
-        }, [f"{prefix}pose_lora", 0]
+            patch_id: {"class_type": "Krea2OstrisEditModelPatch",
+                       "inputs": {"model": model_ref, "kv_cache": True}},
+            **posed.nodes,
+        }, posed.model
 
     def redraw_refs(self, params: dict, image_ref: list, positive: str,
                     negative: str) -> tuple[dict, NodeRefs]:
@@ -88,25 +88,19 @@ class Krea2T2iWorkflow(Krea2Workflow):
 
     @staticmethod
     def _prompted(params: dict) -> tuple[dict, list, list]:
+        prompts = ("5", "6", params["positive_prompt"], params["negative_prompt"])
         if not is_on(params):
-            return {
-                "5": {"class_type": "CLIPTextEncode",
-                      "inputs": {"clip": ["2", 0], "text": params["positive_prompt"]}},
-                "6": _negative_conditioning(params["negative_prompt"]),
-            }, ["5", 0], ["6", 0]
+            return prompts_read(*prompts, _read_whole), ["5", 0], ["6", 0]
         structure, map_ref = structure_map_nodes(
             {**params, "control_mode": POSE}, params["width"], params["height"])
 
-        def encoded(node_id: str, text: str) -> dict:
+        def read_beside_the_map(node_id: str, text: str) -> dict:
             return {node_id: {"class_type": "TextEncodeKrea2OstrisEdit", "inputs": {
                 "clip": ["2", 0], "prompt": text, "vae": ["3", 0], "image1": map_ref}}}
 
-        negative = (encoded("6", params["negative_prompt"]) if params["negative_prompt"]
-                    else {"6": nothing_to_avoid(["5", 0])})
         return {
             **structure,
-            **encoded("5", params["positive_prompt"]),
-            **negative,
+            **prompts_read(*prompts, read_beside_the_map),
             "pose_positive": _reference_method(["5", 0]),
             "pose_negative": _reference_method(["6", 0]),
         }, ["pose_positive", 0], ["pose_negative", 0]

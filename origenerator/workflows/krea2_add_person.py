@@ -46,6 +46,8 @@ class Krea2AddPersonWorkflow(Krea2Workflow):
 
     def build_api_payload(self, params: dict) -> dict:
         model_nodes, model_ref = self.model_nodes(params)
+        editing = self.lora_chain("edit_lora", model_ref,
+                                  [(params["edit_lora"], params["edit_lora_strength"])])
         sized = self.image_size_nodes(["image", 0], params, _MEGAPIXELS)
 
         def read_beside_the_image(text: str) -> dict:
@@ -63,11 +65,9 @@ class Krea2AddPersonWorkflow(Krea2Workflow):
             **sized.nodes,
             "image_latent": {"class_type": "VAEEncode",
                              "inputs": {"pixels": sized.image, "vae": ["3", 0]}},
-            "edit_lora": {"class_type": "LoraLoaderModelOnly", "inputs": {
-                "model": model_ref, "lora_name": params["edit_lora"],
-                "strength_model": params["edit_lora_strength"]}},
+            **editing.nodes,
             "edit": {"class_type": "Krea2EditModelPatch", "inputs": {
-                "model": ["edit_lora", 0], "source_latent": ["image_latent", 0],
+                "model": editing.model, "source_latent": ["image_latent", 0],
                 "source_image": sized.image, "vae": ["3", 0], "target_latent": ["7", 0],
                 "ref_boost": params["hold_to_image"]}},
             "5": read_beside_the_image(_TOLD_TO_ADD_THEM + params["positive_prompt"]),

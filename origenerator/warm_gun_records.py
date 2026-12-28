@@ -1,17 +1,15 @@
 from __future__ import annotations
 
 import json
-import os
 import threading
-import uuid
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from app_support import haglio_settings, library_plays
+from app_support.file_channel import write_whole
 from app_support.gallery_records import GalleryReading, size_labels
 from app_support.gallery_rows import made_here
 from app_support.threading_utils import start_daemon_timer
-from app_support.video_names import PARTIAL_MARK
 
 from origenerator import config, content
 from origenerator.media import VideoHeader, video_header
@@ -62,7 +60,6 @@ class PhoneRecords:
         self._later, self._measure = later, measure
         self._writing = threading.Lock()
         self._cancel_the_wait: Callable[[], None] = lambda: None
-        self._partial = f"{PARTIAL_MARK}{uuid.uuid4().hex}.json"
 
     @classmethod
     def of_this_library(cls, db, *, preview: bool, **timing) -> PhoneRecords:
@@ -88,20 +85,14 @@ class PhoneRecords:
         with self._writing:
             records = records_for_the_phone(self._db.list_generations(), self._library,
                                             measured=self._measured)
-            self._write_into.mkdir(parents=True, exist_ok=True)
-            self._swap_in(self._write_into / FILE_NAME, _as_text(records))
+            write_whole(self._write_into / FILE_NAME, _as_text(records), newline="\n")
             self._write_the_names_and_groups(self._write_into / NAMES_AND_GROUPS_FILE)
         return len(records)
 
     def _write_the_names_and_groups(self, file: Path) -> None:
         text = _as_text(names_and_groups(self._db, self._library))
         if not file.is_file() or file.read_text(encoding="utf-8") != text:
-            self._swap_in(file, text)
-
-    def _swap_in(self, file: Path, text: str) -> None:
-        partial = file.with_name(file.stem + self._partial)
-        partial.write_text(text, encoding="utf-8", newline="\n")
-        os.replace(partial, file)
+            write_whole(file, text, newline="\n")
 
     def _measured(self, video: Path, row: dict, genau: bool) -> dict:
         wants_seconds = not genau and row.get("video_seconds") is None

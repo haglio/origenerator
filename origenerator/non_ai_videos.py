@@ -5,7 +5,7 @@ import json
 import os
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cache
@@ -56,6 +56,8 @@ from origenerator.workflows.non_ai import (
     non_ai_workflow,
 )
 
+type _VersionsInFolder = Callable[[Path], Callable[[Path], Path | None]]
+
 
 @dataclass(frozen=True)
 class NonAiPlaces:
@@ -82,9 +84,8 @@ def played_from(library: Path) -> Iterator[tuple[Path, library_layout.Place]]:
 def every_copy_with_the_one_that_plays(library: Path) -> Iterator[tuple[Path, Path]]:
     there = [(video, filed) for video, filed in _with_their_places(_finished_videos_in(library))
              if filed.presentation == library_layout.FLAT]
-    enhanced_copy_of = _by_the_original_of(video for video, filed in there
-                                           if filed.stage == library_layout.ENHANCED)
-    return ((video, enhanced_copy_of.get(video.with_suffix(""), video)) for video, _filed in there)
+    enhanced_version_of = library_plays.enhanced_versions_among(video for video, _filed in there)
+    return ((video, enhanced_version_of(video) or video) for video, _filed in there)
 
 
 def _finished_videos_in(library: Path) -> list[Path]:
@@ -133,13 +134,13 @@ def scan(db, places: NonAiPlaces, *, videos_per_write: int = VIDEOS_PER_WRITE) -
 
 
 def follow_enhanced_copies(db) -> int:
-    enhanced_copies_in = cache(_enhanced_copies_in)
+    enhanced_versions_in = cache(_enhanced_versions_in)
     rows = [row for row in db.list_generations() if made_by_no_model(row)]
     item_naming = {video: row for row in rows for video in library_paths_in(row["output_files"])}
     followed = folded = 0
     for row in rows:
         files = json.loads(row["output_files"] or "[]")
-        now = json.dumps([_the_copy_that_plays(entry, enhanced_copies_in) for entry in files])
+        now = json.dumps([_the_copy_that_plays(entry, enhanced_versions_in) for entry in files])
         if json.loads(now) == files:
             continue
         for already_its_own_item in _items_naming_only(library_paths_in(now), item_naming, row):
@@ -220,29 +221,23 @@ def _put_in_folder(db, row: dict, folder: str) -> None:
     db.set_params_json(row["prompt_id"], json.dumps({**params, FOLDER_KEY: folder}))
 
 
-def _the_copy_that_plays(entry: dict, enhanced_copies_in: Callable[[Path], dict[Path, Path]]) -> dict:
-    enhanced = _enhanced_version_that_plays_in_place_of(Path(entry["library_path"]), enhanced_copies_in)
+def _the_copy_that_plays(entry: dict, enhanced_versions_in: _VersionsInFolder) -> dict:
+    enhanced = _enhanced_version_that_plays_in_place_of(Path(entry["library_path"]), enhanced_versions_in)
     if enhanced is None:
         return entry
     return {**entry, "filename": enhanced.name, "library_path": str(enhanced)}
 
 
-def _enhanced_version_that_plays_in_place_of(video: Path,
-                                             enhanced_copies_in: Callable[[Path], dict[Path, Path]]) -> Path | None:
+def _enhanced_version_that_plays_in_place_of(video: Path, enhanced_versions_in: _VersionsInFolder) -> Path | None:
     filed = library_layout.place_filed_at(video)
     if filed is None or filed.stage != library_layout.ORIGINALS:
         return None
     among_the_enhanced = library_layout.filed_again(video, stage=library_layout.ENHANCED).parent
-    return enhanced_copies_in(among_the_enhanced).get(video.with_suffix(""))
+    return enhanced_versions_in(among_the_enhanced)(video)
 
 
-def _enhanced_copies_in(folder: Path) -> dict[Path, Path]:
-    return _by_the_original_of(files_in(folder))
-
-
-def _by_the_original_of(enhanced_copies: Iterable[Path]) -> dict[Path, Path]:
-    return {original.with_suffix(""): copy for copy in enhanced_copies
-            if (original := library_layout.original_of(copy)) is not None}
+def _enhanced_versions_in(folder: Path) -> Callable[[Path], Path | None]:
+    return library_plays.enhanced_versions_among(files_in(folder))
 
 
 def _take_up_the_records(db, places: NonAiPlaces) -> int:

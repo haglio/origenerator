@@ -60,9 +60,7 @@ class ItemNames:
         numbering = number_items(folders, recorded)
         changed = {prompt_id: item for prompt_id, item in numbering.items()
                    if recorded.get(prompt_id) != item}
-        names = {prompt_id: item_name(item) for prompt_id, item in numbering.items()}
-        names.update({row["prompt_id"]: title for row in rows
-                      if (title := recorded_title(row)) is not None})
+        names = _titles_and_numbers(rows, numbering)
         wearing = {name: prompt_id for prompt_id, name in names.items()}
         names.update({frame: names[video] for frame, video in video_of_frame.items()
                       if video in names})
@@ -87,17 +85,19 @@ class ItemNames:
 
 
 def names_shown(db, rows: list[dict], items: list[dict]) -> dict[str, str]:
-    recorded = db.list_item_numbers()
-    names = {row["prompt_id"]: _name_kept_for_good(row, recorded) for row in items}
-    if all(names.values()):
-        return names
+    kept_for_good = _titles_and_numbers(items, db.list_item_numbers())
+    asked = {row["prompt_id"] for row in items}
+    if asked <= kept_for_good.keys():
+        return {prompt_id: kept_for_good[prompt_id] for prompt_id in asked}
     worked_out = ItemNames.from_rows(db, rows)
-    return {prompt_id: worked_out.of(prompt_id) for prompt_id in names}
+    return {prompt_id: worked_out.of(prompt_id) for prompt_id in asked}
 
 
-def _name_kept_for_good(row: dict, recorded: dict[str, tuple[str, int]]) -> str | None:
-    title, number = recorded_title(row), recorded.get(row["prompt_id"])
-    return title or (item_name(ItemNumber(*number)) if number is not None else None)
+def _titles_and_numbers(rows: list[dict], numbers: dict[str, tuple[str, int]]) -> dict[str, str]:
+    names = {prompt_id: item_name(ItemNumber(*number)) for prompt_id, number in numbers.items()}
+    names.update({row["prompt_id"]: title for row in rows
+                  if (title := recorded_title(row)) is not None})
+    return names
 
 
 def _names_by_file(rows: list[dict], names: dict[str, str], all_lists: list[dict]) -> dict[str, str]:

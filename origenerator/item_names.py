@@ -5,7 +5,7 @@ from typing import NamedTuple
 
 from origenerator import gallery
 from origenerator.gallery.frames_taken import frame_taken_from
-from origenerator.gallery.item_numbers import item_name, number_items
+from origenerator.gallery.item_numbers import ItemNumber, item_name, number_items
 from origenerator.gallery.non_ai import recorded_title
 from origenerator.gallery.output import stems_made_as
 from origenerator.gallery.tree import rows_with_a_folder
@@ -84,6 +84,20 @@ class ItemNames:
 
     def prompt_id_of(self, name: str) -> str | None:
         return self._wearing.get(name)
+
+
+def names_shown(db, rows: list[dict], items: list[dict]) -> dict[str, str]:
+    recorded = db.list_item_numbers()
+    names = {row["prompt_id"]: _name_kept_for_good(row, recorded) for row in items}
+    if all(names.values()):
+        return names
+    worked_out = ItemNames.from_rows(db, rows)
+    return {prompt_id: worked_out.of(prompt_id) for prompt_id in names}
+
+
+def _name_kept_for_good(row: dict, recorded: dict[str, tuple[str, int]]) -> str | None:
+    title, number = recorded_title(row), recorded.get(row["prompt_id"])
+    return title or (item_name(ItemNumber(*number)) if number is not None else None)
 
 
 def _names_by_file(rows: list[dict], names: dict[str, str], all_lists: list[dict]) -> dict[str, str]:

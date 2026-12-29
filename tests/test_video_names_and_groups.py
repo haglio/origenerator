@@ -55,6 +55,18 @@ def test_an_original_and_its_enhanced_copy_each_have_the_enhanced_ones_answers(d
     assert original == its_enhanced != written[alike.relative_to(library).as_posix()]
 
 
+def test_an_original_the_gallery_cannot_play_has_its_enhanced_copys_answers(db, library):
+    file_an_item(library, "originals", "scene one.mkv", intelligence="non_AI")
+    _from_a_site(db, file_an_item(library, "enhanced", "scene one_topaz.mp4", intelligence="non_AI"))
+
+    original, enhanced = (names_and_groups(db, library)[f"items/{kept}"] for kept in (
+        "originals/videos/2D/portrait/non_AI/origenerator/sample/scene one.mkv",
+        "enhanced/videos/2D/portrait/non_AI/origenerator/sample/scene one_topaz.mp4"))
+
+    assert original == enhanced
+    assert [original["name"]] == _shown_names(db)
+
+
 def test_genaus_items_and_videos_no_model_made_are_there_and_vr_ones_are_not(db, library):
     _one_flick, flicks = content.genau_flick_words()
     for name, where in {"scene one.mp4": {"intelligence": "non_AI"},

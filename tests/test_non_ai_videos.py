@@ -109,6 +109,14 @@ def test_a_scan_brings_each_non_ai_video_in_once_from_where_it_is_kept(tmp_path)
     assert animated_thumbnail_path(places.thumb_dir, row["prompt_id"]).exists()
 
 
+def test_a_scan_leaves_out_a_video_of_a_kind_the_gallery_cannot_play(tmp_path):
+    db, places = Database(tmp_path / "test.db"), _library(tmp_path)
+    _keep(places, "full/sample", "video one.mp4").rename(
+        _place(places, "full/sample", "video one.mkv"))
+
+    assert scan(db, places) == 0
+
+
 def test_a_video_enhanced_after_it_was_brought_in_keeps_its_item_which_then_names_the_enhanced_version(tmp_path):
     db, places = Database(tmp_path / "test.db"), _library(tmp_path)
     _keep(places, "full/sample", "video one.mp4")

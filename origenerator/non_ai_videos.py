@@ -19,6 +19,7 @@ from app_support.gallery_records import (
     seconds_into_full_video,
     version_group_of,
 )
+from app_support.gallery_rows import is_video_name
 from app_support.mirrored_tree import filed_record
 from app_support.video_names import (
     clip_title,
@@ -78,7 +79,8 @@ class NonAiPlaces:
 
 
 def played_from(library: Path) -> Iterator[tuple[Path, library_layout.Place]]:
-    return _with_their_places(library_plays.playable(_finished_videos_in(library)))
+    return _with_their_places(library_plays.playable(
+        [video for video in _finished_videos_in(library) if media_type_from_filename(video.name) == MediaType.VIDEO]))
 
 
 def every_copy_with_the_one_that_plays(library: Path) -> Iterator[tuple[Path, Path]]:
@@ -316,7 +318,7 @@ def _take_up_its_id_and_favorite(db, row: dict, record: dict) -> bool:
 
 def finished_videos_under(folder: Path) -> list[Path]:
     return sorted(Path(where, name) for where, _folders, names in os.walk(folder) for name in names
-                  if could_be_finished(name) and media_type_from_filename(name) == MediaType.VIDEO)
+                  if could_be_finished(name) and is_video_name(name))
 
 
 def row_bringing_in(video: Path, folder: str, thumb_dir: Path) -> dict:

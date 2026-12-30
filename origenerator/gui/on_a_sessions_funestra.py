@@ -56,9 +56,6 @@ class OnASessionsFunestra:
     player = None
     plays_the_slideshow = True
 
-    def let_the_loop_go_round(self) -> None:
-        return
-
     def osr2_seat(self) -> None:
         return None
 

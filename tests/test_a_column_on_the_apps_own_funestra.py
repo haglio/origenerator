@@ -223,16 +223,20 @@ def test_the_videos_thumbnail_pressed_during_the_flick_plays_the_video_and_the_l
     assert column.up == (MainMode.GENAU, FLICK)
 
 
-def test_genaus_lock_keeps_the_flick_until_the_videos_thumbnail_is_pressed(column):
+def test_a_lock_on_the_flick_keeps_it_until_the_videos_thumbnail_is_pressed_and_no_longer(column):
     column.loop()
     column.reach_the_flick()
 
     column.press("lock")
     column.pass_by(5 * A_FLICKS_SECONDS)
-    held = column.up
+    held = column.up, column.hud.locked
     column.press_the_thumbnail_of(VIDEO)
+    pressed = column.up, column.hud.locked
+    column.kinos_item_ends()
+    column.pass_by(A_FLICKS_SECONDS + 0.5)
 
-    assert (held, column.up) == ((MainMode.GENAU, FLICK), (MainMode.KINO, VIDEO))
+    assert (held, pressed) == (((MainMode.GENAU, FLICK), True), ((MainMode.KINO, VIDEO), False))
+    assert column.shown[-2:] == [FLICK, IMAGE]
 
 
 def test_the_flick_double_clicked_in_a_viewport_during_the_image_plays_and_the_loop_goes_on_from_it(
@@ -270,8 +274,17 @@ def test_a_flick_of_no_column_double_clicked_on_its_tile_ends_the_loop_and_plays
     assert (column.up, column.nav_map[-1]) == ((MainMode.KINO, IMAGE), "")
 
 
-def test_with_no_loop_the_flicks_thumbnail_plays_it_and_genaus_lock_keeps_it_there(column):
+def test_with_no_loop_the_flicks_thumbnail_plays_it_for_its_seconds_as_any_item(column):
     column.press_the_thumbnail_of(FLICK)
+    pressed = column.up
+    column.pass_by(A_FLICKS_SECONDS + 0.5)
+
+    assert (pressed, column.up) == ((MainMode.GENAU, FLICK), (MainMode.KINO, IMAGE))
+
+
+def test_with_no_loop_a_lock_keeps_the_flick_whose_thumbnail_was_pressed(column):
+    column.press_the_thumbnail_of(FLICK)
+    column.press("lock")
     column.pass_by(5 * A_FLICKS_SECONDS)
 
     cells, lit, loop = column.nav_map

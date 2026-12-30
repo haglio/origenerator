@@ -646,8 +646,8 @@ def _a_flick_in_fun_time(qtbot, tmp_path):
 
 
 def _played_in_genau_on_the_main_funestra_alone(view, tmp_path, video) -> bool:
-    return ((tmp_path / "dashboard_cmd.txt").read_text(encoding="utf-8").splitlines()
-            == [f"genau_play|{video}"]
+    _the_map, asked = (tmp_path / "dashboard_cmd.txt").read_text(encoding="utf-8").splitlines()
+    return (asked == f"genau_play|{video}"
             and not any(view.slideshows._region_slideshows.values()))
 
 

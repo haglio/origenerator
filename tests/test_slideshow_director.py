@@ -14,6 +14,8 @@ from funestra.hud_placement import HudCorner
 from funestra.hud_title import LATEST_LABEL, SHUFFLE_LABEL
 from funestra.modes import MainMode
 from funestra.osr2_beat import FlickShowing
+from funestra.playlist import Playlist, read_playlist
+from funestra.satellite_hud import HudModel, parse_hud
 from funestra.status import SHOWN_BY
 from funestra.testing import BeatInProcess
 from funestra.watch_stats import load_watch_stats
@@ -3923,8 +3925,52 @@ def test_a_press_on_a_flicks_thumbnail_on_a_satellites_nav_map_plays_it_on_the_m
     (cell,) = director.neighbors_of("g1", geometry="portrait").column
 
     assert director.region_slideshow(PORTRAIT).elsewhere(cell.slide)
-    assert session.dashboard_cmd_file.read_text(encoding="utf-8").splitlines() == [
+    assert session.dashboard_cmd_file.read_text(encoding="utf-8").splitlines()[1:] == [
         f"genau_play|{cell.slide.path}"]
+
+
+def _the_foxs_column_in_fun_time(slideshows, tmp_path):
+    session = FakeSession()
+    session.dashboard_cmd_file = tmp_path / "dashboard_cmd.txt"
+    rows = [_fox("g1", seed=1), _animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path),
+            _flick_from_the_fox(tmp_path)]
+    director, _host, _made = slideshows(_library(rows), db=_db_of(rows), fun_time=session)
+    return director, session.dashboard_cmd_file
+
+
+def _map_and_column_told(dashboard) -> tuple[str, HudModel, Playlist, str]:
+    told_the_map, told_to_play = dashboard.read_text(encoding="utf-8").splitlines()
+    verb, hud, column = told_the_map.split("|")
+    return verb, parse_hud(Path(hud).read_text(encoding="utf-8")), read_playlist(Path(column)), told_to_play
+
+
+def test_a_flick_asked_of_the_main_funestra_goes_with_its_source_images_column(slideshows, tmp_path):
+    director, dashboard = _the_foxs_column_in_fun_time(slideshows, tmp_path)
+
+    director.open_on_tile("s1")
+
+    verb, shown, column, told_to_play = _map_and_column_told(dashboard)
+    assert (verb, told_to_play.split("|")[0]) == ("main_nav_map", "genau_play")
+    assert [Path(cell.path).name for cell in (shown.corner, *shown.actions)] == ["g1.png", "v1.mp4", "s1.mp4"]
+    assert ([(item.path.name, item.in_genau) for item in column], column.loop) == (
+        [("g1.png", False), ("v1.mp4", False), ("s1.mp4", True)], "action")
+
+
+@pytest.mark.parametrize(("item", "verb"), [("v1.mp4", "kino_play"), ("s1.mp4", "genau_play"),
+                                            ("g1.png", "kino_play")])
+def test_an_item_pressed_on_the_main_funestras_nav_map_plays_there_with_the_same_column(
+        slideshows, tmp_path, item, verb):
+    director, dashboard = _the_foxs_column_in_fun_time(slideshows, tmp_path)
+    director.open_on_tile("s1")
+    _verb, opened_with, _column, _played = _map_and_column_told(dashboard)
+    dashboard.unlink()
+    path = next(cell.path for cell in (opened_with.corner, *opened_with.actions)
+                if Path(cell.path).name == item)
+
+    director.play_on_the_main_funestra(path)
+
+    _verb, shown, _column, told_to_play = _map_and_column_told(dashboard)
+    assert (told_to_play, shown) == (f"{verb}|{path}", opened_with)
 
 
 def test_a_double_click_on_anything_else_goes_back_to_kino_and_plays_it(slideshows):

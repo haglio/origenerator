@@ -27,7 +27,7 @@ from funestra.modes import MainMode
 from funestra.osr2_turns import ScriptedStatus, scripted_fields
 from funestra.pointer import OMNIPAUSE_TOGGLE
 from funestra.program.asks import FOCUSED, KEY
-from funestra.said_to_either_app import KINO, SAVE_FLICK
+from funestra.said_to_either_app import KINO, LOCK_FLICK, SAVE_FLICK, UNLOCK_FLICK
 from funestra.satellite_hud import HudModel, wearing_the_map_of
 from funestra.session_quit import SESSION_QUIT
 from funestra.status import ON_SCREEN, SHOWN_BY, parse_status
@@ -71,6 +71,8 @@ def _log_the_key(name: str, answered: bool) -> None:
 _CORNERS = {f"hud_{corner}": corner for corner in HudCorner}
 _MODES_PICKED = {**{command: mode for command, _label, mode in MODE_BUTTONS}, KINO: MainMode.KINO}
 _GENAUS_STEPS = {"prev": PREV_FLICK, "next": NEXT_FLICK, "trash": TRASH_FLICK, "lock": "lock"}
+_SAID_OF_THE_SLIDESHOWS_FLICK = {TRASH_FLICK: "trash", "lock": "lock",
+                                 LOCK_FLICK: "lock_on", UNLOCK_FLICK: "lock_off"}
 _ANSWERED_AS_SAID = frozenset({"prev_fix", "next_fix", "cycle_version", "cycle_version_back"})
 
 
@@ -325,7 +327,7 @@ class OnItsOwnFunestra(QObject):
             self.queue_foot.press(action, path)
         elif action in _MODES_PICKED:
             self._pick(_MODES_PICKED[action])
-        elif self._answered_by_what_shows(action):
+        elif self._answered_by_what_shows(action, said_at):
             pass
         elif verb == OMNIPAUSE_TOGGLE:
             self._toggle_pause()
@@ -346,18 +348,18 @@ class OnItsOwnFunestra(QObject):
             return answer_pressed_over(self._slideshow, action, "", said_at)
         return True
 
-    def _answered_by_what_shows(self, action: str) -> bool:
+    def _answered_by_what_shows(self, action: str, said_at: float | None) -> bool:
         if self._mode is MainMode.GENAU:
-            return self._genau_takes(action)
+            return self._genau_takes(action, said_at)
         if action == SAVE_FLICK:
             self._save_a_stroke()
             return True
         return False
 
-    def _genau_takes(self, action: str) -> bool:
-        if action == TRASH_FLICK and self._shows_the_slideshows_item:
-            self._slideshow.slideshow_cull()
-            return True
+    def _genau_takes(self, action: str, said_at: float | None) -> bool:
+        if action in _SAID_OF_THE_SLIDESHOWS_FLICK and self._shows_the_slideshows_item:
+            return answer_pressed_over(
+                self._slideshow, _SAID_OF_THE_SLIDESHOWS_FLICK[action], "", said_at)
         return self._genau.press(action)
 
     def _place_the_hud(self, action: str, word: str) -> None:
@@ -511,7 +513,7 @@ class OnItsOwnFunestra(QObject):
             return self._moves(action)
         if self._mode is MainMode.GENAU:
             if action in _GENAUS_STEPS:
-                return self._genau_takes(_GENAUS_STEPS[action])
+                return self._genau_takes(_GENAUS_STEPS[action], said_at)
         elif self._kinos(action, said_at):
             return True
         return self._motions(action)

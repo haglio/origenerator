@@ -7,6 +7,7 @@ import pytest
 from funestra.genau_buttons import NEXT_FLICK, TRASH_FLICK
 from funestra.modes import MainMode
 from funestra.playlist import read_playlist
+from funestra.said_to_either_app import LOCK_FLICK, UNLOCK_FLICK
 from funestra.satellite_hud import HudModel, parse_hud
 from PIL import Image
 
@@ -247,20 +248,38 @@ def test_the_videos_thumbnail_pressed_during_the_flick_plays_the_video_and_the_l
     assert column.up == (MainMode.GENAU, FLICK)
 
 
-def test_a_lock_on_the_flick_keeps_it_until_the_videos_thumbnail_is_pressed_and_no_longer(column):
+@pytest.mark.parametrize("before_it", range(3), ids=[IMAGE, VIDEO, FLICK])
+@pytest.mark.parametrize("let_go", ["lock", "thumbnail"])
+def test_a_lock_on_any_item_of_the_column_holds_it_and_ends_the_loop_for_good(
+        column, before_it, let_go):
     column.loop()
-    column.reach_the_flick()
+    for _ in range(before_it):
+        column.kinos_item_ends()
+    item = [(MainMode.KINO, IMAGE), (MainMode.KINO, VIDEO), (MainMode.GENAU, FLICK)][before_it]
 
     column.press("lock")
     column.pass_by(5 * A_FLICKS_SECONDS)
-    held = column.up, column.hud.locked
-    column.press_the_thumbnail_of(VIDEO)
-    pressed = column.up, column.hud.locked
-    column.kinos_item_ends()
-    column.pass_by(A_FLICKS_SECONDS + 0.5)
+    held, (cells, lit, looping), locked = column.up, column.nav_map, column.hud.locked
+    if let_go == "lock":
+        column.press("lock")
+    else:
+        column.press_the_thumbnail_of(VIDEO)
 
-    assert (held, pressed) == (((MainMode.GENAU, FLICK), True), ((MainMode.KINO, VIDEO), False))
-    assert column.shown[-2:] == [FLICK, IMAGE]
+    assert (held, set(cells), lit, looping, locked) == (
+        item, {IMAGE, VIDEO, FLICK}, item[1], "", True)
+    assert column.up == (item if let_go == "lock" else (MainMode.KINO, VIDEO))
+    assert (column.hud.locked, column.hud.active_loop) == (False, "")
+
+
+def test_a_lock_said_on_the_columns_flick_keeps_it_as_a_favorite_as_a_satellites_lock_does(column):
+    column.loop()
+    column.reach_the_flick()
+
+    column.press_as_named(LOCK_FLICK)
+    locked = column.hud.locked, column.hud.is_favorite
+    column.press_as_named(UNLOCK_FLICK)
+
+    assert (locked, column.hud.locked) == ((True, True), False)
 
 
 def test_the_flick_double_clicked_in_a_viewport_during_the_image_plays_and_the_loop_goes_on_from_it(

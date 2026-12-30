@@ -199,7 +199,7 @@ def _place_among(kept, state: SlideshowState) -> SlideshowState:
     after = state.order.index(state.current) + 1 if state.current in state.order else 0
     following = next((prompt_id for prompt_id in (*state.order[after:], *state.order[:after])
                       if prompt_id in kept), None)
-    return SlideshowState(order=order, current=following, location=state.location)
+    return replace(state, order=order, current=following, locked=False, version_index=0)
 
 
 def _item_opened_on(items, start: int | None, resume: SlideshowState | None) -> str | None:

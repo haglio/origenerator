@@ -9,8 +9,11 @@ from funestra.modes import MainMode
 from funestra.satellite_hud import HudModel, parse_hud
 from PIL import Image
 
+from origenerator import gallery
+from origenerator.fun_time_mode import FunestraChannel, FunTimeSession, Rect
 from origenerator.gui import funestra_program
 from origenerator.gui.gallery_view import GalleryView
+from origenerator.item_geometry import geometry_key
 from tests import gestures
 from tests.gallery_view_support import _on_screen, _row, _viewport_of
 from tests.own_funestra_support import VIEWPORT, FakeProgram
@@ -101,6 +104,25 @@ class Column:
         self.view.show_generation(item)
         viewport = _viewport_of(self.view)
         gestures.double_click(viewport, viewport.rect().center())
+        self.pass_by()
+
+    def list_the_images_folder(self) -> None:
+        folder = gallery.settings_folder_key(_a_columns_rows()[0], {})
+        self.view._tree.setCurrentItem(self.view.toc.item_for(geometry_key(folder, "portrait")))
+
+    def handed_to_fun_time(self, tmp_path: Path):
+        self.view.slideshows.become_hosted(FunTimeSession(
+            main_rect=Rect(0, 0, 800, 600), command_file=None, paused_file=None, status_file=None,
+            dashboard_cmd_file=None, portrait_funestra=FunestraChannel(
+                playlist=tmp_path / "portrait.tsv", command_file=tmp_path / "portrait_cmd.txt",
+                status_file=tmp_path / "portrait_status.txt", hud_file=tmp_path / "portrait_hud.json",
+                message_file=tmp_path / "portrait_said.txt")))
+        self.view.slideshows.fill_the_region("portrait")
+        return self.view.slideshows.region_slideshow("portrait")
+
+    def handed_back(self) -> None:
+        self.view.slideshows.become_standalone(None)
+        self.view.slideshows.start()
         self.pass_by()
 
     def reach_the_flick(self) -> None:
@@ -332,6 +354,28 @@ def test_the_flick_sent_to_trash_leaves_the_column_and_the_loop_goes_on(column):
 
     assert FLICK not in column.shown[-3:]
     assert column.nav_map[-1] == "action"
+
+
+def test_the_loop_handed_to_fun_time_during_the_flick_goes_on_there_with_the_satellites_items(
+        column, tmp_path):
+    column.loop()
+    column.reach_the_flick()
+
+    left = column.handed_to_fun_time(tmp_path).state()
+
+    assert (left.loop, set(left.loop_pool), left.current) == ("action", {IMAGE, VIDEO}, IMAGE)
+
+
+def test_the_loop_handed_back_by_fun_time_has_its_flick_again(column, tmp_path):
+    column.list_the_images_folder()
+    column.loop()
+    column.handed_to_fun_time(tmp_path)
+
+    column.handed_back()
+    column.shown.clear()
+    column.reach_the_flick()
+
+    assert column.nav_map == ([IMAGE, VIDEO, FLICK], FLICK, "action")
 
 
 def test_a_column_left_looping_on_its_flick_is_no_genau_left_showing(column):

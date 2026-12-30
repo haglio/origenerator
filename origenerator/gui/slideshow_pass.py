@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from types import MappingProxyType
 
@@ -21,6 +21,14 @@ def playlist_item(path, media_type: str, points_of_interest: tuple = (), *,
     if str(path) in scripts:
         return PlaylistItem(path, scripts[str(path)])
     return PlaylistItem(path, funscript_of(path))
+
+
+def playlist_entry(slide, *, versions: Mapping,
+                   plays_in_genau: Callable[[str], bool]) -> tuple[str, str, tuple, bool]:
+    path = str(slide.path)
+    shown = versions.get(path)
+    return (path, slide.media_type, shown[0].points_of_interest if shown else (),
+            plays_in_genau(slide.prompt_id))
 
 
 def playlist_items(entries, *, loop: str, scripts: Mapping = MappingProxyType({})) -> Playlist:

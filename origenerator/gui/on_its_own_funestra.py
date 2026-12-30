@@ -297,7 +297,7 @@ class OnItsOwnFunestra(QObject):
     def _genaus_hud(self, foot) -> HudModel:
         return wearing_the_map_of(
             slideshow_hud_model(self._hud_geometry, self._slideshow, self._placement),
-            self._genau.hud_model(self._hud_geometry, foot), self._on_screen)
+            self._genau.hud_model(self._hud_geometry, self._placement, foot=foot), self._on_screen)
 
     def asked(self, line: str, at: float) -> None:
         if not self._up:

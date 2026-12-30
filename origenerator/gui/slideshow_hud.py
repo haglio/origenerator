@@ -33,6 +33,10 @@ class HudPlacement:
     hosted: bool = True
     drives_the_osr2: bool = False
 
+    @property
+    def osr2(self) -> str:
+        return Osr2State.ROBOT_HAND if self.drives_the_osr2 else ""
+
 
 USUAL_PLACEMENT = HudPlacement()
 
@@ -63,7 +67,7 @@ def slideshow_hud_model(geometry: str, slideshow, placement: HudPlacement = USUA
         **slideshow.transport.row_facts())
     return showing_the_loop(HudModel(
         funestra=geometry,
-        osr2=Osr2State.ROBOT_HAND if placement.drives_the_osr2 else "",
+        osr2=placement.osr2,
         locked=facts.locked,
         kind=HudKind.SLIDESHOW,
         facts=facts,

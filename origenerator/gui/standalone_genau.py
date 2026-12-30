@@ -31,6 +31,7 @@ from origenerator.genau_flicks import (
 )
 from origenerator.gui.genau_on_screen import GenauOnScreen
 from origenerator.gui.motion_hud import SPEED_PRESSES
+from origenerator.gui.slideshow_hud import HudPlacement
 from origenerator.inclusion_presses import GEOMETRY_PRESSES
 
 GENAU_RESET = "genau_reset"
@@ -152,13 +153,13 @@ class StandaloneGenau:
         listed = self._flicks.get(Path(flick))
         return self._sources.generation_of_file(flick) if listed is None else listed.prompt_id
 
-    def hud_model(self, geometry: str, foot) -> HudModel:
+    def hud_model(self, geometry: str, placement: HudPlacement, *, foot) -> HudModel:
         one, many = self._sources.flick_words()
         prompt_id = self.prompt_id_on_screen()
         heard, filters = self.heard, self.filters
         portrait, landscape = filters.geometries
         facts = HudFacts(
-            funestra=geometry, main_mode=MainMode.GENAU, hosted=False, locked=heard.locked,
+            funestra=geometry, main_mode=MainMode.GENAU, hosted=placement.hosted, locked=heard.locked,
             flipped=heard.flipped,
             favorite=prompt_id is not None and self._sources.is_favorite(prompt_id),
             favorites=filters.favorites, enhanced=filters.enhanced, latest=self.latest,
@@ -166,7 +167,8 @@ class StandaloneGenau:
             nothing_to_reset=filters == NO_FILTER and heard.locked and not self.latest,
             flick_one=one, flick_many=many)
         return HudModel(
-            funestra=geometry, locked=facts.locked, kind=HudKind.SLIDESHOW, facts=facts,
+            funestra=geometry, osr2=placement.osr2, locked=facts.locked,
+            kind=HudKind.SLIDESHOW, facts=facts,
             title=main_title(facts, ModeHud()), is_favorite=facts.favorite,
             item_name="" if prompt_id is None else self._sources.name_of(prompt_id), foot=foot)
 

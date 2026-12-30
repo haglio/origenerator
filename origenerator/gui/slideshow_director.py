@@ -34,6 +34,7 @@ from origenerator.fun_time_bridge import (
     ask_for_omnipause,
     ask_the_main_funestra_to_play,
     tell_of_a_lock,
+    tell_the_main_funestras_map,
 )
 from origenerator.fun_time_mode import majority_geometry, region_for_items
 from origenerator.funscript import funscript_of
@@ -58,7 +59,7 @@ from origenerator.gallery.geometries import (
     the_geometry_of,
     the_one_geometry_on,
 )
-from origenerator.gallery.non_ai import video_kino_plays
+from origenerator.gallery.non_ai import started_from_no_image, video_kino_plays
 from origenerator.genau_flicks import AS_GENAU_STARTS, GenauLeft
 from origenerator.genau_flicks import restored as genau_restored
 from origenerator.genau_flicks import saved as genau_saved
@@ -76,6 +77,7 @@ from origenerator.gui.funestra_slideshow import (
 )
 from origenerator.gui.genau_on_screen import GenauOnScreen
 from origenerator.gui.hud_nav_map import NavMapNeighbors, NavMapRow
+from origenerator.gui.main_funestras_map import main_funestras_column, main_funestras_map
 from origenerator.gui.on_its_own_funestra import HudWear, OnItsOwnFunestra, OwnWiring
 from origenerator.gui.region_openings import RegionOpening, RegionOpenings
 from origenerator.gui.regions_left import RegionLeft, restored_regions, saved_regions
@@ -107,6 +109,7 @@ from origenerator.item_geometry import (
 from origenerator.media import MediaType
 from origenerator.nav_map import (
     SlideGroups,
+    Surroundings,
     actions_lines,
     beyond_the_row,
 )
@@ -238,6 +241,10 @@ def _every(interval_ms: int, then, *, lasting_as_long_as) -> QTimer:
     timer.setInterval(interval_ms)
     timer.timeout.connect(then)
     return timer
+
+
+def _looped_with(around: Surroundings) -> tuple[dict, ...]:
+    return (*(row for row, _label in around.configs), *around.group)
 
 
 class SlideshowDirector:
@@ -544,10 +551,34 @@ class SlideshowDirector:
     def _plays_on_the_main_funestra(self, row: dict | None) -> bool:
         kinos = video_kino_plays(row) if row is not None else None
         return kinos is not None and (
-            ask_the_main_funestra_to_play(
-                self._session_channel, kinos,
-                in_genau=self._plays_in_genau(row))
+            self._ask_the_main_funestra_to_play(row, kinos)
             or self._fun_time is not None)
+
+    def play_on_the_main_funestra(self, path: str) -> None:
+        row = self._row_for(self._db.generation_of_file(path))
+        if row is not None:
+            self._ask_the_main_funestra_to_play(row, path)
+
+    @looking_once
+    def _ask_the_main_funestra_to_play(self, row: dict, path) -> bool:
+        if self._session_channel is None:
+            return False
+        if not started_from_no_image(row):
+            self._show_the_main_funestra_the_map_around(row)
+        return ask_the_main_funestra_to_play(
+            self._session_channel, path, in_genau=self._plays_in_genau(row))
+
+    def _show_the_main_funestra_the_map_around(self, row: dict) -> None:
+        geometry = row_geometry(row)
+        first = self._library().nav_index(geometry).animations.image_of(row) or row
+        rows = [first, *_looped_with(self._around(first, geometry))]
+        column = self._cells_of(rows)
+        tell_the_main_funestras_map(
+            self._session_channel,
+            main_funestras_map(column, neighbors_of=partial(self.neighbors_of, geometry=geometry),
+                               name_of=lambda prompt_id: self._names.of(prompt_id) or ""),
+            main_funestras_column(column, versions=self.versions_of(rows),
+                                  plays_in_genau=self._an_item_genau_plays))
 
     def _already_beside(self, row: dict | None):
         up = self._window_up() if self._fun_time is None else None
@@ -560,8 +591,8 @@ class SlideshowDirector:
         return self._plays_in_genau(self._row_for(prompt_id))
 
     def _a_flick_to_the_main_funestra(self, slide) -> bool:
-        return (self._an_item_genau_plays(slide.prompt_id)
-                and ask_the_main_funestra_to_play(self._session_channel, slide.path, in_genau=True))
+        row = self._row_for(slide.prompt_id)
+        return self._plays_in_genau(row) and self._ask_the_main_funestra_to_play(row, slide.path)
 
     @staticmethod
     def _plays_in_genau(row: dict | None) -> bool:
@@ -569,7 +600,7 @@ class SlideshowDirector:
 
     def _show_genau_on(self, row: dict, path):
         if self._fun_time is not None:
-            ask_the_main_funestra_to_play(self._session_channel, path, in_genau=True)
+            self._ask_the_main_funestra_to_play(row, path)
             return None
         return self._show_genau(row_geometry(row), Path(path))
 
@@ -941,13 +972,16 @@ class SlideshowDirector:
     def _cells_of(self, rows) -> tuple[Slide, ...]:
         return tuple(Slide.of(item) for item in self.items_of(list(rows)))
 
+    def _around(self, row: dict, geometry: str) -> Surroundings:
+        return self._library().nav_index(geometry).surroundings(
+            row, self._groups.loops_filed_for(row, geometry=geometry, items_of=self.items_of))
+
     @looking_once
     def neighbors_of(self, prompt_id: str, *, geometry: str) -> NavMapNeighbors:
         row = self._row_for(prompt_id) if prompt_id else None
         if row is None:
             return NavMapNeighbors()
-        around = self._library().nav_index(geometry).surroundings(
-            row, self._groups.loops_filed_for(row, geometry=geometry, items_of=self.items_of))
+        around = self._around(row, geometry)
         named = [(generation, label, True) for generation, label in around.configs]
         named += [(generation, label, False) for generation, label in around.actions]
         return NavMapNeighbors(
@@ -956,8 +990,7 @@ class SlideshowDirector:
                          for generation, label, configuration in named
                          for slide in self._cells_of([generation])),
             label=around.label,
-            group=self._loops_over((*(generation for generation, _label in around.configs),
-                                    *around.group)),
+            group=self._loops_over(_looped_with(around)),
         )
 
     def beyond_the_row_of(self, prompt_id: str, *, geometry: str) -> tuple[Slide, ...]:

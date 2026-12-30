@@ -554,19 +554,19 @@ class SlideshowDirector:
             self._ask_the_main_funestra_to_play(row, kinos)
             or self._fun_time is not None)
 
-    def play_on_the_main_funestra(self, path: str) -> None:
+    def play_on_the_main_funestra(self, path: str, *, held: bool) -> None:
         row = self._row_for(self._db.generation_of_file(path))
         if row is not None:
-            self._ask_the_main_funestra_to_play(row, path)
+            self._ask_the_main_funestra_to_play(row, path, held=held)
 
     @looking_once
-    def _ask_the_main_funestra_to_play(self, row: dict, path) -> bool:
+    def _ask_the_main_funestra_to_play(self, row: dict, path, *, held: bool = False) -> bool:
         if self._session_channel is None:
             return False
         if not started_from_no_image(row):
             self._show_the_main_funestra_the_map_around(row)
         return ask_the_main_funestra_to_play(
-            self._session_channel, path, in_genau=self._plays_in_genau(row))
+            self._session_channel, path, in_genau=self._plays_in_genau(row), held=held)
 
     def _show_the_main_funestra_the_map_around(self, row: dict) -> None:
         geometry = row_geometry(row)

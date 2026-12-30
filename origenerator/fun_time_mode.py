@@ -65,6 +65,7 @@ OPEN_SLIDESHOW = "open_slideshow"
 SIDE_VERBS = (OPEN_SLIDESHOW,)
 GO_TO = "GO_TO"
 MAIN_NAV_PLAY = "MAIN_NAV_PLAY"
+MAIN_NAV_HOLD = "MAIN_NAV_HOLD"
 TRASH_FILE = "TRASH_FILE"
 SAY = "say"
 SAID_AT = " @"
@@ -138,6 +139,7 @@ def command_lines() -> tuple[str, ...]:
         f"{HAND_OVER}|{{frames}}|{{input}}",
         f"{GO_TO}|{{file}}",
         f"{MAIN_NAV_PLAY}|{{file}}",
+        f"{MAIN_NAV_HOLD}|{{file}}",
         f"{SAY.upper()}:{{words}}",
         f"{TRASH_FILE}|{{file}}",
         f"{TRASH_FILE}|{{file}}|{{waits_at}}",

@@ -26,6 +26,7 @@ from origenerator.fun_time_mode import (
     HAND_OVER,
     HEARD,
     LOCK_HELD,
+    MAIN_NAV_HOLD,
     MAIN_NAV_PLAY,
     OPEN_SLIDESHOW,
     RELEASE,
@@ -63,6 +64,8 @@ def ask_for_origenerator_mode(dashboard_cmd_file) -> None:
 
 PLAY_IN_KINO = "kino_play"
 PLAY_IN_GENAU = "genau_play"
+HOLD_IN_KINO = "kino_hold"
+HOLD_IN_GENAU = "genau_hold"
 
 
 MAIN_NAV_MAP = "main_nav_map"
@@ -77,9 +80,10 @@ def tell_the_main_funestras_map(dashboard_cmd_file, around: HudModel, column: Pl
     append_command(beside, f"{MAIN_NAV_MAP}|{hud}|{listed}")
 
 
-def ask_the_main_funestra_to_play(dashboard_cmd_file, video, *, in_genau: bool) -> bool:
+def ask_the_main_funestra_to_play(dashboard_cmd_file, video, *, in_genau: bool, held: bool) -> bool:
+    kinos, genaus = (HOLD_IN_KINO, HOLD_IN_GENAU) if held else (PLAY_IN_KINO, PLAY_IN_GENAU)
     return dashboard_cmd_file is not None and append_command(
-        dashboard_cmd_file, f"{PLAY_IN_GENAU if in_genau else PLAY_IN_KINO}|{video}")
+        dashboard_cmd_file, f"{genaus if in_genau else kinos}|{video}")
 
 
 def tell_of_a_lock(dashboard_cmd_file, geometry: str, file) -> bool:
@@ -233,8 +237,8 @@ class FunTimeBridge(QObject):
         if keyword == GO_TO and marker == "|":
             self._gallery.go_to_file(argument)
             return
-        if keyword == MAIN_NAV_PLAY and marker == "|":
-            self._gallery.slideshows.play_on_the_main_funestra(argument)
+        if keyword in (MAIN_NAV_PLAY, MAIN_NAV_HOLD) and marker == "|":
+            self._gallery.slideshows.play_on_the_main_funestra(argument, held=keyword == MAIN_NAV_HOLD)
             return
         if keyword == SAY.upper() and marker == ":":
             self._gallery.run_spoken_command(argument, said_at)

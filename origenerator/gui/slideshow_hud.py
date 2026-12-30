@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from funestra.hud_kinds import HudFacts, HudKind
 from funestra.hud_title import IN_ORDER_LABELS, LATEST_LABEL
+from funestra.loop_cycle import ACTION, SEED
 from funestra.modes import Osr2State
 from funestra.satellite_hud import HudCell, HudModel, place_rects, showing_the_loop
 
+from origenerator.gui.hud_nav_map import NavMap
 from origenerator.gui.slideshow_set import thumb_of
 from origenerator.inclusion_presses import GEOMETRY_PRESSES, MEDIA_PRESSES
 
@@ -23,9 +26,24 @@ COLLAPSES = {"hud_minimize": True, "hud_restore": False}
 OPENS_IN = "hud_restore_at"
 
 
-def _cell(slide, slideshow, label: str = "") -> HudCell:
+def _cell(slide, name_of: Callable[[str | None], str], label: str = "") -> HudCell:
     return HudCell(path="" if slide.is_live else str(slide.path), thumb=thumb_of(slide),
-                   label=label, name=slideshow.hud_name_of(slide.prompt_id))
+                   label=label, name=name_of(slide.prompt_id))
+
+
+def the_map(shown: NavMap, name_of: Callable[[str | None], str]) -> dict:
+    drawn = place_rects(origin=(0, 0), place=(0, 0), seeds=len(shown.seeds), actions=len(shown.column))
+    seeds = shown.seeds if shown.loop == SEED else shown.seeds[:len(drawn.seeds)]
+    column = shown.column if shown.loop == ACTION else shown.column[:len(drawn.actions)]
+    return {
+        "corner": _cell(shown.corner, name_of),
+        "seeds": tuple(_cell(slide, name_of) for slide in seeds),
+        "actions": tuple(_cell(row.slide, name_of, row.label) for row in column),
+        "current_action": shown.label,
+        "seed_count": len(shown.seeds) + 1,
+        "action_count": len(shown.column) + 1,
+        "playing": shown.playing,
+    }
 
 
 @dataclass(frozen=True)
@@ -53,8 +71,6 @@ def slideshow_hud_model(geometry: str, slideshow, placement: HudPlacement = USUA
         return None
     action_filter = slideshow.hud_action_filter
     portrait, landscape = slideshow.hud_geometries
-    placed = place_rects(origin=(0, 0), place=(0, 0), seeds=len(shown.seeds),
-                         actions=len(shown.column))
     facts = HudFacts(
         funestra=geometry, locked=slideshow.locked, favorite=slideshow.hud_is_favorite,
         favorites=slideshow.hud_favorites_filter, enhanced=slideshow.hud_enhanced_filter,
@@ -75,14 +91,7 @@ def slideshow_hud_model(geometry: str, slideshow, placement: HudPlacement = USUA
         item_name=slideshow.hud_item_name,
         item_note=slideshow.hud_item_note,
         foot=foot,
-        corner=_cell(shown.corner, slideshow),
-        seeds=tuple(_cell(slide, slideshow) for slide in shown.seeds[:len(placed.seeds)]),
-        actions=tuple(_cell(row.slide, slideshow, row.label)
-                      for row in shown.column[:len(placed.actions)]),
-        current_action=shown.label,
         action_filter=action_filter,
-        seed_count=len(shown.seeds) + 1,
-        action_count=len(shown.column) + 1,
-        playing=shown.playing,
-        next_up=None if slideshow.following is None else _cell(slideshow.following, slideshow),
+        next_up=None if slideshow.following is None else _cell(slideshow.following, slideshow.hud_name_of),
+        **the_map(shown, slideshow.hud_name_of),
     ), shown.loop)

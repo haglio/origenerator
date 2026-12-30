@@ -26,7 +26,7 @@ def _made_from_the_image(prompt_id: str, workflow: str, action: str) -> dict:
                 f"{prompt_id}.mp4", video_actions=json.dumps([action]))
 
 
-def _a_columns_rows() -> list[dict]:
+def _a_columns_rows(*more: dict) -> list[dict]:
     portrait = kept_file("thumbnail.png")
     portrait.parent.mkdir(parents=True, exist_ok=True)
     Image.new("RGB", (90, 160)).save(portrait)
@@ -36,7 +36,7 @@ def _a_columns_rows() -> list[dict]:
         _made_from_the_image(VIDEO, "wan22_i2v", "alpha"),
         _made_from_the_image(FLICK, "wan22_flf2v_loop", "beta"),
         _row(ANOTHER_FLICK, "wan22_flf2v_loop", {"positive_prompt": "a blue car", "seed": 9},
-             f"{ANOTHER_FLICK}.mp4"))]
+             f"{ANOTHER_FLICK}.mp4"), *more)]
 
 
 class Column:
@@ -120,8 +120,7 @@ class _Clock:
         return self.now
 
 
-@pytest.fixture
-def column(qtbot, monkeypatch) -> Column:
+def _column_of(rows: list[dict], qtbot, monkeypatch) -> Column:
     keep_rows_on_disk(monkeypatch)
     clock, programs = _Clock(), []
 
@@ -131,13 +130,18 @@ def column(qtbot, monkeypatch) -> Column:
         return programs[-1]
 
     monkeypatch.setattr(funestra_program, "_started", started)
-    view = GalleryView(database_of(_a_columns_rows()))
+    view = GalleryView(database_of(rows))
     _on_screen(qtbot, view, 1200, 800)
     view.slideshows.open([(kept_file(f"sdxl_t2i_{IMAGE}.png"), "image", IMAGE, None)],
                          geometry="portrait")
     column = Column(view, programs, clock)
     column.pass_by()
     return column
+
+
+@pytest.fixture
+def column(qtbot, monkeypatch) -> Column:
+    return _column_of(_a_columns_rows(), qtbot, monkeypatch)
 
 
 def test_a_looped_column_goes_round_its_image_its_video_and_its_flick(column):
@@ -174,6 +178,27 @@ def test_the_nav_map_shows_the_same_column_all_the_way_round_with_the_item_on_sc
     said.append(column.nav_map)
 
     assert said == [([IMAGE, VIDEO, FLICK], lit, "action") for lit in (IMAGE, VIDEO, FLICK, IMAGE)]
+
+
+def test_a_column_longer_than_the_map_draws_at_once_is_still_the_same_column_all_the_way_round(
+        qtbot, monkeypatch):
+    more = [_made_from_the_image(f"v{at}", "wan22_i2v", f"alpha {at}") for at in range(2, 6)]
+    column = _column_of(_a_columns_rows(*more), qtbot, monkeypatch)
+    column.loop()
+    whole, _lit, _loop = column.nav_map
+
+    lit = []
+    for _ in whole:
+        assert column.nav_map[0] == whole
+        lit.append(column.nav_map[1])
+        assert lit[-1] == column.up[1]
+        if column.up[0] == MainMode.GENAU:
+            column.pass_by(A_FLICKS_SECONDS + 0.5)
+        else:
+            column.kinos_item_ends()
+
+    assert lit == whole
+    assert set(whole) == {IMAGE, VIDEO, FLICK, "v2", "v3", "v4", "v5"}
 
 
 def test_the_buttons_are_genaus_while_the_flick_plays_and_kinos_again_after_it(column):

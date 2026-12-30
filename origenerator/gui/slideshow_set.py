@@ -306,7 +306,10 @@ class SlideshowSet:
         current = self.playlist.current()
         if current is None:
             return []
-        return [current, *self._looped_with(current, axis)]
+        return self._pool_around(current, axis)
+
+    def _pool_around(self, slide: Slide, axis: str) -> list[Slide]:
+        return [slide, *self._looped_with(slide, axis)]
 
     def _looped_with(self, slide: Slide, axis: str) -> tuple[Slide, ...]:
         around = self.neighbors(slide.prompt_id)
@@ -388,6 +391,8 @@ class SlideshowSet:
         if not state.loop or self._slides_of is None:
             return ()
         pool = tuple(self._slides_of(state.loop_pool))
+        if pool and state.loop == ACTION:
+            pool = tuple(self._pool_around(pool[0], ACTION))
         return pool if any(slide.prompt_id == state.current for slide in pool) else ()
 
     def configuration_row(self, query: str) -> Slide | None:

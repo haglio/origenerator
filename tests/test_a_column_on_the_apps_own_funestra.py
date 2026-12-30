@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from funestra.genau_buttons import NEXT_FLICK, TRASH_FLICK
 from funestra.modes import MainMode
+from funestra.playlist import read_playlist
 from funestra.satellite_hud import HudModel, parse_hud
 from PIL import Image
 
@@ -113,7 +114,7 @@ class Column:
     def handed_to_fun_time(self, tmp_path: Path):
         self.view.slideshows.become_hosted(FunTimeSession(
             main_rect=Rect(0, 0, 800, 600), command_file=None, paused_file=None, status_file=None,
-            dashboard_cmd_file=None, portrait_funestra=FunestraChannel(
+            dashboard_cmd_file=tmp_path / "dashboard_cmd.txt", portrait_funestra=FunestraChannel(
                 playlist=tmp_path / "portrait.tsv", command_file=tmp_path / "portrait_cmd.txt",
                 status_file=tmp_path / "portrait_status.txt", hud_file=tmp_path / "portrait_hud.json",
                 message_file=tmp_path / "portrait_said.txt")))
@@ -364,6 +365,22 @@ def test_the_loop_handed_to_fun_time_during_the_flick_goes_on_there_with_the_sat
     left = column.handed_to_fun_time(tmp_path).state()
 
     assert (left.loop, set(left.loop_pool), left.current) == ("action", {IMAGE, VIDEO}, IMAGE)
+
+
+def test_a_video_trashed_leaves_the_main_funestras_column_too(column, tmp_path):
+    column.handed_to_fun_time(tmp_path)
+    column.view.slideshows.open_on_tile(FLICK)
+    told = tmp_path / "dashboard_cmd.txt"
+    told.unlink()
+
+    column.view.trash_generation(VIDEO)
+    column.view.refresh()
+    column.view.refresh()
+
+    (told_the_map,) = [line for line in told.read_text(encoding="utf-8").splitlines()
+                       if line.startswith("main_nav_map")]
+    _verb, _hud, listed = told_the_map.split("|")
+    assert [_item_of(item.path) for item in read_playlist(Path(listed))] == [IMAGE, FLICK]
 
 
 def test_the_loop_handed_back_by_fun_time_has_its_flick_again(column, tmp_path):

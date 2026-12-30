@@ -107,10 +107,6 @@ class Column:
         gestures.double_click(viewport, viewport.rect().center())
         self.pass_by()
 
-    def list_the_images_folder(self) -> None:
-        folder = gallery.settings_folder_key(_a_columns_rows()[0], {})
-        self.view._tree.setCurrentItem(self.view.toc.item_for(geometry_key(folder, "portrait")))
-
     def handed_to_fun_time(self, tmp_path: Path):
         self.view.slideshows.become_hosted(FunTimeSession(
             main_rect=Rect(0, 0, 800, 600), command_file=None, paused_file=None, status_file=None,
@@ -123,6 +119,11 @@ class Column:
 
     def handed_back(self) -> None:
         self.view.slideshows.become_standalone(None)
+        self.start_the_slideshow_of_the_images_folder()
+
+    def start_the_slideshow_of_the_images_folder(self) -> None:
+        folder = gallery.settings_folder_key(_a_columns_rows()[0], {})
+        self.view._tree.setCurrentItem(self.view.toc.item_for(geometry_key(folder, "portrait")))
         self.view.slideshows.start()
         self.pass_by()
 
@@ -345,6 +346,64 @@ def test_the_next_button_during_the_flick_goes_on_round_the_column(column):
     assert column.up == (MainMode.KINO, IMAGE)
 
 
+def test_loop_pressed_off_during_the_flick_lets_it_play_its_seconds_before_the_slideshow_goes_on(
+        qtbot, monkeypatch):
+    column = _column_of(_a_columns_rows(_row(
+        "g2", "sdxl_t2i", {"positive_prompt": "a green boat", "seed": 7, "width": 720, "height": 1280},
+        "sdxl_t2i_g2.png")), qtbot, monkeypatch)
+    column.loop()
+    column.reach_the_flick()
+
+    column.press("no_loop")
+    column.pass_by(A_FLICKS_SECONDS - 2)
+    still_up = column.up
+    column.pass_by(3)
+
+    assert (still_up, column.up, column.hud.active_loop) == (
+        (MainMode.GENAU, FLICK), (MainMode.KINO, "g2"), "")
+
+
+def test_a_pause_during_the_flick_holds_it_and_the_loop_goes_on_after(column):
+    column.loop()
+    column.reach_the_flick()
+
+    column.view.slideshows.set_the_room_paused(True)
+    column.pass_by(3 * A_FLICKS_SECONDS)
+    paused = column.up
+    column.view.slideshows.set_the_room_paused(False)
+    column.pass_by(A_FLICKS_SECONDS + 0.5)
+
+    assert (paused, column.up) == ((MainMode.GENAU, FLICK), (MainMode.KINO, IMAGE))
+
+
+def test_the_slideshow_closed_with_the_loop_on_comes_back_looping_the_whole_column(column):
+    column.slideshow.close()
+    column.start_the_slideshow_of_the_images_folder()
+    column.loop()
+
+    column.slideshow.close()
+    column.start_the_slideshow_of_the_images_folder()
+    came_back = column.nav_map
+    column.reach_the_flick()
+
+    assert came_back == ([IMAGE, VIDEO, FLICK], IMAGE, "action")
+
+
+def test_the_slideshow_closed_on_the_flick_comes_back_on_it_and_goes_on_round_the_column(column):
+    column.loop()
+    column.reach_the_flick()
+    held = column.view.slideshows.held_slideshow()
+
+    column.slideshow.close()
+    column.view.slideshows.put_back(held)
+    column.pass_by()
+    came_back = column.nav_map
+    column.pass_by(A_FLICKS_SECONDS + 0.5)
+
+    assert came_back == ([IMAGE, VIDEO, FLICK], FLICK, "action")
+    assert column.up == (MainMode.KINO, IMAGE)
+
+
 def test_the_flick_sent_to_trash_leaves_the_column_and_the_loop_goes_on(column):
     column.loop()
     column.reach_the_flick()
@@ -384,7 +443,6 @@ def test_a_video_trashed_leaves_the_main_funestras_column_too(column, tmp_path):
 
 
 def test_the_loop_handed_back_by_fun_time_has_its_flick_again(column, tmp_path):
-    column.list_the_images_folder()
     column.loop()
     column.handed_to_fun_time(tmp_path)
 

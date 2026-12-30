@@ -100,6 +100,9 @@ class SlideshowSet:
     def replace_items(self, items, *, keep_slide: bool, loop: str = OFF,
                       new_set: bool = False, loop_switched_off: bool = False) -> bool:
         current = self.playlist.current()
+        if loop_switched_off and current is not None and not any(
+                same_slide(item, current) for item in items):
+            items = [current, *items]
         keep_id = current.prompt_id if keep_slide and current is not None else None
         start = next((index for index, item in enumerate(items)
                       if keep_id is not None and item.prompt_id == keep_id), None)
@@ -336,11 +339,7 @@ class SlideshowSet:
         nowhere_to_browse = self._is_one_row(self._browse())
         if nowhere_to_browse and fall_back is not None and fall_back():
             return True
-        browse = self._browse()
-        current = self.playlist.current()
-        if current is not None and not any(same_slide(item, current) for item in browse):
-            browse = [current, *browse]
-        self.replace_items(browse, keep_slide=True, loop_switched_off=True)
+        self.replace_items(self._browse(), keep_slide=True, loop_switched_off=True)
         return True
 
     def come_to(self, item_index: int) -> None:

@@ -57,7 +57,12 @@ from origenerator.gui.off_thread import run_off_thread
 from origenerator.gui.on_a_sessions_funestra import OnASessionsFunestra
 from origenerator.gui.slideshow_clip_seconds import STEP_S as CLIP_SECONDS_STEP_S
 from origenerator.gui.slideshow_clip_seconds import SlideshowClipSeconds
-from origenerator.gui.slideshow_pass import playlist_item, playlist_items, rotated_onto
+from origenerator.gui.slideshow_pass import (
+    playlist_entry,
+    playlist_item,
+    playlist_items,
+    rotated_onto,
+)
 from origenerator.gui.slideshow_playing import NO_HOSTING, Hosting, Playing, Seat
 from origenerator.gui.slideshow_set import (
     SetDeal,
@@ -237,10 +242,10 @@ class FunestraSlideshow(QObject):
         return str(slide.path)
 
     def _entry(self, slide) -> tuple[str, str, tuple, bool]:
-        file = self._file_of(slide)
         if slide.is_live:
-            return file, MediaType.IMAGE, (), False
-        return file, slide.media_type, self._places_of(file), self._actions.plays_in_genau(slide.prompt_id)
+            return self._file_of(slide), MediaType.IMAGE, (), False
+        return playlist_entry(slide, versions=self._versions,
+                              plays_in_genau=self._actions.plays_in_genau)
 
     def _funestra_item(self, slide) -> PlaylistItem:
         *entry, in_genau = self._entry(slide)
@@ -383,10 +388,6 @@ class FunestraSlideshow(QObject):
         return {path: versions[0].points_of_interest
                 for path, versions in self._versions.items()
                 if versions and versions[0].points_of_interest}
-
-    def _places_of(self, path: str) -> tuple:
-        versions = self._versions.get(path)
-        return versions[0].points_of_interest if versions else ()
 
     def _versions_of_the_slide(self) -> list[Version]:
         return self._versions.get(self.current_file, [])

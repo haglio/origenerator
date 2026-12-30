@@ -236,14 +236,15 @@ class FunestraSlideshow(QObject):
             return str(self._frames.first_of(slide.prompt_id))
         return str(slide.path)
 
-    def _entry(self, slide) -> tuple[str, str, tuple]:
+    def _entry(self, slide) -> tuple[str, str, tuple, bool]:
         file = self._file_of(slide)
         if slide.is_live:
-            return file, MediaType.IMAGE, ()
-        return file, slide.media_type, self._places_of(file)
+            return file, MediaType.IMAGE, (), False
+        return file, slide.media_type, self._places_of(file), self._actions.plays_in_genau(slide.prompt_id)
 
     def _funestra_item(self, slide) -> PlaylistItem:
-        return playlist_item(*self._entry(slide), scripts=self._scripts_on_opening)
+        *entry, in_genau = self._entry(slide)
+        return playlist_item(*entry, scripts=self._scripts_on_opening, in_genau=in_genau)
 
     def _off_the_window(self, work, done, *, owner) -> None:
         if self.channel.waits_on_the_disk:
@@ -282,6 +283,7 @@ class FunestraSlideshow(QObject):
     def _pass_changed(self, kept: bool) -> None:
         if self._set.playlist.loop:
             self._lock(False)
+            self.shown.let_the_loop_go_round()
         self._hand_over(land=not kept)
         self._publish()
 
@@ -388,7 +390,7 @@ class FunestraSlideshow(QObject):
         return versions[0].points_of_interest if versions else ()
 
     def _versions_of_the_slide(self) -> list[Version]:
-        return self._versions.get(self._current_base(), [])
+        return self._versions.get(self.current_file, [])
 
     def _version_index(self) -> int:
         versions = self._versions_of_the_slide()
@@ -432,7 +434,8 @@ class FunestraSlideshow(QObject):
             self._send(FORGET_VERSIONS)
             self._tell_the_clip_seconds()
 
-    def _current_base(self) -> str:
+    @property
+    def current_file(self) -> str:
         item = self._set.playlist.current()
         return "" if item is None else self._file_of(item)
 
@@ -611,6 +614,17 @@ class FunestraSlideshow(QObject):
         if lock:
             self.set_locked(True)
         return True
+
+    def play_from_beside(self, prompt_id: str) -> bool:
+        shown = self._set.map()
+        slide = next((cell for cell in (() if shown is None else shown.cells())
+                      if cell.prompt_id == prompt_id), None)
+        if slide is None or not (self._set.loops(prompt_id) or self._actions.plays_in_genau(prompt_id)):
+            return False
+        return self._jump_to(slide)
+
+    def leave_the_loop(self) -> None:
+        self._set.end_loop()
 
     def _is_the_slide_on_show(self, slide) -> bool:
         current = self._set.playlist.current()

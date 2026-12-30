@@ -312,6 +312,9 @@ class SlideshowSet:
         around = self.neighbors(slide.prompt_id)
         return around.seeds if axis == SEED else around.group
 
+    def loops(self, prompt_id: str) -> bool:
+        return bool(self.playlist.loop) and self.playlist.holds(prompt_id)
+
     def end_a_loop_of_one(self) -> bool:
         if not self.playlist.loop or len(self.playlist) > 1:
             return False

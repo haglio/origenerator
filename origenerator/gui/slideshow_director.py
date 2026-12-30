@@ -481,6 +481,8 @@ class SlideshowDirector:
         row = self._row_for(generation) if media is not None else None
         if self._plays_on_the_main_funestra(row):
             return None
+        if (up := self._already_beside(row)) is not None:
+            return up
         if self._plays_in_genau(row):
             return self._show_genau_on(row, media[0])
         hud = HudFacts(order_label=LATEST_LABEL)
@@ -530,6 +532,8 @@ class SlideshowDirector:
         row = self._row_for(generation)
         if self._plays_on_the_main_funestra(row):
             return None
+        if (up := self._already_beside(row)) is not None:
+            return up
         items = self._slides_on_tile(row)
         if not items:
             return None
@@ -545,12 +549,19 @@ class SlideshowDirector:
                 in_genau=self._plays_in_genau(row))
             or self._fun_time is not None)
 
-    def _a_stroke_to_genau(self, slide) -> bool:
-        row = self._row_for(slide.prompt_id)
-        if not self._plays_in_genau(row):
-            return False
-        self._show_genau_on(row, slide.path)
-        return True
+    def _already_beside(self, row: dict | None):
+        up = self._window_up() if self._fun_time is None else None
+        if row is None or up is None or not up.play_from_beside(row["prompt_id"]):
+            return None
+        self._show_on_its_monitor(up)
+        return up
+
+    def _an_item_genau_plays(self, prompt_id: str) -> bool:
+        return self._plays_in_genau(self._row_for(prompt_id))
+
+    def _a_flick_to_the_main_funestra(self, slide) -> bool:
+        return (self._an_item_genau_plays(slide.prompt_id)
+                and ask_the_main_funestra_to_play(self._session_channel, slide.path, in_genau=True))
 
     @staticmethod
     def _plays_in_genau(row: dict | None) -> bool:
@@ -572,6 +583,7 @@ class SlideshowDirector:
         else:
             self._standalone_slideshow_geometry = geometry
             self._show_on_its_monitor(up)
+            up.leave_the_loop()
         up.shown.show_genau(path)
         return up
 
@@ -717,6 +729,7 @@ class SlideshowDirector:
             favorite=self._host.favorite_generation,
             is_favorite=self._is_favorite,
             is_enhanced=self._is_enhanced,
+            plays_in_genau=self._an_item_genau_plays,
             geometry_of=self._geometry_of_item,
             kind_being_made=self._kind_being_made,
             geometries_chosen=self._play_the_geometries_chosen if self._fun_time is None else None,
@@ -815,7 +828,7 @@ class SlideshowDirector:
             Playing(items, actions=showing.actions, hud=showing.hud, versions=showing.versions,
                     opening=showing.opening, **kwargs),
             Seat(geometry, channel, FrameFiles(FRAMES_BEING_MADE_DIR / geometry)),
-            Hosting(clip_seconds=self._clip_seconds.of(geometry), elsewhere=self._a_stroke_to_genau))
+            Hosting(clip_seconds=self._clip_seconds.of(geometry), elsewhere=self._a_flick_to_the_main_funestra))
         self._region_slideshows[geometry] = slideshow
         if omnipause.frozen():
             slideshow.set_paused(True)
@@ -827,7 +840,7 @@ class SlideshowDirector:
         asks = AsksFromTheFunestra(program.asks_file)
         self.two_screens.on_top.keep_on_top_too(program)
         genau = StandaloneGenau(program, self._genau_sources())
-        genau.list_the_flicks()
+        genau.get_going()
         shown = OnItsOwnFunestra(
             program, geometry, showing.actions,
             OwnWiring(robot_hand=self._robot_hand, **self._the_audio_standing_on_its_own()),
@@ -837,7 +850,7 @@ class SlideshowDirector:
                     **kwargs),
             Seat(geometry, shown.channel, FrameFiles(FRAMES_BEING_MADE_DIR / "fullscreen")),
             Hosting(clip_seconds=self._clip_seconds.of(self._standalone_slideshow_geometry),
-                    shown=shown.shown_for, elsewhere=self._a_stroke_to_genau))
+                    shown=shown.shown_for))
         shown.setParent(slideshow)
         asks.setParent(shown)
         asks.start()
@@ -922,6 +935,9 @@ class SlideshowDirector:
     def _slides_of(self, rows) -> tuple[Slide, ...]:
         return self._cells_of(plays_in_a_slideshow(rows))
 
+    def _loops_over(self, rows) -> tuple[Slide, ...]:
+        return self._cells_of(rows) if self._fun_time is None else self._slides_of(rows)
+
     def _cells_of(self, rows) -> tuple[Slide, ...]:
         return tuple(Slide.of(item) for item in self.items_of(list(rows)))
 
@@ -940,8 +956,8 @@ class SlideshowDirector:
                          for generation, label, configuration in named
                          for slide in self._cells_of([generation])),
             label=around.label,
-            group=self._slides_of((*(generation for generation, _label in around.configs),
-                                   *around.group)),
+            group=self._loops_over((*(generation for generation, _label in around.configs),
+                                    *around.group)),
         )
 
     def beyond_the_row_of(self, prompt_id: str, *, geometry: str) -> tuple[Slide, ...]:
@@ -959,8 +975,8 @@ class SlideshowDirector:
                 if prompt_id in named_for}
 
     def slides_for(self, prompt_ids) -> tuple[Slide, ...]:
-        return self._slides_of(row for row in map(self._db.get_generation, prompt_ids)
-                               if row is not None)
+        return self._loops_over(row for row in map(self._db.get_generation, prompt_ids)
+                                if row is not None)
 
     def rows_at(self, location) -> list[dict]:
         if not location:

@@ -18,6 +18,7 @@ class SlideshowActions:
     favorite: Callable[[str], None] | None = None
     is_favorite: Callable[[str], bool] | None = None
     is_enhanced: Callable[[str], bool] | None = None
+    plays_in_genau: Callable[[str], bool] = lambda _prompt_id: False
     geometry_of: Callable[[str], str | None] | None = None
     kind_being_made: Callable[[str], str | None] | None = None
     geometries_chosen: Callable[[object, SlideshowFilters], None] | None = None

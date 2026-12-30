@@ -8,13 +8,13 @@ from types import SimpleNamespace
 from typing import NamedTuple
 
 import pytest
-from funestra.funestra_verbs import play_file
+from funestra.funestra_verbs import show_genau, show_kino
 from funestra.hud_place import HudPlace
 from funestra.hud_placement import HudCorner
 from funestra.hud_title import LATEST_LABEL, SHUFFLE_LABEL
 from funestra.modes import MainMode
 from funestra.osr2_beat import FlickShowing
-from funestra.playlist import PlaylistItem
+from funestra.status import SHOWN_BY
 from funestra.testing import BeatInProcess
 from funestra.watch_stats import load_watch_stats
 from PIL import Image
@@ -158,6 +158,14 @@ class FakeSlideshow(QObject):
         return None
 
     def tick(self):
+        pass
+
+    current_file = ""
+
+    def play_from_beside(self, _prompt_id):
+        return False
+
+    def leave_the_loop(self):
         pass
 
     def state(self):
@@ -3824,13 +3832,13 @@ def test_a_regions_slideshow_leaves_out_what_a_looping_workflow_made(slideshows)
     assert [item[2] for item in director.region_slideshow(PORTRAIT).items] == ["g4"]
 
 
-def test_the_column_shows_a_stroke_but_the_column_loop_never_plays_one_on_a_satellite(
+def test_the_column_shows_a_flick_but_the_column_loop_never_plays_one_on_a_satellite(
         slideshows, tmp_path):
     looping = {**_animation("v2", frame="g1.png", action="beta", tmp_path=tmp_path),
                "workflow_name": "wan22_flf2v_loop"}
     rows = [_fox("g1", seed=1), _animation("v1", frame="g1.png", action="alpha", tmp_path=tmp_path),
             looping]
-    director, _host, _made = slideshows(_library(rows), db=_db_of(rows))
+    director, _host, _made = slideshows(_library(rows), db=_db_of(rows), fun_time=FakeSession())
 
     around = director.neighbors_of("g1", geometry="portrait")
 
@@ -3858,13 +3866,12 @@ def _looping(prompt_id):
     return {**_row(prompt_id, files=(f"{prompt_id}.mp4",)), "workflow_name": "wan22_flf2v_loop"}
 
 
-def _shown_in_genau(slideshow) -> bool:
-    return slideshow.shown.mode is MainMode.GENAU
+def _asked_last(slideshow) -> str:
+    return program_of(slideshow).sent[-1]
 
 
-def _genau_told(slideshow) -> list[str]:
-    command = program_of(slideshow).genau.command
-    return command.read_text(encoding="utf-8").splitlines() if command.exists() else []
+def _genau_comes_up(slideshow) -> None:
+    slideshow.shown.channel.heard.emit({SHOWN_BY: MainMode.GENAU}, {})
 
 
 def test_a_double_click_on_a_looping_tile_shows_genau_on_its_video_over_the_slideshow(
@@ -3875,11 +3882,8 @@ def test_a_double_click_on_a_looping_tile_shows_genau_on_its_video_over_the_slid
     director.open_on_tile("v1")
 
     (slideshow,) = made
-    assert _shown_in_genau(slideshow)
-    assert program_of(slideshow).sent[-1] == f"SHOW {MainMode.GENAU}"
-    assert play_file(PlaylistItem(Path("v1.mp4"))) in _genau_told(slideshow)
+    assert _asked_last(slideshow) == show_genau(Path("v1.mp4"))
     assert slideshow.is_showing()
-    assert program_of(slideshow)._paused
 
 
 def test_a_double_click_on_a_looping_tile_with_no_slideshow_up_starts_one_with_genau_showing(
@@ -3890,7 +3894,7 @@ def test_a_double_click_on_a_looping_tile_with_no_slideshow_up_starts_one_with_g
 
     (slideshow,) = made
     assert slideshow.items == []
-    assert _shown_in_genau(slideshow)
+    assert _asked_last(slideshow) == show_genau(Path("v1.mp4"))
     assert director.showing is slideshow
 
 
@@ -3899,24 +3903,28 @@ def test_a_double_click_on_a_looping_videos_preview_shows_genau_on_it(slideshows
 
     director.open_on_preview(("C:/made/up/v1.mp4", "video"), "v1")
 
-    assert _shown_in_genau(made[0])
-    assert play_file(PlaylistItem(Path("C:/made/up/v1.mp4"))) in _genau_told(made[0])
+    assert _asked_last(made[0]) == show_genau(Path("C:/made/up/v1.mp4"))
 
 
-def _stroke_from_the_fox(tmp_path):
+def _flick_from_the_fox(tmp_path):
     return {**_animation("s1", frame="g1.png", action="gamma", tmp_path=tmp_path),
             "workflow_name": "wan22_flf2v_loop"}
 
 
-def test_a_press_on_a_strokes_thumbnail_on_the_nav_map_shows_genau_on_it(slideshows, tmp_path):
-    rows = [_fox("g1", seed=1), _stroke_from_the_fox(tmp_path)]
-    director, _host, made = slideshows(_library(rows), db=_db_of(rows))
-    director.open([("g1.png", "image", "g1", None)], geometry="portrait")
+def test_a_press_on_a_flicks_thumbnail_on_a_satellites_nav_map_plays_it_on_the_main_funestra(
+        slideshows, tmp_path):
+    rows = [_fox("g1", seed=1), _flick_from_the_fox(tmp_path)]
+    session = FakeSession()
+    session.dashboard_cmd_file = tmp_path / "dashboard_cmd.txt"
+    director, _host, _made = slideshows(
+        _library(rows), db=_db_of(rows), fun_time=session,
+        gallery_pane=FakeGalleryPane(collections={ALL_PORTRAIT: [rows[0]]}))
+    open_both_geometries(director)
     (cell,) = director.neighbors_of("g1", geometry="portrait").column
 
-    assert made[0].elsewhere(cell.slide)
-    assert _shown_in_genau(made[0])
-    assert play_file(PlaylistItem(Path(cell.slide.path))) in _genau_told(made[0])
+    assert director.region_slideshow(PORTRAIT).elsewhere(cell.slide)
+    assert session.dashboard_cmd_file.read_text(encoding="utf-8").splitlines() == [
+        f"genau_play|{cell.slide.path}"]
 
 
 def test_a_double_click_on_anything_else_goes_back_to_kino_and_plays_it(slideshows):
@@ -3927,9 +3935,7 @@ def test_a_double_click_on_anything_else_goes_back_to_kino_and_plays_it(slidesho
     director.open_on_tile("g2")
 
     (slideshow,) = made
-    assert not _shown_in_genau(slideshow)
-    assert program_of(slideshow).sent[-1] == f"SHOW {MainMode.KINO}"
-    assert not program_of(slideshow)._paused
+    assert _asked_last(slideshow) == show_kino()
 
 
 def test_the_slideshow_button_goes_back_to_kino(slideshows):
@@ -3939,12 +3945,13 @@ def test_the_slideshow_button_goes_back_to_kino(slideshows):
 
     director.start()
 
-    assert not _shown_in_genau(made[0])
+    assert _asked_last(made[0]) == show_kino()
 
 
 def test_the_kino_selector_on_genau_shown_with_no_slideshow_starts_the_slideshow(slideshows):
     director, _host, made = slideshows(FakeHost(rows=[_row("g1"), _looping("v1")]))
     director.open_on_tile("v1")
+    _genau_comes_up(made[0])
 
     made[0].shown.press("main_kino_activate")
 
@@ -3963,7 +3970,9 @@ def test_a_flip_genau_is_asked_for_is_written_on_its_item(slideshows):
 
 def test_genau_is_where_he_left_it_at_the_next_launch(slideshows):
     director, _host, _made = slideshows(FakeHost(rows=[_looping("v1")]))
-    shown = director.open_on_tile("v1").shown
+    slideshow = director.open_on_tile("v1")
+    shown = slideshow.shown
+    _genau_comes_up(slideshow)
     shown.press(f"{shown.hud_geometry}_favorites")
     saved = json.loads(json.dumps(director.remembered()))
     later, _host, _made = slideshows(FakeHost(rows=[_looping("v1")]))
@@ -3977,6 +3986,7 @@ def test_genau_is_where_he_left_it_at_the_next_launch(slideshows):
 def test_genau_is_where_he_left_it_once_its_funestra_has_closed(slideshows):
     director, _host, _made = slideshows(FakeHost(rows=[_looping("v1")]))
     slideshow = director.open_on_tile("v1")
+    _genau_comes_up(slideshow)
     slideshow.shown.press(f"{slideshow.shown.hud_geometry}_favorites")
 
     slideshow.close()
@@ -3999,7 +4009,7 @@ def test_the_slideshow_the_app_brings_up_by_itself_goes_back_to_genau_where_he_l
 
     director.two_screens.core_is_up.emit()
 
-    assert _shown_in_genau(made[0])
+    assert _asked_last(made[0]) == show_genau()
 
 
 def test_a_spoken_pause_pauses_the_room_once_and_play_plays_it_again(slideshows):
@@ -4029,7 +4039,7 @@ def test_genau_on_the_slideshow_s_funestra_is_found_playing_the_item_of_its_flic
     (slideshow,) = made
     slideshow.plays = lambda _prompt_id: False
 
-    slideshow.shown.channel.status()
+    _genau_comes_up(slideshow)
 
     assert director.playing("v1") is slideshow.shown._genau.on_screen
     assert director.playing("v2") is None

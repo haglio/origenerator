@@ -61,7 +61,7 @@ class StandaloneGenau:
         self._launch = program.genau
         self._channel = program.channel
         self._sources = sources
-        self._left_as: GenauLeft | None = sources.starts_with
+        self._left_on = sources.starts_with.flick
         self.filters = sources.starts_with.filters
         self.latest = sources.starts_with.latest
         self.heard = GenauStatus()
@@ -71,30 +71,38 @@ class StandaloneGenau:
         self._gone: set[str] = set()
         self._paused: bool | None = None
 
-    def list_the_flicks(self) -> None:
+    def get_going(self) -> None:
         self._list()
+        self._put_back_as(self._sources.starts_with)
 
-    def show(self, path: Path | None = None) -> None:
+    def lined_up_from(self, path: Path | None) -> Path | None:
         self._list()
-        left, self._left_as = self._left_as, None
-        if left is not None:
-            path = path or self._put_back_as(left)
-        if path is not None:
-            self._tell(play_file(PlaylistItem(Path(path))))
+        left_on, self._left_on = self._left_on, ""
+        opens_on = path or next((path for path, flick in self._flicks.items()
+                                 if flick.prompt_id == left_on), None)
+        if opens_on is not None and not self._has_been_heard:
+            self._tell(play_file(PlaylistItem(Path(opens_on))))
+        return opens_on
 
-    def _put_back_as(self, left: GenauLeft) -> Path | None:
+    @property
+    def _has_been_heard(self) -> bool:
+        return self.heard != GenauStatus()
+
+    def unlock(self) -> None:
+        self._tell(LOCK_OFF)
+
+    def _put_back_as(self, left: GenauLeft) -> None:
         self._tell("LATEST" if left.latest else "SHUFFLE")
         self._tell(LOCK_ON if left.locked else LOCK_OFF)
         self._tell(f"{FLICK_SECONDS} {left.seconds}")
-        return next((path for path, flick in self._flicks.items()
-                     if flick.prompt_id == left.flick), None)
 
     def left(self, *, showing: bool) -> GenauLeft:
-        if self._left_as is not None:
-            return replace(self._left_as, filters=self.filters, showing=showing)
+        if not self._has_been_heard:
+            return replace(self._sources.starts_with, filters=self.filters, latest=self.latest,
+                           showing=showing)
         return GenauLeft(filters=self.filters, showing=showing, latest=self.latest,
                          locked=self.heard.locked, seconds=self.heard.interval,
-                         flick=self.prompt_id_on_screen() or "")
+                         flick=self._left_on or self.prompt_id_on_screen() or "")
 
     def press(self, action: str) -> bool:
         if action in GENAU_VERBS:

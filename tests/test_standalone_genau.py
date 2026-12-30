@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from app_support.file_channel import read_key_values
 from funestra.flick_list import RELOAD_FLICKS, flips_file_for
-from funestra.funestra_verbs import NEXT, PREV, SHOW
+from funestra.funestra_verbs import NEXT, PREV, show_genau
 from funestra.hud_kinds import HudKind, main_title
 from funestra.main_hud import ModeHud
 from funestra.modes import MainMode, Osr2State
@@ -74,8 +74,8 @@ class Genau:
         return file.read_text(encoding="utf-8").splitlines() if file.exists() else []
 
     def up(self, *, path: Path | None = None) -> None:
-        self.genau.show(path)
-        self.program.channel.send(f"{SHOW} {MainMode.GENAU}")
+        self.genau.get_going()
+        self.program.channel.send(show_genau(self.genau.lined_up_from(path)))
         self.tick()
 
     def tick(self) -> None:
@@ -90,7 +90,7 @@ class Genau:
 def test_listed_before_it_shows_genau_has_its_flicks_to_drive_the_osr2_from(tmp_path):
     genau = Genau(tmp_path, [looping_row("new"), looping_row("old")])
 
-    genau.genau.list_the_flicks()
+    genau.genau.get_going()
 
     assert genau.listed() == ["new", "old"]
 
@@ -100,7 +100,7 @@ def test_listed_before_the_slideshow_has_its_list_genaus_motion_still_reaches_th
     genau.program.channel.hud_file.write_text(
         json.dumps({"funestra": "portrait", "osr2": Osr2State.ROBOT_HAND}), encoding="utf-8")
 
-    genau.genau.list_the_flicks()
+    genau.genau.get_going()
     genau.tick()
 
     assert read_drive(genau.program.osr2_readout_file) is not None
@@ -109,7 +109,7 @@ def test_listed_before_the_slideshow_has_its_list_genaus_motion_still_reaches_th
 def test_shown_it_lists_every_looping_video_newest_first_and_tells_genau_to_read_them(tmp_path):
     genau = Genau(tmp_path, [looping_row("new"), looping_row("old")])
 
-    genau.genau.show()
+    genau.genau.lined_up_from(None)
 
     assert genau.listed() == ["new", "old"]
     assert genau.program.sent[-1] == RELOAD_FLICKS
@@ -164,7 +164,7 @@ def test_shown_on_a_flick_genau_plays_that_flick(tmp_path):
 def test_the_flips_its_items_record_go_with_the_list(tmp_path):
     genau = Genau(tmp_path, [looping_row("turned", flipped=True), looping_row("plain")])
 
-    genau.genau.show()
+    genau.genau.get_going()
 
     assert [item.path.stem for item in read_playlist(flips_file_for(genau.launch.flicks))] == [
         "turned"]

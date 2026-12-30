@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -25,7 +26,7 @@ from origenerator.gui.standalone_genau import StandaloneGenau
 VIEWPORT = (1280, 720)
 USUAL_WEARING = Wearing()
 GENAU_ON_A_FAKE_ENGINE = EngineSeams(
-    decode=lambda _path: [np.zeros((8, 16, 3), dtype=np.uint8)] * 4, frame_rate=lambda _flick: 30.0,
+    decode=lambda _path, _shown_part=None: [np.zeros((8, 16, 3), dtype=np.uint8)] * 4, frame_rate=lambda _flick: 30.0,
     start_thread=every_thread_now_but_the_ones_that_run_for_good, off_the_loop=AtOnce)
 
 
@@ -118,9 +119,7 @@ class _HandedStraightAcross:
 
     def status(self) -> dict[str, str]:
         funestra = self._program.funestra
-        if funestra is None or funestra.playback.has_nothing_to_play:
-            return {}
-        return funestra.status_fields()
+        return {} if funestra is None else funestra.status_fields()
 
 
 class FakeProgram:
@@ -163,7 +162,7 @@ class FakeProgram:
                               drive=self.genau.drive, osr2_readout=self.osr2_readout_file),
             playlist=self.items, audible=True, clock=self._clock,
             users=kino_and_genau(self.genau, notice=self.funestras_messages_file,
-                                 seams=GENAU_ON_A_FAKE_ENGINE)))
+                                 seams=replace(GENAU_ON_A_FAKE_ENGINE, clock=self._clock))))
         self.funestra.playback.set_paused(self._paused)
         owed, self._owed = self._owed, []
         for verb in owed:
@@ -281,6 +280,7 @@ class StandaloneSlideshow:
     def tick_the_funestra(self) -> None:
         self.program.tick(self._size)
         self.asks.read_now()
+        self.shown.channel.status()
 
     def click(self, at: tuple[int, int]) -> None:
         self.funestra.press(*at, viewport=self._size)

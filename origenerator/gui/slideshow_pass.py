@@ -12,8 +12,10 @@ from origenerator.one_look import one_look
 
 
 def playlist_item(path, media_type: str, points_of_interest: tuple = (), *,
-                  scripts: Mapping = MappingProxyType({})) -> PlaylistItem:
+                  scripts: Mapping = MappingProxyType({}), in_genau: bool = False) -> PlaylistItem:
     path = Path(str(path))
+    if in_genau:
+        return PlaylistItem(path, in_genau=True)
     if media_type != MediaType.VIDEO:
         return PlaylistItem(path, points_of_interest=points_of_interest)
     if str(path) in scripts:
@@ -23,8 +25,8 @@ def playlist_item(path, media_type: str, points_of_interest: tuple = (), *,
 
 def playlist_items(entries, *, loop: str, scripts: Mapping = MappingProxyType({})) -> Playlist:
     with one_look():
-        return Playlist((playlist_item(path, media_type, points_of_interest, scripts=scripts)
-                         for path, media_type, points_of_interest in entries), loop=loop)
+        return Playlist((playlist_item(*entry, scripts=scripts, in_genau=in_genau)
+                         for *entry, in_genau in entries), loop=loop)
 
 
 def rotated_onto(items: list, current) -> list:

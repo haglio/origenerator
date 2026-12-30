@@ -5,16 +5,16 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
-from functools import partial
 
 from funestra.dashboard import ALREADY_DONE
 from funestra.funestra_verbs import (
     LOCK_PRESSED,
-    SHOW,
     SPEED_DOWN,
     SPEED_UP,
     playback_rate,
     set_volume,
+    show_genau,
+    show_kino,
 )
 from funestra.genau_buttons import NEXT_FLICK, PREV_FLICK, TRASH_FLICK
 from funestra.genaumacher_save import LOGGED_ALREADY_WITH_NOTHING_TO_FLASH, save_a_stroke
@@ -28,8 +28,10 @@ from funestra.osr2_turns import ScriptedStatus, scripted_fields
 from funestra.pointer import OMNIPAUSE_TOGGLE
 from funestra.program.asks import FOCUSED, KEY
 from funestra.said_to_either_app import KINO, SAVE_FLICK
+from funestra.satellite_hud import HudModel, wearing_the_map_of
 from funestra.session_quit import SESSION_QUIT
-from funestra.status import parse_status
+from funestra.status import ON_SCREEN, SHOWN_BY, parse_status
+from funestra.video_groups import same_file
 from funestra.volume import SOUND_CHANGES, VolumeHud, changed_by, sound_message
 from PySide6.QtCore import QObject, QRect, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
@@ -54,6 +56,7 @@ from origenerator.gui.slideshow_hud import (
     OPENS_IN,
     THE_SLIDESHOWS_OWN,
     HudPlacement,
+    slideshow_hud_model,
 )
 from origenerator.osr2_controls_commands import geometry_press
 from origenerator.slideshow_buttons import PRESSES_ON_THE_QUEUE, answer, answer_pressed_over
@@ -147,7 +150,7 @@ class OnItsOwnFunestra(QObject):
         self._program = program
         self._genau = genau
         self.window = 0
-        self._mode = MainMode.KINO
+        self._mode, self._on_screen = MainMode.KINO, ""
         self._actions = actions
         self._robot_hand = wiring.robot_hand
         self._clock = wiring.clock
@@ -221,7 +224,7 @@ class OnItsOwnFunestra(QObject):
     def genau_left(self) -> GenauLeft:
         if self._genau is None:
             return AS_GENAU_STARTS
-        return self._genau.left(showing=self._mode is MainMode.GENAU)
+        return self._genau.left(showing=self._mode is MainMode.GENAU and not self._shows_the_slideshows_item)
 
     def genau_playing(self, prompt_id: str):
         if self._genau is None or self._mode is not MainMode.GENAU:
@@ -242,50 +245,59 @@ class OnItsOwnFunestra(QObject):
                         readout=program.osr2_readout_file,
                         kino_shows=kino_shows(self._mode), status=self._player.status)
 
+    def let_the_loop_go_round(self) -> None:
+        if self._genau is not None:
+            self._genau.unlock()
+
     def show_kino(self) -> None:
-        self._show(MainMode.KINO)
+        self._program.channel.send(show_kino())
 
     def show_genau(self, path=None) -> bool:
         if self._genau is None:
             return False
-        self._genau.show(path)
-        self._show(MainMode.GENAU)
+        self._program.channel.send(show_genau(self._genau.lined_up_from(path)))
         return True
 
-    def _show(self, mode: MainMode) -> None:
-        if mode is self._mode:
-            return
-        self._mode = mode
-        self._program.channel.send(f"{SHOW} {mode}")
-        self._pause_what_does_not_show()
-        self.hud_changed()
-        self._slideshow.media_changed.emit()
+    def _what_shows_changed(self, shown_by: str, on_screen: str) -> None:
+        before = self._mode, self._on_screen
+        self._mode = MainMode.GENAU if shown_by == MainMode.GENAU else MainMode.KINO
+        self._on_screen = on_screen
+        if before != (self._mode, self._on_screen):
+            self.hud_changed()
+        if before[0] is not self._mode:
+            self._slideshow.media_changed.emit()
+
+    @property
+    def _shows_the_slideshows_item(self) -> bool:
+        return bool(self._on_screen) and same_file(self._slideshow.current_file, self._on_screen)
 
     def _pick(self, mode: MainMode) -> None:
         if mode is MainMode.GENAU:
-            self.show_genau()
+            if self._mode is not MainMode.GENAU:
+                self.show_genau()
             return
         self.show_kino()
         start = self._actions.start_slideshow
         if start is not None and not self._slideshow.whole_set():
             start()
 
-    def _pause_what_does_not_show(self) -> None:
-        genau_shows = self._mode is MainMode.GENAU
-        self._program.set_paused(self._paused or genau_shows)
-        if self._genau is not None:
-            self._genau.set_paused(self._paused)
-
     def hud_changed(self) -> None:
         if self._slideshow is None or not self._up or not self._hud_geometry:
             return
         placed = {**self._place.saved(WORN), "active": True}
         if self._mode is MainMode.GENAU:
-            self._hud.publish_built(partial(self._genau.hud_model, self._hud_geometry), **placed)
+            self._hud.publish_built(self._genaus_hud, **placed)
             return
-        self._hud.publish(
-            self._slideshow,
-            HudPlacement(hosted=False, drives_the_osr2=self._robot_hand is not None), **placed)
+        self._hud.publish(self._slideshow, self._placement, **placed)
+
+    @property
+    def _placement(self) -> HudPlacement:
+        return HudPlacement(hosted=False, drives_the_osr2=self._robot_hand is not None)
+
+    def _genaus_hud(self, foot) -> HudModel:
+        return wearing_the_map_of(
+            slideshow_hud_model(self._hud_geometry, self._slideshow, self._placement),
+            self._genau.hud_model(self._hud_geometry, foot), self._on_screen)
 
     def asked(self, line: str, at: float) -> None:
         if not self._up:
@@ -340,11 +352,17 @@ class OnItsOwnFunestra(QObject):
 
     def _answered_by_what_shows(self, action: str) -> bool:
         if self._mode is MainMode.GENAU:
-            return self._genau.press(action)
+            return self._genau_takes(action)
         if action == SAVE_FLICK:
             self._save_a_stroke()
             return True
         return False
+
+    def _genau_takes(self, action: str) -> bool:
+        if action == TRASH_FLICK and self._shows_the_slideshows_item:
+            self._slideshow.slideshow_cull()
+            return True
+        return self._genau.press(action)
 
     def _place_the_hud(self, action: str, word: str) -> None:
         if action == OPENS_IN:
@@ -368,6 +386,7 @@ class OnItsOwnFunestra(QObject):
             self._hear_genau(genaus)
         if not fields:
             return
+        self._what_shows_changed(fields.get(SHOWN_BY, ""), fields.get(ON_SCREEN, ""))
         self._player.heard(fields)
         if self._slideshow is not None:
             self._slideshow.osr2_turn_heard.emit()
@@ -405,7 +424,9 @@ class OnItsOwnFunestra(QObject):
 
     def room_paused(self, paused: bool) -> None:
         self._paused = paused
-        self._pause_what_does_not_show()
+        self._program.set_paused(paused)
+        if self._genau is not None:
+            self._genau.set_paused(paused)
 
     def _toggle_pause(self) -> None:
         if self._actions.omnipause is not None:
@@ -494,14 +515,14 @@ class OnItsOwnFunestra(QObject):
             return self._moves(action)
         if self._mode is MainMode.GENAU:
             if action in _GENAUS_STEPS:
-                return self._genau.press(_GENAUS_STEPS[action])
+                return self._genau_takes(_GENAUS_STEPS[action])
         elif self._kinos(action, said_at):
             return True
         return self._motions(action)
 
     def _moves(self, action: str) -> bool:
         kind, _, direction = action.partition("_")
-        if kind == "nav" and self._mode is not MainMode.GENAU:
+        if kind == "nav" and (self._mode is not MainMode.GENAU or self._shows_the_slideshows_item):
             self._slideshow.slideshow_nav(direction)
         elif kind == "hud" and self._actions.move_hud is not None:
             self._actions.move_hud(direction)

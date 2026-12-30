@@ -89,9 +89,6 @@ class StandaloneGenau:
     def _has_been_heard(self) -> bool:
         return self.heard != GenauStatus()
 
-    def unlock(self) -> None:
-        self._tell(LOCK_OFF)
-
     def _put_back_as(self, left: GenauLeft) -> None:
         self._tell("LATEST" if left.latest else "SHUFFLE")
         self._tell(LOCK_ON if left.locked else LOCK_OFF)

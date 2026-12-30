@@ -283,7 +283,6 @@ class FunestraSlideshow(QObject):
     def _pass_changed(self, kept: bool) -> None:
         if self._set.playlist.loop:
             self._lock(False)
-            self.shown.let_the_loop_go_round()
         self._hand_over(land=not kept)
         self._publish()
 

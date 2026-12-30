@@ -245,10 +245,6 @@ class OnItsOwnFunestra(QObject):
                         readout=program.osr2_readout_file,
                         kino_shows=kino_shows(self._mode), status=self._player.status)
 
-    def let_the_loop_go_round(self) -> None:
-        if self._genau is not None:
-            self._genau.unlock()
-
     def show_kino(self) -> None:
         self._program.channel.send(show_kino())
 

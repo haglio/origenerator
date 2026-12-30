@@ -1348,11 +1348,14 @@ def test_the_bridge_takes_the_pause_the_moment_fun_time_sets_it(qtbot, tmp_path)
     wait_until(lambda: not omnipause.frozen(), pump=QApplication.processEvents)
 
 
-def test_a_press_on_the_main_funestras_nav_map_plays_that_item_there(qtbot, tmp_path, monkeypatch):
+@pytest.mark.parametrize(("verb", "held"), [("MAIN_NAV_PLAY", False), ("MAIN_NAV_HOLD", True)])
+def test_a_press_on_the_main_funestras_nav_map_plays_that_item_there(
+        qtbot, tmp_path, monkeypatch, verb, held):
     view, bridge = _view_with_bridge(qtbot, tmp_path)
     played = []
-    monkeypatch.setattr(view.slideshows, "play_on_the_main_funestra", played.append)
+    monkeypatch.setattr(view.slideshows, "play_on_the_main_funestra",
+                        lambda path, *, held: played.append((path, held)))
 
-    _press(bridge, tmp_path, r"MAIN_NAV_PLAY|C:\made\up\video one.mp4")
+    _press(bridge, tmp_path, rf"{verb}|C:\made\up\video one.mp4")
 
-    assert played == [r"C:\made\up\video one.mp4"]
+    assert played == [(r"C:\made\up\video one.mp4", held)]

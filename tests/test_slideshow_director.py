@@ -3956,10 +3956,11 @@ def test_a_flick_asked_of_the_main_funestra_goes_with_its_source_images_column(s
         [("g1.png", False), ("v1.mp4", False), ("s1.mp4", True)], "action")
 
 
-@pytest.mark.parametrize(("item", "verb"), [("v1.mp4", "kino_play"), ("s1.mp4", "genau_play"),
-                                            ("g1.png", "kino_play")])
+@pytest.mark.parametrize(("item", "held", "verb"), [
+    ("v1.mp4", False, "kino_play"), ("s1.mp4", False, "genau_play"), ("g1.png", False, "kino_play"),
+    ("v1.mp4", True, "kino_hold"), ("s1.mp4", True, "genau_hold")])
 def test_an_item_pressed_on_the_main_funestras_nav_map_plays_there_with_the_same_column(
-        slideshows, tmp_path, item, verb):
+        slideshows, tmp_path, item, held, verb):
     director, dashboard = _the_foxs_column_in_fun_time(slideshows, tmp_path)
     director.open_on_tile("s1")
     _verb, opened_with, _column, _played = _map_and_column_told(dashboard)
@@ -3967,7 +3968,7 @@ def test_an_item_pressed_on_the_main_funestras_nav_map_plays_there_with_the_same
     path = next(cell.path for cell in (opened_with.corner, *opened_with.actions)
                 if Path(cell.path).name == item)
 
-    director.play_on_the_main_funestra(path)
+    director.play_on_the_main_funestra(path, held=held)
 
     _verb, shown, _column, told_to_play = _map_and_column_told(dashboard)
     assert (told_to_play, shown) == (f"{verb}|{path}", opened_with)

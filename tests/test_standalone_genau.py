@@ -14,6 +14,7 @@ from funestra.osr2_visualizer import read_drive
 from funestra.playlist import read_playlist
 
 from origenerator.genau_flicks import AS_GENAU_STARTS, GenauFilters, GenauLeft
+from origenerator.gui.slideshow_hud import HudPlacement
 from origenerator.gui.standalone_genau import GenauSources, StandaloneGenau
 from tests.genau_support import FlicksLibrary, looping_row
 from tests.own_funestra_support import FakeProgram
@@ -281,6 +282,10 @@ def test_a_press_genau_has_no_answer_for_is_left_to_the_slideshow(tmp_path):
     assert not genau.genau.press("cycle_seed")
 
 
+def _hud(genau: Genau):
+    return genau.genau.hud_model("portrait", HudPlacement(hosted=False), foot=None)
+
+
 def test_the_hud_follows_what_genau_says_of_its_flick(tmp_path):
     genau = Genau(tmp_path, [looping_row("one"), looping_row("two")], favorites={"one"})
     genau.up(path=genau.library.file_of("one"))
@@ -288,7 +293,7 @@ def test_the_hud_follows_what_genau_says_of_its_flick(tmp_path):
     genau.genau.press("genau_flick_seconds_up")
     genau.tick()
 
-    model = genau.genau.hud_model("portrait", None)
+    model = _hud(genau)
 
     assert (model.kind, model.facts.main_mode, model.facts.hosted) == (
         HudKind.SLIDESHOW, MainMode.GENAU, False)
@@ -302,7 +307,7 @@ def test_genau_as_it_starts_has_nothing_to_reset(tmp_path):
     genau = Genau(tmp_path, [looping_row("one")])
     genau.up()
 
-    assert genau.genau.hud_model("portrait", None).facts.nothing_to_reset
+    assert _hud(genau).facts.nothing_to_reset
 
 
 def test_a_paused_room_puts_genaus_paused_flag_up_and_down_again(tmp_path):

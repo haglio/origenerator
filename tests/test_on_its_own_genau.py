@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from itertools import count
 from pathlib import Path
 
 import pytest
@@ -36,19 +37,21 @@ def _slides(folder: Path, names) -> list[tuple]:
     return slides
 
 
-def _shown(tmp_path, *, rows=("one", "two"), items=("a.mp4", "b.mp4", "c.mp4"), actions=None):
+def _shown(tmp_path, *, rows=("one", "two"), items=("a.mp4", "b.mp4", "c.mp4"), actions=None, **how):
     library = FlicksLibrary([looping_row(name) for name in rows], folder=tmp_path / "flicks")
     library.folder.mkdir()
     for name in rows:
         library.file_of(name).write_bytes(b"made up")
     gallery = _Gallery()
+    hand = RobotHandOnGenau()
     up = standalone(_slides(tmp_path / "slides", items), geometry=GEOMETRY, actions=actions,
+                    robot_hand=hand, **how,
                     genau=GenauSources(library=lambda: library, is_favorite=lambda _id: False,
                                        unfavorite=lambda _id: None, trash=gallery.trash,
                                        flip=lambda _id, _flipped: None,
                                        name_of=lambda prompt_id: prompt_id,
                                        generation_of_file=lambda _flick: None,
-                                       robot_hand=RobotHandOnGenau(),
+                                       robot_hand=hand,
                                        flick_words=lambda: ("twirl", "twirls")))
     up.shown.wear_the_hud(GEOMETRY)
     up.tick_the_funestra()
@@ -87,6 +90,20 @@ def test_the_genau_selector_shows_genau_and_holds_the_slideshow_still(tmp_path):
     assert up.funestra.showing == MainMode.GENAU
     assert up.funestra.playback.is_paused
     assert up.slideshow.is_showing()
+
+
+def test_the_osr2_visualizer_in_core_goes_on_drawing_the_motion_while_genau_shows(tmp_path):
+    ticks = count()
+    up, _library, _gallery = _shown(tmp_path, clock=lambda: next(ticks) / 100)
+    hand = RobotHandOnGenau()
+    hand.follow(up.program.genau, up.program.osr2_readout_file)
+    _press(up, "genau_activate")
+    before = hand.drawn().speed
+
+    hand.press("robot_hand_speed_up")
+    up.tick_the_funestra()
+
+    assert (before, hand.drawn().speed) == (50, 55)
 
 
 def test_while_genau_shows_the_osr2_is_told_no_video_of_the_slideshows_plays(tmp_path):

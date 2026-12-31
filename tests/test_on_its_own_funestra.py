@@ -42,7 +42,7 @@ from origenerator.slideshow import LIVE, Slide, SlideshowFilters, in_order
 from tests.funscript_files import script_a_video
 from tests.library_items import item_place
 from tests.marked_words import words
-from tests.own_funestra_support import VIEWPORT, EachTime
+from tests.own_funestra_support import VIEWPORT, EachTime, HeldRadio
 from tests.own_funestra_support import standalone as _standalone
 from tests.slideshow_hud_support import (
     button_on_screen,
@@ -3050,23 +3050,11 @@ def test_every_message_stays_up_as_long_as_its_words_take_to_read(qtbot, said):
         "time of their words, the same rule a Fun Time session's messages follow")
 
 
-class _HeldRadio:
-    def __init__(self) -> None:
-        self.ticked: tuple | None = None
-        self.closed = False
-
-    def tick(self, *, image, level, paused) -> None:
-        self.ticked = (image, level, paused)
-
-    def close(self) -> None:
-        self.closed = True
-
-
 class _ARadio:
     def __init__(self) -> None:
-        self.held = _HeldRadio()
+        self.held = HeldRadio()
 
-    def held_by_a_slideshow(self) -> _HeldRadio:
+    def held_by_a_slideshow(self) -> HeldRadio:
         return self.held
 
 
@@ -3095,7 +3083,17 @@ def test_a_status_read_off_the_window_thread_reaches_the_radio_on_the_window_thr
     assert (on_the_readers_thread, told_on) == ([], [threading.main_thread()])
 
 
-def test_the_radio_gives_way_to_a_video_and_stops_with_the_pause(qtbot):
+def test_the_radio_its_slideshow_holds_plays_under_a_silent_video(qtbot):
+    radio = _ARadio()
+    view = _view(qtbot, [("b.mp4", "video", "id-b")], radio=radio)
+    _engine(view).has_sound = False
+
+    _the_slideshow_follows_the_funestra(view)
+
+    assert radio.held.ticked == (True, 100, False)
+
+
+def test_the_radio_gives_way_to_a_video_with_sound_and_stops_with_the_pause(qtbot):
     radio = _ARadio()
     view = _view(qtbot, [("b.mp4", "video", "id-b")], radio=radio)
     _the_slideshow_follows_the_funestra(view)

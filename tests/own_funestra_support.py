@@ -297,3 +297,15 @@ class StandaloneSlideshow:
 
     def key(self, name: str, held: str = "") -> None:
         self.shown.asked(f"key|{name}|{held}", self._clock())
+
+
+class HeldRadio:
+    def __init__(self) -> None:
+        self.ticked: tuple | None = None
+        self.closed = False
+
+    def tick(self, *, silent, level, paused) -> None:
+        self.ticked = (silent, level, paused)
+
+    def close(self) -> None:
+        self.closed = True

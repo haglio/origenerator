@@ -55,6 +55,7 @@ from origenerator.workflows import WORKFLOW_REGISTRY, grouped_by_item_type, offe
 from tests import gestures
 from tests.comfyui_folders import SUITE_FOLDERS
 from tests.osr2_seat_support import NO_SCRIPT, SeatedSlideshow
+from tests.own_funestra_support import HeldRadio
 from tests.places_support import places_in
 from tests.qt_exec import faking_exec
 from tests.real_db import database_of, keep_on_disk, keep_rows_on_disk
@@ -759,27 +760,15 @@ def _aim_slideshow(view, slideshow, seated):
     view.osr2.reconcile()
 
 
-class _HeldRadio:
-    def __init__(self):
-        self.ticked = None
-        self.closed = False
-
-    def tick(self, *, image, level, paused):
-        self.ticked = (image, level, paused)
-
-    def close(self):
-        self.closed = True
-
-
 class _FakeRadio:
     def __init__(self):
         self.starts = 0
         self.stops = 0
         self.frozen = False
-        self.held: list[_HeldRadio] = []
+        self.held: list[HeldRadio] = []
 
     def held_by_a_slideshow(self):
-        self.held.append(_HeldRadio())
+        self.held.append(HeldRadio())
         return self.held[-1]
 
     def start(self):

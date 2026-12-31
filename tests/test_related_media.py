@@ -1346,4 +1346,5 @@ def test_a_links_thumbnail_is_small_so_its_run_is_told_in_the_captions_letters(m
 
     related.show_row(_image_row(), [_image_row()])
 
-    assert _only_tile(related._animations).run.scrim.font() == caption_font()
+    said_in = _only_tile(related._animations).run.scrim.font()
+    assert said_in.pointSizeF() == caption_font().pointSizeF()

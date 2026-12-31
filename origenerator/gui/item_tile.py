@@ -25,7 +25,7 @@ from origenerator.gui.drag_thumbnail import DragOut, label_thumbnail
 from origenerator.gui.generation_drag import generation_mime
 from origenerator.gui.inflight import TICK_MS, RunReading
 from origenerator.gui.item_type_icon import ItemTypeIcon, VideoLength
-from origenerator.gui.live_frames import pixmap_of
+from origenerator.gui.live_frames import pixmap_within
 from origenerator.gui.looping_preview import play_in, what_plays_in
 from origenerator.gui.looping_preview import set_in_sight as video_in_sight
 from origenerator.gui.style_property import set_style_property
@@ -256,14 +256,11 @@ class ItemTile(QWidget):
         self._show_enhancing_run()
 
     def _paint_enhancing_frame(self, frame: bytes):
-        if (pixmap := pixmap_of(frame)) is None:
+        if (pixmap := pixmap_within(frame, _IMAGE_SIZE)) is None:
             return
         if self._resting_pixmap is None:
             self._resting_pixmap = self._image_label.pixmap()
-        self._image_label.setPixmap(
-            pixmap.scaled(_IMAGE_SIZE, Qt.AspectRatioMode.KeepAspectRatio,
-                          Qt.TransformationMode.SmoothTransformation)
-        )
+        self._image_label.setPixmap(pixmap)
 
     def _show_enhancing_run(self):
         run = self._enhancing

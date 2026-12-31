@@ -9,7 +9,7 @@ from shared_ui.spacing import BUTTON_GAP, BUTTON_SIZE, MARGIN_STANDARD
 from origenerator import gallery
 from origenerator.content import item_words
 from origenerator.gui import icons, square_buttons
-from origenerator.gui.progress_bar import BAR_HEIGHT
+from origenerator.gui.progress_bar import bar_along_the_bottom
 from origenerator.gui.tile_rules import CORNER_FACE
 from origenerator.media import MediaType
 
@@ -53,9 +53,8 @@ BLINK_MS = 900
 
 
 def bar_between_the_bottom_corners(area: QRect, inset: int = 0) -> QRect:
-    clear_of_a_corner = corner_inset() + corner_size() + corner_gap()
-    return QRect(area.x() + clear_of_a_corner, area.y() + area.height() - inset - BAR_HEIGHT,
-                 area.width() - 2 * clear_of_a_corner, BAR_HEIGHT)
+    return bar_along_the_bottom(area, inset,
+                                beside=corner_inset() + corner_size() + corner_gap())
 
 
 class RestoreOffer(NamedTuple):

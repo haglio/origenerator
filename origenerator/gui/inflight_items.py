@@ -91,18 +91,18 @@ class InFlightItems:
                 move_up = move_down = None
             workflow_name = row.get("workflow_name") or ""
             params = gallery.parse_params(row.get("params_json"))
-            kind = gallery.job_kind_label(workflow_name)
+            own = _told_by_its_row(
+                row, enhanced=listed.row_for(row.get("enhance_of")),
+                asked_of=listed.row_for((records.get(pid) or {}).get("source_prompt_id")))
             source_video = (None if row.get("action")
                             else listed.row_for(row.get("source_video")))
             workflow = WORKFLOW_REGISTRY.get(workflow_name)
-            made_from = made_from_image(params, listed.row_for(row.get("enhance_of")))
-            if kind == gallery.JobKind.ENHANCE:
+            if own["job_kind"] == gallery.JobKind.ENHANCE:
                 reveal = partial(self._go_to_the_item_of, row)
             else:
                 reveal = partial(self._on_reveal, folder_key)
             items.append(InFlightItem(
-                key=pid,
-                caption=gallery.generate_tab_title(workflow_name, params),
+                **own,
                 reading=RunReading(
                     status=display_status(state),
                     frame=frame,
@@ -113,7 +113,6 @@ class InFlightItems:
                     typical_seconds=listed.typical_seconds(workflow_name),
                 ),
                 reveal=reveal,
-                item_type=gallery.item_type_of(row),
                 cancel=cancel,
                 shield=shield,
                 shielded=shielded,
@@ -121,14 +120,8 @@ class InFlightItems:
                 stop_populate=stop_populate,
                 foreign_ahead=foreign,
                 starts_at=starts_at,
-                job_kind=kind,
                 requested=bool(words_of(records.get(pid))),
                 batch_modified=pid in records and not words_of(records[pid]),
-                source_image=made_from,
-                source_file=source_file_of(
-                    listed.row_for((records.get(pid) or {}).get("source_prompt_id")),
-                    made_from),
-                action=row.get("action") or "",
                 source_video_thumbnail=(source_video or {}).get("thumbnail_path"),
                 prompt_edited=bool(
                     source_video and workflow
@@ -136,10 +129,6 @@ class InFlightItems:
                 folder_thumbnails=self._folder_thumbnails(folder_key, stablemates),
                 move_up=move_up,
                 move_down=move_down,
-                favorite=bool(row.get("favorite")),
-                enhanceable=kind == gallery.JobKind.IMAGE,
-                going_to_trash=bool(row.get("trash_requested_at")),
-                enhance_queued=bool(row.get("enhance_requested_at")),
             ))
             if row.get("status") == GenerationStatus.RUNNING:
                 sent.add(pid)
@@ -189,15 +178,30 @@ def source_file_of(asked_of: dict | None, made_from: str | None) -> str | None:
     return str(frame) if frame is not None else None
 
 
-def item_of_its_row_alone(row: dict) -> InFlightItem:
+def _told_by_its_row(row: dict, *, enhanced: dict | None = None,
+                     asked_of: dict | None = None) -> dict:
     workflow_name = row.get("workflow_name") or ""
     params = gallery.parse_params(row.get("params_json"))
     kind = gallery.job_kind_label(workflow_name)
-    return InFlightItem(
-        key=row["prompt_id"], caption=gallery.generate_tab_title(workflow_name, params),
-        reading=RunReading(status=display_status(row.get("status"))), reveal=lambda: None,
-        item_type=gallery.item_type_of(row), job_kind=kind,
-        source_file=source_file_of(None, made_from_image(params)))
+    made_from = made_from_image(params, enhanced)
+    return {
+        "key": row["prompt_id"],
+        "caption": gallery.generate_tab_title(workflow_name, params),
+        "item_type": gallery.item_type_of(row),
+        "job_kind": kind,
+        "source_image": made_from,
+        "source_file": source_file_of(asked_of, made_from),
+        "action": row.get("action") or "",
+        "favorite": bool(row.get("favorite")),
+        "enhanceable": kind == gallery.JobKind.IMAGE,
+        "going_to_trash": bool(row.get("trash_requested_at")),
+        "enhance_queued": bool(row.get("enhance_requested_at")),
+    }
+
+
+def item_of_its_row_alone(row: dict) -> InFlightItem:
+    return InFlightItem(**_told_by_its_row(row), reveal=lambda: None,
+                        reading=RunReading(status=display_status(row.get("status"))))
 
 
 def requested_of(row: dict, workflow, params: dict) -> dict:

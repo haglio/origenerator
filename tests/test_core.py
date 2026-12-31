@@ -2488,18 +2488,33 @@ def test_a_session_releasing_the_window_it_took_hands_it_back(qtbot, tmp_path):
     qtbot.waitUntil(lambda: win.findChildren(FunTimeBridge) == [])
 
 
-def test_a_window_handed_back_listens_again_but_leaves_the_sound_and_device_off(qtbot, tmp_path):
+def test_a_window_handed_back_listens_again_but_leaves_the_device_off(qtbot, tmp_path):
     win = _window(qtbot, tmp_path)
     view = win._gallery_view
     view.set_mic_enabled(True)
-    view.set_radio_enabled(True)
     view.osr2.control.set_state(OSR2_DRIVING)
     win.become_hosted(_fun_time_session())
 
     win.become_standalone()
 
-    assert (view.mic_enabled(), view.radio_enabled(), view.osr2.control.state()) == (
-        True, False, OSR2_PARKED)
+    assert (view.mic_enabled(), view.osr2.control.state()) == (True, OSR2_PARKED)
+
+
+@pytest.mark.parametrize("left_on", [True, False])
+def test_the_radio_is_as_it_was_left_once_fun_time_hands_the_window_back_and_at_the_next_launch(
+        qtbot, tmp_path, left_on):
+    win = _window(qtbot, tmp_path)
+    view = win._gallery_view
+    view.set_radio_enabled(left_on)
+    win.become_hosted(_fun_time_session())
+    in_fun_time = view.radio_enabled()
+
+    win.become_standalone()
+    handed_back = view.radio_enabled()
+    win.close()
+
+    assert (in_fun_time, handed_back) == (False, left_on)
+    assert _window(qtbot, tmp_path)._gallery_view.radio_enabled() is left_on
 
 
 def test_a_window_handed_back_says_so_for_the_next_session_to_take(qtbot, tmp_path):

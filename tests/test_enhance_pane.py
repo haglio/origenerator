@@ -73,6 +73,7 @@ from origenerator.gui.enhancements import (
 )
 from origenerator.gui.prompt_marks import RESOLVE_IN_BOTH_PROMPTS, problem_to_resolve
 from origenerator.gui.stylesheet import build_stylesheet
+from origenerator.gui.tile_shape import caption_font
 from origenerator.model_titles import model_title
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.detail_parts import DEFAULT_FIX_DENOISE, part_table
@@ -3085,3 +3086,10 @@ def test_a_fix_that_found_nothing_can_be_neither_switched_nor_marked_and_says_so
     assert _switch(teeth).toolTip() == "This fix found nothing to redraw in this image"
 
 
+
+
+def test_the_words_on_an_enhancement_being_made_are_in_the_captions_letters(qtbot):
+    row = _PendingRow()
+    qtbot.addWidget(row)
+
+    assert row._thumbnail.font() == caption_font()

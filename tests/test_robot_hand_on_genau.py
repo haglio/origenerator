@@ -6,6 +6,7 @@ from funestra.osr2_visualizer import DriveHud, publish_drive
 from funestra.robot_hand import WaveformShape
 
 from origenerator.gui.funestra_program import genau_beside
+from origenerator.gui.osr2_controls_state import osr2_controls_hud
 from origenerator.gui.robot_hand_on_genau import RobotHandOnGenau
 
 
@@ -94,6 +95,14 @@ def test_the_settings_saved_before_this_version_still_come_back(tmp_path):
     _, genau = _following(tmp_path, hand)
 
     assert _told(genau.command) == ["SPEED 61", "LEARNED_ON"]
+
+
+def test_a_saved_shape_the_robot_hand_has_no_longer_leaves_the_controls_drawn_with_the_one_it_opens_on():
+    hand = RobotHandOnGenau()
+
+    hand.take_saved({"shape": "wobble"})
+
+    assert osr2_controls_hud(hand.settings).drive == osr2_controls_hud().drive
 
 
 def test_settings_that_no_longer_read_leave_genau_as_it_opens(tmp_path):

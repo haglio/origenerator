@@ -8,10 +8,12 @@ from funestra.file_channel import append_command
 from funestra.genau_status import published_genau_status
 from funestra.osr2_visualizer import DriveHud, read_drive
 from funestra.program.genau_launch import GenauLaunch
+from funestra.robot_hand import WaveformShape
 from funestra.robot_hand_presses import genau_line
 from funestra.robot_hand_settings import RobotHandSettings, lines_putting_back
 
 _NUMBERS = ("speed", "amplitude", "center")
+_SHAPES = tuple(shape.value for shape in WaveformShape)
 
 
 class _Hearing:
@@ -71,7 +73,7 @@ class RobotHandOnGenau:
         settings = self.settings
         if all(type(saved.get(name)) is int for name in _NUMBERS):
             settings = replace(settings, **{name: saved[name] for name in _NUMBERS})
-        if isinstance(saved.get("shape"), str):
+        if saved.get("shape") in _SHAPES:
             settings = replace(settings, waveform=saved["shape"])
         self.settings = replace(settings, learned=saved.get("human_inspired") is True,
                                 off=saved.get("robot_hand_off") is True)

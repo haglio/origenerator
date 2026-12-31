@@ -524,3 +524,60 @@ def test_a_tab_brought_to_the_front_reads_its_generate_button_again(qtbot, monke
     view.generate_pane.setCurrentWidget(behind)
 
     assert reread == [behind]
+
+
+def _link_tiles(view):
+    return [tile for tile in _animations(view).findChildren(SourceTile) if not tile.isHidden()]
+
+
+def _pending_video(prompt_id):
+    return NewGeneration(
+        prompt_id=prompt_id, workflow_name="wan22_i2v", workflow_version="v1",
+        params_json=json.dumps({"positive_prompt": "dance",
+                                "input_image": "sdxl_t2i_img1.png"}), workflow_json="{}")
+
+
+def _showing_img1(qtbot):
+    db = database_of([_image("img1", "a cat", 50, 1), _image("img2", "a dog", 50, 2)])
+    view = GalleryView(db, client=ComfyUIClient(folders=SUITE_FOLDERS))
+    qtbot.addWidget(view)
+    view.refresh()
+    view._on_thumbnail_clicked("img1")
+    return db, view
+
+
+def test_a_video_queued_from_the_image_shown_joins_its_links_at_once(qtbot):
+    db, view = _showing_img1(qtbot)
+    assert _link_tiles(view) == []
+
+    db.insert_generation(_pending_video("vid1"))
+    view.refresh()
+
+    [tile] = _link_tiles(view)
+    assert tile.run.scrim.text() == "Queued…"
+
+
+def test_a_link_still_being_made_goes_to_that_item(qtbot):
+    db, view = _showing_img1(qtbot)
+    db.insert_generation(_pending_video("vid1"))
+    view.refresh()
+
+    _animations(view).activated.emit("vid1")
+
+    assert view.generate_pane.current_generate_tab().shown_item() == "vid1"
+
+
+def test_a_tab_behind_another_catches_its_links_up_as_it_comes_in_front(qtbot):
+    db, view = _showing_img1(qtbot)
+    view.pin_generate_tab()
+    behind = view.generate_pane.current_generate_tab()
+    view._on_thumbnail_clicked("img2")
+    assert view.generate_pane.current_generate_tab() is not behind
+
+    db.insert_generation(_pending_video("vid1"))
+    view.refresh()
+    assert behind._related._animations.isHidden()
+    view.generate_pane.setCurrentWidget(behind)
+
+    [tile] = _link_tiles(view)
+    assert tile.prompt_id == "vid1"

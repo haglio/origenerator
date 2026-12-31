@@ -646,7 +646,7 @@
     },
     {
       "id": "tile_status_scrim",
-      "thing": "the dark band with one line of words over a thumbnail while something is being made: \"Generating…\" or \"Queued…\" over an image or video still being made, on Latest and at the front of its folder, and \"Enhancing…\" over an image while its enhancement runs",
+      "thing": "the dark band with one line of words over a thumbnail while something is being made: \"Generating…\" or \"Queued…\" over an image or video still being made, on Latest, at the front of its folder and under Links, and \"Enhancing…\" over an image while its enhancement runs",
       "screen": null,
       "his_word": "tile status scrim (2026-10-30: 'scrim is fine, but of course it's the \"tile status scrim\"')",
       "code_today": [

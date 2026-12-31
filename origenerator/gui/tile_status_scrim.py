@@ -1,9 +1,13 @@
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel
+from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtWidgets import QLabel, QWidget
 
 from origenerator.gui.tile_rules import STATUS_SCRIM
+
+
+def place_on(host: QWidget, widget: QWidget) -> QRect:
+    return QRect(widget.mapTo(host, QPoint()), widget.size())
 
 
 class TileStatusScrim(QLabel):
@@ -16,7 +20,7 @@ class TileStatusScrim(QLabel):
         self.hide()
 
     def cover(self, widget: QLabel, message: str | None, *, inset: int = 0):
-        self.setGeometry(widget.geometry().adjusted(inset, inset, -inset, -inset))
+        self.setGeometry(place_on(self.parentWidget(), widget).adjusted(inset, inset, -inset, -inset))
         self.setText(message or "")
         self.setVisible(bool(message))
         if message:

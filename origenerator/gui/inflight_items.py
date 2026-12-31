@@ -189,6 +189,17 @@ def source_file_of(asked_of: dict | None, made_from: str | None) -> str | None:
     return str(frame) if frame is not None else None
 
 
+def item_of_its_row_alone(row: dict) -> InFlightItem:
+    workflow_name = row.get("workflow_name") or ""
+    params = gallery.parse_params(row.get("params_json"))
+    kind = gallery.job_kind_label(workflow_name)
+    return InFlightItem(
+        key=row["prompt_id"], caption=gallery.generate_tab_title(workflow_name, params),
+        reading=RunReading(status=display_status(row.get("status"))), reveal=lambda: None,
+        item_type=gallery.item_type_of(row), job_kind=kind,
+        source_file=source_file_of(None, made_from_image(params)))
+
+
 def requested_of(row: dict, workflow, params: dict) -> dict:
     kind = gallery.job_kind_label(workflow.name)
     made = as_sentence(an_item(workflow.item_type))

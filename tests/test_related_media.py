@@ -15,6 +15,7 @@ from origenerator.content import genau_flick_words
 from origenerator.gallery import source_image
 from origenerator.generation_state import GenerationSource
 from origenerator.gui import related_media
+from origenerator.gui.inflight import InFlightItem, RunReading
 from origenerator.gui.looping_preview import what_plays_in
 from origenerator.gui.related_media import (
     ANIMATED_INTO,
@@ -23,9 +24,10 @@ from origenerator.gui.related_media import (
     RelatedMedia,
 )
 from origenerator.gui.source_tile import SourceTile
+from origenerator.gui.tile_shape import caption_font
 from origenerator.gui.trash_box import TrashBox
 from origenerator.library_views import LibrarySnapshot
-from origenerator.media import MediaType
+from origenerator.media import ItemType, MediaType
 from origenerator.workflows import WORKFLOW_REGISTRY
 from origenerator.workflows.non_ai import non_ai_workflow
 from tests.change_marks import shows_the_delta
@@ -93,7 +95,6 @@ def make_related(qtbot):
         by_id = {row["prompt_id"]: row for row in (*videos, *rows)}
         by_made = {record["prompt_id"]: record for record in requests}
         widget = RelatedMedia(RelatedLookups(
-            video_rows=lambda: (asks.append(True), videos)[1],
             row_of=lambda prompt_id: (looked_up.append(prompt_id), by_id.get(prompt_id))[1],
             held_rows=lambda: held,
             animated_preview=lambda row: (movies or {}).get(row["prompt_id"]),
@@ -101,7 +102,8 @@ def make_related(qtbot):
             request_of=by_made.get,
             requests_about=lambda prompt_id: [
                 record for record in requests
-                if record["source_prompt_id"] == prompt_id], **lookups))
+                if record["source_prompt_id"] == prompt_id],
+            **{"video_rows": lambda: (asks.append(True), videos)[1], **lookups}))
         asks: list = []
         looked_up: list = []
         widget.asks = asks
@@ -1210,3 +1212,138 @@ def test_an_image_with_a_person_added_to_a_videos_frame_links_to_that_video(make
 
     related.show_row(video, [frame, after])
     assert _links(related._animations) == [("Person added to a frame in", "added1")]
+
+
+def _still_being_made(row, status="running"):
+    return {**row, "status": status, "output_files": None, "thumbnail_path": None}
+
+
+@pytest.mark.parametrize("status", ["running", "pending"])
+def test_an_image_lists_a_video_still_being_made_from_it(make_related, status):
+    image = _image_row()
+    related = make_related(_video_row("vid1"), _still_being_made(_video_row("vid2"), status))
+
+    related.show_row(image, [image])
+
+    assert _animated(related) == ["vid1", "vid2"]
+
+
+def _in_flight(prompt_id, status="running", **more):
+    return InFlightItem(key=prompt_id, caption="wan22_i2v", reading=RunReading(status=status),
+                        reveal=lambda: None, item_type=ItemType.VIDEO, **more)
+
+
+def _only_tile(section):
+    [tile] = [tile for tile in section.findChildren(SourceTile) if not tile.isHidden()]
+    return tile
+
+
+def test_a_run_that_failed_is_no_link(make_related):
+    failed = {**_still_being_made(_video_row("vid1")), "status": "error"}
+    related = make_related(failed, requests=[_request("vid1", "img1", "slower")])
+
+    related.show_row(_image_row(), [_image_row()])
+
+    assert _animated(related) == []
+    assert _links(related._requests) == []
+
+
+def test_a_run_going_to_trash_is_no_link(make_related):
+    going = {**_still_being_made(_video_row("vid1")), "trash_requested_at": "2026-01-02 03:06:07"}
+    related = make_related(going)
+
+    related.show_row(_image_row(), [_image_row()])
+
+    assert _animated(related) == []
+
+
+def test_an_item_being_made_from_a_request_is_drawn_as_one_being_made(make_related):
+    related = make_related(_still_being_made(_video_row("vid2"), "pending"), rows=[_image_row()],
+                           requests=[_request("vid2", "img1", "slower")])
+
+    related.show_row(_image_row(), [_image_row()])
+
+    assert _links(related._requests) == [("Requested into", "vid2")]
+    assert _only_tile(related._requests).run.scrim.text() == "Queued…"
+
+
+def test_a_link_being_made_follows_its_job(make_related):
+    canceled = []
+    related = make_related(_still_being_made(_video_row("vid2")))
+    related.show_row(_image_row(), [_image_row()])
+    tile = _only_tile(related._animations)
+    assert tile.run.scrim.text() == "Generating…"
+
+    related.note_in_flight({"vid2": _in_flight("vid2", "queued", cancel=lambda: canceled.append(1))})
+
+    assert _only_tile(related._animations) is tile
+    assert tile.run.scrim.text() == "Queued…"
+    tile.run.bar.clicked.emit()
+    assert canceled == [1]
+
+
+def test_a_job_already_known_draws_the_links_shown_after_it(make_related):
+    related = make_related(_still_being_made(_video_row("vid2")))
+    related.note_in_flight({"vid2": _in_flight("vid2", "queued")})
+
+    related.show_row(_image_row(), [_image_row()])
+
+    assert _only_tile(related._animations).run.scrim.text() == "Queued…"
+
+
+def test_a_link_already_made_shows_no_run(make_related):
+    related = make_related(_video_row("vid1"))
+
+    related.show_row(_image_row(), [_image_row()])
+
+    assert _only_tile(related._animations).run is None
+
+
+def test_the_run_stays_inside_the_links_thumbnail(make_related):
+    related = make_related(_still_being_made(_video_row("vid2")))
+    related.show_row(_image_row(), [_image_row()])
+    tile = _only_tile(related._animations)
+
+    inside = tile._thumb.rect().adjusted(2, 2, -2, -2)
+    scrim, bar = tile.run.scrim, tile.run.bar
+    assert scrim.geometry() == inside
+    assert inside.contains(bar.geometry())
+
+
+def test_links_that_have_not_changed_keep_their_tiles(make_related):
+    related = make_related(_video_row("vid1"))
+    related.show_row(_image_row(), [_image_row()])
+    tile = _only_tile(related._animations)
+
+    related.reread([_image_row()])
+
+    assert _only_tile(related._animations) is tile
+
+
+def test_a_link_that_finished_becomes_the_item_made(make_related):
+    videos = {"now": (_still_being_made(_video_row("vid2")),)}
+    related = make_related(video_rows=lambda: videos["now"])
+    related.show_row(_image_row(), [_image_row()])
+
+    videos["now"] = (_video_row("vid2"),)
+    related.reread([_image_row()])
+
+    assert _only_tile(related._animations).run is None
+
+
+def test_nothing_is_reread_once_the_links_are_cleared(make_related):
+    related = make_related(_video_row("vid1"))
+    related.show_row(_image_row(), [_image_row()])
+    related.clear()
+
+    related.reread([_image_row()])
+
+    assert _animated(related) == []
+
+
+def test_a_links_thumbnail_is_small_so_its_run_is_told_in_the_captions_letters(make_related):
+    related = make_related(_still_being_made(_video_row("vid2")))
+
+    related.show_row(_image_row(), [_image_row()])
+
+    assert _only_tile(related._animations).run.scrim.font() == caption_font()

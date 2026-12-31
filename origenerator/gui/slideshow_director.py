@@ -425,6 +425,8 @@ class SlideshowDirector:
         items = self.items_of(rows)
         if not items:
             return False
+        if self._asked_for_by_him:
+            self._filters = _with_no_collection_switch(self._filters)
         picked = [] if latest else self._picked_since_the_slideshow_up_opened()
         one_picked = picked[0] if len(picked) == 1 else None
         resume = None if latest else self._place_coming_back_to(location, items)
@@ -1597,6 +1599,11 @@ _COLLECTION_SWITCHES = tuple(found.slideshow_filter for found in ALL_COLLECTIONS
 
 def _collection_switches_on(filters: SlideshowFilters) -> set[str]:
     return {name for name in _COLLECTION_SWITCHES if getattr(filters, name)}
+
+
+def _with_no_collection_switch(filters: SlideshowFilters) -> SlideshowFilters:
+    return replace(filters, **dict.fromkeys(_COLLECTION_SWITCHES, False))
+
 
 def _plays_newest_first(location) -> bool:
     collection = folder_collection(_split_collection_key(location)[0])

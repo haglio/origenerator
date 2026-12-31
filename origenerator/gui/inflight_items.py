@@ -17,7 +17,6 @@ from origenerator.workflows.derived_size import resolve_input_image_path
 
 logger = logging.getLogger(__name__)
 
-SOURCE_FRAME_KINDS = (gallery.JobKind.VIDEO, gallery.JobKind.FLICK, gallery.JobKind.ENHANCE)
 TRAINING_KEY = "fix training"
 
 
@@ -96,6 +95,7 @@ class InFlightItems:
             source_video = (None if row.get("action")
                             else listed.row_for(row.get("source_video")))
             workflow = WORKFLOW_REGISTRY.get(workflow_name)
+            made_from = made_from_image(params, listed.row_for(row.get("enhance_of")))
             if kind == gallery.JobKind.ENHANCE:
                 reveal = partial(self._go_to_the_item_of, row)
             else:
@@ -124,10 +124,10 @@ class InFlightItems:
                 job_kind=kind,
                 requested=bool(words_of(records.get(pid))),
                 batch_modified=pid in records and not words_of(records[pid]),
-                source_image=start_frame_of(kind, params),
+                source_image=made_from,
                 source_file=source_file_of(
                     listed.row_for((records.get(pid) or {}).get("source_prompt_id")),
-                    params, kind),
+                    made_from),
                 action=row.get("action") or "",
                 source_video_thumbnail=(source_video or {}).get("thumbnail_path"),
                 prompt_edited=bool(
@@ -177,22 +177,23 @@ class InFlightItems:
         return cache[folder_key]
 
 
-def start_frame_of(kind: str, params: dict) -> str | None:
-    return params.get("input_image") if kind in SOURCE_FRAME_KINDS else None
+def made_from_image(params: dict, enhanced: dict | None = None) -> str | None:
+    return params.get("input_image") or (enhanced or {}).get("thumbnail_path")
 
 
-def source_file_of(asked_of: dict | None, params: dict, kind: str) -> str | None:
+def source_file_of(asked_of: dict | None, made_from: str | None) -> str | None:
     thumbnail = (asked_of or {}).get("thumbnail_path")
     if thumbnail:
         return thumbnail
-    frame = resolve_input_image_path(start_frame_of(kind, params))
+    frame = resolve_input_image_path(made_from)
     return str(frame) if frame is not None else None
 
 
 def requested_of(row: dict, workflow, params: dict) -> dict:
     kind = gallery.job_kind_label(workflow.name)
     made = as_sentence(an_item(workflow.item_type))
+    made_from = made_from_image(params)
     return {"caption": f"{made} from a Request, still being started",
             "item_type": workflow.item_type, "job_kind": kind, "requested": True,
-            "source_image": start_frame_of(kind, params),
-            "source_file": source_file_of(row, params, kind)}
+            "source_image": made_from,
+            "source_file": source_file_of(row, made_from)}

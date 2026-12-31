@@ -18,6 +18,7 @@ from origenerator.gui.inflight_items import (
 )
 from origenerator.gui.job_queue import CanMove
 from origenerator.workflows import WORKFLOW_REGISTRY
+from origenerator.workflows.topaz_enhancement import TOPAZ_ENHANCEMENT
 from tests.real_db import database_in
 
 
@@ -355,6 +356,33 @@ def test_the_row_standing_in_for_a_request_is_the_row_its_run_will_get(build, so
     drawn = ("item_type", "job_kind", "requested", "source_image", "source_file")
     assert {name: standing[name] for name in drawn} == {
         name: getattr(tile, name) for name in drawn}
+
+
+@pytest.mark.parametrize("workflow", [name for name, workflow in WORKFLOW_REGISTRY.items()
+                                      if workflow.starts_from_an_image()])
+def test_a_run_made_from_an_image_shows_that_image(build, workflow):
+    item, = build([_row("g1", workflow=workflow, params={"input_image": "made_up.png [output]"})])
+
+    assert item.source_image == "made_up.png [output]"
+
+
+def test_a_video_being_enhanced_shows_that_videos_thumbnail(build, tmp_path):
+    thumbnail = tmp_path / "video.jpg"
+    thumbnail.write_bytes(b"made up")
+    video = _row("video", status="completed", thumbnail_path=str(thumbnail))
+    enhancement = _row("e1", workflow=TOPAZ_ENHANCEMENT.name, enhance_of="video",
+                       params={"video_file": {"filename": "made_up.mp4"}})
+
+    shown, = build([video, enhancement])
+
+    assert (shown.source_image, shown.source_file) == (str(thumbnail), str(thumbnail))
+
+
+def test_an_image_posed_after_another_is_placed_by_its_folder(build):
+    item, = build([_row("g1", params={"pose_transfer": True,
+                                      "structure_image": "made_up_pose.png [output]"})])
+
+    assert item.source_image is None
 
 
 def test_a_run_made_from_a_dropped_video_shows_that_videos_thumbnail(build):

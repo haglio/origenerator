@@ -377,8 +377,7 @@ class OnItsOwnFunestra(QObject):
         status = parse_status(fields)
         volume = VolumeHud(volume=int(fields.get("volume") or 0), muted=fields.get("muted") == "1")
         if self._tuner is not None:
-            video = bool(status.video) and fields.get("idle") != "1"
-            self._tuner.tick(image=True if status.image else (False if video else None),
+            self._tuner.tick(silent=status.silent,
                              level=None if volume.muted else volume.volume, paused=status.paused)
         self._mind_the_volume(volume)
 

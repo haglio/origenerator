@@ -282,7 +282,7 @@ def test_a_second_press_where_the_runs_cancel_was_starts_no_new_run(qtbot, tmp_p
     _on_screen(qtbot, view, 1200, 800)
     key = _select_first_leaf(view)
     _new_tile(view).add_requested.emit()
-    cancel = _running_tile(view)._bar
+    cancel = _running_tile(view)._run.bar
     spot = cancel.mapTo(view._scroll.widget(), cancel.rect().center())
 
     _press_at(qtbot, view, spot)
@@ -720,7 +720,7 @@ def test_populate_rewords_the_cancel_hover_in_all_three_panes(qtbot, tmp_path):
     view._toggle_populate(True)
 
     next_seed = "Throw away this seed and start the next"
-    assert _running_tile(view)._bar.toolTip() == next_seed
+    assert _running_tile(view)._run.bar.toolTip() == next_seed
     assert [row._cancel.text() for row in view.job_queue.view.rows()] == ["Cancel"]
     assert [row._cancel.toolTip() for row in view.job_queue.view.rows()] == [next_seed]
     assert view.generate_pane.current_generate_tab()._cancel_btn.toolTip() == next_seed
@@ -740,7 +740,7 @@ def test_turning_populate_off_hovers_a_plain_cancel_again_with_the_run_still_in_
 
     assert key in view._live_jobs
     plain = "Cancel this generation"
-    assert _running_tile(view)._bar.toolTip() == plain
+    assert _running_tile(view)._run.bar.toolTip() == plain
     assert [row._cancel.toolTip() for row in view.job_queue.view.rows()] == [plain]
     assert view.generate_pane.current_generate_tab()._cancel_btn.toolTip() == plain
 

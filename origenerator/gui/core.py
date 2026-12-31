@@ -461,7 +461,7 @@ class Core(QMainWindow):
             self._taskbar.leave()
         self._gallery_view.become_standalone()
         self._borders.put_back()
-        self._gallery_view.set_mic_enabled(self._app_state.get("mic_enabled"))
+        self._restore({"audio_enabled", "mic_enabled"})
         self._stand_where_found(*self._found)
         self._fill_its_monitor()
         self._together.start()

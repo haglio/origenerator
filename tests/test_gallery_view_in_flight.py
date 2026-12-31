@@ -231,7 +231,7 @@ def test_canceling_a_reroll_removes_its_running_row(qtbot, tmp_path):
     prompt_id = view._live_jobs[key].prompt_id
     assert db.get_generation(prompt_id) is not None
 
-    _running_tile(view)._bar.clicked.emit()
+    _running_tile(view)._run.bar.clicked.emit()
 
     assert db.get_generation(prompt_id) is None
 
@@ -347,7 +347,7 @@ def test_cancel_from_the_tile_dequeues_and_stops_the_run_by_name(qtbot, tmp_path
     prompt_id = view._live_jobs[key].prompt_id
 
     client.node_executing.emit(prompt_id, "5")
-    _running_tile(view)._bar.clicked.emit()
+    _running_tile(view)._run.bar.clicked.emit()
 
     client.cancel_prompt.assert_called_once_with(prompt_id)
     client.interrupt.assert_called_once_with(prompt_id)

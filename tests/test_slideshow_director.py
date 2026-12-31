@@ -3151,14 +3151,14 @@ def test_a_slideshow_of_another_folder_opens_on_the_filters_the_last_was_left_on
     host = FakeHost(location="workflow/a", rows=[_image("g1", "a red fox", seed=1)])
     director, host, made = slideshows(host)
     director.start()
-    made[0].actions.filters_changed(SlideshowFilters(enhanced=True))
+    made[0].actions.filters_changed(SlideshowFilters(videos=False))
     made[0].close()
 
     host.location = "workflow/b"
     host.rows = [_image("g2", "a blue car", seed=2)]
     director.start()
 
-    assert made[-1].taken_up == (SlideshowFilters(enhanced=True), False)
+    assert made[-1].taken_up == (SlideshowFilters(videos=False), False)
 
 
 def test_the_next_launch_picks_up_the_slideshow_the_last_one_left(slideshows):
@@ -3173,7 +3173,7 @@ def test_the_next_launch_picks_up_the_slideshow_the_last_one_left(slideshows):
     relaunched, _host, _made = slideshows(FakeHost(location="workflow/a", rows=rows))
     relaunched.remember(json.loads(json.dumps(director.remembered())))
     relaunched.restore_filters(json.loads(json.dumps(director.filters_saved())))
-    relaunched.start()
+    relaunched.two_screens.core_is_up.emit()
 
     assert made[-1].resumed == replace(left, location="workflow/a")
     assert made[-1].taken_up == (SlideshowFilters(enhanced=True), False)
@@ -3263,14 +3263,28 @@ def test_the_favorites_collection_holds_f_mode_down_without_turning_it_on_for_th
     assert made[-1].taken_up == (SlideshowFilters(), False)
 
 
+@pytest.mark.parametrize("fun_time", [None, "in Fun Time"])
+@pytest.mark.parametrize("switch", ["favorites", "enhanced"])
+def test_slideshow_pressed_on_all_turns_off_the_switches_of_the_other_collections(
+        slideshows, switch, fun_time):
+    director, _host, made = slideshows(FakeHost(location=LATEST_PORTRAIT, rows=_a_sitting()),
+                                       fun_time=fun_time and FakeSession())
+    director._note_filters(SlideshowFilters(videos=False, **{switch: True}))
+
+    director.start()
+
+    assert made[-1].taken_up == (SlideshowFilters(videos=False), False)
+    assert director.filters_saved() == SlideshowFilters(videos=False).saved()
+
+
 def test_a_slideshow_of_latest_opens_on_the_newest_under_the_one_filter_state(slideshows):
     director, _host, made = slideshows(FakeHost(location=LATEST_PORTRAIT, rows=_a_sitting()))
-    director._note_filters(SlideshowFilters(enhanced=True))
+    director._note_filters(SlideshowFilters(videos=False))
 
     director.start()
 
     assert made[0].resumed is None
-    assert made[0].taken_up == (SlideshowFilters(enhanced=True), False)
+    assert made[0].taken_up == (SlideshowFilters(videos=False), False)
 
 
 def test_a_double_clicked_item_opens_under_the_one_filter_state_and_stays_up(slideshows):

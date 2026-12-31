@@ -855,7 +855,7 @@ def _completed_image(db, prompt_id="g-1", prompt="a cat", seed=1, **params):
     )
 
 
-def test_a_slideshow_started_after_a_relaunch_comes_back_on_enhanced_only(
+def test_the_slideshow_up_after_a_relaunch_comes_back_on_enhanced_only(
         qtbot, tmp_path, monkeypatch):
     db = Database(tmp_path / "t.db")
     _completed_image(db, enhance=True)
@@ -870,7 +870,7 @@ def test_a_slideshow_started_after_a_relaunch_comes_back_on_enhanced_only(
     first.close()
     second = _window(qtbot, tmp_path, AppState(path))
     second._gallery_view.refresh()
-    second._gallery_view.slideshows.start()
+    second._gallery_view.slideshows.two_screens.core_is_up.emit()
 
     slideshow = second._gallery_view.slideshows.showing
     assert slideshow.hud_enhanced_filter

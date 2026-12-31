@@ -5,10 +5,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app_support.broker_state import NO_BROKER
-from app_support.osr2_hold import PARK
 from funestra.his_command import tell_funscripts_on, tell_the_max_intensity
-from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED, hold_verb
+from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED
 from funestra.modes import device_is_on
+from funestra.osr2_hold_asked import Osr2Hold, ask_as_it_changes, ask_as_the_app_quits
 from funestra.osr2_turns import DeviceArbiter, ScriptedStatus
 from funestra.osr2_visualizer import DRIVEN_BY_FUNSCRIPT, DRIVEN_BY_ROBOT_HAND
 from funestra.program.genau_launch import GenauLaunch
@@ -59,7 +59,7 @@ class Osr2Driving(QObject):
         self.control.changed.connect(self.reconcile)
         self._device_on = device_on
         self._ask_the_broker = ask_the_broker or osr2.ask_the_broker
-        self._told_the_broker: str | None = None
+        self._hold_asked: Osr2Hold | None = None
         if device_on is None and self.robot_hand is not None:
             self._the_broker_spoke.connect(self.reconcile)
             self._device_on = _TheBroker(self._the_broker_spoke.emit).device_on
@@ -74,11 +74,11 @@ class Osr2Driving(QObject):
             omnipause.holds(self)
         if app := QApplication.instance():
             app.aboutToQuit.connect(_let_go_of_the_beat)
-            app.aboutToQuit.connect(self._park_as_the_app_quits)
+            app.aboutToQuit.connect(self._hold_the_osr2_as_the_app_quits)
 
-    def _park_as_the_app_quits(self) -> None:
-        if self.robot_hand is not None and self.control.state() == OSR2_DRIVING:
-            self._ask_the_broker(PARK)
+    def _hold_the_osr2_as_the_app_quits(self) -> None:
+        if self.robot_hand is not None:
+            ask_as_the_app_quits(self._ask_the_broker, self.control.state())
 
     def set_frozen(self, frozen: bool) -> None:
         if frozen != self._frozen:
@@ -114,10 +114,9 @@ class Osr2Driving(QObject):
             self.control.settled.emit()
 
     def _tell_the_broker_how_to_hold(self) -> None:
-        verb = hold_verb(self.control.state())
-        if verb != self._told_the_broker:
-            self._ask_the_broker(verb)
-            self._told_the_broker = verb
+        hold = Osr2Hold(paused=self._frozen, control=self.control.state())
+        ask_as_it_changes(self._ask_the_broker, self._hold_asked, hold)
+        self._hold_asked = hold
 
     def _let_go_of_the_seat(self) -> None:
         if self._seat is not None:

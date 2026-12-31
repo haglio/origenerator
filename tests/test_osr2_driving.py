@@ -205,6 +205,24 @@ def test_quitting_the_app_lets_go_of_the_beat(qapp, monkeypatch):
     assert let_go, "the port the Generate tab hears Genau's pace on is given back"
 
 
+def test_pausing_asks_the_broker_to_park_the_osr2_and_playing_again_to_resume(driving, broker):
+    broker.clear()
+
+    omnipause.freeze(True)
+    omnipause.freeze(False)
+
+    assert broker == ["PARK", "RESUME"]
+
+
+def test_quitting_under_a_pause_leaves_the_osr2_parked(driving, broker, qapp):
+    broker.clear()
+    omnipause.freeze(True)
+
+    qapp.aboutToQuit.emit()
+
+    assert set(broker) == {"PARK"}
+
+
 def test_quitting_while_the_osr2_is_driven_asks_the_broker_to_park_it(driving, broker, qapp):
     broker.clear()
 
@@ -219,7 +237,7 @@ def test_quitting_leaves_a_retracted_osr2_retracted(driving, broker, qapp):
 
     qapp.aboutToQuit.emit()
 
-    assert broker == []
+    assert broker == ["RETRACT"]
 
 
 def test_quitting_in_fun_time_leaves_the_osr2_to_fun_time(driving, broker, qapp):

@@ -9,9 +9,11 @@ from shared_ui.spacing import BUTTON_RADIUS, GAP_SMALL
 from origenerator.gui import tile_shape
 from origenerator.gui.change_mark import ChangeMark
 from origenerator.gui.grayscale import grayscale_pixmap
+from origenerator.gui.inflight import InFlightItem
 from origenerator.gui.item_type_icon import ItemTypeIcon
 from origenerator.gui.link_heading import link_heading
 from origenerator.gui.looping_preview import play_gray_in, play_in, stop_what_plays_in
+from origenerator.gui.run_over_thumbnail import RunOverThumbnail, bar_along_the_bottom
 from origenerator.gui.thumbnail_box import THUMBNAIL_BOX, fitted_in_the_box
 from origenerator.media import ItemType
 
@@ -34,6 +36,7 @@ class SourceTile(QWidget):
     def __init__(self, parent: QWidget):
         super().__init__(parent)
         self._prompt_id: str | None = None
+        self.run: RunOverThumbnail | None = None
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
         column = QVBoxLayout(self)
@@ -90,6 +93,13 @@ class SourceTile(QWidget):
             thumb = self._scaled_thumb(row.get("thumbnail_path"))
             self._thumb.setPixmap(grayscale_pixmap(thumb) if gray else thumb)
         self.show()
+
+    def show_run(self, item: InFlightItem) -> None:
+        if self.run is None:
+            self.run = RunOverThumbnail(self._thumb, self._thumb, bar_within=bar_along_the_bottom)
+            self.run.scrim.setFont(tile_shape.caption_font())
+            self.run.place_the_bar()
+        self.run.update_item(item)
 
     def clear(self):
         self._prompt_id = None

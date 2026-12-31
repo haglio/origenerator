@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from itertools import chain
+from typing import NamedTuple
 
 from app_support.comfy_file_refs import frame_name
 from PySide6.QtCore import Signal
@@ -12,7 +13,9 @@ from shared_ui.spacing import GAP_MEDIUM
 
 from origenerator.content import as_sentence, item_words, non_ai_clip_heading
 from origenerator.gallery import (
+    can_be_linked_to,
     images_named_among,
+    is_in_progress,
     item_type_of,
     media_type_of_row,
     parse_params,
@@ -27,11 +30,12 @@ from origenerator.gallery.non_ai import alternate_versions, started_from_no_imag
 from origenerator.gallery.output import frame_names_of, is_a_flick
 from origenerator.gui.change_tip import change_tip
 from origenerator.gui.collapsible_section import CollapsibleSection
+from origenerator.gui.inflight import InFlightItem
+from origenerator.gui.inflight_items import item_of_its_row_alone
 from origenerator.gui.source_tile import SourceTile
 from origenerator.gui.trash_box import TILE_GAP, place_tiles
 from origenerator.kept_for_the_same_rows import KeptForTheSameRows
 from origenerator.media import MediaType
-from origenerator.output_files import produced_output
 from origenerator.row_readings import RowReadings
 from origenerator.voice.dictation import words_of
 from origenerator.workflows.krea2_add_person import ADD_PERSON
@@ -128,37 +132,69 @@ def settings_used_for_animation_of(lender: dict) -> str:
     return f"{as_sentence(item_words(item_type_of(lender))[0])} settings used for animation of"
 
 
+class _Link(NamedTuple):
+    heading: str
+    row: dict
+    name: str
+    tip: str
+    movie: str | None
+    in_trash: bool
+
+
 class _LinkRow(QWidget):
     activated = Signal(str)
 
     def __init__(self, movie_of: Callable[[dict], str | None]):
         super().__init__()
         self._movie_of = movie_of
+        self._drawn: list[_Link] = []
+        self._in_flight: Mapping[str, InFlightItem] = {}
         self._flow = FlowLayout(self, spacing=TILE_GAP)
         self.hide()
 
     def show_links(self, links: list[tuple[str, dict]], name_of: Callable[[str], str],
                    in_trash: frozenset[str] = frozenset(),
                    tips: dict[str, str] | None = None) -> None:
+        wanted = [_Link(heading, row, name_of(row["prompt_id"]),
+                        (tips or {}).get(row["prompt_id"], ""), self._movie_of(row),
+                        row["prompt_id"] in in_trash)
+                  for heading, row in links]
+        if wanted == self._drawn:
+            return
+        self._drawn = wanted
         while self._flow.count():
             placed = self._flow.takeAt(0).widget()
             placed.setParent(None)
             placed.deleteLater()
-        tiles = [(self._tile(heading, row, name_of, (tips or {}).get(row["prompt_id"], "")),
-                  row["prompt_id"] in in_trash)
-                 for heading, row in links]
+        tiles = [(self._tile(link), link.in_trash) for link in wanted]
         place_tiles(tiles, self._flow.addWidget)
         for tile, _held in tiles:
             tile.show()
+        self._show_the_runs()
         self.setVisible(bool(links))
 
-    def _tile(self, heading: str, row: dict, name_of, tip: str) -> SourceTile:
+    def note_in_flight(self, items: Mapping[str, InFlightItem]) -> None:
+        self._in_flight = items
+        self._show_the_runs()
+
+    def _show_the_runs(self) -> None:
+        being_made = {link.row["prompt_id"]: link.row for link in self._drawn
+                      if is_in_progress(link.row)}
+        if not being_made:
+            return
+        for tile in self.findChildren(SourceTile):
+            row = being_made.get(tile.prompt_id)
+            item = self._in_flight.get(tile.prompt_id)
+            if row is not None and (item is not None or tile.run is None):
+                tile.show_run(item or item_of_its_row_alone(row))
+
+    def _tile(self, link: _Link) -> SourceTile:
         tile = SourceTile(self)
-        tile.change_mark.show_change(tip)
+        tile.change_mark.show_change(link.tip)
         tile.activated.connect(self.activated)
-        tile.show_source(row, name_of(row["prompt_id"]), heading=heading,
-                         item_type=item_type_of(row), movie=self._movie_of(row),
-                         gray=heading == animated_using_settings_of(row))
+        tile.show_source(link.row, link.name, heading=link.heading,
+                         item_type=item_type_of(link.row), movie=link.movie,
+                         gray=link.heading == animated_using_settings_of(link.row))
         return tile
 
 
@@ -187,6 +223,7 @@ class RelatedMedia(QWidget):
         self._animated_preview = lookups.animated_preview
         self._request_of = lookups.request_of
         self._requests_about = lookups.requests_about
+        self._shown: dict | None = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self._section = CollapsibleSection(LINKS)
@@ -213,7 +250,16 @@ class RelatedMedia(QWidget):
     def _follow_the_rows(self) -> None:
         self.setVisible(any(not row.isHidden() for row in self._rows()))
 
+    def note_in_flight(self, items: Mapping[str, InFlightItem]) -> None:
+        for row in self._rows():
+            row.note_in_flight(items)
+
+    def reread(self, image_rows: list[dict]) -> None:
+        if self._shown is not None:
+            self.show_row(self._shown, image_rows)
+
     def show_row(self, row: dict, image_rows: list[dict]) -> None:
+        self._shown = row
         in_the_library = start_images_among(image_rows)
         held = self._held_of_kind(MediaType.IMAGE)
 
@@ -221,7 +267,7 @@ class RelatedMedia(QWidget):
             return in_the_library(item) or source_image_of(item, held)
         in_the_library_and_held = (self._video_rows(), self._held_of_kind(MediaType.VIDEO))
         made_from_images = (*in_the_library_and_held, *map(_with_a_person_added, (image_rows, held)))
-        videos = [video for video in chain(*in_the_library_and_held) if produced_output(video)]
+        videos = [video for video in chain(*in_the_library_and_held) if can_be_linked_to(video)]
         prompt_id = row.get("prompt_id")
         self.show_requests_and_batch_modified(prompt_id)
         cut_from, animated_from = self._made_from(row, start_image_of, videos)
@@ -269,7 +315,8 @@ class RelatedMedia(QWidget):
         return here + [(USED_AS_STRUCTURE_IMAGE_FOR, item)
                        for items in lists
                        for name in frame_names_of(row.get("output_files"))
-                       for item in _BY_STRUCTURE_IMAGE.of(items, self._by_structure_image).get(name, [])]
+                       for item in _BY_STRUCTURE_IMAGE.of(items, self._by_structure_image).get(name, [])
+                       if can_be_linked_to(item)]
 
     def folds(self) -> dict[str, bool]:
         return {LINKS: self._section.is_collapsed()}
@@ -284,6 +331,7 @@ class RelatedMedia(QWidget):
                 self._versions, self._structures)
 
     def clear(self) -> None:
+        self._shown = None
         for row in self._rows():
             row.show_links([], self._name_of)
         self._follow_the_rows()
@@ -354,8 +402,9 @@ class RelatedMedia(QWidget):
         return _HELD_BY_KIND.of(self._held_rows(), _by_kind)[kind]
 
     def _item(self, prompt_id: str) -> dict | None:
-        return self._row_of(prompt_id) or next(
+        row = self._row_of(prompt_id) or next(
             (held for held in self._held_rows() if held["prompt_id"] == prompt_id), None)
+        return row if row is not None and can_be_linked_to(row) else None
 
     def _animated_videos(self, row: dict, start_image_of, among: tuple[list[dict], ...]
                          ) -> list[dict]:
@@ -385,7 +434,7 @@ class RelatedMedia(QWidget):
                        ) -> list[dict]:
         could_name_it = [video for videos in among
                          for video in videos_from_source_image(image, videos)
-                         if produced_output(video)]
+                         if can_be_linked_to(video)]
         return [video for video in could_name_it
                 if (self._source_of(video, start_image_of) or {}).get("prompt_id")
                 == image["prompt_id"]]

@@ -28,6 +28,7 @@ from origenerator.gui.copy_names import offer_copy_names
 from origenerator.gui.eliding_tab_bar import MARK_CANVAS, ElidingTabBar, tab_mark
 from origenerator.gui.generate_tab import GenerateTab
 from origenerator.gui.how_many import HOW_MANY
+from origenerator.gui.inflight import InFlightItem
 from origenerator.gui.saved_tabs import SavedTab, parse_tabs_state, saved_entry
 from origenerator.gui.turn_shares import TurnShares
 from origenerator.item_names import ItemNames
@@ -95,6 +96,7 @@ class GeneratePane(QTabWidget):
         bar.tabMoved.connect(lambda _from, _to: self._sync_preview_tab())
         self._preview_tab: GenerateTab | None = None
         self._last_close_at = float("-inf")
+        self._in_flight: dict[str, InFlightItem] = {}
         self._how_many = HOW_MANY[0]
         self._request_auto_generate = False
         self._thumbnail_marks = ReadEachWhenChanged(_thumbnail_mark, most=_MARKS_KEPT)
@@ -144,9 +146,9 @@ class GeneratePane(QTabWidget):
             tab.become_standalone()
 
     def note_in_flight(self, items: list) -> None:
-        readings = {item.key: item.reading for item in items}
+        self._in_flight = {item.key: item for item in items}
         for tab in self.generate_tabs():
-            tab.note_in_flight(readings)
+            tab.note_in_flight(self._in_flight)
 
     def generate_tabs(self) -> list[GenerateTab]:
         return [
@@ -203,6 +205,7 @@ class GeneratePane(QTabWidget):
         tab.title_changed.connect(lambda title, p=tab: self._update_tab(p, title))
         tab.displayed_changed.connect(lambda p=tab: self._close_if_a_second_copy(p))
         tab.user_edited.connect(lambda p=tab: self._pin_tab(p))
+        tab.note_in_flight(self._in_flight)
         tab.set_how_many(self._how_many)
         tab.how_many_chosen.connect(self.set_how_many)
         tab.set_request_auto_generate(self._request_auto_generate)
@@ -518,6 +521,10 @@ class GeneratePane(QTabWidget):
     def take_fixes_recorded(self, row: dict) -> None:
         for tab in self.generate_tabs():
             tab.take_fixes_recorded(row)
+
+    def reread_links(self) -> None:
+        for tab in self.generate_tabs():
+            tab.reread_links()
 
     def reread_names(self):
         for tab in self.generate_tabs():

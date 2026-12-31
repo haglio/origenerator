@@ -510,6 +510,10 @@ def has_a_folder(row: dict) -> bool:
             and row.get("source") != GenerationSource.BASE_RENDER)
 
 
+def can_be_linked_to(row: dict) -> bool:
+    return produced_output(row) or (is_placeable(row) and not row.get("trash_requested_at"))
+
+
 def start_frame_index(rows: list[dict]) -> dict:
     return build_image_config_index(
         [row for row in rows_with_a_folder(rows)

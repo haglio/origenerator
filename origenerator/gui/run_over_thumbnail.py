@@ -19,13 +19,20 @@ from origenerator.gui.inflight import (
 )
 from origenerator.gui.lit_foreign_jobs import lit_foreign_jobs
 from origenerator.gui.live_frames import pixmap_of
-from origenerator.gui.tile_status_scrim import TileStatusScrim
+from origenerator.gui.progress_bar import BAR_HEIGHT
+from origenerator.gui.tile_status_scrim import TileStatusScrim, place_on
 
 logger = logging.getLogger(__name__)
 
 BORDER_PX = 2
-_THUMBNAIL_CSS = (f"background-color: transparent; border: {BORDER_PX}px solid"
-                  f" {palette.IN_FLIGHT_BORDER}; border-radius: {BUTTON_RADIUS}px;")
+_THUMBNAIL = "runThumbnail"
+_THUMBNAIL_CSS = (f"#{_THUMBNAIL} {{ background-color: transparent; border: {BORDER_PX}px solid"
+                  f" {palette.IN_FLIGHT_BORDER}; border-radius: {BUTTON_RADIUS}px; }}")
+
+
+def bar_along_the_bottom(area: QRect, inset: int) -> QRect:
+    return QRect(area.x() + inset, area.bottom() + 1 - inset - BAR_HEIGHT,
+                 area.width() - 2 * inset, BAR_HEIGHT)
 
 
 def _stage_message(item: InFlightItem) -> str:
@@ -45,6 +52,7 @@ class RunOverThumbnail(QObject):
         self._bar_within = bar_within
         self.item: InFlightItem | None = None
         self._shown: tuple | None = None
+        thumbnail.setObjectName(_THUMBNAIL)
         thumbnail.setStyleSheet(_THUMBNAIL_CSS)
         self.scrim = TileStatusScrim(tile)
         self.bar = CancelBar("", tile)
@@ -65,7 +73,8 @@ class RunOverThumbnail(QObject):
             self.tick.start()
 
     def place_the_bar(self) -> None:
-        self.bar.setGeometry(self._bar_within(self._thumbnail.geometry(), BORDER_PX))
+        self.bar.setGeometry(self._bar_within(
+            place_on(self._tile, self._thumbnail), BORDER_PX))
 
     def _draw_the_thumbnail(self, item: InFlightItem) -> None:
         shown = (item.reading.frame, item.source_file)

@@ -2345,3 +2345,17 @@ def test_the_stems_a_row_was_made_as_are_read_from_its_files_once(monkeypatch):
 
     assert gallery_output.stems_made_as(dict(row)) == first == frozenset({"made_once_00001_"})
     assert read == []
+
+
+def test_the_image_a_video_starts_from_is_read_once_however_often_the_list_is_rebuilt(monkeypatch):
+    image = {"prompt_id": "img1", "output_files": '[{"filename": "start_read_once_00007_.png"}]'}
+    video = {"prompt_id": "vid1", "workflow_name": "wan22_i2v",
+             "params_json": '{"input_image": "start_read_once_00007_.png"}'}
+    parsed = []
+    monkeypatch.setattr(source_image_module, "parse_params",
+                        lambda params: (parsed.append(params), json.loads(params))[1])
+
+    for _rebuilt in range(3):
+        assert source_image_module.videos_from_source_image(image, [video]) == [video]
+
+    assert len(parsed) == 1

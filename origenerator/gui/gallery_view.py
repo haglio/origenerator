@@ -1196,6 +1196,7 @@ class GalleryView(QWidget):
             self._selected_row = None
             self.generate_pane.reconcile_previews(self.library.live_ids)
             self.generate_pane.reread_names()
+            self.generate_pane.reread_links()
             self.combine.reread_names()
         self.job_queue.update(self.job_queue.items(library.job_rows, requests))
         self._reconcile_generating()

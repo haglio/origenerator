@@ -93,6 +93,7 @@ from origenerator.gui.how_many import GenerateWithHowMany, HowManyDropdown
 from origenerator.gui.inflight import (
     ALREADY_MAKING_ONE_TIP,
     CANCEL_TEXT,
+    InFlightItem,
     WaitNote,
     cancel_tooltip,
     foreign_jobs_tooltip,
@@ -454,6 +455,8 @@ class GenerateTab(DropZones):
         body.addWidget(self._form_host)
 
     def _build_related_media(self, body: QVBoxLayout) -> None:
+        self._in_front = False
+        self._links_are_behind = False
         self._related = RelatedMedia(RelatedLookups(
             video_rows=self._video_rows,
             row_of=self._db.get_generation,
@@ -1697,14 +1700,15 @@ class GenerateTab(DropZones):
         row = self._db.get_generation(prompt_id)
         return row is not None and row.get("status") != GenerationStatus.ERROR
 
-    def note_in_flight(self, readings: dict) -> None:
+    def note_in_flight(self, items: dict[str, InFlightItem]) -> None:
+        self._related.note_in_flight(items)
         exchange = self._param_form.request_exchange() if self._param_form else None
         if exchange is None:
             return
         if self._request_aim is not None:
             for index in self._request_aim.forget_what_never_came(self._still_there):
                 exchange.mark_made(index, "")
-        exchange.note_in_flight(readings)
+        exchange.note_in_flight({key: item.reading for key, item in items.items()})
 
     def note_turn_made(self, prompt_id: str) -> None:
         aim, index = self._request_aim, self._turn_being_made
@@ -1926,6 +1930,14 @@ class GenerateTab(DropZones):
 
     def set_in_front(self, in_front: bool) -> None:
         self._viewport.set_behind(not in_front)
+        self._in_front = in_front
+        if in_front and self._links_are_behind:
+            self.reread_links()
+
+    def reread_links(self) -> None:
+        self._links_are_behind = not self._in_front
+        if self._in_front:
+            self._related.reread(self._image_rows())
 
     def follow_slideshows(self, slideshow_playing) -> None:
         self._viewport.follow(slideshow_playing)

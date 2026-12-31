@@ -38,6 +38,7 @@ from origenerator.gui.off_thread import run_off_thread
 from origenerator.gui.param_fields import NOT_KNOWN
 from origenerator.gui.picking import Picking
 from origenerator.gui.thumbnail_box import THUMBNAIL_BOX, fitted_in_the_box
+from origenerator.gui.tile_shape import caption_font
 from origenerator.topaz_settings import settings_of
 
 ENHANCE_VERSION_MIME = "application/x-origenerator-enhance-version"
@@ -411,6 +412,7 @@ class _VersionRow(_Row):
 class _PendingRow(_Row):
     def __init__(self, parent=None):
         super().__init__("Enhancing", parent)
+        self._thumbnail.setFont(caption_font())
         self._thumbnail.setStyleSheet(
             f"background-color: transparent; border: {_PENDING_BORDER};"
             f" border-radius: {BUTTON_RADIUS}px;"

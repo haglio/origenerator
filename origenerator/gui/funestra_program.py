@@ -8,10 +8,12 @@ import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from app_support import ports
 from app_support.file_channel import publish_whole
+from app_support.threading_utils import start_daemon_thread
 from funestra.funestra import Channels
 from funestra.funestra_verbs import QUIT
 from funestra.program.genau_launch import GenauLaunch
@@ -27,7 +29,7 @@ from funestra.program.window_verbs import (
 )
 from PySide6.QtWidgets import QApplication
 
-from origenerator.config import PROJECT_DIR
+from origenerator.config import PROJECT_DIR, STATE_DIR
 from origenerator.fun_time_mode import FunestraChannel, Rect
 from origenerator.funestras_engine import offer_the_copy_beside_the_checkouts
 from origenerator.gui.taskbar_identity import TaskbarIdentity
@@ -35,6 +37,7 @@ from origenerator.gui.taskbar_identity import TaskbarIdentity
 logger = logging.getLogger(__name__)
 
 SLIDESHOW_SENDER = "origenerator slideshow"
+LOG_OF_THE_PROGRAMS = STATE_DIR / "slideshow_funestras.log"
 _FILES = ("playlist.tsv", "cmd.txt", "status.txt", "hud.json", "asks.txt", "paused.txt",
           "funestras_messages.txt", "osr2_readout.txt")
 _GENAUS_FILES = ("genau_cmd.txt", "genau_paused.txt", "genau_status.txt", "genau_drive.txt",
@@ -74,11 +77,18 @@ class Wearing:
 AS_IT_COMES = Wearing()
 
 
+def _log_how_it_ends(process: subprocess.Popen) -> None:
+    exit_code = process.wait()
+    logger.log(logging.ERROR if exit_code else logging.INFO,
+               "A Funestra of this app's own ended with exit code %d", exit_code)
+
+
 class FunestraProgram:
 
     def __init__(self, folder: Path, *, wearing: Wearing = AS_IT_COMES, python_exe: Path | None = None,
                  popen=subprocess.Popen, app_pid: int | None = None,
-                 let_it_take_the_keyboard=_let_a_program_take_the_keyboard) -> None:
+                 let_it_take_the_keyboard=_let_a_program_take_the_keyboard,
+                 start_thread=start_daemon_thread) -> None:
         self._folder = Path(folder)
         self.wearing = wearing
         self._python_exe = python_exe
@@ -86,6 +96,7 @@ class FunestraProgram:
         self._app_pid = app_pid
         self._process = None
         self._let_it_take_the_keyboard = let_it_take_the_keyboard
+        self._start_thread = start_thread
         self.place: Rect | None = None
         self.minimized = False
         playlist, command, status, hud, asks, paused, funestras_messages, osr2_readout = (
@@ -116,12 +127,14 @@ class FunestraProgram:
             WindowPlacement(title=self.wearing.title, icon=self.wearing.icon,
                             taskbar_identity=self.wearing.taskbar_identity),
             Asked(hidden=True, keys=True,
-                  ends_with=os.getpid() if self._app_pid is None else self._app_pid),
+                  ends_with=os.getpid() if self._app_pid is None else self._app_pid,
+                  log_file=LOG_OF_THE_PROGRAMS),
             genau=self.genau)
         self._process = self._popen(
             command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
         logger.info("Started a Funestra of this app's own, waiting for its list")
+        self._start_thread(target=partial(_log_how_it_ends, self._process), name="its funestra ends")
 
     def show_on(self, place: Rect) -> None:
         self.place, self.minimized = place, False

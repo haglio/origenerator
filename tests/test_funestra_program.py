@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import logging
 import subprocess
 from pathlib import Path
 
+import pytest
 from app_support import ports
 from app_support.file_channel import read_paused_state
 from app_support.win32 import TaskbarApp
@@ -18,6 +20,7 @@ from funestra.program.window_verbs import (
     window_place,
 )
 
+from origenerator.config import STATE_DIR
 from origenerator.fun_time_mode import Rect
 from origenerator.gui import funestra_program
 from origenerator.gui.funestra_program import (
@@ -34,7 +37,8 @@ _THE_PORT_OUTSIDE_A_TEST = funestra_program.OSR2_PORT
 
 
 class _Started:
-    def __init__(self) -> None:
+    def __init__(self, *, ends_with: int = 0) -> None:
+        self.ends_with = ends_with
         self.commands: list[list[str]] = []
         self.how: list[dict] = []
         self.ended = False
@@ -45,12 +49,17 @@ class _Started:
         return self
 
     def poll(self):
-        return 0 if self.ended else None
+        return self.ends_with if self.ended else None
+
+    def wait(self):
+        self.ended = True
+        return self.ends_with
 
 
-def _program(tmp_path, **how):
-    started = _Started()
+def _program(tmp_path, *, ends_with: int = 0, **how):
+    started = _Started(ends_with=ends_with)
     how.setdefault("let_it_take_the_keyboard", lambda: None)
+    how.setdefault("start_thread", lambda *, target, name: None)
     program = FunestraProgram(tmp_path / "funestra", popen=started,
                               python_exe=Path("C:/made_up/python.exe"), app_pid=4321, **how)
     return program, started
@@ -95,6 +104,32 @@ def test_the_program_says_its_own_messages_into_a_file_of_its_own(tmp_path):
     assert args.notice == program.funestras_messages_file
     assert program.funestras_messages_file not in {
         args.playlist, args.command, args.status, args.hud, args.dashboard_cmd, args.paused}
+
+
+def test_the_program_logs_beside_the_apps_log_where_the_next_run_clears_nothing(tmp_path):
+    program, started = _program(tmp_path)
+
+    program.start()
+
+    args = build_parser().parse_args(started.commands[0][3:])
+    assert args.log_file == STATE_DIR / "slideshow_funestras.log"
+
+
+@pytest.mark.parametrize(("ends_with", "level", "said"), [
+    (0, logging.INFO, "A Funestra of this app's own ended with exit code 0"),
+    (0xC0000005, logging.ERROR, "A Funestra of this app's own ended with exit code 3221225477"),
+])
+def test_the_app_logs_how_the_program_ended(tmp_path, caplog, ends_with, level, said):
+    waits = []
+    program, _started = _program(tmp_path, ends_with=ends_with,
+                                 start_thread=lambda *, target, name: waits.append(target))
+    program.start()
+    caplog.set_level(logging.INFO)
+    caplog.clear()
+
+    waits[0]()
+
+    assert [(record.levelno, record.getMessage()) for record in caplog.records] == [(level, said)]
 
 
 def test_the_program_drives_the_osr2_from_a_videos_funscript_through_the_brokers_slot(tmp_path):

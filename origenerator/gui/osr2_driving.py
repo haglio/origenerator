@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app_support.broker_state import NO_BROKER
+from app_support.osr2_hold import PARK
 from funestra.his_command import tell_funscripts_on, tell_the_max_intensity
 from funestra.main_hud import OSR2_DRIVING, OSR2_PARKED, hold_verb
 from funestra.modes import device_is_on
@@ -73,6 +74,11 @@ class Osr2Driving(QObject):
             omnipause.holds(self)
         if app := QApplication.instance():
             app.aboutToQuit.connect(_let_go_of_the_beat)
+            app.aboutToQuit.connect(self._park_as_the_app_quits)
+
+    def _park_as_the_app_quits(self) -> None:
+        if self.robot_hand is not None and self.control.state() == OSR2_DRIVING:
+            self._ask_the_broker(PARK)
 
     def set_frozen(self, frozen: bool) -> None:
         if frozen != self._frozen:

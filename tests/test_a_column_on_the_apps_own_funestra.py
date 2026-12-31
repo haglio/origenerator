@@ -457,7 +457,7 @@ def test_a_video_trashed_leaves_the_main_funestras_column_too(column, tmp_path):
 
     (told_the_map,) = [line for line in told.read_text(encoding="utf-8").splitlines()
                        if line.startswith("main_nav_map")]
-    _verb, _hud, listed = told_the_map.split("|")
+    _verb, _hud, listed, _clip_seconds = told_the_map.split("|")
     assert [_item_of(item.path) for item in read_playlist(Path(listed))] == [IMAGE, FLICK]
 
 

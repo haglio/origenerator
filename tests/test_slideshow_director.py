@@ -3940,7 +3940,7 @@ def _the_foxs_column_in_fun_time(slideshows, tmp_path):
 
 def _map_and_column_told(dashboard) -> tuple[str, HudModel, Playlist, str]:
     told_the_map, told_to_play = dashboard.read_text(encoding="utf-8").splitlines()
-    verb, hud, column = told_the_map.split("|")
+    verb, hud, column, _clip_seconds = told_the_map.split("|")
     return verb, parse_hud(Path(hud).read_text(encoding="utf-8")), read_playlist(Path(column)), told_to_play
 
 
@@ -3954,6 +3954,30 @@ def test_a_flick_asked_of_the_main_funestra_goes_with_its_source_images_column(s
     assert [Path(cell.path).name for cell in (shown.corner, *shown.actions)] == ["g1.png", "v1.mp4", "s1.mp4"]
     assert ([(item.path.name, item.in_genau) for item in column], column.loop) == (
         [("g1.png", False), ("v1.mp4", False), ("s1.mp4", True)], "action")
+
+
+def _clip_seconds_told(dashboard) -> str:
+    return dashboard.read_text(encoding="utf-8").splitlines()[0].split("|")[-1]
+
+
+def test_the_column_goes_to_the_main_funestra_with_the_clip_seconds_of_its_geometry(slideshows, tmp_path):
+    director, dashboard = _the_foxs_column_in_fun_time(slideshows, tmp_path)
+    director.restore_clip_seconds({"portrait": 7, "landscape": 11})
+
+    director.open_on_tile("s1")
+
+    assert _clip_seconds_told(dashboard) == "7"
+
+
+def test_clip_seconds_stepped_while_the_column_is_on_the_main_funestra_reach_it(slideshows, tmp_path):
+    director, dashboard = _the_foxs_column_in_fun_time(slideshows, tmp_path)
+    director.open_on_tile("s1")
+    dashboard.unlink()
+
+    director.restore_clip_seconds({"portrait": 9})
+
+    assert [line.split("|")[0] for line in dashboard.read_text(encoding="utf-8").splitlines()] == ["main_nav_map"]
+    assert _clip_seconds_told(dashboard) == "9"
 
 
 @pytest.mark.parametrize(("item", "held", "verb"), [

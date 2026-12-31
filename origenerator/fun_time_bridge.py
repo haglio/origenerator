@@ -4,6 +4,7 @@ import logging
 import time
 from contextlib import nullcontext
 from pathlib import Path
+from typing import NamedTuple
 
 from app_support.file_channel import CommandInbox
 from funestra.file_channel import (
@@ -71,13 +72,19 @@ HOLD_IN_GENAU = "genau_hold"
 MAIN_NAV_MAP = "main_nav_map"
 
 
-def tell_the_main_funestras_map(dashboard_cmd_file, around: HudModel, column: Playlist) -> None:
+class MainFunestrasColumn(NamedTuple):
+    around: HudModel
+    items: Playlist
+    clip_seconds: int
+
+
+def tell_the_main_funestras_map(dashboard_cmd_file, column: MainFunestrasColumn) -> None:
     beside = Path(dashboard_cmd_file)
     hud = beside.with_name("origenerator_main_nav_map.txt")
     listed = beside.with_name("origenerator_main_column.txt")
-    publish_whole(hud, hud_text(around))
-    write_playlist(listed, column)
-    append_command(beside, f"{MAIN_NAV_MAP}|{hud}|{listed}")
+    publish_whole(hud, hud_text(column.around))
+    write_playlist(listed, column.items)
+    append_command(beside, f"{MAIN_NAV_MAP}|{hud}|{listed}|{column.clip_seconds}")
 
 
 def ask_the_main_funestra_to_play(dashboard_cmd_file, video, *, in_genau: bool, held: bool) -> bool:

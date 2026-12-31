@@ -20,8 +20,6 @@ from funestra.hud_title import (
     SHUFFLE_LABEL,
 )
 from funestra.omnipause import TOGGLE, turn
-from funestra.playlist import Playlist
-from funestra.satellite_hud import HudModel
 from funestra.volume import VolumeHud
 from PySide6.QtCore import QObject, QRect, QTimer
 from PySide6.QtGui import QGuiApplication
@@ -33,6 +31,7 @@ from shared_ui.message_shape import FAVORITE, INFO, WARNING
 from origenerator import gallery
 from origenerator.config import FRAMES_BEING_MADE_DIR, OUTPUT_PLACES, STATE_DIR
 from origenerator.fun_time_bridge import (
+    MainFunestrasColumn,
     ask_for_omnipause,
     ask_the_main_funestra_to_play,
     tell_of_a_lock,
@@ -261,6 +260,7 @@ class SlideshowDirector:
         self._volume_left_at: VolumeHud | None = None
         self._runs_being_made: dict[str, dict] = {}
         self._clip_seconds = surroundings.clip_seconds
+        self._clip_seconds.changed.connect(self._tell_the_main_funestra_if_its_column_changed)
         self._robot_hand = surroundings.robot_hand
         self._osr2 = surroundings.osr2
         self._job_queue = surroundings.job_queue
@@ -294,7 +294,7 @@ class SlideshowDirector:
             dict.fromkeys(_GEOMETRIES) if fun_time is not None else {}
         )
         self._slideshow_state = SlideshowState()
-        self._told_the_main_funestra: tuple[HudModel, Playlist] | None = None
+        self._told_the_main_funestra: MainFunestrasColumn | None = None
         self._picked_as_the_slideshow_up_opened: tuple[str, ...] = ()
         self._filters, self._genau_left = SlideshowFilters(), AS_GENAU_STARTS
         self._enhance_status: dict[str, str] = {}
@@ -571,30 +571,30 @@ class SlideshowDirector:
         return ask_the_main_funestra_to_play(
             self._session_channel, path, in_genau=self._plays_in_genau(row), held=held)
 
-    def _tell_the_main_funestra(self, told: tuple[HudModel, Playlist]) -> None:
+    def _tell_the_main_funestra(self, told: MainFunestrasColumn) -> None:
         self._told_the_main_funestra = told
-        tell_the_main_funestras_map(self._session_channel, *told)
+        tell_the_main_funestras_map(self._session_channel, told)
 
     @looking_once
     def _tell_the_main_funestra_if_its_column_changed(self) -> None:
         if self._session_channel is None or self._told_the_main_funestra is None:
             return
-        _map, column = self._told_the_main_funestra
         left = next(filter(None, (self._row_for(self._db.generation_of_file(item.path))
-                                  for item in column)), None)
+                                  for item in self._told_the_main_funestra.items)), None)
         if left is not None and (now := self._map_and_column_around(left)) != self._told_the_main_funestra:
             self._tell_the_main_funestra(now)
 
-    def _map_and_column_around(self, row: dict) -> tuple[HudModel, Playlist]:
+    def _map_and_column_around(self, row: dict) -> MainFunestrasColumn:
         geometry = row_geometry(row)
         first = self._library().nav_index(geometry).animations.image_of(row) or row
         rows = [first, *_looped_with(self._around(first, geometry))]
         column = self._cells_of(rows)
-        return (
+        return MainFunestrasColumn(
             main_funestras_map(column, neighbors_of=partial(self.neighbors_of, geometry=geometry),
                                name_of=lambda prompt_id: self._names.of(prompt_id) or ""),
             main_funestras_column(column, versions=self.versions_of(rows),
-                                  plays_in_genau=self._an_item_genau_plays))
+                                  plays_in_genau=self._an_item_genau_plays),
+            clip_seconds=self._clip_seconds.of(geometry).seconds)
 
     def _already_beside(self, row: dict | None):
         up = self._window_up() if self._fun_time is None else None

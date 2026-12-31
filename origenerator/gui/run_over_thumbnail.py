@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 
-from PySide6.QtCore import QObject, QRect, Qt, QTimer, Signal
+from PySide6.QtCore import QObject, QRect, QTimer, Signal
 from PySide6.QtWidgets import QLabel, QWidget
 from shared_ui.spacing import BUTTON_RADIUS
 
@@ -18,8 +18,7 @@ from origenerator.gui.inflight import (
     queue_wait_text,
 )
 from origenerator.gui.lit_foreign_jobs import lit_foreign_jobs
-from origenerator.gui.live_frames import pixmap_of
-from origenerator.gui.progress_bar import BAR_HEIGHT
+from origenerator.gui.live_frames import pixmap_within
 from origenerator.gui.tile_status_scrim import TileStatusScrim, place_on
 
 logger = logging.getLogger(__name__)
@@ -28,11 +27,6 @@ BORDER_PX = 2
 _THUMBNAIL = "runThumbnail"
 _THUMBNAIL_CSS = (f"#{_THUMBNAIL} {{ background-color: transparent; border: {BORDER_PX}px solid"
                   f" {palette.IN_FLIGHT_BORDER}; border-radius: {BUTTON_RADIUS}px; }}")
-
-
-def bar_along_the_bottom(area: QRect, inset: int) -> QRect:
-    return QRect(area.x() + inset, area.bottom() + 1 - inset - BAR_HEIGHT,
-                 area.width() - 2 * inset, BAR_HEIGHT)
 
 
 def _stage_message(item: InFlightItem) -> str:
@@ -81,12 +75,11 @@ class RunOverThumbnail(QObject):
         if shown == self._shown:
             return
         self._shown = shown
-        pixmap = pixmap_of(item.reading.frame) if item.reading.frame else None
+        pixmap = (pixmap_within(item.reading.frame, self._thumbnail.size())
+                  if item.reading.frame else None)
         if pixmap is not None:
             logger.info("Tile of %s shows its own preview frame", item.key)
-            self._thumbnail.setPixmap(pixmap.scaled(
-                self._thumbnail.size(), Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation))
+            self._thumbnail.setPixmap(pixmap)
             return
         backdrop = blurred_backdrop(item.source_file, self._thumbnail.size())
         if backdrop is not None:

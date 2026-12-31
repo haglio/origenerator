@@ -13,7 +13,8 @@ from origenerator.gui.inflight import InFlightItem
 from origenerator.gui.item_type_icon import ItemTypeIcon
 from origenerator.gui.link_heading import link_heading
 from origenerator.gui.looping_preview import play_gray_in, play_in, stop_what_plays_in
-from origenerator.gui.run_over_thumbnail import RunOverThumbnail, bar_along_the_bottom
+from origenerator.gui.progress_bar import bar_along_the_bottom
+from origenerator.gui.run_over_thumbnail import RunOverThumbnail
 from origenerator.gui.thumbnail_box import THUMBNAIL_BOX, fitted_in_the_box
 from origenerator.media import ItemType
 

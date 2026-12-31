@@ -1050,8 +1050,8 @@ def test_asking_again_for_the_videos_an_image_started_reads_no_videos_settings_a
               for n in range(5)]
     videos_from_source_image(image, videos)
     read = []
-    real = source_image_module.parse_params
-    monkeypatch.setattr(source_image_module, "parse_params",
+    real = source_image_module.input_image_of
+    monkeypatch.setattr(source_image_module, "input_image_of",
                         lambda params: read.append(params) or real(params))
 
     videos_from_source_image(image, videos)
@@ -1069,8 +1069,8 @@ def test_asking_about_the_videos_in_the_trash_between_clicks_keeps_the_librarys_
                for n in range(5)]
     videos_from_source_image(image, library)
     read = []
-    real = source_image_module.parse_params
-    monkeypatch.setattr(source_image_module, "parse_params",
+    real = source_image_module.input_image_of
+    monkeypatch.setattr(source_image_module, "input_image_of",
                         lambda params: read.append(params) or real(params))
 
     for trash_on_each_click in ([], [], []):
@@ -2352,7 +2352,7 @@ def test_the_image_a_video_starts_from_is_read_once_however_often_the_list_is_re
     video = {"prompt_id": "vid1", "workflow_name": "wan22_i2v",
              "params_json": '{"input_image": "start_read_once_00007_.png"}'}
     parsed = []
-    monkeypatch.setattr(source_image_module, "parse_params",
+    monkeypatch.setattr(signatures_module, "parse_params",
                         lambda params: (parsed.append(params), json.loads(params))[1])
 
     for _rebuilt in range(3):

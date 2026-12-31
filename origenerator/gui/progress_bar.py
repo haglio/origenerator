@@ -26,6 +26,12 @@ _SUBSTEP_BAR_FILL = BLUE_LIGHT
 BAR_HEIGHT = 32
 
 
+def bar_along_the_bottom(area: QRect, inset: int, *, beside: int | None = None) -> QRect:
+    beside = inset if beside is None else beside
+    return QRect(area.x() + beside, area.y() + area.height() - inset - BAR_HEIGHT,
+                 area.width() - 2 * beside, BAR_HEIGHT)
+
+
 class ProgressBar(QProgressBar):
     def __init__(self, parent=None):
         super().__init__(parent)

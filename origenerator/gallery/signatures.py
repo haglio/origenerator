@@ -208,7 +208,7 @@ def _frame_of(workflow_name: str | None, params_json: str | None,
               image_index: dict | None) -> str | None:
     if not made_from_an_image(workflow_name):
         return None
-    return _input_image_config(_input_image_of(params_json), image_index,
+    return _input_image_config(input_image_of(params_json), image_index,
                                identify=_outputs_video(workflow_name))
 
 
@@ -220,11 +220,11 @@ def _unrecorded_choices(workflow_name: str | None, params: dict, settings: dict)
 
 
 def start_image_entry(params_json: str | None, image_index: dict):
-    return image_index.get(frame_name(_input_image_of(params_json)))
+    return image_index.get(frame_name(input_image_of(params_json)))
 
 
 @lru_cache(maxsize=READINGS_KEPT)
-def _input_image_of(params_json: str | None):
+def input_image_of(params_json: str | None):
     return parse_params(params_json).get("input_image")
 
 

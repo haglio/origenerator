@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import lru_cache
 
 from app_support.comfy_file_refs import frame_name
 from app_support.gallery_rows import made_here, source_of
@@ -15,13 +14,12 @@ from origenerator.gallery.output import (
 )
 from origenerator.gallery.signatures import (
     _registered,
-    parse_params,
+    input_image_of,
     settings_signature,
 )
 from origenerator.generation_state import GenerationSource, in_sight, made_by_no_model
 from origenerator.kept_for_the_same_rows import KeptForTheSameRows
 from origenerator.media import MediaType
-from origenerator.output_files import READINGS_KEPT
 
 
 @dataclass
@@ -97,13 +95,8 @@ def rebuildable_source_image_id_in(row: dict, image_index: dict) -> str | None:
     return (entry.prompt_id or None) if entry is not None and entry.rebuildable else None
 
 
-@lru_cache(maxsize=READINGS_KEPT)
-def _input_image_in(params_json: str | None) -> str | None:
-    return parse_params(params_json).get("input_image")
-
-
 def _start_frame_of(row: dict) -> str | None:
-    given = _input_image_in(row.get("params_json"))
+    given = input_image_of(row.get("params_json"))
     if given or not keeps_its_own_starting_frame(row):
         return given
     return starting_frame_name(row["prompt_id"])

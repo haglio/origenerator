@@ -18,6 +18,7 @@ from origenerator.workflows.frame_rate import MAX_PLAYBACK_FPS, NATIVE_FPS
 from origenerator.workflows.lora_rows import LORA_KEYS, lora_defaults, lora_rows, picked_loras
 from origenerator.workflows.model_arch import WAN, WAN_ANIMATE, WAN_I2V
 from origenerator.workflows.model_dropdowns import model_dropdown
+from origenerator.workflows.parts import part_prefix
 from origenerator.workflows.prompt_readers import UMT5
 from origenerator.workflows.video_writer import video_writer
 
@@ -117,7 +118,7 @@ class Wan22AnimateWorkflow(WorkflowTemplate):
             index, _scene, start, length, _last, _previous = at
             animate_id, sample_id, trim_id, decode_id = (
                 ("19", "20", "21", "22") if index == 0
-                else tuple(f"s{index}_{name}" for name in ("animate", "sample", "trim", "decode")))
+                else tuple(part_prefix(index) + name for name in ("animate", "sample", "trim", "decode")))
             conditioning = {
                 "positive": ["8", 0],
                 "negative": ["9", 0],

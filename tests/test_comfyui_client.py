@@ -216,3 +216,19 @@ def test_the_moments_of_a_step_arrive_as_one_moving_preview_once_the_step_is_don
     _says(client, "progress", prompt_id="p1", node="12", value=2, max=8)
 
     assert received == [("p1", moving_frame([(200, 0, 0), (0, 0, 200)]))]
+
+
+def test_the_second_part_of_a_long_video_plays_after_its_first(qtbot):
+    client = ComfyUIClient(folders=SUITE_FOLDERS)
+    received = []
+    client.preview_image.connect(lambda _pid, data: received.append(data))
+    red, green, blue = (200, 0, 0), (0, 200, 0), (0, 0, 200)
+
+    for node, colors in (("16", [red, green]), ("s1_low", [green, blue])):
+        _says(client, "executing", prompt_id="p1", node=node)
+        _says(client, "VHS_latentpreview", length=2, rate=4, id=node)
+        for moment, color in enumerate(colors):
+            client._handle_ws_binary(sent_at_a_moment(moment, jpeg_of(color)))
+        _says(client, "progress", prompt_id="p1", node=node, value=1, max=8)
+
+    assert received[-1] == moving_frame([red, green, blue])

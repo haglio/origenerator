@@ -1,8 +1,20 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import NamedTuple
+
+_A_LATER_PARTS_NODE = re.compile(r"s(\d+)_")
+
+
+def part_prefix(index: int) -> str:
+    return f"s{index}_"
+
+
+def part_a_node_makes(node_id: str) -> int:
+    later = _A_LATER_PARTS_NODE.match(node_id)
+    return int(later[1]) if later else 0
 
 
 class Segment(NamedTuple):

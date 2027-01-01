@@ -12,7 +12,7 @@ from origenerator.workflows.frame_rate import MAX_PLAYBACK_FPS, rate_options
 from origenerator.workflows.lora_rows import LORA_KEYS, lora_defaults, lora_rows, picked_loras
 from origenerator.workflows.model_arch import LTX
 from origenerator.workflows.model_dropdowns import model_dropdown
-from origenerator.workflows.parts import Segment, frames_on_steps, lengths_of_parts
+from origenerator.workflows.parts import Segment, frames_on_steps, lengths_of_parts, part_prefix
 from origenerator.workflows.prompt_readers import GEMMA4
 from origenerator.workflows.video_start import StartsOnAnImage
 from origenerator.workflows.video_writer import video_writer
@@ -105,7 +105,7 @@ class Ltx25I2vWorkflow(StartsOnAnImage, WorkflowTemplate):
         sounds: list[list] = []
 
         def segment(at: Segment):
-            prefix = "" if at.index == 0 else f"s{at.index}_"
+            prefix = "" if at.index == 0 else part_prefix(at.index)
             ids = {part: prefix + part for part in _SEGMENT_PARTS}
             sounds.append([ids["sound"], 0])
             held = at.start is not None

@@ -18,6 +18,7 @@ from origenerator.workflows.lora_rows import picked_loras
 from origenerator.workflows.model_arch import WAN_S2V
 from origenerator.workflows.model_dropdowns import model_dropdown
 from origenerator.workflows.model_files import NO_LORA
+from origenerator.workflows.parts import part_prefix
 from origenerator.workflows.prompt_readers import UMT5
 from origenerator.workflows.video_writer import video_writer
 from origenerator.workflows.wan_experts import (
@@ -168,7 +169,7 @@ class Wan22I2vWorkflow(WorkflowTemplate):
     def _speaking_segment(self, at, offset, prompts, size, params):
         index, scene, start, length, _last, previous = at
         positive_ref, negative_ref = prompts
-        prefix = f"s{index}_"
+        prefix = part_prefix(index)
         width_ref, height_ref = size
         heard, heard_ref = self.speech_window_nodes(
             prefix, [f"scene{scene}_line", 0], ["33", 0], offset, length)
@@ -318,7 +319,7 @@ def wan_i2v_segment(at, prompts, size, params: dict, models, sampling) -> tuple[
     cfg_high, cfg_low, split_step = sampling
     clip_vision_id, i2v_id, high_id, low_id, decode_id = (
         ("13", "14", "15", "16", "17") if index == 0
-        else tuple(f"s{index}_{name}" for name in ("clip", "i2v", "high", "low", "decode"))
+        else tuple(part_prefix(index) + name for name in ("clip", "i2v", "high", "low", "decode"))
     )
     return {
         clip_vision_id: {

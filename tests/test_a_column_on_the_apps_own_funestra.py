@@ -13,6 +13,8 @@ from PIL import Image
 
 from origenerator import gallery
 from origenerator.fun_time_mode import FunestraChannel, FunTimeSession, Rect
+from origenerator.genau_flicks import GenauLeft
+from origenerator.genau_flicks import saved as genau_saved
 from origenerator.gui import funestra_program
 from origenerator.gui.gallery_view import GalleryView
 from origenerator.item_geometry import geometry_key
@@ -128,14 +130,18 @@ class Column:
         self.view.slideshows.start()
         self.pass_by()
 
+    def double_click_the_tile_of(self, item: str) -> None:
+        self.view._gallery_pane.slideshow_requested.emit(item)
+        self.pass_by()
+
     def reach_the_flick(self) -> None:
         self.kinos_item_ends()
         self.kinos_item_ends()
         assert self.up == (MainMode.GENAU, FLICK)
 
 
-def _item_of(path: Path) -> str:
-    return Path(path).stem.removeprefix("sdxl_t2i_")
+def _item_of(path: Path | None) -> str:
+    return Path(path or "").stem.removeprefix("sdxl_t2i_")
 
 
 class _Clock:
@@ -298,8 +304,7 @@ def test_the_video_double_clicked_on_its_tile_during_the_flick_plays_and_the_loo
     column.loop()
     column.reach_the_flick()
 
-    column.view._gallery_pane.slideshow_requested.emit(VIDEO)
-    column.pass_by()
+    column.double_click_the_tile_of(VIDEO)
 
     assert (column.up, column.nav_map) == (
         (MainMode.KINO, VIDEO), ([IMAGE, VIDEO, FLICK], VIDEO, "action"))
@@ -308,8 +313,7 @@ def test_the_video_double_clicked_on_its_tile_during_the_flick_plays_and_the_loo
 def test_a_flick_of_no_column_double_clicked_on_its_tile_ends_the_loop_and_plays_in_genau(column):
     column.loop()
 
-    column.view._gallery_pane.slideshow_requested.emit(ANOTHER_FLICK)
-    column.pass_by()
+    column.double_click_the_tile_of(ANOTHER_FLICK)
     opened = column.up, column.nav_map
     column.press("main_kino_activate")
 
@@ -477,3 +481,37 @@ def test_a_column_left_looping_on_its_flick_is_no_genau_left_showing(column):
     column.reach_the_flick()
 
     assert column.slideshow.shown.genau_left().showing is False
+
+
+def test_a_flick_double_clicked_on_its_tile_with_no_slideshow_up_opens_one_playing_it_in_genau(column):
+    column.slideshow.close()
+
+    column.double_click_the_tile_of(ANOTHER_FLICK)
+
+    assert column.up == (MainMode.GENAU, ANOTHER_FLICK)
+
+
+def test_an_image_double_clicked_on_its_tile_during_a_flick_of_no_column_plays_in_kino(column):
+    column.double_click_the_tile_of(ANOTHER_FLICK)
+
+    column.double_click_the_tile_of(IMAGE)
+
+    assert (column.up, column.funestra.status_fields()["paused"]) == ((MainMode.KINO, IMAGE), "0")
+
+
+def test_the_slideshow_button_pressed_during_a_flick_of_no_column_puts_the_slideshow_back(column):
+    column.double_click_the_tile_of(ANOTHER_FLICK)
+
+    column.start_the_slideshow_of_the_images_folder()
+
+    assert (column.up, column.funestra.status_fields()["paused"]) == ((MainMode.KINO, IMAGE), "0")
+
+
+def test_the_slideshow_that_comes_up_with_core_is_in_genau_when_he_left_it_there(column):
+    column.slideshow.close()
+    column.view.slideshows.remember({"genau": genau_saved(GenauLeft(showing=True))})
+
+    column.view.slideshows.two_screens.core_is_up.emit()
+    column.pass_by()
+
+    assert column.up[0] == MainMode.GENAU

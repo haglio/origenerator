@@ -591,6 +591,20 @@ def _windows_still_alive_and_the_tests_that_left_them() -> str:
         for address, window in _windows_left_alive().items())
 
 
+def _refuse_to_run_the_app_every_test_shares(*_args):
+    raise AssertionError(
+        "quitting the app every test shares leaves the tests after this one waiting on timers that "
+        "never fire: emit aboutToQuit, or run the loop in a program of its own with run_python")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _the_app_every_test_shares_is_never_run_and_quit():
+    run = QApplication.exec
+    QApplication.exec = staticmethod(_refuse_to_run_the_app_every_test_shares)
+    yield
+    QApplication.exec = run
+
+
 @pytest.fixture(scope="session")
 def _widgets_registered_this_test():
     """pytest-qt holds registered widgets weakly and spins the event loop once more after the test body, so a collection landing inside a shown gallery's paint frees the tree under it."""

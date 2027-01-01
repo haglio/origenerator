@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 from app_support.state_files import BROKER_CMD
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt
 
 from origenerator import osr2
 from origenerator.osr2 import ask_the_broker
@@ -58,7 +58,6 @@ def test_quitting_parks_the_osr2(app, qapp):
     _view, _slideshow, commands = app
     assert _last_told(commands) == "RESUME"
 
-    QTimer.singleShot(0, qapp.quit)
-    qapp.exec()
+    qapp.aboutToQuit.emit()
 
     assert _last_told(commands) == "PARK"

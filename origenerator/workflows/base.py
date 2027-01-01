@@ -21,7 +21,7 @@ from origenerator.workflows.derived_size import (
 from origenerator.workflows.detail_parts import detail_fix_passes, fix_prompts
 from origenerator.workflows.fix_finding import before_save_node, finding_nodes, parts_found_by
 from origenerator.workflows.frame_rate import NATIVE_FPS, rate_multiplier, rate_options
-from origenerator.workflows.parts import NodeRefs, Segment, lengths_of_parts
+from origenerator.workflows.parts import NodeRefs, Segment, lengths_of_parts, part_prefix
 from origenerator.workflows.prompt_readers import READING_WEIGHT_MARKS_AS_WORDS
 
 # ComfyUI's own KSampler names: it refuses a run that names one it has not got.
@@ -365,7 +365,7 @@ class WorkflowTemplate(ABC):
         text = scene_text(scenes, at.scene)
         if at.index == 0 or text == scenes[0]:
             return {}, first_ref
-        node_id = f"s{at.index}_{role}"
+        node_id = part_prefix(at.index) + role
         return {node_id: _text_encode(clip_ref, text)}, [node_id, 0]
 
     @classmethod
@@ -396,7 +396,7 @@ class WorkflowTemplate(ABC):
         nodes, frames = render(Segment(0, first_scene, start_ref, first_length, len(plan) == 1))
         joined, previous, previous_length = frames, frames, first_length
         for index, (length, scene) in enumerate(plan[1:], start=1):
-            prefix = f"s{index}_"
+            prefix = part_prefix(index)
             nodes[prefix + "last"] = {
                 "class_type": "ImageFromBatch",
                 "inputs": {"image": previous, "batch_index": previous_length - 1, "length": 1},
@@ -420,7 +420,7 @@ class WorkflowTemplate(ABC):
         nodes: dict = {}
         joined = sounds[0]
         for index, sound in enumerate(sounds[1:], start=1):
-            node_id = f"s{index}_sound_join"
+            node_id = f"{part_prefix(index)}sound_join"
             nodes[node_id] = {"class_type": "AudioConcat",
                               "inputs": {"audio1": joined, "audio2": sound, "direction": "after"}}
             joined = [node_id, 0]

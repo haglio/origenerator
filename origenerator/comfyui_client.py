@@ -10,6 +10,7 @@ from PySide6.QtCore import QThread, Signal
 from origenerator.comfyui_api import ComfyUIApi, ForeignQueue
 from origenerator.comfyui_inputs import ComfyFolders
 from origenerator.moving_preview import MovingPreview
+from origenerator.workflows.parts import part_a_node_makes
 
 logger = logging.getLogger(__name__)
 
@@ -177,7 +178,8 @@ class ComfyUIClient(QThread):
                                data.get("value", 0), data.get("max", 0))
 
         elif msg_type == "VHS_latentpreview":
-            self._moving_preview.begins(data["rate"])
+            self._moving_preview.begins(data["rate"], job=self._executing_prompt_id or "",
+                                         part=part_a_node_makes(data["id"]))
 
         elif msg_type == "execution_error":
             self.job_error.emit(

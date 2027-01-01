@@ -50,18 +50,53 @@ def test_a_step_that_sent_nothing_has_nothing_new_to_show():
     assert preview.taken_this_step() is None
 
 
-def test_the_next_part_of_a_video_starts_afresh():
+def _sent(preview, colors, *, size=(6, 10)) -> list[str]:
+    for moment, color in enumerate(colors):
+        preview.take(sent_at_a_moment(moment, jpeg_of(color, size)))
+    return _shown(preview.taken_this_step())
+
+
+def test_a_later_part_plays_after_the_parts_already_made_without_the_frame_they_share():
     preview = MovingPreview()
-    preview.begins(4)
-    for moment in range(3):
-        preview.take(sent_at_a_moment(moment, jpeg_of(RED)))
-    preview.taken_this_step()
+    preview.begins(4, job="p1", part=0)
+    _sent(preview, [RED, GREEN, BLUE])
 
-    preview.begins(4)
-    for moment, color in enumerate([GREEN, BLUE]):
-        preview.take(sent_at_a_moment(moment, jpeg_of(color)))
+    preview.begins(4, job="p1", part=1)
 
-    assert _shown(preview.taken_this_step()) == ["green", "blue"]
+    assert _sent(preview, [BLUE, RED, GREEN]) == ["red", "green", "blue", "red", "green"]
+
+
+def test_a_second_pass_over_a_part_replaces_what_its_first_pass_showed():
+    preview = MovingPreview()
+    preview.begins(4, job="p1", part=0)
+    _sent(preview, [RED, RED, RED])
+
+    preview.begins(4, job="p1", part=0)
+
+    assert _sent(preview, [GREEN, BLUE]) == ["green", "blue"]
+
+
+def test_another_job_never_plays_what_the_job_before_it_made():
+    preview = MovingPreview()
+    preview.begins(4, job="p1", part=0)
+    _sent(preview, [RED, RED, RED])
+
+    preview.begins(4, job="p2", part=1)
+
+    assert _sent(preview, [GREEN, BLUE]) == ["green", "blue"]
+
+
+def test_a_part_previewed_smaller_than_the_one_before_it_plays_at_that_ones_size():
+    preview = MovingPreview()
+    preview.begins(4, job="p1", part=0)
+    _sent(preview, [RED, GREEN], size=(12, 20))
+
+    preview.begins(4, job="p1", part=1)
+    preview.take(sent_at_a_moment(1, jpeg_of(BLUE, (6, 10))))
+    frame = preview.taken_this_step()
+
+    assert Image.open(io.BytesIO(frame)).size == (12, 20)
+    assert _shown(frame) == ["red", "green", "blue"]
 
 
 def test_an_ordinary_preview_is_none_of_a_videos_moments():

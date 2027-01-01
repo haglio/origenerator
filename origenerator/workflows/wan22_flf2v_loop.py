@@ -13,6 +13,7 @@ from origenerator.workflows.duration import flick_lengths
 from origenerator.workflows.frame_rate import MAX_PLAYBACK_FPS, NATIVE_FPS
 from origenerator.workflows.lora_rows import picked_loras
 from origenerator.workflows.model_files import NO_LORA
+from origenerator.workflows.parts import part_prefix
 from origenerator.workflows.prompt_readers import UMT5
 from origenerator.workflows.video_writer import video_writer
 from origenerator.workflows.wan_experts import (
@@ -122,7 +123,7 @@ class Wan22Flf2vLoopWorkflow(WorkflowTemplate):
             index, _scene, start, length, last, _previous = at
             flf_id, high_id, low_id, decode_id = (
                 ("12", "13", "14", "15") if index == 0
-                else tuple(f"s{index}_{name}" for name in ("flf", "high", "low", "decode"))
+                else tuple(part_prefix(index) + name for name in ("flf", "high", "low", "decode"))
             )
             prompt_nodes, positive_ref = self.scene_prompt_nodes(at, scenes, ["1", 0], ["9", 0])
             negative_nodes, negative_ref = self.scene_prompt_nodes(

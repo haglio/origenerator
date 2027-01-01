@@ -4,9 +4,10 @@ import io
 
 from PIL import Image
 
+from origenerator.workflows.moments import WAN_MOMENTS_A_SECOND
+
 _MOMENT_MARK = (1).to_bytes(4, "big")
 _MARK_AT, _MOMENT_AT, _IMAGE_AT = slice(8, 12), slice(12, 16), 32
-_USUAL_MOMENTS_A_SECOND = 4.0
 _WEBP_ANIMATION_AT = slice(30, 34)
 _QUALITY = 80
 _THE_LAST_PARTS_FINAL_FRAME = 0
@@ -16,7 +17,7 @@ class MovingPreview:
     def __init__(self) -> None:
         self._job = ""
         self._parts: dict[int, dict[int, bytes]] = {}
-        self.begins(_USUAL_MOMENTS_A_SECOND)
+        self.begins(WAN_MOMENTS_A_SECOND)
 
     def begins(self, moments_a_second: float, *, job: str = "", part: int = 0) -> None:
         self._moments_a_second = moments_a_second

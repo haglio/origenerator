@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from origenerator.workflows.frame_rate import FRAMES_PER_STEP as WAN_FRAMES_PER_STEP
 from origenerator.workflows.frame_rate import NATIVE_FPS
 from origenerator.workflows.ltx25_i2v import FRAMES_PER_STEP as LTX_FRAMES_PER_STEP
 from origenerator.workflows.ltx25_i2v import LTX_FPS
@@ -7,7 +8,7 @@ from origenerator.workflows.minimax_h3_i2v import FRAMES_PER_STEP as H3_FRAMES_P
 from origenerator.workflows.minimax_h3_i2v import H3_FPS
 from origenerator.workflows.video_writer import VIDEO_WRITER
 
-WAN_MOMENTS_A_SECOND = NATIVE_FPS / 4
+WAN_MOMENTS_A_SECOND = NATIVE_FPS / WAN_FRAMES_PER_STEP
 _H3_MOMENTS_PER_STEP = 5
 _BY_THE_NODE_THAT_SIZES_THE_VIDEO = {
     "EmptyLTXVLatentVideo": LTX_FPS / LTX_FRAMES_PER_STEP,

@@ -10,7 +10,7 @@ from origenerator.workflows.base import (
     WorkflowTemplate,
     width_and_height_rows,
 )
-from origenerator.workflows.frame_rate import MAX_PLAYBACK_FPS, NATIVE_FPS
+from origenerator.workflows.frame_rate import FRAMES_PER_STEP, MAX_PLAYBACK_FPS, NATIVE_FPS
 from origenerator.workflows.lora_rows import lora_defaults, picked_loras
 from origenerator.workflows.model_arch import WAN, WAN_T2V
 from origenerator.workflows.parts import Segment
@@ -91,7 +91,7 @@ class Wan22T2vWorkflow(WorkflowTemplate):
             ParamDef("noise_seed", "Seed", ParamType.SEED, defaults["noise_seed"]),
             ParamDef("audio_seed", "Audio seed", ParamType.SEED, defaults["audio_seed"]),
             *width_and_height_rows(defaults, step=16),
-            ParamDef("frame_count", "Duration", ParamType.INT, defaults["frame_count"], min_val=5, max_val=LONGEST_VIDEO_FRAMES, step=4,
+            ParamDef("frame_count", "Duration", ParamType.INT, defaults["frame_count"], min_val=5, max_val=LONGEST_VIDEO_FRAMES, step=FRAMES_PER_STEP,
                      options=DURATION_OPTIONS, unit="s", shown_in_seconds_at=NATIVE_FPS, good=(81, 161)),
             ParamDef("steps", "Steps", ParamType.INT, defaults["steps"], min_val=1, max_val=100, good=(20, 30)),
             ParamDef("split_step", "Handoff step", ParamType.INT, defaults["split_step"], min_val=0, max_val=100),

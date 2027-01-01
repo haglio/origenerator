@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from origenerator.workflows.frame_rate import NATIVE_FPS
+from origenerator.workflows.frame_rate import FRAMES_PER_STEP, NATIVE_FPS
 
 
 def start_frame(start_seconds: float) -> int:
@@ -16,4 +16,4 @@ def frames_within(frame_count: int, *, video_seconds: float | None, start: int) 
     if available >= frame_count:
         return frame_count
     # ComfyUI's WAN nodes take frame counts of the form 4k+1.
-    return max(SHORTEST_VIDEO_FRAMES, (available - 1) // 4 * 4 + 1)
+    return max(SHORTEST_VIDEO_FRAMES, (available - 1) // FRAMES_PER_STEP * FRAMES_PER_STEP + 1)

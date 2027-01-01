@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import zlib
 
-from PySide6.QtCore import QObject, QSize, Qt
+from PySide6.QtCore import QBuffer, QObject, QSize, Qt
 from PySide6.QtGui import QImageReader, QMovie
 
 from origenerator.deferred import defer
 from origenerator.gui import omnipause
 from origenerator.gui.grayscale import play_grayscale
+from origenerator.gui.live_frames import pixmap_within
+from origenerator.moving_preview import moves
 from origenerator.thumbnail import LONG_VIDEO_S, frame_ms_for
 
 
@@ -40,6 +42,33 @@ def play_gray_in(label, path: str, size: QSize) -> QMovie:
     stop_what_plays_in(label)
     movie = looping_movie(path, size, label)
     play_grayscale(movie, label)
+    return movie
+
+
+def play_frame_in(label, frame: bytes, size: QSize) -> bool:
+    pixmap = pixmap_within(frame, size)
+    if pixmap is None:
+        return False
+    before = what_plays_in(label)
+    reached = before.currentFrameNumber() if before is not None else 0
+    stop_what_plays_in(label)
+    if moves(frame):
+        movie = movie_of(frame, label, reached=reached)
+        movie.setScaledSize(pixmap.size())
+        label.setMovie(movie)
+        omnipause.holds(_Gate(movie, starts_in_ms=0))
+    else:
+        label.setPixmap(pixmap)
+    return True
+
+
+def movie_of(frame: bytes, parent, *, reached: int = 0) -> QMovie:
+    movie = QMovie(parent)
+    held = QBuffer(movie)
+    held.setData(frame)
+    movie.setDevice(held)
+    for _ in range(reached):
+        movie.jumpToNextFrame()
     return movie
 
 

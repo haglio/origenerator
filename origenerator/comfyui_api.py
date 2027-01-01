@@ -14,6 +14,7 @@ from contextvars import ContextVar
 from typing import NamedTuple
 
 from origenerator.comfyui_inputs import ComfyFolders, within_reach
+from origenerator.workflows.moments import moments_a_second
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +25,6 @@ _QUEUE_READ_THIS_POLL: ContextVar[dict | None] = ContextVar("queue_read_this_pol
 _HTTP_TIMEOUT_S = 30.0
 
 _POLL_TIMEOUT_S = 2.0
-_NO_STILL_BESIDE_A_VIDEO = {"extra_pnginfo": {"workflow": {"extra": {"VHS_MetadataImage": False}}}}
 
 # ComfyUI validates a prompt on its event loop after logging it and answers nothing meanwhile.
 # Validating one two-scene video took it fifty seconds.
@@ -135,6 +135,13 @@ class Unnamed(ValueError):
     pass
 
 
+def _asked_of_video_helper_suite(payload: dict) -> dict:
+    asked = {"VHS_MetadataImage": False}
+    if (rate := moments_a_second(payload)) is not None:
+        asked |= {"VHS_latentpreview": True, "VHS_latentpreviewrate": rate}
+    return {"extra_pnginfo": {"workflow": {"extra": asked}}}
+
+
 def with_job_name(extra_data: dict, job_name: str | None) -> dict:
     if not job_name:
         raise Unnamed("A job queued on ComfyUI needs a name saying what it is and who asked for it")
@@ -207,7 +214,7 @@ class ComfyUIApi:
 
     def submit_job(self, workflow_payload: dict, prompt_id: str) -> str:
         # ComfyUI honors a caller-supplied prompt_id, so its websocket signals and /history key on ours
-        extra_data = with_job_name(_NO_STILL_BESIDE_A_VIDEO, self.job_name)
+        extra_data = with_job_name(_asked_of_video_helper_suite(workflow_payload), self.job_name)
         workflow_payload = within_reach(workflow_payload, self.folders)
         try:
             self._post_prompt(workflow_payload, prompt_id, extra_data)

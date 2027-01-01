@@ -11,12 +11,16 @@ from origenerator.gui import looping_preview, omnipause
 from origenerator.gui.looping_preview import (
     fit_size,
     looping_movie,
+    play_frame_in,
     play_gray_in,
     play_in,
     set_in_sight,
     stagger_ms,
 )
 from origenerator.thumbnail import FRAME_MS
+from tests.moving_previews import jpeg_of, moving_frame
+
+RED, GREEN, BLUE = (220, 20, 20), (20, 200, 20), (20, 20, 220)
 
 
 def _loop(path, color="gray"):
@@ -180,3 +184,55 @@ def test_a_clip_taken_off_its_label_lets_go_of_its_file_at_once(label, tmp_path)
     looping_preview.stop_what_plays_in(label)
 
     path.rename(tmp_path / "moved.webp")
+
+
+def _on_screen(label) -> QMovie:
+    movie = looping_preview.what_plays_in(label)
+    assert movie.state() == QMovie.MovieState.Running
+    return movie
+
+
+def test_a_video_being_made_plays_its_moving_preview(label):
+    assert play_frame_in(label, moving_frame([RED, BLUE], size=(40, 30)), QSize(20, 20))
+
+    assert _on_screen(label).frameCount() == 2
+    assert _on_screen(label).scaledSize() == QSize(20, 15)
+
+
+def test_the_next_steps_preview_goes_on_from_where_the_last_one_was(label):
+    play_frame_in(label, moving_frame([RED, GREEN, BLUE]), QSize(40, 30))
+    _on_screen(label).jumpToNextFrame()
+    assert _on_screen(label).currentFrameNumber() == 1
+
+    play_frame_in(label, moving_frame([BLUE, GREEN, RED]), QSize(40, 30))
+
+    assert _on_screen(label).currentFrameNumber() == 1, (
+        "steps can come faster than the preview plays through, and one that began again at each "
+        "step would never show how the video ends")
+    assert len(label.findChildren(QMovie)) == 1
+
+
+def test_a_still_frame_takes_the_place_of_a_moving_one(label):
+    play_frame_in(label, moving_frame([RED, BLUE]), QSize(40, 30))
+
+    assert play_frame_in(label, jpeg_of(RED), QSize(40, 30))
+
+    assert label.findChildren(QMovie) == []
+    assert not label.pixmap().isNull()
+
+
+def test_a_frame_that_cannot_be_read_leaves_the_label_as_it_was(label):
+    play_frame_in(label, moving_frame([RED, BLUE]), QSize(40, 30))
+
+    assert not play_frame_in(label, b"not an image", QSize(40, 30))
+
+    _on_screen(label)
+
+
+def test_everything_pausing_pauses_a_moving_preview(label):
+    play_frame_in(label, moving_frame([RED, BLUE]), QSize(40, 30))
+
+    omnipause.freeze(True)
+    play_frame_in(label, moving_frame([BLUE, RED]), QSize(40, 30))
+
+    assert looping_preview.what_plays_in(label).state() == QMovie.MovieState.Paused

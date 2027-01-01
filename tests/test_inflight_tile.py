@@ -6,14 +6,16 @@ import time
 from app_support.threading_utils import wait_until
 from PIL import Image
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QEnterEvent
+from PySide6.QtGui import QEnterEvent, QMovie
 from PySide6.QtWidgets import QApplication
 
 from origenerator.gui.inflight import InFlightItem, RunReading, cancel_tooltip
 from origenerator.gui.inflight_tile import InFlightTile
 from origenerator.gui.item_type_icon import ItemTypeIcon
+from origenerator.gui.looping_preview import what_plays_in
 from origenerator.gui.tile_rules import SELECTED
 from tests.foreign_jobs import job_names, said_by
+from tests.moving_previews import moving_frame
 
 
 def _png_bytes(color=(200, 50, 50)):
@@ -363,3 +365,21 @@ def test_the_log_says_where_each_image_on_a_tile_came_from(qtbot, tmp_path, capl
         f"Tile of run-a shows a blurred {source}",
         "Tile of run-a shows its own preview frame",
     ]
+
+
+def test_a_video_being_made_plays_as_a_loop_on_its_tile(qtbot):
+    tile = InFlightTile(_item(status="running", frame=moving_frame([(220, 20, 20), (20, 20, 220)])))
+    qtbot.addWidget(tile)
+
+    assert what_plays_in(tile._image).state() == QMovie.MovieState.Running
+
+
+def test_a_tile_whose_frame_goes_stops_the_loop_it_was_playing(qtbot, tmp_path):
+    Image.new("RGB", (8, 8), (30, 90, 30)).save(tmp_path / "source.png")
+    tile = InFlightTile(_item(status="running", frame=moving_frame([(220, 20, 20), (20, 20, 220)])))
+    qtbot.addWidget(tile)
+
+    tile.update_item(_item(status="queued", source_file=str(tmp_path / "source.png")))
+
+    assert what_plays_in(tile._image) is None
+    assert not tile._image.pixmap().isNull()

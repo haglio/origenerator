@@ -6,6 +6,7 @@ from collections.abc import Callable
 from itertools import count
 from pathlib import Path
 
+from origenerator.moving_preview import moves
 from origenerator.output_places import files_in
 
 logger = logging.getLogger(__name__)
@@ -30,8 +31,7 @@ class FrameFiles:
         files = self._files.setdefault(key, [])
         if files and self._newest_frame[key] == frame:
             return files[-1]
-        suffix = ".jpg" if frame.startswith(_JPEG_MAGIC) else ".png"
-        path = self._folder / f"{key}-{next(self._numbers)}{suffix}"
+        path = self._folder / f"{key}-{next(self._numbers)}{_suffix_of(frame)}"
         being_written = path.with_name(f"{path.name}.partial")
         try:
             self._folder.mkdir(parents=True, exist_ok=True)
@@ -74,6 +74,11 @@ class FrameFiles:
         self._leaving = [(since, path) for since, path in self._leaving
                          if since > due or not _removed(path)]
 
+
+def _suffix_of(frame: bytes) -> str:
+    if moves(frame):
+        return ".webp"
+    return ".jpg" if frame.startswith(_JPEG_MAGIC) else ".png"
 
 
 def _removed(path: Path) -> bool:

@@ -18,7 +18,7 @@ from origenerator.gui.inflight import (
     queue_wait_text,
 )
 from origenerator.gui.lit_foreign_jobs import lit_foreign_jobs
-from origenerator.gui.live_frames import pixmap_within
+from origenerator.gui.looping_preview import play_frame_in, stop_what_plays_in
 from origenerator.gui.tile_status_scrim import TileStatusScrim, place_on
 
 logger = logging.getLogger(__name__)
@@ -75,15 +75,14 @@ class RunOverThumbnail(QObject):
         if shown == self._shown:
             return
         self._shown = shown
-        pixmap = (pixmap_within(item.reading.frame, self._thumbnail.size())
-                  if item.reading.frame else None)
-        if pixmap is not None:
+        frame = item.reading.frame
+        if frame and play_frame_in(self._thumbnail, frame, self._thumbnail.size()):
             logger.info("Tile of %s shows its own preview frame", item.key)
-            self._thumbnail.setPixmap(pixmap)
             return
         backdrop = blurred_backdrop(item.source_file, self._thumbnail.size())
         if backdrop is not None:
             logger.info("Tile of %s shows a blurred %s", item.key, item.source_file)
+            stop_what_plays_in(self._thumbnail)
             self._thumbnail.setPixmap(backdrop)
 
     def _render_timing(self) -> None:

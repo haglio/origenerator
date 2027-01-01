@@ -37,6 +37,7 @@ from tests.funscript_files import script_a_video
 from tests.heard_drags import HeardDrags
 from tests.library_items import item_place
 from tests.media_files import write_mp4
+from tests.moving_previews import moving_frame
 from tests.slideshow_support import stop_the_poll_to_tick_by_hand
 
 
@@ -1898,3 +1899,26 @@ def test_a_viewport_letting_go_of_its_player_stops_following_genau(beside_genau)
     w.release_player()
 
     assert (w._step._frames.in_step, w._step._timer.isActive()) == (False, False)
+
+
+def test_a_video_being_made_plays_as_a_loop_that_goes_on_from_step_to_step(make_preview):
+    w = make_preview()
+    w._image_label.resize(200, 150)
+    w.show_frame(moving_frame([(220, 20, 20), (20, 200, 20), (20, 20, 220)], size=(40, 30)))
+    assert w._image_label.movie().scaledSize() == QSize(200, 150)
+    w._image_label.movie().jumpToNextFrame()
+
+    w.show_frame(moving_frame([(20, 20, 220), (20, 200, 20), (220, 20, 20)], size=(40, 30)))
+
+    assert w._image_label.movie().currentFrameNumber() == 1
+    assert w._image_label.movie().state() == QMovie.MovieState.Running
+
+
+def test_a_preview_begun_after_another_videos_starts_at_its_beginning(make_preview, tmp_path):
+    w = make_preview()
+    w.show_image(_make_animated_gif(tmp_path / "loop.gif"))
+    w._image_label.movie().jumpToNextFrame()
+
+    w.show_frame(moving_frame([(20, 20, 220), (20, 200, 20), (220, 20, 20)]))
+
+    assert w._image_label.movie().currentFrameNumber() == 0

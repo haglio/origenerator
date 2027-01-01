@@ -49,8 +49,7 @@ def play_frame_in(label, frame: bytes, size: QSize) -> bool:
     pixmap = pixmap_within(frame, size)
     if pixmap is None:
         return False
-    before = what_plays_in(label)
-    reached = before.currentFrameNumber() if before is not None else 0
+    reached = frame_reached(what_plays_in(label))
     stop_what_plays_in(label)
     if moves(frame):
         movie = movie_of(frame, label, reached=reached)
@@ -60,6 +59,10 @@ def play_frame_in(label, frame: bytes, size: QSize) -> bool:
     else:
         label.setPixmap(pixmap)
     return True
+
+
+def frame_reached(movie: QMovie | None) -> int:
+    return movie.currentFrameNumber() if movie is not None else 0
 
 
 def movie_of(frame: bytes, parent, *, reached: int = 0) -> QMovie:

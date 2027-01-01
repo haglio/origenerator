@@ -2,6 +2,7 @@ from __future__ import annotations
 
 # ComfyUI's WAN 2.1 and 2.2 were trained at 16 fps: 81 frames is five seconds of motion
 NATIVE_FPS = 16.0
+FRAMES_PER_STEP = 4
 
 MAX_PLAYBACK_FPS = 112.0
 

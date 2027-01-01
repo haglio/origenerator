@@ -14,7 +14,7 @@ from origenerator.workflows.base import (
 )
 from origenerator.workflows.derived_size import scale_to_total_pixels
 from origenerator.workflows.driving_video import frames_within, start_frame
-from origenerator.workflows.frame_rate import MAX_PLAYBACK_FPS, NATIVE_FPS
+from origenerator.workflows.frame_rate import FRAMES_PER_STEP, MAX_PLAYBACK_FPS, NATIVE_FPS
 from origenerator.workflows.lora_rows import LORA_KEYS, lora_defaults, lora_rows, picked_loras
 from origenerator.workflows.model_arch import WAN, WAN_ANIMATE, WAN_I2V
 from origenerator.workflows.model_dropdowns import model_dropdown
@@ -79,7 +79,7 @@ class Wan22AnimateWorkflow(WorkflowTemplate):
                      min_val=0.0, step=1.0),
             ParamDef("seed", "Seed", ParamType.SEED, defaults["seed"]),
             ParamDef("frame_count", "Duration", ParamType.INT, defaults["frame_count"], min_val=5,
-                     max_val=LONGEST_VIDEO_FRAMES, step=4, options=DURATION_OPTIONS, unit="s",
+                     max_val=LONGEST_VIDEO_FRAMES, step=FRAMES_PER_STEP, options=DURATION_OPTIONS, unit="s",
                      shown_in_seconds_at=NATIVE_FPS, good=(81, 161)),
             ParamDef("steps", "Steps", ParamType.INT, defaults["steps"], min_val=1, max_val=100, good=(4, 8)),
             ParamDef("cfg", "Prompt strength", ParamType.FLOAT, defaults["cfg"], min_val=0.0, max_val=30.0, step=0.1,

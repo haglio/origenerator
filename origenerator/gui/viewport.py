@@ -42,7 +42,7 @@ from origenerator.gui.generation_drag import generation_mime
 from origenerator.gui.inline_gallery import InlineGallery
 from origenerator.gui.keeping_step import StepWithTheSlideshows
 from origenerator.gui.live_frames import pixmap_of
-from origenerator.gui.looping_preview import movie_of, put_down
+from origenerator.gui.looping_preview import frame_reached, movie_of, put_down
 from origenerator.gui.off_thread import run_off_thread
 from origenerator.gui.scrubber import Scrubber
 from origenerator.gui.video_surface import (
@@ -275,7 +275,7 @@ class Viewport(QWidget):
                    generation: str | None = None) -> None:
         if (pixmap := pixmap_of(data)) is None:
             return
-        reached = self._movie.currentFrameNumber() if self._live and self._movie is not None else 0
+        reached = frame_reached(self._movie if self._live else None)
         self._take_the_pane(None, generation=generation, enhancing=enhancing, live=True,
                             stop_player=not self._live)
         if moves(data):

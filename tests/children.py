@@ -7,10 +7,11 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from app_support.subprocess_utils import hidden_subprocess_kwargs
+from app_support.threading_utils import wait_until
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HANG_AFTER_S = 120
@@ -29,7 +30,9 @@ def run_python(args: list[str], *, timeout: float = HANG_AFTER_S, logs: Iterable
 
 
 def run_python_timed_from(ready: str, args: list[str], *, timeout: float,
-                          start_timeout: float = HANG_AFTER_S, **kwargs) -> subprocess.CompletedProcess:
+                          start_timeout: float = HANG_AFTER_S,
+                          clock: Callable[[], float] = time.monotonic,
+                          **kwargs) -> subprocess.CompletedProcess:
     child = subprocess.Popen([sys.executable, *args], cwd=REPO_ROOT, stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, encoding="utf-8", errors="replace",
                              **a_child_no_run_can_starve(), **kwargs)
@@ -59,16 +62,17 @@ def run_python_timed_from(ready: str, args: list[str], *, timeout: float,
         ran = collected()
         return _still_running(when, ran.stdout, ran.stderr, ())
 
-    started = time.monotonic()
-    while not said_ready.wait(0.1):
-        if child.poll() is not None:
-            return collected()
-        if time.monotonic() - started > start_timeout:
-            raise ended_still_running(f"{start_timeout:g} s after it started, without saying {ready!r}")
-    try:
-        child.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        raise ended_still_running(f"{timeout:g} s after it said {ready!r}") from None
+    def ended() -> bool:
+        return child.poll() is not None
+
+    def wait_for(happened: Callable[[], bool], limit: float, when: str) -> None:
+        try:
+            wait_until(happened, timeout=limit, now=clock)
+        except TimeoutError:
+            raise ended_still_running(f"{limit:g} s after it {when}") from None
+
+    wait_for(lambda: said_ready.is_set() or ended(), start_timeout, f"started, without saying {ready!r}")
+    wait_for(ended, timeout, f"said {ready!r}")
     return collected()
 
 

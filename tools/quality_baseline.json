@@ -26,7 +26,7 @@
   },
   "trailing_comments": {},
   "wall_clock_waits": {
-    "tests/children.py": 3,
+    "tests/children.py": 1,
     "tests/gallery_view_support.py": 2,
     "tests/real_close_handing_over.py": 4,
     "tests/test_action_row.py": 15,
@@ -35,7 +35,7 @@
     "tests/test_app.py": 2,
     "tests/test_app_link.py": 7,
     "tests/test_backfill_base_renders.py": 3,
-    "tests/test_children.py": 6,
+    "tests/test_children.py": 5,
     "tests/test_collapsible_section.py": 2,
     "tests/test_combine.py": 5,
     "tests/test_comfyui_client.py": 2,

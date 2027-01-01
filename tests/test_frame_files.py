@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from origenerator.gui.frame_files import SECONDS_A_FUNESTRA_MAY_STILL_OPEN_IT, FrameFiles
+from tests.moving_previews import moving_frame
 
 JPEG = b"\xff\xd8\xff\xe0 a fabricated frame"
 PNG = b"\x89PNG\r\n\x1a\n a fabricated frame"
@@ -134,3 +135,12 @@ def test_a_frame_that_cannot_be_written_is_no_file(tmp_path):
     blocked.write_bytes(b"a file where the folder would go")
 
     assert FrameFiles(blocked).write("run-1", PNG) is None
+
+
+def test_a_moving_frame_is_written_under_the_ending_a_funestra_plays_over_and_over(tmp_path):
+    frame = moving_frame([(220, 20, 20), (20, 20, 220)])
+
+    written = FrameFiles(tmp_path).write("id-run", frame)
+
+    assert written.suffix == ".webp"
+    assert written.read_bytes() == frame

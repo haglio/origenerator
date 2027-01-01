@@ -18,7 +18,7 @@ from origenerator.workflows.video_start import StartsOnAnImage
 from origenerator.workflows.video_writer import video_writer
 
 LTX_FPS = 24.0
-_FRAMES_PER_STEP = 8
+FRAMES_PER_STEP = 8
 _LONGEST_SEGMENT_TRIED_HERE = 121
 _MEGAPIXELS = 0.4375
 SIZE_STEPS = 64
@@ -33,7 +33,7 @@ _SEGMENT_PARTS = ("start", "small", "small_start", "silence", "small_both", "noi
 
 
 def frames_on_the_models_steps(frames: int) -> int:
-    return frames_on_steps(frames, 1, _FRAMES_PER_STEP)
+    return frames_on_steps(frames, 1, FRAMES_PER_STEP)
 
 
 _LONGEST_FRAMES = frames_on_the_models_steps(int(max(DURATION_OPTIONS) * LTX_FPS))
@@ -83,7 +83,7 @@ class Ltx25I2vWorkflow(StartsOnAnImage, WorkflowTemplate):
             ParamDef("noise_seed", "Seed", ParamType.SEED, defaults["noise_seed"]),
             *self.size_rows(defaults),
             ParamDef("frame_count", "Duration", ParamType.INT, defaults["frame_count"], min_val=5,
-                     max_val=_LONGEST_FRAMES, step=_FRAMES_PER_STEP, options=DURATION_OPTIONS,
+                     max_val=_LONGEST_FRAMES, step=FRAMES_PER_STEP, options=DURATION_OPTIONS,
                      unit="s", shown_in_seconds_at=LTX_FPS),
             model_dropdown("unet", "Model", defaults["unet"], "diffusion_models", accepts=(LTX,)),
             *lora_rows(defaults, LORA_KEYS, accepts=(LTX,)),

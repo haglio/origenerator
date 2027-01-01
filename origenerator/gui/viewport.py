@@ -42,7 +42,7 @@ from origenerator.gui.generation_drag import generation_mime
 from origenerator.gui.inline_gallery import InlineGallery
 from origenerator.gui.keeping_step import StepWithTheSlideshows
 from origenerator.gui.live_frames import pixmap_of
-from origenerator.gui.looping_preview import put_down
+from origenerator.gui.looping_preview import movie_of, put_down
 from origenerator.gui.off_thread import run_off_thread
 from origenerator.gui.scrubber import Scrubber
 from origenerator.gui.video_surface import (
@@ -51,6 +51,7 @@ from origenerator.gui.video_surface import (
     stop_and_let_go_of_the_file,
 )
 from origenerator.media import MediaType
+from origenerator.moving_preview import moves
 
 _PLACEHOLDER = "Select a generation to preview"
 
@@ -274,9 +275,14 @@ class Viewport(QWidget):
                    generation: str | None = None) -> None:
         if (pixmap := pixmap_of(data)) is None:
             return
+        reached = self._movie.currentFrameNumber() if self._live and self._movie is not None else 0
         self._take_the_pane(None, generation=generation, enhancing=enhancing, live=True,
                             stop_player=not self._live)
-        self._show_image(pixmap)
+        if moves(data):
+            self._set_movie(movie_of(data, self, reached=reached), pixmap.size())
+            self._stack.setCurrentWidget(self._image_label)
+        else:
+            self._show_image(pixmap)
         self._raise_message()
 
     def show_combination(self, combination) -> None:

@@ -9,6 +9,7 @@ from PySide6.QtCore import QThread, Signal
 
 from origenerator.comfyui_api import ComfyUIApi, ForeignQueue
 from origenerator.comfyui_inputs import ComfyFolders
+from origenerator.moving_preview import MovingPreview
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +41,7 @@ class ComfyUIClient(QThread):
         self._loop = None
         self._task = None
         self._executing_prompt_id: str | None = None
+        self._moving_preview = MovingPreview()
 
     host = property(lambda self: self.api.host)
     port = property(lambda self: self.api.port)
@@ -169,9 +171,13 @@ class ComfyUIClient(QThread):
             # After a reconnect ComfyUI's replayed "executing" has no prompt_id; a progress event names it.
             if prompt_id:
                 self._executing_prompt_id = prompt_id
+            self._show_the_moments_of_this_step()
             # A reconnect mid-pass never sees the "executing" frame; ComfyUI names the node on every progress event.
             self.progress.emit(prompt_id, str(data.get("node") or ""),
                                data.get("value", 0), data.get("max", 0))
+
+        elif msg_type == "VHS_latentpreview":
+            self._moving_preview.begins(data["rate"])
 
         elif msg_type == "execution_error":
             self.job_error.emit(
@@ -186,9 +192,15 @@ class ComfyUIClient(QThread):
         event = int.from_bytes(raw[0:4], "big")
         if event != _PREVIEW_IMAGE_EVENT:
             return
-        self.preview_image.emit(
-            self._executing_prompt_id or "", raw[_PREVIEW_IMAGE_OFFSET:]
-        )
+        if not self._moving_preview.take(raw):
+            self._show(raw[_PREVIEW_IMAGE_OFFSET:])
+
+    def _show_the_moments_of_this_step(self):
+        if (frame := self._moving_preview.taken_this_step()) is not None:
+            self._show(frame)
+
+    def _show(self, frame: bytes):
+        self.preview_image.emit(self._executing_prompt_id or "", frame)
 
     def _on_node_executing(self, prompt_id: str, node_id: str):
         self.node_executing.emit(prompt_id, node_id)

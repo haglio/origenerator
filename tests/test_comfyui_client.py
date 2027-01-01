@@ -13,6 +13,7 @@ from origenerator.comfyui_client import ComfyUIClient
 from origenerator.comfyui_inputs import ComfyFolders
 from origenerator.gui.off_the_machine import a_port_nothing_answers_on
 from tests.comfyui_folders import SUITE_FOLDERS
+from tests.moving_previews import jpeg_of, moving_frame, sent_at_a_moment
 from tests.places_support import places_in
 
 
@@ -195,3 +196,23 @@ def test_the_client_forwards_every_rest_call():
 
     assert rest_calls <= set(vars(ComfyUIClient)), (
         "every caller that holds a client already makes these calls on it")
+
+
+def _says(client, kind: str, **data) -> None:
+    client._handle_ws_message(json.dumps({"type": kind, "data": data}))
+
+
+def test_the_moments_of_a_step_arrive_as_one_moving_preview_once_the_step_is_done(qtbot):
+    client = ComfyUIClient(folders=SUITE_FOLDERS)
+    client._executing_prompt_id = "p1"
+    received = []
+    client.preview_image.connect(lambda pid, data: received.append((pid, data)))
+
+    _says(client, "VHS_latentpreview", length=2, rate=4, id="12")
+    client._handle_ws_binary(sent_at_a_moment(0, jpeg_of((200, 0, 0))))
+    client._handle_ws_binary(sent_at_a_moment(1, jpeg_of((0, 0, 200))))
+    assert received == [], "a loop missing half its moments is no preview of the video"
+    _says(client, "progress", prompt_id="p1", node="12", value=1, max=8)
+    _says(client, "progress", prompt_id="p1", node="12", value=2, max=8)
+
+    assert received == [("p1", moving_frame([(200, 0, 0), (0, 0, 200)]))]

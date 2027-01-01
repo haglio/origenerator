@@ -586,3 +586,23 @@ def test_with_no_clock_handed_in_it_keeps_real_time_and_can_wait():
     client._sleep(0)
 
     assert client._clock() >= before
+
+
+def _asked_of_comfyui(payload: dict) -> dict:
+    client = ComfyUIApi(client_id="test-client", job_name="a test job", folders=SUITE_FOLDERS)
+    with patch("urllib.request.urlopen", return_value=_mock_response(200, b'{"prompt_id": "our-id"}')) as urlopen:
+        client.submit_job(payload, "our-id")
+    posted = json.loads(urlopen.call_args[0][0].data)
+    return posted["extra_data"]["extra_pnginfo"]["workflow"]["extra"]
+
+
+def test_a_video_is_previewed_along_its_whole_length_at_the_speed_it_will_play():
+    asked = _asked_of_comfyui({"9": {"class_type": "VHS_VideoCombine", "inputs": {}}})
+
+    assert asked["VHS_latentpreview"] is True
+    assert asked["VHS_latentpreviewrate"] == 4, (
+        "WAN makes sixteen frames a second and works four at a time")
+
+
+def test_an_image_is_previewed_as_comfyui_does_by_itself():
+    assert "VHS_latentpreview" not in _asked_of_comfyui({"1": {"class_type": "SaveImage", "inputs": {}}})

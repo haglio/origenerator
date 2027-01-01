@@ -626,6 +626,10 @@ class FunestraSlideshow(QObject):
     def leave_the_loop(self) -> None:
         self._set.end_loop()
 
+    def leave_a_loop_of_genaus_items_alone(self) -> None:
+        if all(self._actions.plays_in_genau(item.prompt_id) for item in self._set.playlist.items):
+            self.leave_the_loop()
+
     def _is_the_slide_on_show(self, slide) -> bool:
         current = self._set.playlist.current()
         return current is not None and str(current.path) == str(slide.path)

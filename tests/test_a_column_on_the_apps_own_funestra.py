@@ -151,7 +151,7 @@ class _Clock:
         return self.now
 
 
-def _column_of(rows: list[dict], qtbot, monkeypatch) -> Column:
+def _column_of(rows: list[dict], qtbot, monkeypatch, *, opened_on: list | None = None) -> Column:
     keep_rows_on_disk(monkeypatch)
     clock, programs = _Clock(), []
 
@@ -163,7 +163,7 @@ def _column_of(rows: list[dict], qtbot, monkeypatch) -> Column:
     monkeypatch.setattr(funestra_program, "_started", started)
     view = GalleryView(database_of(rows))
     _on_screen(qtbot, view, 1200, 800)
-    view.slideshows.open([(kept_file(f"sdxl_t2i_{IMAGE}.png"), "image", IMAGE, None)],
+    view.slideshows.open(opened_on or [(kept_file(f"sdxl_t2i_{IMAGE}.png"), "image", IMAGE, None)],
                          geometry="portrait")
     column = Column(view, programs, clock)
     column.pass_by()
@@ -515,3 +515,33 @@ def test_the_slideshow_that_comes_up_with_core_is_in_genau_when_he_left_it_there
     column.pass_by()
 
     assert column.up[0] == MainMode.GENAU
+
+
+def test_the_item_the_loop_comes_to_next_is_next_up_while_the_flick_plays(column):
+    column.loop()
+    column.reach_the_flick()
+
+    assert _item_of(column.hud.next_up.path) == IMAGE
+
+
+def test_kino_pressed_over_a_looped_column_with_nothing_but_flicks_ends_the_loop_and_shows_kinos_next(
+        qtbot, monkeypatch):
+    image, *_others = _a_columns_rows()
+    apart = {**_row("g2", "sdxl_t2i", {"positive_prompt": "a green hill", "seed": 2, "width": 720,
+                                       "height": 1280}, "sdxl_t2i_g2.png"),
+             "thumbnail_path": image["thumbnail_path"]}
+    flicks = [row for row in _a_columns_rows(
+        _made_from_the_image("f3", "wan22_flf2v_loop", "gamma")) if row["prompt_id"] in (FLICK, "f3")]
+    column = _column_of([apart, *flicks], qtbot, monkeypatch, opened_on=[
+        (kept_file("sdxl_t2i_g2.png"), "image", "g2", None),
+        (kept_file(f"{FLICK}.mp4"), "video", FLICK, None)])
+    column.kinos_item_ends()
+    column.loop()
+    of_the_loop = column.up[0], column.hud.active_loop
+
+    column.press_as_named("main_kino_activate")
+    column.pass_by(1)
+
+    assert (of_the_loop, column.up, column.hud.active_loop) == (
+        (MainMode.GENAU, "action"), (MainMode.KINO, "g2"), "")
+

@@ -13,8 +13,8 @@ from funestra.funestra_verbs import (
     SPEED_UP,
     playback_rate,
     set_volume,
+    show,
     show_genau,
-    show_kino,
 )
 from funestra.genau_buttons import NEXT_FLICK, PREV_FLICK, TRASH_FLICK
 from funestra.genaumacher_save import LOGGED_ALREADY_WITH_NOTHING_TO_FLASH, save_a_stroke
@@ -23,15 +23,14 @@ from funestra.hud_place import WORN, HudPlace
 from funestra.hud_placement import HudCorner
 from funestra.main_hud import kino_shows
 from funestra.messages import MessageReader
-from funestra.modes import MainMode
+from funestra.modes import MainMode, read_mode
 from funestra.osr2_turns import ScriptedStatus, scripted_fields
 from funestra.pointer import OMNIPAUSE_TOGGLE
 from funestra.program.asks import FOCUSED, KEY
 from funestra.said_to_either_app import KINO, LOCK_FLICK, SAVE_FLICK, UNLOCK_FLICK
 from funestra.satellite_hud import HudModel, wearing_the_map_of
 from funestra.session_quit import SESSION_QUIT
-from funestra.status import ON_SCREEN, SHOWN_BY, parse_status
-from funestra.video_groups import same_file
+from funestra.status import parse_status
 from funestra.volume import SOUND_CHANGES, VolumeHud, changed_by, sound_message
 from PySide6.QtCore import QObject, QRect, Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
@@ -152,7 +151,7 @@ class OnItsOwnFunestra(QObject):
         self._program = program
         self._genau = genau
         self.window = 0
-        self._mode, self._on_screen = MainMode.KINO, ""
+        self._mode = MainMode.KINO
         self._actions = actions
         self._robot_hand = wiring.robot_hand
         self._clock = wiring.clock
@@ -248,7 +247,7 @@ class OnItsOwnFunestra(QObject):
                         kino_shows=kino_shows(self._mode), status=self._player.status)
 
     def show_kino(self) -> None:
-        self._program.channel.send(show_kino())
+        self._program.channel.send(show(MainMode.KINO))
 
     def show_genau(self, path=None) -> bool:
         if self._genau is None:
@@ -256,24 +255,25 @@ class OnItsOwnFunestra(QObject):
         self._program.channel.send(show_genau(self._genau.lined_up_from(path)))
         return True
 
-    def _what_shows_changed(self, shown_by: str, on_screen: str) -> None:
-        before = self._mode, self._on_screen
-        self._mode = MainMode.GENAU if shown_by == MainMode.GENAU else MainMode.KINO
-        self._on_screen = on_screen
-        if before != (self._mode, self._on_screen):
+    def _heard_what_shows(self, fields: dict) -> None:
+        mode, on_screen = self._mode, self._player.status.on_screen
+        self._player.heard(fields)
+        self._mode = read_mode(MainMode, self._player.status.shown_by, MainMode.KINO)
+        if (mode, on_screen) != (self._mode, self._player.status.on_screen):
             self.hud_changed()
-        if before[0] is not self._mode:
+        if mode is not self._mode:
             self._slideshow.media_changed.emit()
 
     @property
     def _shows_the_slideshows_item(self) -> bool:
-        return bool(self._on_screen) and same_file(self._slideshow.current_file, self._on_screen)
+        return self._player.status.shows_its_lists_item
 
     def _pick(self, mode: MainMode) -> None:
         if mode is MainMode.GENAU:
             if self._mode is not MainMode.GENAU:
                 self.show_genau()
             return
+        self._slideshow.leave_a_loop_of_genaus_items_alone()
         self.show_kino()
         start = self._actions.start_slideshow
         if start is not None and not self._slideshow.whole_set():
@@ -293,9 +293,11 @@ class OnItsOwnFunestra(QObject):
         return HudPlacement(hosted=False, drives_the_osr2=self._robot_hand is not None)
 
     def _genaus_hud(self, foot) -> HudModel:
+        around = slideshow_hud_model(self._hud_geometry, self._slideshow, self._placement)
+        next_up = None if around is None else around.next_up
         return wearing_the_map_of(
-            slideshow_hud_model(self._hud_geometry, self._slideshow, self._placement),
-            self._genau.hud_model(self._hud_geometry, self._placement, foot=foot), self._on_screen)
+            around, self._genau.hud_model(self._hud_geometry, self._placement, foot=foot),
+            self._player.status.on_screen, coming="" if next_up is None else next_up.path)
 
     def asked(self, line: str, at: float) -> None:
         if not self._up:
@@ -384,8 +386,7 @@ class OnItsOwnFunestra(QObject):
             self._hear_genau(genaus)
         if not fields:
             return
-        self._what_shows_changed(fields.get(SHOWN_BY, ""), fields.get(ON_SCREEN, ""))
-        self._player.heard(fields)
+        self._heard_what_shows(fields)
         if self._slideshow is not None:
             self._slideshow.osr2_turn_heard.emit()
         if fields.get("window"):

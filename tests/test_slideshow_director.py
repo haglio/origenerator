@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from typing import NamedTuple
 
 import pytest
-from funestra.funestra_verbs import show_genau, show_kino
+from funestra.funestra_verbs import show, show_genau
 from funestra.hud_place import HudPlace
 from funestra.hud_placement import HudCorner
 from funestra.hud_title import LATEST_LABEL, SHUFFLE_LABEL
@@ -168,6 +168,9 @@ class FakeSlideshow(QObject):
         return False
 
     def leave_the_loop(self):
+        pass
+
+    def leave_a_loop_of_genaus_items_alone(self):
         pass
 
     def state(self):
@@ -4006,7 +4009,7 @@ def test_a_double_click_on_anything_else_goes_back_to_kino_and_plays_it(slidesho
     director.open_on_tile("g2")
 
     (slideshow,) = made
-    assert _asked_last(slideshow) == show_kino()
+    assert _asked_last(slideshow) == show(MainMode.KINO)
 
 
 def test_the_slideshow_button_goes_back_to_kino(slideshows):
@@ -4016,7 +4019,7 @@ def test_the_slideshow_button_goes_back_to_kino(slideshows):
 
     director.start()
 
-    assert _asked_last(made[0]) == show_kino()
+    assert _asked_last(made[0]) == show(MainMode.KINO)
 
 
 def test_the_kino_selector_on_genau_shown_with_no_slideshow_starts_the_slideshow(slideshows):

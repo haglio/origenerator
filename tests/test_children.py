@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ctypes
+import itertools
 import os
 import subprocess
 import textwrap
@@ -89,15 +90,18 @@ def test_a_child_runs_at_normal_priority_so_other_runs_below_normal_cannot_starv
     assert int(ran.stdout) == subprocess.NORMAL_PRIORITY_CLASS
 
 
-_STARTS_SLOWLY_THEN_ENDS = textwrap.dedent("""
+_SAYS_IT_IS_READY_THEN_TAKES_A_MOMENT_TO_END = textwrap.dedent("""
     import time
-    time.sleep(3)
     print("ready", flush=True)
+    time.sleep(1)
 """)
 
 
 def test_a_child_slow_to_start_is_timed_from_the_line_that_says_it_is_ready():
-    ran = run_python_timed_from("ready", ["-c", _STARTS_SLOWLY_THEN_ENDS], timeout=1)
+    three_seconds_on_once_started = itertools.chain([0], itertools.repeat(3)).__next__
+
+    ran = run_python_timed_from("ready", ["-c", _SAYS_IT_IS_READY_THEN_TAKES_A_MOMENT_TO_END], timeout=1,
+                                clock=three_seconds_on_once_started)
 
     assert ran.stdout.splitlines() == ["ready"]
 
